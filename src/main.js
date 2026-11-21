@@ -1,11 +1,7 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { CopyShader } from 'three/addons/shaders/CopyShader.js';
+import { setupSunShadows } from './render/shadows.js'; // (must load before anything compiles a shader: it patches three's shadow chunks)
+import { createPipeline } from './render/post.js';
+import { EnvProbe } from './render/probe.js';
 import { TRACKS } from './sim/tracks.js';
 import { VEHICLES, vehicleId, rivalVehicle, roomVehicle, CLASSES } from './sim/vehicles.js';
 import { buildTrack } from './sim/trackgen.js';
@@ -37,98 +33,43 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // ---------------------------------------------------------------- renderer
+// (the passes themselves live in render/post.js, the sun's shadow cascades in render/shadows.js
+// and the travelling reflection probe in render/probe.js; this section wires them to the presets)
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; // (the main view is tone mapped in the lens pass; this is for what is drawn straight to the canvas, like the mirror strip)
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 30000);
 scene.add(camera);
 
-// Renders the scene into its own multisampled target (with a depth texture the AO pass reads)
-// and hands the resolved image to the post chain. Only this pass pays for MSAA: the full-screen
-// passes after it (AO, bloom, grade) run on plain buffers, far cheaper at laptop-retina sizes.
-class SceneMSAAPass extends Pass {
-  constructor(scn, cam, samples, wantDepth) {
-    super();
-    this.scene = scn; this.camera = cam;
-    const opts = { type: THREE.HalfFloatType, samples };
-    if (wantDepth) { opts.depthTexture = new THREE.DepthTexture(4, 4); opts.depthTexture.type = THREE.UnsignedIntType; } // resolving MSAA depth is not free
-    this.rt = new THREE.WebGLRenderTarget(4, 4, opts);
-    this.fsq = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms), vertexShader: CopyShader.vertexShader, fragmentShader: CopyShader.fragmentShader, depthTest: false, depthWrite: false }));
-    this.needsSwap = false;
-  }
-  setSize(w, h) { this.rt.setSize(w, h); }
-  render(rnd, writeBuffer, readBuffer) {
-    rnd.setRenderTarget(this.rt);
-    rnd.render(this.scene, this.camera);
-    this.fsq.material.uniforms.tDiffuse.value = this.rt.texture;
-    rnd.setRenderTarget(readBuffer);
-    this.fsq.render(rnd);
-  }
-  dispose() { this.rt.depthTexture?.dispose(); this.rt.dispose(); this.fsq.material.dispose(); this.fsq.dispose(); }
-}
-
 let redrawStatic = true, rendererStarted = false;
-let composer, bloom, fxPass, aoPass, scenePass;
+let composer, post = null, sunShadows = null, frameNo = 0;
+// pr: canvas pixel ratio. samples: MSAA. shadow / shadowHalf: near shadow cascade (map size, half-width in metres);
+// far / farEvery: wide cascade (map size, frames between redraws). ao: resolution divisor + samples.
+// blurTaps / blurMask: motion blur quality. probe: seconds between reflection captures (0 = static sky map).
 const QUALITY = {
-  low: { pr: 1, shadow: 1024, bloom: false, samples: 0, ao: false },
-  med: { pr: Math.min(1.5, devicePixelRatio), shadow: 2048, bloom: true, samples: 4, ao: false },
-  high: { pr: Math.min(2, devicePixelRatio), shadow: 4096, bloom: true, samples: 4, ao: true },
+  low: { pr: 1, samples: 0, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: { div: 3, samples: 6, radius: 1.0, intensity: 0.9 }, contact: false, bloom: false, blurTaps: 4, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrorEvery: 3 },
+  med: { pr: Math.min(1.5, devicePixelRatio), samples: 4, shadow: 2048, shadowHalf: 45, far: 2048, farEvery: 4, ao: { div: 3, samples: 6 }, contact: true, bloom: true, blurTaps: 6, blurMask: false, rainLens: true, heat: true, wetRefl: 3, probe: 1.6, mirrorEvery: 2 },
+  high: { pr: Math.min(2, devicePixelRatio), samples: 4, shadow: 4096, shadowHalf: 45, far: 2048, farEvery: 3, ao: { div: 3, samples: 9 }, contact: true, bloom: true, blurTaps: 8, blurMask: true, rainLens: true, heat: true, wetRefl: 2, probe: 0.6, mirrorEvery: 2 },
 };
 let quality = QUALITY.high;
-
-// Final pass: speed blur (on the HDR image, so highlights streak like on a real sensor), then
-// tone mapping + display encoding, then the grade. One full-screen pass instead of two.
-const FXShader = {
-  uniforms: { tDiffuse: { value: null }, ca: { value: 0.001 }, vig: { value: 0.3 }, time: { value: 0 }, blur: { value: 0 }, sat: { value: 0.94 }, con: { value: 1.06 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float ca; uniform float vig; uniform float time; uniform float blur; uniform float sat; uniform float con; varying vec2 vUv;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + time) * 43758.5453); }
-    void main(){
-      vec2 c = vUv - 0.5; float d = length(c);
-      // radial speed blur: grows toward the edges of the frame, zero in the centre where you look
-      float amt = blur * smoothstep(0.12, 0.75, d);
-      vec3 col;
-      if (amt > 0.0004) {
-        col = vec3(0.0);
-        float j = h(vUv * 311.0) * 0.2;
-        for (int i = 0; i < 6; i++) { float t = (float(i) + j) / 5.0; col += texture2D(tDiffuse, vUv - c * amt * t).rgb; }
-        col /= 6.0;
-      } else {
-        col = texture2D(tDiffuse, vUv).rgb;
-        // a trace of lens fringing at the very edge (only where the frame is sharp: mixing sharp
-        // red/blue into blurred green paints coloured outlines around everything at speed)
-        vec2 off = c * ca * d * 4.0;
-        col.r = mix(col.r, texture2D(tDiffuse, vUv + off).r, 0.5);
-        col.b = mix(col.b, texture2D(tDiffuse, vUv - off).b, 0.5);
-      }
-      #ifdef TONE_MAPPING
-        col = toneMapping(col);
-      #endif
-      col = linearToOutputTexel(vec4(col, 1.0)).rgb;
-      // film-style grade: slightly lower saturation, gentle S-curve contrast
-      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(l), col, sat);
-      col = (col - 0.5) * con + 0.5;
-      col *= 1.0 - vig * smoothstep(0.35, 0.95, d);
-      col += (h(vUv * 800.0) - 0.5) * 0.014;
-      gl_FragColor = vec4(col, 1.0);
-    }`,
-};
+const FXQ = new URLSearchParams(location.search); // rendering test hooks: ?rs= ?fxspeed= ?fx= ?bench= (see the end of this file)
+const fxOff = new Set((FXQ.get('fx') || '').split(',')); // ?fx=noprobe,noao,... switches single effects off for comparison shots
 
 // Dynamic resolution: if the machine cannot hold the frame rate at the tier's native pixel
 // ratio, the internal resolution steps down (and cautiously back up) instead of the game stuttering.
-// (?rs=<scale> in the URL pins the scale, for testing)
-const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, fixed: +new URLSearchParams(location.search).get('rs') || 0 };
+// The canvas keeps its size: only the off-screen buffers shrink, and the output pass upscales
+// and sharpens. (?rs=<scale> in the URL pins the scale, for testing)
+const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, fixed: +FXQ.get('rs') || 0 };
 if (dyn.fixed) dyn.scale = dyn.fixed;
 function applyRenderScale() {
   const p = quality.pr * dyn.scale;
-  renderer.setPixelRatio(p);
-  renderer.setSize(innerWidth, innerHeight, false);
-  composer.setSize(Math.round(innerWidth * p), Math.round(innerHeight * p)); // (the composer was built from a target, so its own pixel ratio is 1)
+  if (renderer.getPixelRatio() !== quality.pr) renderer.setPixelRatio(quality.pr);
+  if (canvas.width !== Math.floor(innerWidth * quality.pr) || canvas.height !== Math.floor(innerHeight * quality.pr)) renderer.setSize(innerWidth, innerHeight, false);
+  post.setSize(Math.max(2, Math.round(innerWidth * p)), Math.max(2, Math.round(innerHeight * p))); // (physical pixels: the composer's own pixel ratio is 1)
 }
 function adaptResolution(now) {
   const dt = now - dyn.last;
@@ -158,92 +99,15 @@ function adaptResolution(now) {
 }
 
 function setupComposer() {
-  const p = quality.pr * dyn.scale;
-  renderer.setPixelRatio(p);
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
-  const rt = new THREE.WebGLRenderTarget(w * p, h * p, { type: THREE.HalfFloatType });
-  if (composer) { for (const pass of composer.passes) pass.dispose(); composer.dispose(); }
-  composer = new EffectComposer(renderer, rt);
-  composer.setPixelRatio(1); // sizes below are physical pixels (otherwise every pass is sized by the pixel ratio twice)
-  window.__composer = composer;
-  scenePass = quality.samples > 0 ? new SceneMSAAPass(scene, camera, quality.samples, quality.ao) : null;
-  composer.addPass(scenePass || new RenderPass(scene, camera));
-  aoPass = null;
-  if (quality.ao && scenePass) {
-    // Ground-truth ambient occlusion (ULTRA only), computed at a third of the resolution straight from the
-    // scene's own depth buffer: darkens the creases light cannot reach (under the cars, inside
-    // the cockpit and wheel arches, the foot of the barriers) without drawing the scene twice.
-    aoPass = new GTAOPass(scene, camera, 4, 4, undefined,
-      { radius: 0.9, distanceExponent: 1.0, thickness: 1.5, scale: 2.0, samples: 8, distanceFallOff: 1.0, screenSpaceRadius: false });
-    const ao = aoPass, depth = scenePass.rt.depthTexture;
-    ao._renderGBuffer = false;
-    const gm = ao.gtaoMaterial;
-    gm.defines.NORMAL_VECTOR_TYPE = 0; gm.defines.DEPTH_SWIZZLING = 'x';
-    gm.uniforms.tNormal.value = null; gm.uniforms.tDepth.value = depth;
-    // - depth precision runs out far away, where a 0.9 m radius is sub-pixel anyway: fade AO out
-    // - keep the view distance in alpha so the blur below can respect edges with a single texture
-    gm.fragmentShader = gm.fragmentShader
-      .replace('ao = pow(ao, scale);', 'ao = pow(ao, scale); ao = mix(ao, 1., smoothstep(90., 240., -viewPos.z));')
-      .replace('gl_FragColor = FRAGMENT_OUTPUT;', 'gl_FragColor = vec4(vec3(ao), -viewPos.z);');
-    gm.needsUpdate = true;
-    // The stock Poisson denoiser rebuilds normals from depth for every tap (~80 fetches a pixel).
-    // The AO noise is a 5x5 dither, so a 5x5 depth-aware box blur removes it at a fraction of the cost.
-    const blurMat = new THREE.ShaderMaterial({
-      uniforms: { tAO: { value: ao.gtaoRenderTarget.texture }, px: { value: new THREE.Vector2() } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D tAO; uniform vec2 px; varying vec2 vUv;
-        void main(){
-          vec4 c = texture2D(tAO, vUv);
-          float z = c.a, sum = c.r, w = 1.0, tol = 1.0 / (0.03 * z + 0.06);
-          for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
-            if (i == 0 && j == 0) continue;
-            vec4 s = texture2D(tAO, vUv + vec2(float(i), float(j)) * px);
-            float k = max(0.0, 1.0 - abs(s.a - z) * tol);
-            sum += s.r * k; w += k;
-          }
-          gl_FragColor = vec4(vec3(sum / w), 1.0);
-        }`,
-      depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-    });
-    ao.gtaoRenderTarget.texture.minFilter = ao.gtaoRenderTarget.texture.magFilter = THREE.NearestFilter;
-    ao.setSize = (W, H) => {
-      const w2 = Math.ceil(W / 3), h2 = Math.ceil(H / 3); // a third of the frame each way: AO is soft, and this is ~8x cheaper than half
-      ao.width = w2; ao.height = h2;
-      ao.gtaoRenderTarget.setSize(w2, h2); ao.pdRenderTarget.setSize(w2, h2);
-      gm.uniforms.resolution.value.set(w2, h2);
-      blurMat.uniforms.px.value.set(1 / w2, 1 / h2);
-    };
-    // multiply the AO straight onto the image (the stock pass copies the whole frame first)
-    ao.needsSwap = false;
-    ao.render = (rnd, writeBuffer, readBuffer) => {
-      const g = gm.uniforms;
-      g.cameraNear.value = camera.near; g.cameraFar.value = camera.far;
-      g.cameraProjectionMatrix.value.copy(camera.projectionMatrix);
-      g.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
-      g.cameraWorldMatrix.value.copy(camera.matrixWorld);
-      ao.renderPass(rnd, gm, ao.gtaoRenderTarget, 0xffffff, 1.0);
-      ao.renderPass(rnd, blurMat, ao.pdRenderTarget, 0xffffff, 1.0);
-      ao.blendMaterial.uniforms.intensity.value = ao.blendIntensity;
-      ao.blendMaterial.uniforms.tDiffuse.value = ao.pdRenderTarget.texture;
-      ao.renderPass(rnd, ao.blendMaterial, readBuffer);
-    };
-    const aoDispose = ao.dispose.bind(ao);
-    ao.dispose = () => { blurMat.dispose(); aoDispose(); };
-    composer.addPass(aoPass);
-  }
-  // threshold is in HDR units: only emissive lights, sparks and sun glare bloom, not the whole sky
-  if (quality.bloom) {
-    bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.4, 2.6);
-    // bloom is a soft glow: a quarter-resolution first mip is indistinguishable and much cheaper
-    const full = bloom.setSize.bind(bloom);
-    bloom.setSize = (W, H) => full(Math.ceil(W / 2), Math.ceil(H / 2));
-    composer.addPass(bloom);
-  }
-  fxPass = new ShaderPass(FXShader);
-  composer.addPass(fxPass);
-  const draw = composer.render.bind(composer);
-  composer.render = (dt) => { adaptResolution(performance.now()); draw(dt); };
+  if (post) post.dispose();
+  const q = { ...quality };
+  if (fxOff.has('noao')) q.ao = null;
+  if (fxOff.has('nobloom')) q.bloom = false;
+  if (fxOff.has('nocontact')) q.contact = false;
+  post = createPipeline(renderer, scene, camera, q);
+  composer = { render() { adaptResolution(performance.now()); post.render(); } };
+  window.__composer = post;
+  applyRenderScale();
 }
 function onResize() {
   redrawStatic = true;
@@ -257,6 +121,78 @@ function onResize() {
 }
 addEventListener('resize', onResize);
 onResize();
+
+// everything in the world that follows the quality preset (called when a world is built and when the preset changes)
+function applyWorldQuality() {
+  if (!world) return;
+  const sq = fxOff.has('nofar') ? { ...quality, far: 0 } : quality;
+  if (!sunShadows) sunShadows = setupSunShadows(scene, world.sun, sq);
+  else sunShadows.configure(sq);
+  probe.detach();
+  probe.enabled = quality.probe > 0 && !fxOff.has('noprobe');
+  probe.interval = quality.probe;
+  probe.attach(world.envRT?.texture ?? scene.environment);
+  mirror.every = quality.mirrorEvery;
+}
+function disposeWorldFx() {
+  probe.detach();
+  if (sunShadows) { sunShadows.dispose(); sunShadows = null; }
+}
+
+// Per-frame inputs of the post chain: what the lens sees (speed, rain, heat) and the grade.
+const _sunDir = new THREE.Vector3(), _sunView = new THREE.Vector3(), _flow = new THREE.Vector2(), _sunCol = new THREE.Color(), _ambCol = new THREE.Color(), fxCars = [];
+const GRADE = { sat: 1.0, con: 1.12, tintLo: [0.975, 0.99, 1.03], tintHi: [1.02, 1.0, 0.975], ca: 0.0012, sharp: 0.45, vig: 0.2, grain: 0.011 };
+const fxFake = +FXQ.get('fxspeed') || 0; // test hook: motion blur as if travelling at this speed (m/s) while standing still
+const fxDemo = FXQ.get('fxdemo'); // test hook: ?fxdemo=smoke|dust|sparks|spray keeps the player's car emitting that effect
+function updatePost(now) {
+  const v = player.body.speed();
+  const mode = CAMS[camMode], onboard = mode === 'TV POD' || mode === 'COCKPIT';
+  const frozen = paused || podium || rewind || (replay && !replay.playing);
+  // nearest cars first (the player's own always): the lens pass keeps them sharp and bends the air behind them
+  fxCars.length = 0;
+  const dry = !world.weather, far = mode === 'TRACKSIDE' || !!showroom; // (a long lens: the cars it follows are far away)
+  for (const c of cars) {
+    if (!c.mesh.visible) continue;
+    const d = c.mesh.position.distanceToSquared(camera.position);
+    if (d > (far ? 600 * 600 : 90 * 90) && c.e !== player) continue;
+    const cv = c.e.body.speed();
+    fxCars.push({ mesh: c.mesh, d: c.e === player ? -1 : d, heat: dry && !frozen ? (1 - clamp(cv / 50, 0, 1)) * (0.45 + 0.55 * (c.e.input?.throttle ?? 0)) : 0 });
+  }
+  fxCars.sort((a, b) => a.d - b.d);
+  const rain = race.rain > 0.02 ? race.rain : race.wetness > 0.3 && v > 20 ? race.wetness * 0.3 : 0; // falling rain, or spray off a wet road
+  const ang = -Math.PI / 2 + Math.PI * clamp((v - 4) / 22, 0, 1); // drops run down the glass at rest, up and over at speed
+  _sunDir.copy(world.sun.position).sub(world.sun.target.position).normalize();
+  const sunShare = clamp(world.sun.intensity / 4.6, 0.12, 0.8);
+  // smoke, dust and spray are lit by the same sun and sky as everything else
+  _sunView.copy(_sunDir).transformDirection(camera.matrixWorldInverse);
+  _sunCol.copy(world.sun.color).multiplyScalar(world.sun.intensity / Math.PI);
+  if (world.hemi) _ambCol.copy(world.hemi.color).multiplyScalar(world.hemi.intensity / Math.PI + 0.3 * (scene.environmentIntensity ?? 1));
+  else _ambCol.setScalar(0.4);
+  effects.setLight(_sunView, _sunCol, _ambCol);
+  if (fxDemo && !frozen) {
+    const m = cars.find((c) => c.e === player).mesh, back = _v.set(-1, 0, 0).applyQuaternion(m.quaternion), vel = _w.copy(back).multiplyScalar(-(fxFake || 30));
+    for (const side of [-0.8, 0.8]) {
+      const at = new THREE.Vector3(-1.7, 0.05, side).applyQuaternion(m.quaternion).add(m.position);
+      if (fxDemo === 'smoke') effects.tyreSmoke(at, vel, 1);
+      else if (fxDemo === 'dust') effects.dust(at, vel);
+      else if (fxDemo === 'spray') { effects.spray(at, vel, 1); effects.spray(at, vel, 1); }
+      else if (fxDemo === 'sparks') effects.spark(at.setY(m.position.y + 0.05), vel, m.position.y + 0.02);
+    }
+  }
+  post.frame({
+    now: now * 0.001,
+    blur: frozen || (showroom && !fxFake) ? 0 : fxFake ? 1 : clamp((v - 5) / 30, 0, 1) * (mode === 'TRACKSIDE' ? 0.4 : 1), // (a TV camera panning with the cars uses a fast shutter)
+    maxBlur: onboard ? 0.034 : 0.026,
+    fakeSpeed: fxFake, fakeDir: fxFake ? _v.set(1, 0, 0).applyQuaternion(cars.find((c) => c.e === player).mesh.quaternion) : null,
+    cars: fxCars,
+    sunDir: _sunDir, contact: sunShare > 0.3 ? 1 : 0.5, sunShare,
+    shimmer: dry && world.sun.intensity > 2.5 ? 0.8 : 0,
+    rain: frozen ? rain * 0.6 : rain * (onboard ? 1 : mode === 'TRACKSIDE' ? 0.45 : 0.3),
+    rainFlow: _flow.set(Math.cos(ang) * 0.5, Math.sin(ang)),
+    wet: race.wetness,
+    grade: GRADE,
+  });
+}
 
 // ---------------------------------------------------------------- input
 const keys = new Set();
@@ -358,6 +294,7 @@ let podium = null, podiumT = 0, pitCam = false;
 let boosting = false, bottoming = 0;
 let mfd = null, sideGlass = null, fadedHalo = null;
 const mirror = new Mirror(renderer);
+const probe = new EnvProbe(renderer, scene);
 let mirrorOn = true, mirrorRect = null;
 const tutorial = new Tutorial();
 const options = new Options(() => { syncGridPosition(); applyLive(); });
@@ -502,7 +439,7 @@ function applyLive() {
   s.rotation = cfg.get('diffOpen'); p.body.diff = s.rotation;
   inputFilter.speed = s.steerSpeed;
   lineOn = on('line'); mirrorOn = on('mirror');
-  if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = QUALITY[s.quality] || QUALITY.high; onResize(); world.sun.shadow.mapSize.set(quality.shadow, quality.shadow); world.sun.shadow.map?.dispose(); world.sun.shadow.map = null; }
+  if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = QUALITY[s.quality] || QUALITY.high; onResize(); applyWorldQuality(); }
 }
 
 function toMenu() {
@@ -731,6 +668,7 @@ function startSession(s) {
     if (!canPlay()) return;
     const T = getTrack(s.track);
     // teardown
+    disposeWorldFx();
     if (world) world.dispose();
     for (const c of cars) { scene.remove(c.mesh); c.mesh.userData.dispose?.(); }
     if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
@@ -759,7 +697,7 @@ function startSession(s) {
     pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)) });
     buildDrsMarkers(world.root, T);
     world.startWeather({ wet: weather !== 'dry', wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
-    world.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
+    applyWorldQuality();
     lineOn = s.line;
     world.line.mesh.visible = s.line;
     effects.setSmokeColor(T.def.scenery === 'desert' ? 0xd9c4a0 : 0xd8d8d8);
@@ -1228,24 +1166,20 @@ function frame(now) {
     if (!redrawStatic) { pressed.clear(); padFlash = false; return; }
     redrawStatic = false;
   } else redrawStatic = true;
-  fxPass.uniforms.time.value = now * 0.001;
-  {
-    const sp = clamp((player.body.speed() - 25) / 65, 0, 1);
-    const onboard = CAMS[camMode] === 'TV POD' || CAMS[camMode] === 'COCKPIT';
-    fxPass.uniforms.ca.value = 0.00006 + sp * 0.0001;
-    fxPass.uniforms.blur.value = paused || podium || rewind || (replay && !replay.playing) ? 0 : sp * sp * (onboard ? 0.085 : 0.05);
-  }
+  updatePost(now);
   // rear-view image: the strip at the top of the screen and the player's two wing mirrors
   const driving = !podium && !replay && !showroom && introT <= 0 && !pitCam && !race.quali?.done;
+  let mirrorDrew = false;
   const showMirror = driving && mirrorOn && mirrorRect && race.entries.length > 1 && !lookBack && CAMS[camMode] !== 'TRACKSIDE';
   $('mirror').style.visibility = showMirror ? 'visible' : 'hidden';
   if ((showMirror || (driving && CAMS[camMode] === 'COCKPIT')) && !paused) {
     const pm = cars.find((c) => c.e === race.player).mesh;
-    mirror.every = quality === QUALITY.low ? 3 : 2;
+    mirrorDrew = !mirror.ready || mirror.tick % mirror.every === 0;
     for (const g of sideGlass) g.mesh.visible = false; // never draw the mirror into itself
     mirror.update(scene, pm.position, race.player.rPsi ?? race.player.body.psi, camGrade);
     for (const g of sideGlass) g.mesh.visible = true;
   }
+  updateProbe(dt, !mirrorDrew);
   composer.render();
   if (fifthLightShownAt == null && race.state === 'lights' && race.lightsOn === 5) fifthLightShownAt = performance.now();
   if (greenShownAt == null && race.mode === 'race' && race.racing && race.player.launchPending) greenShownAt = performance.now();
@@ -1311,7 +1245,20 @@ function liveFrame(dt, hit, handsOff = false) {
 
 function followSun() {
   const pm = cars.find((c) => c.e === player).mesh.position, pb = player.body;
-  world.followSun(_v.set(pm.x + Math.cos(pb.psi) * 40, pm.y, pm.z - Math.sin(pb.psi) * 40));
+  // (the near shadow cascade is centred a little ahead of the car, where the driver is looking)
+  world.followSun(_v.set(pm.x + Math.cos(pb.psi) * 30, pm.y, pm.z - Math.sin(pb.psi) * 30));
+  sunShadows?.update(frameNo++);
+}
+
+// reflection probe: re-captured from just above the player's car, one cube face per frame, with every car hidden
+const probeHide = [];
+function updateProbe(dt, mayDraw) {
+  if (!probe.enabled || paused) return;
+  probeHide.length = 0;
+  for (const c of cars) probeHide.push(c.mesh);
+  probeHide.push(trialGhost, effects.smoke.points, effects.sparks.points, effects.sprayPool.points, effects.trails);
+  const pm = cars.find((c) => c.e === player).mesh.position;
+  probe.update(dt, _v.set(pm.x, pm.y + 1.1, pm.z), probeHide, mayDraw);
 }
 
 // ---------------------------------------------------------------- flashback
@@ -1579,6 +1526,42 @@ if (AUTO.get('host')) {
       if (q.get('wxat')) setTimeout(() => { race.changeAt = +q.get('wxat'); }, 400); // test: when the weather turns (share of race distance)
     }, 100);
   }
+}
+// rendering test hooks: ?q=low|med|high preset, ?rs=<scale> pins the internal resolution, ?fxspeed=<m/s> shows motion
+// blur while standing still, ?fxdemo=smoke|dust|sparks|spray makes the player's car emit that effect, ?fx=noao,nobloom,nocontact,noprobe switches effects off, ?bench=<frames> times the
+// renderer (prints "BENCH ..." to the console: ms per frame with the GPU drained, draw calls, triangles)
+if (FXQ.get('bench')) {
+  const wait = setInterval(() => {
+    if (!running || !world || frameNo < 90) return;
+    clearInterval(wait);
+    const n = parseInt(FXQ.get('bench')) || 40, gl = renderer.getContext(), px = new Uint8Array(4), info = renderer.info;
+    const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const full = () => { sunShadows?.update(frameNo++); updatePost(performance.now()); composer.render(); };
+    const run = (what = full) => { drain(); const t0 = performance.now(); for (let i = 0; i < n; i++) { what(); drain(); } return (performance.now() - t0) / n; };
+    // each variant is the same frame with one thing switched off; the best of four rounds is kept (other programs use the GPU too)
+    const r0 = world.sun.shadow.radius;
+    const variants = { frame: [() => {}, full] };
+    if (FXQ.get('bench').includes('parts')) Object.assign(variants, {
+      noShadowDraw: [(on) => { renderer.shadowMap.autoUpdate = on; }, full],
+      stockShadowFilter: [(on) => { world.sun.shadow.radius = on ? r0 : 1; }, full],
+      noAO: [(on) => { if (post.ao) post.ao.enabled = on; }, full],
+      noBloom: [(on) => { if (post.bloom) post.bloom.enabled = on; }, full],
+      postOnly: [() => {}, () => { updatePost(performance.now()); post.renderPost(); }],
+    });
+    const best = {};
+    for (let round = 0; round < 4; round++) for (const [k, [toggle, what]] of Object.entries(variants)) { toggle(false); const ms = run(what); toggle(true); best[k] = Math.min(best[k] ?? 1e9, ms); }
+    let probeNote = '';
+    if (probe.enabled && probe.ok) {
+      // one full reflection capture: six cube faces and the prefilter, each step timed with the GPU drained
+      let face = 0, filter = 0;
+      for (let c = 0; c < 4; c++) { probe.t = 1e9; probe.fade = 1; for (let k = 0; k < 8; k++) { const t0 = performance.now(); updateProbe(0, true); drain(); const ms = performance.now() - t0; if (k >= 1 && k <= 6) face = Math.max(face, ms); if (k === 7) filter = Math.max(filter, ms); } }
+      probeNote = ` probeFace=${face.toFixed(2)}ms probeFilter=${filter.toFixed(2)}ms`;
+    }
+    info.autoReset = false; info.reset(); full(); const calls = info.render.calls, tris = info.render.triangles; info.autoReset = true;
+    const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
+    console.log(`BENCH q=${settings.quality} fx=${FXQ.get("fx") || "-"} track=${settings.track} wx=${settings.wx} canvas=${sz.x}x${sz.y} scale=${dyn.scale} calls=${calls} tris=${tris} ` + Object.entries(best).map(([k, v]) => `${k}=${v.toFixed(2)}ms`).join(' ') + probeNote);
+    window.__benchDone = true;
+  }, 200);
 }
 window.__apex = { get race() { return race; }, net, get cars() { return cars; }, renderer, scene, camera, audio, cfg,
   autopilot() { player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); } }; // test hook
