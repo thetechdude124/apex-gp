@@ -14,7 +14,7 @@ import * as THREE from 'three';
 // is kept in its old [cover, r, g, b] form for code that still reads it.
 export const TIMES = {
   day: {
-    elev: 38, az: 135, sun: 4.6, sunCol: [1.0, 0.955, 0.87], hemi: 0.1, env: 0.9, exposure: 0.64,
+    elev: 38, az: 135, sun: 4.6, sunCol: [1.0, 0.955, 0.87], hemi: 0.55, env: 1.2, exposure: 0.64,
     zen: [0.055, 0.155, 0.44], hor: [0.5, 0.63, 0.8], glow: 0.55, gnd: [0.1, 0.11, 0.08],
     cover: 0.36, soft: 0.05, cLit: [1.0, 0.98, 0.94], cShade: [0.56, 0.6, 0.69],
     fog: [0.52, 0.64, 0.8], fogD: 0.00023, shadowR: 1.6,
@@ -28,7 +28,7 @@ export const TIMES = {
     tint: [0.6, 0.63, 0.64], cloud: [0.9, 1.25, 1.28, 1.34], mount: [0.16, 0.19, 0.215], mountLit: [0.2, 0.225, 0.2],
   },
   sunset: {
-    elev: 9, az: 250, sun: 4.2, sunCol: [1.0, 0.6, 0.32], hemi: 0.26, env: 1.1, exposure: 0.95,
+    elev: 9, az: 250, sun: 4.2, sunCol: [1.0, 0.6, 0.32], hemi: 0.45, env: 1.25, exposure: 0.95,
     zen: [0.09, 0.17, 0.42], hor: [0.95, 0.56, 0.3], glow: 1.6, gnd: [0.09, 0.07, 0.06],
     cover: 0.3, soft: 0.07, cLit: [1.25, 0.74, 0.46], cShade: [0.34, 0.27, 0.38],
     fog: [0.72, 0.46, 0.3], fogD: 0.00026, shadowR: 2,

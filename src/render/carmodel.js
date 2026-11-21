@@ -798,11 +798,11 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
     if (bodyGeo.chrome) add(bodyGeo.chrome, S.chrome, false);
     // see-through glazing over real window openings, clear lamp lenses, and what shows behind them
     if (bodyGeo.window) {
-      const m = new THREE.MeshPhysicalMaterial({ color: 0x0a0f14, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.66, depthWrite: false, envMapIntensity: 1.7 });
-      own.push(m); add(bodyGeo.window, m, false).renderOrder = 2;
+      const m = new THREE.MeshPhysicalMaterial({ color: 0x0a0f14, roughness: 0.2, metalness: 0, specularIntensity: 0.1, transparent: true, opacity: 0.66, depthWrite: false, envMapIntensity: 1.5 });
+      own.push(m); add(bodyGeo.window, m, true).renderOrder = 2; // tinted glass shades the cabin: without its shadow the sun floods the interior
     }
     if (bodyGeo.lens) {
-      const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 2 });
+      const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0, specularIntensity: 0.5, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.6 });
       own.push(m); add(bodyGeo.lens, m, false).renderOrder = 2;
     }
     if (bodyGeo.liner) add(bodyGeo.liner, S.liner, false);
