@@ -20,6 +20,7 @@ import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
 import { buildCar, setCompound } from './render/carmodel.js';
 import { Effects } from './render/effects.js';
+import { buildHeadlights } from './render/headlights.js';
 import { Audio } from './audio.js';
 import { HUD, fmtTime } from './hud.js';
 import { TEAMS } from './teams.js';
@@ -273,7 +274,7 @@ const audio = new Audio();
 const hud = new HUD();
 const effects = new Effects(scene);
 const trackCache = new Map();
-let world = null, race = null, cars = [], player = null, ghost = null;
+let world = null, race = null, cars = [], player = null, ghost = null, headlights = null;
 let paused = false, running = false, lookBack = false;
 let camMode = 0;
 const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
@@ -669,6 +670,7 @@ function startSession(s) {
     const T = getTrack(s.track);
     // teardown
     disposeWorldFx();
+    if (headlights) { headlights.dispose(); headlights = null; }
     if (world) world.dispose();
     for (const c of cars) { scene.remove(c.mesh); c.mesh.userData.dispose?.(); }
     if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
@@ -709,6 +711,7 @@ function startSession(s) {
       scene.add(mesh);
       cars.push({ e, mesh, brakeHeat: 0, sparkT: 0 });
     }
+    headlights = world.night ? buildHeadlights(scene, cars, { pool: quality === QUALITY.low ? 2 : 4 }) : null;
     // online: a name floats over each friend's car
     $('tags').textContent = '';
     for (const c of cars) if (c.e.friend) { c.tag = document.createElement('i'); c.tag.textContent = c.e.name; c.tag.style.borderColor = c.e.color; c.tag.style.display = 'none'; $('tags').appendChild(c.tag); }
@@ -882,7 +885,7 @@ function syncCars(dt) {
     ud.steeringWheel.rotation.x = -b.delta * 5.5;
     // rear light blinks while harvesting
     const blink = Math.floor(performance.now() / 120) % 2 === 0;
-    ud.rearLight.material.emissiveIntensity = (ud.eye ? (e.input?.brake || 0) > 0.12 : b.harvest > 0.2 && blink) ? 5 : 0.4;
+    ud.rearLight.material.emissiveIntensity = (ud.eye ? (e.input?.brake || 0) > 0.12 : b.harvest > 0.2 && blink) ? 5 : world.night ? 1.5 : 0.4;
     // brake glow
     c.brakeHeat = clamp(c.brakeHeat + ((e.input?.brake || 0) * b.speed() * 0.02 - 0.35) * dt, 0, 1);
     for (const w of ud.wheels) w.disc.material.emissiveIntensity = c.brakeHeat * 2.5;
@@ -1251,6 +1254,7 @@ function followSun() {
   // (the near shadow cascade is centred a little ahead of the car, where the driver is looking)
   world.followSun(_v.set(pm.x + Math.cos(pb.psi) * 30, pm.y, pm.z - Math.sin(pb.psi) * 30));
   sunShadows?.update(frameNo++);
+  headlights?.update(camera, cars.find((c) => c.e === player).mesh);
 }
 
 // reflection probe: re-captured from just above the player's car, one cube face per frame, with every car hidden

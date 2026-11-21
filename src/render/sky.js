@@ -34,6 +34,15 @@ export const TIMES = {
     fog: [0.72, 0.46, 0.3], fogD: 0.00026, shadowR: 2,
     tint: [0.9, 0.66, 0.46], cloud: [0.42, 2.6, 1.55, 1.0], mount: [0.26, 0.17, 0.19], mountLit: [0.5, 0.3, 0.2],
   },
+  // A clear night under a high moon: the "sun" is moonlight, the cars bring their own light (headlights.js).
+  night: {
+    night: true, stars: 1, disc: 3.2,
+    elev: 44, az: 150, sun: 0.46, sunCol: [0.66, 0.78, 1.0], hemi: 0.16, env: 0.5, exposure: 1.1,
+    zen: [0.003, 0.006, 0.017], hor: [0.014, 0.022, 0.044], glow: 0.22, gnd: [0.01, 0.012, 0.012],
+    cover: 0.3, soft: 0.08, cLit: [0.06, 0.075, 0.11], cShade: [0.008, 0.011, 0.02],
+    fog: [0.01, 0.015, 0.028], fogD: 0.00026, shadowR: 2.4,
+    tint: [0.075, 0.095, 0.13], cloud: [0.3, 0.1, 0.12, 0.17], mount: [0.006, 0.009, 0.016], mountLit: [0.022, 0.03, 0.045],
+  },
 };
 
 // ---------------------------------------------------------------- noise
@@ -81,7 +90,7 @@ const SKY_VERT = `varying vec3 vDir;
     gl_Position = p.xyww;   // always at the far plane, centred on the camera
   }`;
 const SKY_FRAG = `uniform sampler2D uN; uniform vec3 uSun, uZen, uHor, uGnd, uSunCol, uCLit, uCShade;
-  uniform float uLo, uSoft, uGlow, uDisc, uTime;
+  uniform float uLo, uSoft, uGlow, uDisc, uTime, uStars;
   varying vec3 vDir;
   float cloudDensity(vec2 q, float fine){
     return texture2D(uN, q).r * 0.52 + texture2D(uN, q * 3.3 + 0.31).g * 0.3 + fine * 0.18;
@@ -117,6 +126,12 @@ const SKY_FRAG = `uniform sampler2D uN; uniform vec3 uSun, uZen, uHor, uGnd, uSu
         col = mix(col, cc, cov);
       }
     }
+    if (uStars > 0.0 && d.y > 0.0) {
+      vec3 g = d * 190.0, cell = floor(g), f = fract(g) - 0.5;
+      float h = fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+      float star = step(0.988, h) * smoothstep(0.34, 0.05, length(f)) * (0.25 + 3.0 * fract(h * 917.3) * fract(h * 917.3));
+      col += uStars * star * mix(vec3(1.0, 0.86, 0.7), vec3(0.75, 0.86, 1.0), fract(h * 57.1)) * (1.0 - cov) * smoothstep(0.02, 0.3, d.y);
+    }
     col += uSunCol * uDisc * (1.0 - cov) * smoothstep(0.99988, 0.99996, mu);
     // below the horizon: haze into the ground colour (only ever seen past the edge of the terrain)
     col = mix(col, uGnd, smoothstep(0.0, -0.09, d.y));
@@ -129,7 +144,7 @@ function skyUniforms(time, sunDir, disc) {
     uN: { value: noiseTexture() }, uSun: { value: sunDir.clone() }, uZen: { value: c(time.zen) }, uHor: { value: c(time.hor) },
     uGnd: { value: c(time.fog, 0.75) }, uSunCol: { value: c(time.sunCol) }, uCLit: { value: c(time.cLit) }, uCShade: { value: c(time.cShade) },
     // threshold on the density field: the fields are bell-shaped around 0.5
-    uLo: { value: 0.5 + (0.5 - time.cover) * 0.4 }, uSoft: { value: time.soft }, uGlow: { value: time.glow }, uDisc: { value: disc }, uTime: { value: 0 },
+    uLo: { value: 0.5 + (0.5 - time.cover) * 0.4 }, uSoft: { value: time.soft }, uGlow: { value: time.glow }, uDisc: { value: disc }, uTime: { value: 0 }, uStars: { value: time.stars || 0 },
   };
 }
 
@@ -157,7 +172,7 @@ function fbm1(x, y) {
 // ---------------------------------------------------------------- build
 export function buildAtmosphere(scene, renderer, { time, sandy = false }) {
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - time.elev), THREE.MathUtils.degToRad(time.az));
-  const sky = skyDome(time, sunDir, 26);
+  const sky = skyDome(time, sunDir, time.disc ?? 26);
   scene.add(sky);
 
   // ---- reflection environment: the same sky plus a lit ground and a dark tree line, so

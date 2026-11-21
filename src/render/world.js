@@ -664,7 +664,7 @@ export function buildWorld(scene, renderer, T, opts) {
   atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
 
   return {
-    root, sun, sky, gantry, line, envRT, hemi,
+    root, sun, sky, gantry, line, envRT, hemi, night: !!time.night,
     // road-type materials, for weather.js to soak when it rains
     surfaces: { track: trackMat, run: runMat, kerb: kerbMat, kerbStep: kerbStepMat, sausage: sausageMat, astroturf: astroMat, striped: stripedMat, line: lineMat, gravel: gravelMat, verge: vergeMat },
     weather: null,

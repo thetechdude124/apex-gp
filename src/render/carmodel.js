@@ -1007,7 +1007,18 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
     lod.addLevel(makeFarCar(vehicle, bodyGeo, paint, axles, own), lodDistance, 0.12);
     group.add(lod);
   }
+  // where the headlights sit (headlights.js): the front-most lamp faces, or the nose tip of an open-wheel car
+  let lampAt;
+  {
+    const g = closed ? bodyGeo.lamps : bodyGeo.paint, pos = g.attributes.position;
+    let mx = -1e9;
+    for (let i = 0; i < pos.count; i++) mx = Math.max(mx, pos.getX(i));
+    let n = 0, y = 0, z = 0;
+    for (let i = 0; i < pos.count; i++) if (pos.getX(i) > mx - (closed ? 0.45 : 0.12)) { n++; y += pos.getY(i); z += Math.abs(pos.getZ(i)); }
+    lampAt = closed ? [mx, y / n, z / n] : [mx - 0.05, y / n + 0.02, 0.07];
+  }
   group.userData = {
+    lampAt,
     eye: sport?.eye, roofHeight: sport?.roofHeight, pod: sport?.pod, vehicle,
     wheels, flapPivot, rearLight: rl, driver, helmet, steeringWheel: swSpin, blob, paint, halo, mirrors, screen: scr,
     dispose() { for (const o of own) o.dispose(); },
