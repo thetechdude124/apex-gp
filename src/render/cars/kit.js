@@ -416,7 +416,7 @@ export function cockpit({ seat, wheel, cabin }) {
   suit.push(ellipsoid(sx - 0.1, sy + 0.3, sz, 0.13, 0.27, 0.19, 0.22), ellipsoid(sx - 0.14, sy + 0.5, sz, 0.1, 0.09, 0.22));
   for (const s of [-1, 1]) {
     suit.push(tube([[sx - 0.02, sy + 0.02, sz + s * 0.1], [sx + 0.36, sy + 0.08, sz + s * 0.11], [x1 + 0.1, sy - 0.02, sz + s * 0.1]], 0.07));
-    suit.push(tube([[sx - 0.13, sy + 0.5, sz + s * 0.2], [sx + 0.1, sy + 0.3, sz + s * 0.25], [wheel[0] - 0.03, wheel[1], wheel[2] + s * 0.14]], 0.045));
+    // (the arms are separate moving parts, posed by carmodel.js so they follow the steering wheel)
     metal.push(rod([sx - 0.2, sy + 0.56, sz + s * 0.07], [sx + 0.0, sy + 0.1, sz + s * 0.09], 0.012, 5));  // harness
   }
   metal.push(rod([wheel[0], wheel[1], wheel[2]], [x1 + 0.12, wheel[1] - 0.06, wheel[2]], 0.02));            // steering column

@@ -1023,8 +1023,9 @@ function updateCamera(dt) {
   if (mode === 'CHASE' || mode === 'FAR CHASE' || mode === 'back') {
     const far = mode === 'FAR CHASE';
     fov = view.fov(far ? 'FAR CHASE' : 'CHASE') + clamp(v / 90, 0, 1) * 9;
-    const dist = (far ? 8.5 : 5.4) + v * 0.01;
-    const hgt = far ? 2.6 : 1.55;
+    // chase sits low and tight on the rear wing; far chase stands well back and above
+    const dist = (far ? 8.5 : 3.9) + v * (far ? 0.01 : 0.007);
+    const hgt = far ? 2.6 : 1.22;
     // blend heading toward velocity direction (shows slides)
     const velDir = new THREE.Vector3(b.vx * Math.cos(b.psi) - b.vy * Math.sin(b.psi), 0, -(b.vx * Math.sin(b.psi) + b.vy * Math.cos(b.psi)));
     const dir = v > 5 ? fwd.clone().lerp(velDir.normalize(), 0.35).normalize() : fwd.clone();

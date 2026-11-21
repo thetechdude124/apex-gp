@@ -351,7 +351,7 @@ export function formulaCar(P, q = 1) {
       // driver: chest, shoulders, arms reaching the wheel; belts across the shoulders
       suitC.push(blob(0.26, 0.3, w * 1.25, 0.3, 0.57, 0, 0.15));
       suitR.push(blob(0.17, 0.11, 0.17, 0.3, 0.675, w * 0.5, -0.2));
-      suitR.push(arm([0.31, 0.665, w * 0.68], [0.52, 0.565, w * 0.72], 0.075, 0.07, 10), blob(0.078, 0.078, 0.078, 0.52, 0.565, w * 0.72), arm([0.52, 0.565, w * 0.72], [0.715, 0.65, 0.145], 0.058, 0.054, 10));
+      // (the arms are separate moving parts, posed by carmodel.js so they follow the steering wheel)
       carbonR.push(block(0.2, 0.007, 0.045, 0.31, 0.737, 0.07, -0.42), block(0.012, 0.03, 0.05, 0.4, 0.69, 0.07));
       // dash hoop ahead of the wheel
       blackC.push(block(0.05, 0.03, w * 1.5, cxa - 0.1, tubTop(cxa - 0.1, 0) + 0.006, 0));

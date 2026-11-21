@@ -726,6 +726,7 @@ function shared() {
   };
   return SHARED;
 }
+const ARM = new THREE.CylinderGeometry(0.043, 0.05, 1, 10).translate(0, 0.5, 0), ARM_UP = new THREE.Vector3(0, 1, 0);
 const CALIPER = new THREE.BoxGeometry(0.12, 0.07, 0.06);
 function sidewallMat(color) {
   const S = shared();
@@ -782,7 +783,7 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
   const bodyGeo = closed ? sport.geometry : buildGeometry(vehicle, rival);
   const paint = new THREE.MeshPhysicalMaterial(FINISH[L.finish] || FINISH.gloss);
   own.push(paint);
-  let halo = null;
+  let halo = null, suitMat = null;
   if (closed) {
     if (bodyGeo.paint.attributes.uv) { // bodies built with the kit carry livery UVs: stripes, numbers and partner names come from one texture
       const p = VEHICLES[vehicle].params;
@@ -808,8 +809,8 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
     if (bodyGeo.liner) add(bodyGeo.liner, S.liner, false);
     if (bodyGeo.metal) add(bodyGeo.metal, S.cage);
     if (bodyGeo.suit) {
-      const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(0.55), roughness: 0.92 });
-      own.push(m); add(bodyGeo.suit, m, false);
+      suitMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(0.55), roughness: 0.92 });
+      own.push(suitMat); add(bodyGeo.suit, suitMat, false);
     }
   } else {
     const livery = liveryTexture(team);
@@ -817,8 +818,8 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
     add(bodyGeo.black, S.black, false); add(bodyGeo.chrome, S.chrome, false);
     halo = add(bodyGeo.halo, S.carbon);
     if (bodyGeo.suit) { // the driver's overalls
-      const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(0.55), roughness: 0.92 });
-      own.push(m); add(bodyGeo.suit, m, false);
+      suitMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(0.55), roughness: 0.92 });
+      own.push(suitMat); add(bodyGeo.suit, suitMat, false);
     }
     if (vehicle === 'f2') group.scale.set(0.87, 1.02, 0.96);
   }
@@ -915,6 +916,30 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
   const scr = new THREE.Mesh(G.display, S.screen);
   scr.rotation.y = -Math.PI / 2; scr.position.set(-0.019, 0.012, 0); swSpin.add(scr);
   group.add(sw);
+  // Arms: shoulder to elbow to glove, re-posed as each frame is drawn so they follow the hands
+  // round the wheel instead of being frozen to the body.
+  if (suitMat) {
+    const at = closed ? [sport.eye[0] - 0.1, sport.eye[1] - 0.31, sport.eye[2], 0.2] : [0.31, 0.665, 0, 0.15];
+    for (const s of [-1, 1]) {
+      const upper = new THREE.Mesh(ARM, suitMat), fore = new THREE.Mesh(ARM, suitMat), joint = new THREE.Mesh(G.glove, suitMat);
+      const shoulder = new THREE.Vector3(at[0], at[1], at[2] + s * at[3]), elbow = new THREE.Vector3(), hand = new THREE.Vector3();
+      const inv = new THREE.Matrix4(), dir = new THREE.Vector3();
+      const place = (mesh) => { mesh.updateMatrix(); mesh.matrixWorld.multiplyMatrices(mesh.parent.matrixWorld, mesh.matrix); };
+      const span = (mesh, a, b, thick) => {
+        dir.subVectors(b, a);
+        const len = dir.length();
+        mesh.position.copy(a); mesh.scale.set(thick, len, thick); mesh.quaternion.setFromUnitVectors(ARM_UP, dir.divideScalar(len || 1));
+        place(mesh);
+      };
+      upper.onBeforeRender = () => {
+        hand.set(-0.03, 0, s * 0.14).applyMatrix4(swSpin.matrixWorld).applyMatrix4(inv.copy(upper.parent.matrixWorld).invert());
+        elbow.lerpVectors(shoulder, hand, 0.54); elbow.y -= 0.085; elbow.z += s * 0.075; // elbows hang down and out
+        span(upper, shoulder, elbow, 1.15); span(fore, elbow, hand, 0.9);
+        joint.position.copy(elbow); joint.scale.setScalar(1.45); place(joint);
+      };
+      for (const m of [upper, fore, joint]) { m.frustumCulled = false; group.add(m); }
+    }
+  }
 
   // rain light
   const lightMat = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1010, emissiveIntensity: 0.4 });
