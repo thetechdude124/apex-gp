@@ -4,6 +4,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { makeFigure } from './figures.js';
+import { fenceFine } from './detail.js';
+import { upgradeScenery } from './scenery.js';
+import { getVenue, venueFlush } from './grandstand.js';
+import { Batch, lin } from './batch.js';
+import { lattice, trussZ } from './furniture.js';
+import { buildPitBuilding, buildPitWallStands } from './pitbuilding.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
 
@@ -62,38 +68,6 @@ function wallStrip(T, r0, r1, d, y0, y1, uLen = 6, step = 2) {
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
-}
-
-function garageTexture(teams, side) {
-  // one bay per team, in the order they sit along the lane (mirrored when the building faces the
-  // other way). 640 x 128 px per bay = the bay's real 5:1 shape, so nothing is stretched.
-  const order = side === 1 ? teams : teams.slice().reverse();
-  const n = order.length, W = 640, H = 128;
-  const lum = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
-  return canvasTex(W * n, H, (g) => {
-    order.forEach((t, k) => {
-      const x = k * W;
-      g.fillStyle = '#c9cdd2'; g.fillRect(x, 0, W, H);
-      // fascia in team colours with the name
-      g.fillStyle = t.color; g.fillRect(x + 8, 8, W - 16, 26);
-      g.fillStyle = t.color2; g.fillRect(x + 8, 32, W - 16, 3);
-      g.fillStyle = lum(t.color) > 0.6 ? '#101216' : '#ffffff';
-      g.font = 'italic 900 19px "Helvetica Neue", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(t.name.toUpperCase(), x + W / 2, 21);
-      // two open garage doors: dark interior, strip lights, kit against the back wall
-      for (const dx of [40, 336]) {
-        const grd = g.createLinearGradient(0, 40, 0, H);
-        grd.addColorStop(0, '#0a0b0e'); grd.addColorStop(0.7, '#1b1d23'); grd.addColorStop(1, '#3b3e46');
-        g.fillStyle = grd; g.fillRect(x + dx, 40, 264, H - 40);
-        g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(x + dx, 42, 264, 2);
-        g.fillStyle = 'rgba(255,255,255,0.06)';
-        for (let q = 0; q < 6; q++) g.fillRect(x + dx + 12 + q * 42, 50, 30, 34);
-        g.fillStyle = t.color; g.globalAlpha = 0.55; g.fillRect(x + dx + 70, 92, 124, 30); g.globalAlpha = 1;
-        g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x + dx + 70, 112, 124, 10);
-      }
-      g.fillStyle = '#a3a8af'; g.fillRect(x, 36, 12, H - 36); g.fillRect(x + W - 12, 36, 12, H - 36); g.fillRect(x + 304, 36, 32, H - 36);
-    });
-  });
 }
 
 function signTexture(lines, bg, fg, arrow = 0) {
@@ -184,6 +158,10 @@ export function buildPitLane(root, T, opts = {}) {
   const idxAt = (r) => Math.round((((r % L) + L) % L) / T.ds) % N;
   const add = (g, mat, shadow = true) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = shadow; root.add(m); return m; };
 
+  // finish the scenery world.js laid out (trees, grandstands, trackside furniture)
+  root.userData.apexTeams = teams;
+  try { upgradeScenery(root, T); } catch (err) { console.error('scenery upgrade failed', err); }
+
   // ---------- surfaces: apron + lane, working area, paddock
   const asp = TX.asphalt();
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
@@ -238,8 +216,9 @@ export function buildPitLane(root, T, opts = {}) {
   const stripeTex = canvasTex(64, 16, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#f1f1f1' : '#c8102e'; g.fillRect(k * 16, 0, 16, 16); } }, true);
   stripeTex.repeat.set(1, 1);
   add(wallStrip(T, P.nose0, P.nose1, () => P.wallD - 0.3, 0.72, 1.02, 3), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, side: THREE.DoubleSide }));
-  const fenceTex = TX.fence();
-  add(wallStrip(T, P.nose0 + 14, P.nose1 - 14, wd, 1.05, 3.3, 4), new THREE.MeshStandardMaterial({ map: fenceTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 }), false);
+  // fine debris mesh, like the fence around the rest of the circuit (a faint veil, not a lattice)
+  const pitFence = add(wallStrip(T, P.nose0 + 14, P.nose1 - 14, wd, 1.05, 3.3, 1), new THREE.MeshStandardMaterial({ map: fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false }), false);
+  pitFence.renderOrder = 3; pitFence.userData.noAO = true;
   const steel = new THREE.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.7, roughness: 0.4 });
   const o = {};
   {
@@ -259,66 +238,10 @@ export function buildPitLane(root, T, opts = {}) {
       b.position.set(o.x, o.h + 0.52, -o.y); b.castShadow = true; root.add(b);
     }
   }
-  // pit-wall timing stands (one per team)
-  {
-    const frame = [], roofs = [];
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.4 });
-    P.boxes.forEach((rb, k) => {
-      P.pos(rb + 4, side * (P.wallD + 1.15), o);
-      const th = Math.atan2(T.ty[o.i], T.tx[o.i]);
-      const mk = (w, h, d, y, list) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(th); g.translate(o.x, o.h + y, -o.y); list.push(g); };
-      mk(3.6, 1.0, 1.1, 0.5, frame);
-      mk(3.8, 0.12, 1.5, 2.45, roofs);
-      for (const sx of [-1.7, 1.7]) { const g = new THREE.BoxGeometry(0.08, 1.5, 0.08); g.translate(sx, 1.7, 0); g.rotateY(th); g.translate(o.x, o.h, -o.y); frame.push(g); }
-      const t = teams[k];
-      if (t) {
-        const band = new THREE.Mesh(new THREE.BoxGeometry(3.82, 0.3, 1.52), new THREE.MeshStandardMaterial({ color: t.color, roughness: 0.5 }));
-        band.rotation.y = th; band.position.set(o.x, o.h + 2.25, -o.y); root.add(band);
-      }
-    });
-    add(mergeGeometries(frame), dark).castShadow = true;
-    add(mergeGeometries(roofs), new THREE.MeshStandardMaterial({ color: 0xe9eaec, roughness: 0.5 })).castShadow = true;
-  }
-
-  // ---------- pit building: a garage per team, hospitality above, race control tower
-  {
-    const nB = P.boxes.length, bay = P.boxes[1] - P.boxes[0];
-    const r0 = P.boxes[0] - bay / 2, r1 = P.boxes[nB - 1] + bay / 2, len = r1 - r0, depth = 15;
-    const ic = idxAt((r0 + r1) / 2);
-    const off = side * (P.garageD + depth / 2);
-    const g = new THREE.Group();
-    g.position.copy(V(T.x[ic] + T.nx[ic] * off, T.y[ic] + T.ny[ic] * off, T.h[ic]));
-    g.rotation.y = Math.atan2(T.ty[ic], T.tx[ic]);
-    const z = side === 1 ? 1 : -1; // local +z points at the track when the pits are on the left
-    const list = teams.length === nB ? teams : P.boxes.map((_, k) => teams[k] || { name: 'GARAGE', color: '#444a52', color2: '#888888' });
-    const front = new THREE.MeshStandardMaterial({ map: garageTexture(list, side), roughness: 0.6 });
-    const plain = new THREE.MeshStandardMaterial({ color: 0xd4d7db, roughness: 0.6 });
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x1c2a38, roughness: 0.06, metalness: 0.85 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xe8e9eb, roughness: 0.5, metalness: 0.2 });
-    const mats = [plain, plain, plain, plain, plain, plain];
-    mats[z === 1 ? 4 : 5] = front;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(len, 5.4, depth), mats);
-    body.position.y = 2.7; body.castShadow = true; body.receiveShadow = true; g.add(body);
-    const ends = new THREE.Mesh(new THREE.BoxGeometry(len + 24, 5.4, depth), plain);
-    ends.position.set(0, 2.7, -z * 0.02); ends.castShadow = true; g.add(ends);
-    // canopy over the garage doors, balcony, glazed upper floor
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(len + 24, 0.25, 3.2), roofMat);
-    canopy.position.set(0, 5.5, z * (depth / 2 + 1.2)); canopy.castShadow = true; g.add(canopy);
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(len + 24, 3.6, depth - 3), glass);
-    upper.position.set(0, 7.3, -z * 1.5); upper.castShadow = true; g.add(upper);
-    const mull = [];
-    for (let x = -len / 2 - 12; x <= len / 2 + 12; x += 6.75) { const m = new THREE.BoxGeometry(0.16, 3.6, 0.1); m.translate(x, 7.3, z * (depth / 2 - 3.0)); mull.push(m); }
-    g.add(new THREE.Mesh(mergeGeometries(mull), plain));
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(len + 28, 0.35, depth + 2), roofMat);
-    roof.position.y = 9.3; roof.castShadow = true; g.add(roof);
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(11, 20, 11), plain);
-    tower.position.set(-len / 2 - 20, 10, 0); tower.castShadow = true; g.add(tower);
-    const towerTop = new THREE.Mesh(new THREE.BoxGeometry(14, 4.5, 14), glass);
-    towerTop.position.set(-len / 2 - 20, 22.2, 0); towerTop.castShadow = true; g.add(towerTop);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(15, 0.4, 15), roofMat);
-    cap.position.set(-len / 2 - 20, 24.6, 0); g.add(cap);
-    root.add(g);
-  }
+  // pit-wall timing stands (one per team), then the pit building: garages, hospitality, race control
+  const venue = getVenue(root);
+  buildPitWallStands(root, T, teams, venue.mats);
+  buildPitBuilding(root, T, teams, venue.mats, idxAt);
 
   // ---------- signs
   {
@@ -342,6 +265,27 @@ export function buildPitLane(root, T, opts = {}) {
     const lpole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.1, 6), steel);
     lpole.position.copy(lp.position); lpole.position.y -= 1.45;
     root.add(lp, lamp, lpole);
+  }
+
+  // ---------- gantries over the pit lane where the speed limit starts and ends
+  {
+    const B = new Batch(), m = new THREE.Matrix4(), mats = venue.mats, ST = lin('#3a3f47');
+    const lim80 = new THREE.MeshStandardMaterial({ map: signTexture(['80', 'PIT LANE'], '#f4f4f4', '#c8102e'), roughness: 0.5, vertexColors: true });
+    const go = new THREE.MeshStandardMaterial({ map: signTexture(['PIT', 'EXIT'], '#0a8a3c', '#ffffff', 1), roughness: 0.5, vertexColors: true });
+    for (const [r, mat, lamp] of [[P.lim0, lim80, [2.4, 0.2, 0.1]], [P.lim1, go, [0.1, 2.4, 0.5]]]) {
+      const dA = P.wallD + 0.9, dB = P.boxD + 2.6, mid = (dA + dB) / 2, half = (dB - dA) / 2;
+      P.pos(r, side * mid, o);
+      B.setFrame(m.makeRotationY(Math.atan2(T.ty[o.i], T.tx[o.i])).setPosition(o.x, o.h, -o.y));
+      for (const s of [-1, 1]) { lattice(B, mats.steel, 0, s * half, 0.7, 0, 5.9, ST, 1.3, 0.08); B.box(mats.conc, 1.2, 0.4, 1.2, 0, 0.2, s * half, { color: lin('#b4b7bb'), skip: 'b' }); }
+      trussZ(B, mats.steel, 0, 0.7, 5.0, 5.9, -half, half, ST, 1.4, 0.08);
+      // board over the fast lane (which runs next to the pit wall), facing the cars coming down the lane
+      const zc = side === 1 ? half - 3.2 : -half + 3.2;
+      B.box(mats.paint, 0.12, 1.5, 3.0, -0.42, 5.45, zc, { color: lin('#15171a') });
+      B.quad(mat, [-0.49, 4.8, zc - 1.35], [-0.49, 4.8, zc + 1.35], [-0.49, 6.1, zc + 1.35], [-0.49, 6.1, zc - 1.35]);
+      for (const dz of [-2.0, 2.0]) B.box(mats.glow, 0.1, 0.36, 0.36, -0.44, 5.45, zc + dz, { color: lamp });
+    }
+    B.setFrame(null);
+    B.flush(root, (mat) => (mat === lim80 || mat === go ? { cast: false } : venueFlush(mats)(mat)));
   }
 
   // ---------- guide chevrons into the pit entry (shown while a stop is requested)

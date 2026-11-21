@@ -1,6 +1,7 @@
 // Painted (procedural) textures for the things that read as "cartoon" when they are low-poly:
 // trees, the crowd, clouds. Everything is drawn to canvases at load time.
 import * as THREE from 'three';
+import { treeAtlas } from './scenery_textures.js';
 
 function cnv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
@@ -13,153 +14,165 @@ function finish(c) {
   return t;
 }
 
-// soft leafy blob
-function blob(g, x, y, r, h, s, l, a = 1) {
-  const grd = g.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
-  grd.addColorStop(0, `hsla(${h},${s}%,${l + 9}%,${a})`);
-  grd.addColorStop(0.7, `hsla(${h},${s}%,${l}%,${a})`);
-  grd.addColorStop(1, `hsla(${h},${s}%,${Math.max(2, l - 7)}%,${a})`);
-  g.fillStyle = grd;
-  g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+// ---------------------------------------------------------------- trees
+// world.js asks for a texture per species and then a geometry for it. The texture is a foliage
+// atlas (side view + two crown views from above, see scenery_textures.js) and the geometry is a
+// small volume of cards: three upright ones through the trunk and a few tilted ones inside the
+// crown, so a tree has depth from the cockpit and is not a cross from the air. Normals are those
+// of the crown as a rounded mass, which is what lets foliageMaterial() light one side of a tree.
+let lastKind = 'oak';
+export function treeTexture(kind) {
+  const a = treeAtlas(kind);
+  lastKind = a.kind;
+  return { map: a.map, w: a.w, h: a.h };
 }
 
-// kinds: pine, oak, umbrella, cypress, palm.  Returns {map, w, h} (metres)
-export function treeTexture(kind, seed = 1) {
-  const W = 256, H = 512;
-  const [c, g] = cnv(W, H);
-  const R = rng(seed * 977 + 13);
-  const trunk = (x0, x1, y0, y1, w0, w1, col = '#3d2f25') => {
-    g.fillStyle = col;
-    g.beginPath(); g.moveTo(x0 - w0, y0); g.lineTo(x0 + w0, y0); g.lineTo(x1 + w1, y1); g.lineTo(x1 - w1, y1); g.fill();
-    g.fillStyle = 'rgba(255,220,180,0.10)'; g.fillRect(Math.min(x0, x1) - w0, y1, w0 * 0.7, y0 - y1);
+function crownOf(kind, w, h) {
+  const p = treeAtlas(kind).spec;
+  if (p.wide) return { c: [0, h * (1 - p.cy), 0], r: [p.rx * w, p.ry * h, p.rx * w], base: h * (1 - p.cy - p.ry) };
+  if (p.palm) return { c: [0, h * 0.66, 0], r: [w * 0.5, h * 0.2, w * 0.5], base: h * 0.5 };
+  return { c: [0, h * 0.42, 0], r: [w * 0.45, h * 0.6, w * 0.45], base: h * (p.bare ?? 0.1) };
+}
+
+// lod 0: full card volume (near the track). lod 1: two upright cards and a cap (distant forest).
+export function treeGeometry(w, h, kind = lastKind, lod = 0) {
+  const A = treeAtlas(kind), p = A.spec, cr = crownOf(kind, w, h);
+  const pos = [], uv = [], nor = [], col = [], idx = [];
+  const vert = (x, y, z, u, v, shade) => {
+    // normal of the crown as one rounded mass, leaning up (the sky lights the top of everything)
+    let nx = (x - cr.c[0]) / cr.r[0], ny = (y - cr.c[1]) / cr.r[1] + 0.35, nz = (z - cr.c[2]) / cr.r[2];
+    const l = Math.hypot(nx, ny, nz) || 1;
+    pos.push(x, y, z); uv.push(u, v); nor.push(nx / l, ny / l, nz / l); col.push(shade, shade, shade);
+    return pos.length / 3 - 1;
   };
-  let size = [8, 14];
-  if (kind === 'pine') {
-    size = [7.5, 15];
-    trunk(128, 128, 512, 300, 9, 5);
-    // layered boughs, drawn back-to-front: dark interior first, lit needles on top
-    for (let pass = 0; pass < 2; pass++) for (let t = 0; t < 9; t++) {
-      const yTop = 6 + t * 46, hw = 16 + t * 12.5, hh = 105;
-      const n = 150 + t * 22;
-      for (let k = 0; k < n; k++) {
-        const v = Math.pow(R(), 0.7), u = (R() * 2 - 1) * v;
-        const x = 128 + u * hw, y = yTop + v * hh + (R() - 0.5) * 8;
-        const edge = Math.abs(u) / (v + 0.05);
-        const light = pass === 0 ? 7 + R() * 6 : 12 + R() * 13 - edge * 3 + (u < 0 ? 5 : 0) - (v > 0.75 ? 4 : 0);
-        if (pass === 1 && R() < 0.45) continue;
-        g.strokeStyle = `hsl(${128 + R() * 22},${28 + R() * 14}%,${light}%)`;
-        g.lineWidth = 2 + R() * 2.4;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sign(u || 1) * (5 + R() * 9), y + 4 + R() * 7); g.stroke();
-      }
+  // inside and underneath the crown is darker than its top and rim
+  const shadeAt = (x, y, z) => {
+    const t = Math.max(0, Math.min(1, (y - cr.base) / (h - cr.base + 1e-6)));
+    const rim = Math.min(1, Math.hypot(x, z) / (cr.r[0] + 1e-6));
+    return 0.66 + 0.26 * t + 0.14 * rim;
+  };
+  const hw = w / 2, nU = lod === 0 ? 2 : 1, nV = 1; // two columns: the sunny half of a card is brighter than the other
+  const ups = lod === 0 ? [0, Math.PI / 3, (2 * Math.PI) / 3] : [0, Math.PI / 2];
+  for (const a of ups) {
+    const ca = Math.cos(a), sa = Math.sin(a), o = pos.length / 3;
+    for (let j = 0; j <= nV; j++) for (let i = 0; i <= nU; i++) {
+      const fx = i / nU, fy = j / nV, x = (fx * 2 - 1) * hw, y = fy * h;
+      vert(x * ca, y, x * sa, fx * A.sideU, fy, shadeAt(x * ca, y, x * sa));
     }
-  } else if (kind === 'oak') {
-    size = [11, 12];
-    trunk(128, 128, 512, 250, 12, 8);
-    g.strokeStyle = '#3d2f25'; g.lineWidth = 7;
-    for (const a of [-0.9, -0.3, 0.4, 1.0]) { g.beginPath(); g.moveTo(128, 330); g.lineTo(128 + Math.sin(a) * 80, 330 - Math.cos(a) * 110); g.stroke(); }
-    for (let pass = 0; pass < 3; pass++) for (let k = 0; k < 420; k++) {
-      const a = R() * 6.283, rr = Math.sqrt(R());
-      const x = 128 + Math.cos(a) * rr * 112, y = 180 + Math.sin(a) * rr * 150;
-      if (y > 345 && Math.abs(x - 128) < 60) continue;
-      const lit = (1 - (y - 30) / 320) * 12 + (x < 128 ? 3 : 0);
-      blob(g, x, y, 8 + R() * 11, 92 + R() * 26, 22 + R() * 12, 9 + pass * 4 + lit * (0.4 + pass * 0.3) + R() * 5);
-    }
-  } else if (kind === 'umbrella') {
-    size = [13, 13];
-    trunk(128, 136, 512, 180, 8, 5, '#4a3a2e');
-    g.strokeStyle = '#4a3a2e'; g.lineWidth = 6;
-    for (const dx of [-75, -35, 30, 80]) { g.beginPath(); g.moveTo(134, 235); g.quadraticCurveTo(134 + dx * 0.4, 190, 134 + dx, 140); g.stroke(); }
-    for (let pass = 0; pass < 3; pass++) for (let k = 0; k < 480; k++) {
-      const a = R() * 6.283, rr = Math.sqrt(R());
-      const x = 128 + Math.cos(a) * rr * 120, y = 112 + Math.sin(a) * rr * 62 - (1 - (Math.cos(a) * rr) ** 2) * 14;
-      const lit = (1 - (y - 40) / 140) * 12;
-      blob(g, x, y, 7 + R() * 9, 86 + R() * 24, 20 + R() * 12, 10 + pass * 4 + lit * (0.5 + pass * 0.25) + R() * 4);
-    }
-  } else if (kind === 'cypress') {
-    size = [3.6, 14];
-    trunk(128, 128, 512, 440, 6, 5);
-    for (let pass = 0; pass < 3; pass++) for (let k = 0; k < 520; k++) {
-      const v = R(), y = 14 + v * 470;
-      const hw = 44 * Math.sin(Math.min(1, v * 1.25 + 0.06) * Math.PI * 0.86) + 3;
-      const x = 128 + (R() * 2 - 1) * hw;
-      blob(g, x, y, 5 + R() * 7, 120 + R() * 22, 26 + R() * 12, 7 + pass * 3 + (x < 128 ? 4 : 0) + R() * 5);
-    }
-  } else if (kind === 'palm') {
-    size = [8, 12];
-    // slightly curved trunk with ring texture
-    for (let k = 0; k < 60; k++) {
-      const v = k / 59, x = 128 + Math.sin(v * 1.3) * 22, y = 512 - v * 330, w = 9 - v * 3.5;
-      g.fillStyle = k % 2 ? '#6e5a45' : '#5d4b39'; g.fillRect(x - w, y - 6, w * 2, 7);
-    }
-    const tx = 128 + Math.sin(1.3) * 22, ty = 182;
-    for (let f = 0; f < 15; f++) {
-      const a = -Math.PI * (0.02 + (f / 14) * 0.96) + (R() - 0.5) * 0.15;
-      const len = 105 + R() * 25, droop = 55 + R() * 45;
-      const ex = tx + Math.cos(a) * len, ey = ty + Math.sin(a) * len * 0.7 + droop * (Math.abs(Math.cos(a)) * 0.9 + 0.2);
-      const cx = tx + Math.cos(a) * len * 0.6, cy = ty + Math.sin(a) * len * 0.95;
-      for (let s = 0; s <= 22; s++) {
-        const t = s / 22, u = 1 - t;
-        const px = u * u * tx + 2 * u * t * cx + t * t * ex, py = u * u * ty + 2 * u * t * cy + t * t * ey;
-        const ll = 22 * Math.sin(Math.PI * Math.min(1, t + 0.12)) + 4;
-        g.strokeStyle = `hsl(${84 + R() * 22},${36 + R() * 12}%,${16 + R() * 14 + (py < ty ? 5 : 0)}%)`;
-        g.lineWidth = 2.6;
-        g.beginPath(); g.moveTo(px, py); g.lineTo(px - 5, py + ll); g.stroke();
-        g.beginPath(); g.moveTo(px, py); g.lineTo(px + 6, py + ll * 0.8); g.stroke();
-      }
-    }
-    blob(g, tx, ty + 4, 13, 60, 30, 14);
-  } else if (kind === 'spruce') {
-    // tall, full conical Ardennes Norway spruce: broad drooping emerald boughs rising to a spire
-    size = [10.8, 19.5];
-    trunk(128, 128, 512, 260, 10, 4, '#34271e');
-    for (let pass = 0; pass < 2; pass++) for (let t = 0; t < 13; t++) {
-      const yTop = 8 + t * 34, hw = 14 + Math.pow(t, 0.94) * 10.2, hh = 84;
-      const n = 155 + t * 26;
-      for (let k = 0; k < n; k++) {
-        const v = Math.pow(R(), 0.7), u = (R() * 2 - 1) * v;
-        const x = 128 + u * hw, y = yTop + v * hh + (R() - 0.5) * 7;
-        const edge = Math.abs(u) / (v + 0.05);
-        const light = pass === 0 ? 6 + R() * 5.5 : 11 + R() * 12 - edge * 3 + (u < 0 ? 4.5 : 0) - (v > 0.72 ? 3.5 : 0);
-        if (pass === 1 && R() < 0.42) continue;
-        g.strokeStyle = `hsl(${130 + R() * 22},${28 + R() * 16}%,${light}%)`;
-        g.lineWidth = 2.0 + R() * 2.4;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sign(u || 1) * (6 + R() * 10), y + 5 + R() * 8); g.stroke();
-      }
-    }
-  } else if (kind === 'beech') {
-    // lush deciduous Ardennes beech/birch: tall pale-bark trunk and airy olive-emerald crown
-    size = [12, 15.5];
-    trunk(128, 128, 512, 230, 10, 6, '#574e45');
-    g.strokeStyle = '#574e45'; g.lineWidth = 6;
-    for (const a of [-0.75, -0.25, 0.3, 0.8]) { g.beginPath(); g.moveTo(128, 320); g.lineTo(128 + Math.sin(a) * 84, 320 - Math.cos(a) * 130); g.stroke(); }
-    for (let pass = 0; pass < 3; pass++) for (let k = 0; k < 460; k++) {
-      const a = R() * 6.283, rr = Math.sqrt(R());
-      const x = 128 + Math.cos(a) * rr * 114, y = 168 + Math.sin(a) * rr * 158;
-      if (y > 350 && Math.abs(x - 128) < 55) continue;
-      const lit = (1 - (y - 20) / 330) * 14 + (x < 128 ? 4 : 0);
-      blob(g, x, y, 7 + R() * 10, 82 + R() * 34, 28 + R() * 14, 10 + pass * 4.5 + lit * (0.45 + pass * 0.28) + R() * 5);
-    }
+    for (let j = 0; j < nV; j++) for (let i = 0; i < nU; i++) { const q = o + j * (nU + 1) + i; idx.push(q, q + 1, q + nU + 2, q, q + nU + 2, q + nU + 1); }
   }
-  return { map: finish(c), w: size[0], h: size[1] };
-}
-
-// two crossed quads, pivot at the base
-export function treeGeometry(w, h) {
+  // tilted crown card: centre (cx, cy, cz), half size s, tipped by `tilt` away from the stem toward azimuth az
+  const card = (cx, cy, cz, s, tilt, az, which, spin = 0) => {
+    const o = pos.length / 3, u0 = which ? A.clumpU0 : A.clumpU0, u1 = A.clumpU1, v0 = which ? 0 : 0.5, v1 = which ? 0.5 : 1;
+    const ct = Math.cos(tilt), st = Math.sin(tilt), ca = Math.cos(az), sa = Math.sin(az), cs = Math.cos(spin), ss = Math.sin(spin);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], k) => {
+      const lx0 = a * s, lz0 = b * s, lx = lx0 * cs - lz0 * ss, lz = lx0 * ss + lz0 * cs;
+      // tip about the local z axis (outer edge drops), then turn to the azimuth
+      const tx = lx * ct, ty = -lx * st, x = tx * ca - lz * sa, z = tx * sa + lz * ca;
+      vert(cx + x, cy + ty, cz + z, [u0, u1, u1, u0][k], [v0, v0, v1, v1][k], shadeAt(cx + x, cy + ty, cz + z));
+    });
+    idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  };
+  // shallow four-sided dome (or, with a negative rise, a drooping whorl): the same top view
+  // folded down from its centre, so it has a profile from the side as well as from above
+  const dome = (cx, cy, cz, s, rise, which, spin = 0) => {
+    const u0 = A.clumpU0, u1 = A.clumpU1, v0 = which ? 0 : 0.5, v1 = which ? 0.5 : 1, um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+    const cs = Math.cos(spin), sn = Math.sin(spin);
+    const P = (a, b, y, u, v) => { const x = (a * cs - b * sn) * s, z = (a * sn + b * cs) * s; return vert(cx + x, cy + y, cz + z, u, v, Math.min(1.05, shadeAt(cx + x, cy + y, cz + z) + 0.04)); };
+    const c = P(0, 0, rise, um, vm);
+    const e = [P(1, 0, 0, u1, vm), P(0, 1, 0, um, v1), P(-1, 0, 0, u0, vm), P(0, -1, 0, um, v0)];
+    const k = [P(1, 1, -rise * 0.35, u1, v1), P(-1, 1, -rise * 0.35, u0, v1), P(-1, -1, -rise * 0.35, u0, v0), P(1, -1, -rise * 0.35, u1, v0)];
+    for (let q = 0; q < 4; q++) idx.push(c, k[q], e[q], c, e[(q + 1) % 4], k[q]);
+  };
+  const [rx, ry] = cr.r, cy = cr.c[1];
+  if (p.wide && lod === 0) {
+    const flat = ry / h < 0.2; // umbrella pine: one wide parasol
+    if (flat) {
+      dome(0, cy + ry * 0.1, 0, rx * 0.98, ry * 0.75, 0);
+      for (let k = 0; k < 2; k++) { const az = k * 3.14 + 0.5; card(Math.cos(az) * rx * 0.42, cy + ry * 0.45, Math.sin(az) * rx * 0.42, rx * 0.5, 0.2, az, 1, k); }
+    } else {
+      for (let k = 0; k < 3; k++) { const az = k * 2.094 + 0.4; card(Math.cos(az) * rx * 0.36, cy + ry * (0.05 + 0.2 * k), Math.sin(az) * rx * 0.36, rx * 0.74, 0.42, az, k % 2, k * 1.3); }
+      dome(0, cy + ry * 0.45, 0, rx * 0.66, ry * 0.4, 1, 0.8);
+    }
+  } else if (p.wide) {
+    card(0, cy + ry * 0.35, 0, rx * 0.9, 0, 0, 0);
+  } else if (p.palm) {
+    if (lod === 0) dome(0, h * 0.64, w * 0.03, w * 0.48, h * 0.07, 0); else card(0, h * 0.675, w * 0.03, w * 0.48, 0, 0, 0);
+  } else if (p.column) {
+    if (lod === 0) { card(0, h * 0.3, 0, w * 0.2, 0, 0, 0); card(0, h * 0.62, 0, w * 0.17, 0, 0, 1, 1); }
+  } else {
+    // conifer whorls: wide near the ground, small near the top, boughs drooping from the stem
+    const prof = (f) => p.width * (p.profile ? p.profile(f) : 0.08 + 0.92 * Math.pow(f, 0.85));
+    if (lod === 0) [0.36, 0.7].forEach((f, k) => { const y = h * (p.bare + (1 - p.bare) * (1 - f)); dome(0, y, 0, hw * prof(f) * 1.02, h * 0.07, k % 2, k * 0.9); });
+    else card(0, h * (p.bare + (1 - p.bare) * 0.55), 0, hw * prof(0.45) * 1.02, 0, 0, 0);
+  }
   const g = new THREE.BufferGeometry();
-  const hw = w / 2;
-  const pos = [], uv = [], idx = [], nor = [];
-  for (const [ax, az] of [[1, 0], [0, 1]]) {
-    const o = pos.length / 3;
-    pos.push(-hw * ax, 0, -hw * az, hw * ax, 0, hw * az, hw * ax, h, hw * az, -hw * ax, h, -hw * az);
-    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
-    for (let k = 0; k < 4; k++) nor.push(0, 1, 0);
-    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-  }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
+  g.userData.apexTree = { kind, w, h, lod };
   return g;
+}
+
+// ---------------------------------------------------------------- lit foliage
+// Cards cannot use the standard lit material (their real normals are useless), so foliage is an
+// unlit material with its own lighting worked out per vertex from the crown normals: wrapped
+// sunlight on one side, sky from above, bounce from below, plus a slow sway in the wind.
+// One set of uniforms is shared by every foliage material; `foliageLight.update(scene)` (called
+// from the meshes' onBeforeRender) keeps it in step with the sun and the weather.
+export const foliageLight = {
+  uniforms: { uFolSun: { value: new THREE.Vector3(0.5, 0.7, 0.5) }, uFolSunCol: { value: new THREE.Color(1.1, 1.05, 0.95) }, uFolSky: { value: new THREE.Color(0.5, 0.56, 0.62) }, uFolGnd: { value: new THREE.Color(0.2, 0.22, 0.14) }, uFolTime: { value: 0 } },
+  sun: null, hemi: null, tint: new THREE.Color(0.78, 0.8, 0.76), frame: -1,
+  bind(scene, tint) {
+    this.sun = scene.children.find((o) => o.isDirectionalLight) || null;
+    this.hemi = scene.children.find((o) => o.isHemisphereLight) || null;
+    if (tint) this.tint.copy(tint);
+    this.frame = -1;
+  },
+  update(renderer) {
+    const f = renderer.info.render.frame;
+    if (f === this.frame) return;
+    this.frame = f;
+    const u = this.uniforms, s = this.sun;
+    u.uFolTime.value = (performance.now() / 1000) % 1000;
+    if (s) {
+      u.uFolSun.value.copy(s.position).sub(s.target.position);
+      if (u.uFolSun.value.lengthSq() < 1e-6) u.uFolSun.value.set(0.4, 0.8, 0.4);
+      u.uFolSun.value.normalize();
+      u.uFolSunCol.value.copy(s.color).multiplyScalar((s.intensity / Math.PI) * 1.05);
+    }
+    // ambient: the world's tint for unlit things carries the time of day (grey when overcast, warm at sunset)
+    const k = 0.62 + (this.hemi ? this.hemi.intensity * 0.5 : 0.1);
+    u.uFolSky.value.copy(this.tint).multiplyScalar(k);
+    u.uFolGnd.value.copy(this.tint).multiplyScalar(k * 0.36);
+  },
+};
+
+export function foliageMaterial(map, { alphaTest = 0.4, sway = 1, color = 0xffffff, vertexColors = true } = {}) {
+  const mat = new THREE.MeshBasicMaterial({ map, alphaTest, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors, color });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, foliageLight.uniforms);
+    sh.vertexShader = 'uniform vec3 uFolSun; uniform vec3 uFolSunCol; uniform vec3 uFolSky; uniform vec3 uFolGnd; uniform float uFolTime; varying vec3 vFolLit;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        mat3 folM = mat3(instanceMatrix);
+        vec3 folO = instanceMatrix[3].xyz;
+      #else
+        mat3 folM = mat3(modelMatrix);
+        vec3 folO = modelMatrix[3].xyz;
+      #endif
+      vec3 folN = normalize(folM * normal);
+      float folD = clamp((dot(folN, uFolSun) + 0.4) / 1.4, 0.0, 1.0);
+      vFolLit = uFolSunCol * (folD * folD) + mix(uFolGnd, uFolSky, folN.y * 0.5 + 0.5);
+      float folH = max(0.0, position.y);
+      float folW = ${sway.toFixed(2)} * 0.006 * folH;
+      transformed.x += folW * sin(uFolTime * 1.3 + folO.x * 0.21 + folO.z * 0.13 + position.y * 0.4);
+      transformed.z += folW * cos(uFolTime * 1.1 + folO.x * 0.17 - folO.z * 0.19 + position.y * 0.35);`);
+    sh.fragmentShader = 'varying vec3 vFolLit;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vFolLit;');
+  };
+  mat.customProgramCacheKey = () => `foliage:${sway}`;
+  return mat;
 }
 
 // a packed grandstand seen from the track: rows of heads and shoulders
@@ -191,6 +204,7 @@ export function crowdTexture(rows = 16) {
   const t = finish(c);
   t.wrapS = THREE.RepeatWrapping;
   t.anisotropy = 8;
+  t.userData.apexCrowd = true; // lets grandstand.js find the plain stands and rebuild them
   return t;
 }
 

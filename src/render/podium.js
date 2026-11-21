@@ -60,11 +60,27 @@ export function buildPodium(root, T, top3, title) {
   const dark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6 });
   top3.forEach((d, k) => {
     const [x, h] = steps[k];
-    const f = placeFigure(k === 0 ? 'cheer' : 'wave', x * (zt === 1 ? 1 : -1), h, zt * 0.1, yaw);
+    // overalls in team colours, cap and a face (no helmets on the podium)
+    const f = placeFigure(k === 0 ? 'cheer' : 'wave', x * (zt === 1 ? 1 : -1), h, zt * 0.1, yaw, false);
     const suit = new THREE.Mesh(f.suit, new THREE.MeshStandardMaterial({ color: new THREE.Color(d.team.color).multiplyScalar(0.85), emissive: new THREE.Color(d.team.color), emissiveIntensity: 0.2, roughness: 0.8 }));
     suit.castShadow = true;
-    grp.add(suit, new THREE.Mesh(f.lid, new THREE.MeshStandardMaterial({ color: d.team.helmet || d.team.color2, emissive: d.team.helmet || d.team.color2, emissiveIntensity: 0.15, roughness: 0.3 })), new THREE.Mesh(f.dark, dark));
+    const skin = new THREE.Mesh(f.skin, new THREE.MeshStandardMaterial({ color: ['#d9a886', '#c48f6c', '#e6bd9f'][k % 3], roughness: 0.75 }));
+    grp.add(suit, skin, new THREE.Mesh(f.lid, new THREE.MeshStandardMaterial({ color: d.team.helmet || d.team.color2, emissive: d.team.helmet || d.team.color2, emissiveIntensity: 0.15, roughness: 0.5 })), new THREE.Mesh(f.dark, dark));
   });
+  // a truss frame and floodlights around the backdrop, a carpet in front
+  {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x2a2e35, metalness: 0.6, roughness: 0.4 }), bars = [];
+    const bar = (w, hh, dd, x, y, z) => { const g = new THREE.BoxGeometry(w, hh, dd); g.translate(x, y, z); bars.push(g); };
+    for (const sx of [-5.1, 5.1]) { for (const o of [-0.15, 0.15]) bar(0.07, 4.6, 0.07, sx + o, 2.3, -zt * 1.15); for (let y = 0.4; y < 4.5; y += 0.6) bar(0.34, 0.05, 0.05, sx, y, -zt * 1.15); }
+    for (const y of [4.3, 4.6]) bar(10.5, 0.07, 0.07, 0, y, -zt * 1.15);
+    for (let x = -5; x <= 5; x += 0.7) bar(0.05, 0.3, 0.05, x, 4.45, -zt * 1.15);
+    grp.add(new THREE.Mesh(mergeGeometries(bars), steel));
+    const lamps = [];
+    for (const x of [-3.6, -1.2, 1.2, 3.6]) { const g = new THREE.BoxGeometry(0.5, 0.22, 0.3); g.translate(x, 4.12, -zt * 0.95); lamps.push(g); }
+    grp.add(new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshBasicMaterial({ color: 0xfff3d6, toneMapped: false })));
+    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 3.6), new THREE.MeshStandardMaterial({ color: 0x8f1220, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.02, zt * 0.55); carpet.receiveShadow = true; grp.add(carpet);
+  }
   // winner's trophy on a plinth at the front
   {
     const gold = new THREE.MeshStandardMaterial({ color: 0xe2b23c, metalness: 1, roughness: 0.22 });
