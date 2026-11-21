@@ -1,6 +1,7 @@
-// GPU point-sprite particles: tyre smoke (soft, lit by sky colour) and floor sparks (additive).
+// GPU point-sprite particles: tyre smoke, dust and wet-weather spray (soft billowing puffs that
+// take the light of the sun and sky, so a cloud has a bright side and a shaded side), and floor
+// sparks (hot streaks along their flight path, bright enough to bloom).
 import * as THREE from 'three';
-import { smokeSprite } from './textures.js';
 
 class Pool {
   constructor(n, material) {
@@ -12,24 +13,44 @@ class Pool {
     this.size = new Float32Array(n);
     this.alpha = new Float32Array(n);
     this.grow = new Float32Array(n);
+    this.rot = new Float32Array(n);
+    this.spin = new Float32Array(n);
+    this.tint = new Float32Array(n * 3).fill(1);
     this.next = 0;
+    this.live = 0; // particles alive after the last update (nothing is uploaded or drawn while it is 0)
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('size', new THREE.BufferAttribute(this.size, 1));
     g.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1));
+    g.setAttribute('rot', new THREE.BufferAttribute(this.rot, 1));
+    g.setAttribute('tint', new THREE.BufferAttribute(this.tint, 3));
     this.points = new THREE.Points(g, material);
     this.points.frustumCulled = false;
+    // sprite size in pixels follows the target being drawn into and the lens (main view, mirror, any resolution)
+    this.points.onBeforeRender = (renderer, scene, camera) => {
+      const rt = renderer.getRenderTarget();
+      const h = rt ? rt.height : renderer.getDrawingBufferSize(_size).y;
+      material.uniforms.scale.value = h * 0.5 * camera.projectionMatrix.elements[5];
+    };
   }
-  emit(x, y, z, vx, vy, vz, life, size, grow = 0) {
+  emit(x, y, z, vx, vy, vz, life, size, grow = 0, tint = null) {
     const i = this.next; this.next = (this.next + 1) % this.n;
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
     this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
     this.life[i] = life; this.max[i] = life; this.size[i] = size; this.grow[i] = grow;
+    this.rot[i] = Math.random() * 6.283; this.spin[i] = (Math.random() - 0.5) * 1.6;
+    if (tint) { this.tint[i * 3] = tint[0]; this.tint[i * 3 + 1] = tint[1]; this.tint[i * 3 + 2] = tint[2]; }
+    else { this.tint[i * 3] = this.tint[i * 3 + 1] = this.tint[i * 3 + 2] = 1; }
+    this.tintDirty = true;
+    this.live++;
   }
   update(dt, gravity, drag, fade) {
+    if (!this.live) { this.points.visible = false; return; }
+    let live = 0;
     for (let i = 0; i < this.n; i++) {
       if (this.life[i] <= 0) { this.alpha[i] = 0; continue; }
       this.life[i] -= dt;
+      live++;
       const k = i * 3;
       this.vel[k + 1] -= gravity * dt;
       const dr = Math.max(0, 1 - drag * dt);
@@ -37,82 +58,177 @@ class Pool {
       this.pos[k] += this.vel[k] * dt; this.pos[k + 1] += this.vel[k + 1] * dt; this.pos[k + 2] += this.vel[k + 2] * dt;
       if (gravity > 0 && this.pos[k + 1] < this.floor) { this.pos[k + 1] = this.floor; this.vel[k + 1] *= -0.3; }
       this.size[i] += this.grow[i] * dt;
+      this.rot[i] += this.spin[i] * dt;
       const t = this.life[i] / this.max[i];
       this.alpha[i] = fade(t);
     }
-    const g = this.points.geometry;
-    g.attributes.position.needsUpdate = true; g.attributes.size.needsUpdate = true; g.attributes.alpha.needsUpdate = true;
+    this.live = live;
+    this.points.visible = true;
+    const a = this.points.geometry.attributes;
+    a.position.needsUpdate = true; a.size.needsUpdate = true; a.alpha.needsUpdate = true; a.rot.needsUpdate = true;
+    if (this.tintDirty) { a.tint.needsUpdate = true; this.tintDirty = false; }
   }
+  clear() { this.life.fill(0); this.alpha.fill(0); this.live = 0; this.points.visible = false; }
+}
+const _size = new THREE.Vector2();
+
+// A lumpy cloud puff: alpha is the density, red a second, finer layer used to break up the shading.
+function puffTexture() {
+  const S = 128, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), img = g.createImageData(S, S), d = img.data;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const blobs = Array.from({ length: 16 }, () => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 0.26; return [0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r, 0.11 + rnd() * 0.13, 0.5 + rnd() * 0.5]; });
+  const fine = Array.from({ length: 40 }, () => [rnd(), rnd(), 0.03 + rnd() * 0.07, rnd()]);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = (x + 0.5) / S, v = (y + 0.5) / S;
+    let den = 0, det = 0;
+    for (const [bx, by, br, bw] of blobs) { const q = ((u - bx) ** 2 + (v - by) ** 2) / (br * br); if (q < 4) den += bw * Math.exp(-q * 1.6); }
+    for (const [bx, by, br, bw] of fine) { const q = ((u - bx) ** 2 + (v - by) ** 2) / (br * br); if (q < 4) det += bw * Math.exp(-q * 2); }
+    const edge = Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) / 0.5); // nothing may touch the sprite's border
+    const a = Math.min(1, den * 0.85) * Math.min(1, edge * 3.2);
+    const k = (y * S + x) * 4;
+    d[k] = Math.min(255, 110 + det * 150); d[k + 1] = 255; d[k + 2] = 255; d[k + 3] = Math.round(a * 255);
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.premultiplyAlpha = false;
+  return t;
+}
+// (sparks: a plain soft dot)
+function dotTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d'), grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.4, 'rgba(255,255,255,0.5)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
 }
 
+// `size` is the sprite's diameter in metres. The sprite is drawn a little nearer than its centre,
+// which keeps most of a puff from being sliced off by the ground it is rolling over.
 const vs = `
-attribute float size; attribute float alpha; varying float vA;
-void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * (600.0 / -mv.z); gl_Position = projectionMatrix * mv; }`;
+attribute float size; attribute float alpha; attribute float rot; attribute vec3 tint;
+uniform float scale;
+varying float vA; varying vec2 vRot; varying vec3 vTint;
+void main(){
+  vA = alpha; vRot = vec2(cos(rot), sin(rot)); vTint = tint;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  mv.z += min(size * 0.35, -mv.z * 0.5);
+  gl_PointSize = size * scale / -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const puffFs = `
+uniform sampler2D map; uniform vec3 color; uniform vec3 sunCol; uniform vec3 ambCol; uniform vec3 sunView; uniform float density;
+varying float vA; varying vec2 vRot; varying vec3 vTint;
+void main(){
+  vec2 pc = gl_PointCoord - 0.5;
+  vec4 t = texture2D(map, mat2(vRot.x, -vRot.y, vRot.y, vRot.x) * pc + 0.5);
+  float a = t.a * vA * density;
+  if (a < 0.004) discard;
+  // a puff is a ball of droplets: the side facing the sun is bright, the far side lit by the sky only,
+  // and the thin rim lets a little more light through than the dense core
+  vec3 n = normalize(vec3(pc.x * 2.0, -pc.y * 2.0, 0.55));
+  float lit = 0.5 + 0.5 * dot(n, sunView);
+  float thin = 1.0 - t.a;
+  vec3 light = ambCol + sunCol * (0.2 + 0.8 * lit * lit) * (0.8 + 0.5 * thin);
+  gl_FragColor = vec4(color * vTint * light * (0.72 + 0.28 * t.r), a);
+}`;
 
 export class Effects {
   constructor(scene) {
+    const puff = puffTexture(), dot = dotTexture();
+    const light = { sunCol: { value: new THREE.Color(1.1, 1.05, 1.0) }, ambCol: { value: new THREE.Color(0.4, 0.44, 0.5) }, sunView: { value: new THREE.Vector3(0.3, 0.8, 0.5) } }; // shared by smoke and spray
+    this.light = light;
     this.smokeMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: smokeSprite() }, color: { value: new THREE.Color(0xd8d8d8) } },
-      vertexShader: vs,
-      fragmentShader: `uniform sampler2D map; uniform vec3 color; varying float vA;
-        void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(color, t.a * t.a * vA); if (gl_FragColor.a < 0.01) discard; }`,
-      transparent: true, depthWrite: false,
+      uniforms: { map: { value: puff }, color: { value: new THREE.Color(0xd8d8d8) }, scale: { value: 600 }, density: { value: 1 }, ...light },
+      vertexShader: vs, fragmentShader: puffFs, transparent: true, depthWrite: false,
     });
     this.sparkMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: smokeSprite() } },
+      uniforms: { map: { value: dot }, scale: { value: 600 } },
       vertexShader: vs,
       fragmentShader: `uniform sampler2D map; varying float vA;
-        void main(){ vec4 t = texture2D(map, gl_PointCoord); float a = t.a * vA; gl_FragColor = vec4(vec3(4.0, 1.9, 0.6) * a, a); if (a < 0.01) discard; }`,
+        void main(){ float a = texture2D(map, gl_PointCoord).a * min(1.0, vA * 2.5); if (a < 0.01) discard; gl_FragColor = vec4(mix(vec3(7.0, 1.6, 0.25), vec3(16.0, 10.0, 4.5), vA), a); }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     // wet-weather spray: big soft grey-white puffs that hang behind a car and hide what is ahead
     this.sprayMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: smokeSprite() }, color: { value: new THREE.Color(0.62, 0.65, 0.69) } },
-      vertexShader: vs,
-      fragmentShader: `uniform sampler2D map; uniform vec3 color; varying float vA;
-        void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(color, t.a * vA); if (gl_FragColor.a < 0.006) discard; }`,
-      transparent: true, depthWrite: false,
+      uniforms: { map: { value: puff }, color: { value: new THREE.Color(0.78, 0.8, 0.83) }, scale: { value: 600 }, density: { value: 0.9 }, ...light },
+      vertexShader: vs, fragmentShader: puffFs, transparent: true, depthWrite: false,
     });
     this.sprayPool = new Pool(3200, this.sprayMat);
     this.sprayPool.floor = -1e9;
-    this.sprayPool.points.visible = false; // switched on by the first spray() call
-    scene.add(this.sprayPool.points);
     this.smoke = new Pool(2500, this.smokeMat);
     this.sparks = new Pool(1500, this.sparkMat);
     this.smoke.floor = -1e9; this.sparks.floor = 0;
-    scene.add(this.smoke.points, this.sparks.points);
+    // spark trails: a short line from where each spark is to where it was a moment ago
+    const sg = new THREE.BufferGeometry();
+    this.trailPos = new Float32Array(this.sparks.n * 6);
+    this.trailA = new Float32Array(this.sparks.n * 2);
+    sg.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3));
+    sg.setAttribute('alpha', new THREE.BufferAttribute(this.trailA, 1));
+    this.trails = new THREE.LineSegments(sg, new THREE.ShaderMaterial({
+      vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(mix(vec3(6.0, 1.3, 0.2), vec3(14.0, 8.5, 3.5), vA), min(1.0, vA * 2.0)); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    this.trails.frustumCulled = false;
+    for (const p of [this.sprayPool, this.smoke, this.sparks]) { p.points.visible = false; p.points.renderOrder = 4; }
+    this.trails.visible = false; this.trails.renderOrder = 4;
+    scene.add(this.sprayPool.points, this.smoke.points, this.sparks.points, this.trails);
+    this.dustTint = [0.78, 0.7, 0.58];
   }
   setSmokeColor(c) { this.smokeMat.uniforms.color.value.set(c); }
+  // how the puffs are lit: direction to the sun in VIEW space, the sun's and the sky's light (linear RGB)
+  setLight(sunView, sunCol, ambCol) {
+    this.light.sunView.value.copy(sunView);
+    this.light.sunCol.value.copy(sunCol);
+    this.light.ambCol.value.copy(ambCol);
+  }
   tyreSmoke(p, v, amount) {
     const n = Math.min(4, Math.ceil(amount * 3));
     for (let k = 0; k < n; k++) {
-      this.smoke.emit(p.x + (Math.random() - 0.5) * 0.3, p.y + 0.45, p.z + (Math.random() - 0.5) * 0.3,
-        v.x * 0.25 + (Math.random() - 0.5) * 1.5, 0.6 + Math.random(), v.z * 0.25 + (Math.random() - 0.5) * 1.5,
-        1.2 + Math.random() * 1.2, 0.5 + Math.random() * 0.3, 1.3);
+      this.smoke.emit(p.x + (Math.random() - 0.5) * 0.3, p.y + 0.3, p.z + (Math.random() - 0.5) * 0.3,
+        v.x * 0.25 + (Math.random() - 0.5) * 1.5, 0.5 + Math.random() * 0.9, v.z * 0.25 + (Math.random() - 0.5) * 1.5,
+        1.3 + Math.random() * 1.4, 0.55 + Math.random() * 0.35, 1.5 + Math.random() * 0.6);
     }
   }
   dust(p, v, color) {
-    this.smoke.emit(p.x, p.y + 0.6, p.z, v.x * 0.3 + (Math.random() - 0.5) * 2, 1 + Math.random(), v.z * 0.3 + (Math.random() - 0.5) * 2, 1.1, 0.5, 1.4);
+    this.smoke.emit(p.x, p.y + 0.35, p.z, v.x * 0.3 + (Math.random() - 0.5) * 2, 0.8 + Math.random(), v.z * 0.3 + (Math.random() - 0.5) * 2, 1.2 + Math.random() * 0.5, 0.6, 1.7, this.dustTint);
   }
   // amount 0..1 (speed): a puff thrown up and back from a rear tyre on a wet road
   spray(p, v, amount) {
-    this.sprayPool.points.visible = true;
     this.sprayPool.emit(p.x + (Math.random() - 0.5) * 0.5, p.y + Math.random() * 0.3, p.z + (Math.random() - 0.5) * 0.5,
       v.x * 0.42 + (Math.random() - 0.5) * 2.2, 1.2 + Math.random() * 2.2 * amount, v.z * 0.42 + (Math.random() - 0.5) * 2.2,
-      0.9 + Math.random() * 0.9, 0.55 + Math.random() * 0.35, 2.2 + 2.4 * amount);
+      0.9 + Math.random() * 0.9, 0.7 + Math.random() * 0.45, 2.6 + 2.8 * amount);
   }
   spark(p, v, floorY) {
     this.sparks.floor = floorY;
     for (let k = 0; k < 3; k++) {
       this.sparks.emit(p.x + (Math.random() - 0.5) * 0.6, p.y, p.z + (Math.random() - 0.5) * 0.6,
         v.x * (0.75 + Math.random() * 0.2) + (Math.random() - 0.5) * 4, Math.random() * 2.5, v.z * (0.75 + Math.random() * 0.2) + (Math.random() - 0.5) * 4,
-        0.18 + Math.random() * 0.3, 0.09 + Math.random() * 0.07, 0);
+        0.18 + Math.random() * 0.3, 0.05 + Math.random() * 0.045, 0);
     }
   }
   update(dt) {
-    this.smoke.update(dt, -0.3, 0.9, (t) => Math.min(1, (1 - t) * 6) * t * 0.5);
+    this.smoke.update(dt, -0.3, 0.9, (t) => Math.min(1, (1 - t) * 6) * t * 0.55);
     this.sparks.update(dt, 9.8, 0.6, (t) => t);
-    if (this.sprayPool.points.visible) this.sprayPool.update(dt, 1.2, 1.5, (t) => Math.min(1, (1 - t) * 5) * t * 0.34);
+    this.sprayPool.update(dt, 1.2, 1.5, (t) => Math.min(1, (1 - t) * 5) * t * 0.36);
+    // trails follow the sparks
+    const s = this.sparks, tp = this.trailPos, ta = this.trailA;
+    this.trails.visible = s.live > 0;
+    if (s.live > 0) {
+      for (let i = 0; i < s.n; i++) {
+        const k = i * 3, o = i * 6, a = s.alpha[i];
+        ta[i * 2] = a; ta[i * 2 + 1] = 0;
+        if (a <= 0) { tp[o] = tp[o + 3] = 0; tp[o + 1] = tp[o + 4] = -1e4; tp[o + 2] = tp[o + 5] = 0; continue; }
+        tp[o] = s.pos[k]; tp[o + 1] = s.pos[k + 1]; tp[o + 2] = s.pos[k + 2];
+        tp[o + 3] = s.pos[k] - s.vel[k] * 0.03; tp[o + 4] = Math.max(s.floor, s.pos[k + 1] - s.vel[k + 1] * 0.03); tp[o + 5] = s.pos[k + 2] - s.vel[k + 2] * 0.03;
+      }
+      const ga = this.trails.geometry.attributes;
+      ga.position.needsUpdate = true; ga.alpha.needsUpdate = true;
+    }
   }
-  clear() { this.smoke.life.fill(0); this.sparks.life.fill(0); this.sprayPool.life.fill(0); this.sprayPool.points.visible = false; }
+  clear() { this.smoke.clear(); this.sparks.clear(); this.sprayPool.clear(); this.trails.visible = false; }
 }

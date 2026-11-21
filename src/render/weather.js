@@ -44,7 +44,7 @@ function rainMesh() {
 
 // Soak a road-type material: darker, much glossier, with broad puddle patches that mirror the sky.
 // Works on top of whatever shader detail the material already has.
-function soak(mat, WET, { dark = 0.62, gloss = 0.5, puddles = 0.6, key }) {
+function soak(mat, WET, FX, { dark = 0.62, gloss = 0.5, puddles = 0.6, key }) {
   if (!mat || mat.userData.wet) return;
   mat.userData.wet = true;
   mat.userData.env0 = mat.envMapIntensity ?? 1;
@@ -52,7 +52,8 @@ function soak(mat, WET, { dark = 0.62, gloss = 0.5, puddles = 0.6, key }) {
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
     sh.uniforms.apxWet = WET; // 0 dry .. 1 soaked, shared by every soaked material
-    sh.fragmentShader = `uniform float apxWet;
+    sh.uniforms.apxTime = FX.time; sh.uniforms.apxRain = FX.rain; // (for the rain rings in the puddles)
+    sh.fragmentShader = `uniform float apxWet; uniform float apxTime; uniform float apxRain;
       float apxHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float apxNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(apxHash(i), apxHash(i + vec2(1.0, 0.0)), f.x), mix(apxHash(i + vec2(0.0, 1.0)), apxHash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -68,6 +69,23 @@ function soak(mat, WET, { dark = 0.62, gloss = 0.5, puddles = 0.6, key }) {
         diffuseColor.rgb *= mix(1.0, mix(${dark.toFixed(2)}, ${(dark * 0.6).toFixed(2)}, apxPud), apxWet);
         // (standing water is kept a little rough: a perfect mirror of an overcast sky reads as snow)
         roughnessFactor = mix(roughnessFactor, mix(clamp(roughnessFactor * ${gloss.toFixed(2)}, 0.0, 1.0), 0.22, apxPud), apxWet);`);
+    // rain falling into standing water: rings spreading from where each drop lands (near the
+    // camera only; further away they are smaller than a pixel)
+    if (puddles > 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (apxRain > 0.02 && apxPud > 0.02) {
+          float apxNear = 1.0 - smoothstep(16.0, 42.0, length(vViewPosition));
+          if (apxNear > 0.0) {
+            vec3 apxW = transpose(mat3(viewMatrix)) * (-vViewPosition) + cameraPosition;
+            vec2 apxG = apxW.xz * 3.0, apxId = floor(apxG);
+            vec2 apxR = vec2(apxHash(apxId), apxHash(apxId + 17.3));
+            float apxT = fract(apxTime * (0.8 + apxR.x) + apxR.y * 7.0);
+            vec2 apxD = fract(apxG) - 0.5 - (apxR - 0.5) * 0.4;
+            float apxL = length(apxD), apxRing = apxT * 0.28;
+            float apxH = sin((apxL - apxRing) * 55.0) * smoothstep(0.075, 0.0, abs(apxL - apxRing)) * (1.0 - apxT);
+            vec2 apxB = apxD / max(apxL, 1e-3) * apxH * 0.55 * apxRain * apxPud * apxNear;
+            normal = normalize(normal + (viewMatrix * vec4(apxB.x, 0.0, apxB.y, 0.0)).xyz);
+          }
+        }`);
   };
   mat.customProgramCacheKey = () => `${prevKey}:wet:${key}`;
   mat.needsUpdate = true;
@@ -78,18 +96,18 @@ export function buildWeather(scene, world, T, opts = {}) {
   const root = world.root, S = world.surfaces || {}, effects = opts.effects;
 
   // ---------- soaked surfaces (the amount is a uniform, so the track can get wetter or dry out)
-  const WET = { value: 0 };
+  const WET = { value: 0 }, FX = { time: { value: 0 }, rain: { value: 0 } };
   const soaked = [S.track, S.run, S.kerb, S.kerbStep, S.sausage, S.astroturf, S.striped, S.line, S.gravel, S.verge].filter(Boolean);
-  soak(S.track, WET, { dark: 0.42, gloss: 0.62, puddles: 0.9, key: 'track' });
-  soak(S.run, WET, { dark: 0.5, gloss: 0.65, puddles: 0.7, key: 'run' });
-  soak(S.kerb, WET, { dark: 0.8, gloss: 0.45, puddles: 0.0, key: 'kerb' });
-  soak(S.kerbStep, WET, { dark: 0.8, gloss: 0.45, puddles: 0.0, key: 'kerbStep' });
-  soak(S.sausage, WET, { dark: 0.82, gloss: 0.42, puddles: 0.0, key: 'sausage' });
-  soak(S.astroturf, WET, { dark: 0.72, gloss: 0.55, puddles: 0.0, key: 'astroturf' });
-  soak(S.striped, WET, { dark: 0.62, gloss: 0.52, puddles: 0.5, key: 'striped' });
-  soak(S.line, WET, { dark: 0.85, gloss: 0.5, puddles: 0.0, key: 'line' });
-  soak(S.gravel, WET, { dark: 0.7, gloss: 0.8, puddles: 0.0, key: 'gravel' });
-  soak(S.verge, WET, { dark: 0.82, gloss: 0.85, puddles: 0.0, key: 'verge' });
+  soak(S.track, WET, FX, { dark: 0.42, gloss: 0.62, puddles: 0.9, key: 'track' });
+  soak(S.run, WET, FX, { dark: 0.5, gloss: 0.65, puddles: 0.7, key: 'run' });
+  soak(S.kerb, WET, FX, { dark: 0.8, gloss: 0.45, puddles: 0.0, key: 'kerb' });
+  soak(S.kerbStep, WET, FX, { dark: 0.8, gloss: 0.45, puddles: 0.0, key: 'kerbStep' });
+  soak(S.sausage, WET, FX, { dark: 0.82, gloss: 0.42, puddles: 0.0, key: 'sausage' });
+  soak(S.astroturf, WET, FX, { dark: 0.72, gloss: 0.55, puddles: 0.0, key: 'astroturf' });
+  soak(S.striped, WET, FX, { dark: 0.62, gloss: 0.52, puddles: 0.5, key: 'striped' });
+  soak(S.line, WET, FX, { dark: 0.85, gloss: 0.5, puddles: 0.0, key: 'line' });
+  soak(S.gravel, WET, FX, { dark: 0.7, gloss: 0.8, puddles: 0.0, key: 'gravel' });
+  soak(S.verge, WET, FX, { dark: 0.82, gloss: 0.85, puddles: 0.0, key: 'verge' });
   // everything else under the world just looks damp: a little darker, a little shinier
   const seen = new Set(), damp = [];
   root.traverse((o) => {
@@ -144,6 +162,7 @@ export function buildWeather(scene, world, T, opts = {}) {
       last.copy(camera.position);
       ru.uCam.value.copy(camera.position);
       ru.uTime.value = time;
+      FX.time.value = time % 1000; FX.rain.value = Math.max(0, rainNow);
       ru.uStreak.value.copy(ru.uFall.value).sub(vel).multiplyScalar(1 / 38);
       // ---------- spray behind every car near the camera
       if (!effects || !effects.spray || !cars || wetNow < 0.12) return;
