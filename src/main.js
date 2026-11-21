@@ -1031,7 +1031,8 @@ function updateCamera(dt) {
     const dir = v > 5 ? fwd.clone().lerp(velDir.normalize(), 0.35).normalize() : fwd.clone();
     const sign = mode === 'back' ? -1 : 1;
     const want = m.position.clone().addScaledVector(dir, -dist * sign).add(new THREE.Vector3(0, hgt, 0));
-    const k = 1 - Math.exp(-dt * (mode === 'back' ? 30 : 9));
+    // the camera trails by speed / stiffness, so a tight chase needs a stiffer follow than the far one
+    const k = 1 - Math.exp(-dt * (mode === 'back' ? 30 : far ? 9 : 22));
     camPos.lerp(want, k);
     // keep vertical tight to the car (crests)
     camPos.y += (want.y - camPos.y) * (1 - Math.exp(-dt * 14));
