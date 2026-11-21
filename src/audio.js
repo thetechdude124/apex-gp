@@ -23,6 +23,11 @@ export class Audio {
     // speed, with the strongest harmonics at the combined six-cylinder firing rate.
     const harmonics = Float32Array.from([0, .22, 1, .12, .58, .09, .41, .06, .26, .04, .16, .03, .09]);
     this.boxerWave = ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics);
+    // High-revving naturally aspirated flat-six race engine (the F2 car's voice): a hard-edged
+    // howl. The firing order and its multiples carry the note, and the half orders between them
+    // stay strong all the way up, which is what gives the rasp instead of a smooth whine.
+    const howl = Float32Array.from([0, .34, 1, .40, .84, .30, .66, .22, .50, .15, .36, .11, .26, .07, .17, .05, .11, .03, .07]);
+    this.howlWave = ctx.createPeriodicWave(new Float32Array(howl.length), howl);
     this.player = this.makeEngine(1.0);
     this.rivals = [this.makeEngine(0.5), this.makeEngine(0.5), this.makeEngine(0.5)];
     // tyre squeal
@@ -104,22 +109,28 @@ export class Audio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const f = (rpm / 60) * 3 * doppler; // 6 cylinders, 4-stroke -> 3 firings/rev
-    const boxer = vehicle === 'porsche';
-    if (e.boxer !== boxer) {
-      e.boxer = boxer;
-      for (const [i, voice] of e.oscs.entries()) {
-        if (boxer && i === 0) voice.o.setPeriodicWave(this.boxerWave);
-        else voice.o.type = voice.type;
-        voice.g.gain.setTargetAtTime(boxer ? (i === 0 ? 1.12 : 0) : voice.gain, t, 0.015);
+    // voice: the default V6 turbo, the Porsche's flat-six burble, or the F2 car's flat-six howl
+    const voice = vehicle === 'porsche' ? 'boxer' : vehicle === 'f2' ? 'howl' : 'v6', boxer = voice === 'boxer', howl = voice === 'howl';
+    if (e.voice !== voice) {
+      e.voice = voice;
+      for (const [i, v] of e.oscs.entries()) {
+        if (boxer && i === 0) v.o.setPeriodicWave(this.boxerWave);
+        else if (howl && (i === 0 || i === 4)) v.o.setPeriodicWave(this.howlWave);
+        else v.o.type = v.type;
+        // howl: the main voice plus a slightly detuned copy that beats against it
+        v.g.gain.setTargetAtTime(boxer ? (i === 0 ? 1.12 : 0) : howl ? (i === 0 ? 1.15 : i === 4 ? 0.5 : 0) : v.gain, t, 0.015);
       }
-      e.lp.Q.value = boxer ? 0.8 : 3;
+      e.lp.Q.value = boxer ? 0.8 : howl ? 1.5 : 3;
     }
     for (const { o, mult } of e.oscs) o.frequency.setTargetAtTime(f * mult * 0.5, t, 0.015);
     if (e === this.player && t < this.blipUntil) throttle = Math.max(throttle, 0.95); // downshift blip
-    e.lp.frequency.setTargetAtTime(boxer ? 450 + throttle * 2350 + rpm * 0.21 : 500 + throttle * 3500 + rpm * 0.15, t, 0.03);
-    e.out.gain.setTargetAtTime(gain * e.level * (0.35 + throttle * 0.65), t, 0.03);
-    e.turbo.frequency.setTargetAtTime(700 + rpm * 0.08, t, 0.05);
-    e.tg.gain.setTargetAtTime((boxer ? 0 : gain) * 0.006 * throttle, t, 0.05);
+    // the howl opens up with revs far more than the turbo engines do: muffled off throttle, bright and raw near the limiter
+    const cutoff = boxer ? 450 + throttle * 2350 + rpm * 0.21 : howl ? 380 + throttle * 1500 + rpm * (0.16 + 0.2 * throttle) : 500 + throttle * 3500 + rpm * 0.15;
+    e.lp.frequency.setTargetAtTime(cutoff, t, 0.03);
+    e.out.gain.setTargetAtTime(gain * e.level * (howl ? 0.3 + throttle * 0.8 : 0.35 + throttle * 0.65), t, 0.03);
+    // straight-cut gear whine on the howl voice instead of a turbo whistle: quiet, and well below the shrill range
+    e.turbo.frequency.setTargetAtTime(howl ? 260 + rpm * 0.115 : 700 + rpm * 0.08, t, 0.05);
+    e.tg.gain.setTargetAtTime(boxer ? 0 : howl ? gain * 0.004 * (0.4 + 0.6 * throttle) : gain * 0.006 * throttle, t, 0.05);
     if (e.pan) e.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, panv)), t, 0.05);
   }
   setSqueal(a) { if (this.ctx) this.squeal.g.gain.setTargetAtTime(a * 0.18, this.ctx.currentTime, 0.04); }
@@ -138,7 +149,7 @@ export class Audio {
   setTurbo(rpm, throttle, dt) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    if (this.player.boxer) {
+    if (this.player.voice !== 'v6') { // naturally aspirated voices: no turbo spool, whistle or blown-diffuser drone
       this.spool = 0;
       this.lastThr = throttle;
       this.turboAir.g.gain.setTargetAtTime(0, t, 0.03);
