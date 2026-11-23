@@ -44,6 +44,18 @@
   .seg { display: flex; gap: 0; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
   .seg button { flex: 1; background: #1a1d26; color: #c4c8d0; border: 0; padding: 6px 6px; font-size: 13px; font-weight: 700; }
   .seg button.on { background: var(--red); color: #fff; }
+  .step { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: #c9ced8; font-weight: 800; margin-bottom: 10px; }
+  .settings .step { margin-bottom: -2px; }
+  .step b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: #fff; font-size: 12px; margin-right: 8px; }
+  #more { min-width: 0; border: 1px solid #2a2e3a; border-radius: 8px; background: #151821; }
+  #more summary { cursor: pointer; padding: 11px 14px; font-weight: 800; letter-spacing: 1.5px; font-size: 13px; text-transform: uppercase; list-style: none; position: relative; }
+  #more summary::-webkit-details-marker { display: none; }
+  #more summary::after { content: '▾'; position: absolute; right: 14px; top: 12px; color: #9aa0aa; }
+  #more[open] summary::after { content: '▴'; }
+  #more summary:hover { color: #fff; background: #1a1d26; border-radius: 8px; }
+  #more summary small { display: block; color: #8b919c; font-weight: 400; letter-spacing: 0.3px; font-size: 11.5px; margin-top: 3px; text-transform: none; }
+  .moregrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 18px; padding: 6px 14px 16px; }
+  .moregrid select, .moregrid input[type=text] { min-width: 0; width: 100%; box-sizing: border-box; }
   #go { grid-column: 1 / -1; margin-top: 6px; background: var(--red); color: #fff; border: 0; border-radius: 8px; padding: 16px; font-size: 22px; font-weight: 900; font-style: italic; letter-spacing: 2px; }
   #go:hover { filter: brightness(1.15); }
   .help { color: #8b919c; font-size: 12.5px; line-height: 1.7; }
@@ -281,29 +293,35 @@
   <div class="sub">Formula &amp; endurance racing</div>
   <div class="cols">
     <div>
+      <div class="step"><b>1</b> Pick a circuit</div>
       <div class="tracks" id="tracks"></div>
       <div style="height:18px"></div>
       <div class="help" id="helpkeys"></div>
     </div>
     <div class="settings">
+      <div class="step full"><b>2</b> Set up your race</div>
       <label class="full">Mode<div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX</button><button data-v="trial">TIME TRIAL</button></div></label>
-      <label>Driver name<input type="text" id="dname" maxlength="24" placeholder="Your name" autocomplete="off" spellcheck="false"></label>
-      <label>Team<select id="team"></select></label>
       <label>Your car<select id="vehicle"></select></label>
-      <label>Downforce<select id="downforce"><option value="low">Low · straight-line speed</option><option value="balanced">Medium · balanced</option><option value="high">High · cornering grip</option></select></label>
-      <label>Grid classes<select id="fieldType"><option value="single">My class only</option><option value="mixed">Multi-class</option></select></label>
-      <label>Graphics<select id="quality"><option value="low">Low · smoothest on slower computers</option><option value="med">Medium</option><option value="high">Ultra · best looking</option></select></label>
+      <label>Team<select id="team"></select></label>
       <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
-      <label>Rivals' skill: <span id="diffv">30</span><input type="range" id="diff" min="0" max="110" value="30"></label>
-      <label>Qualifying position<select id="grid"><option value="random">Random</option><option value="custom">Custom</option></select></label>
-      <label class="hidden" id="positionField">Starting position<select id="gridPosition"></select></label>
-      <label>Weather<select id="weather"><option value="random" selected>Random</option><option value="dry">Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option></select></label>
-      <fieldset class="full" id="weatherPool"><legend>Include in random weather</legend>
-        <label><input type="checkbox" value="dry" checked>Dry</label>
-        <label><input type="checkbox" value="changing" checked>Changeable</label>
-        <label><input type="checkbox" value="wet" checked>Rain all race</label>
-      </fieldset>
+      <label>Difficulty: <span id="diffv">Easy</span><input type="range" id="diff" min="0" max="110" value="30"></label>
       <button id="go">START ▸</button>
+      <details class="full" id="more"><summary>More race options<small>weather · grid · downforce · graphics · driver name</small></summary>
+        <div class="moregrid">
+        <label>Weather<select id="weather"><option value="random" selected>Random</option><option value="dry">Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option></select></label>
+          <fieldset class="full" id="weatherPool"><legend>Include in random weather</legend>
+            <label><input type="checkbox" value="dry" checked>Dry</label>
+            <label><input type="checkbox" value="changing" checked>Changeable</label>
+            <label><input type="checkbox" value="wet" checked>Rain all race</label>
+          </fieldset>
+          <label>Qualifying position<select id="grid"><option value="random">Random</option><option value="custom">Custom</option></select></label>
+          <label class="hidden" id="positionField">Starting position<select id="gridPosition"></select></label>
+          <label>Grid classes<select id="fieldType"><option value="single">My class only</option><option value="mixed">Multi-class</option></select></label>
+          <label>Downforce<select id="downforce"><option value="low">Low · straight-line speed</option><option value="balanced">Medium · balanced</option><option value="high">High · cornering grip</option></select></label>
+          <label>Graphics<select id="quality"><option value="low">Low · smoothest on slower computers</option><option value="med">Medium</option><option value="high">Ultra · best looking</option></select></label>
+          <label>Driver name<input type="text" id="dname" maxlength="24" placeholder="Your name" autocomplete="off" spellcheck="false"></label>
+        </div>
+      </details>
       <button id="mpBtn" class="full">PLAY WITH FRIENDS<small>online · each on your own computer, one invite link</small></button>
       <button id="optBtn" class="full">ADVANCED SETTINGS<small>driving aids · race rules · controls · view · my car</small></button>
     </div>

@@ -334,6 +334,8 @@ function vehicleOptions(onlyClass) {
   }).join('');
 }
 
+// the rivals' skill number in words (the number itself only means something once you have raced them)
+const diffLabel = (v) => `${+v < 15 ? 'Beginner' : +v < 40 ? 'Easy' : +v < 65 ? 'Medium' : +v < 90 ? 'Hard' : 'Expert'} · ${v}`;
 let selTrack = TRACKS[0].id;
 function syncGridPosition() {
   const position = $('gridPosition');
@@ -380,9 +382,9 @@ function setupMenu() {
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
     if (id !== 'weather') el.value = cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
-    el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = el.value; });
+    el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); });
   }
-  $('diffv').textContent = $('diff').value;
+  $('diffv').textContent = diffLabel($('diff').value);
   $('grid').addEventListener('change', syncGridPosition);
   $('gridPosition').onchange = () => cfg.set('gridPosition', +$('gridPosition').value);
   $('weather').onchange = () => $('weatherPool').hidden = $('weather').value !== 'random';
