@@ -269,8 +269,8 @@
 <main id="availability" aria-live="polite">
   <section>
     <div class="wordmark">APEX <b>GRAND PRIX</b></div>
-    <h1 id="hoursTitle">Checking race hours…</h1>
-    <p id="hoursMessage">Race weekends run from Friday at 4 p.m. to Sunday at 4 p.m. Eastern.</p>
+    <h1 id="hoursTitle">Loading…</h1>
+    <p id="hoursMessage"></p>
   </section>
 </main>
 <div id="game" hidden>
@@ -363,8 +363,14 @@
 </div>
 
 <script type="module">
-  import { watchRaceHours } from './src/play-hours.js';
-  watchRaceHours();
+  import('./src/main.js').then(() => {
+    document.getElementById('availability').hidden = true;
+    document.getElementById('game').hidden = false;
+  }, (error) => {
+    console.error(error);
+    document.getElementById('hoursTitle').textContent = 'The game could not start';
+    document.getElementById('hoursMessage').textContent = 'Reload the page to try again.';
+  });
 </script>
 </body>
 </html>

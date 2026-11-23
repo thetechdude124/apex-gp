@@ -2,7 +2,7 @@
 // Real car: about 4.63 m long, 2.05 m wide, 1.19 m high. Low arrowhead nose, visor screen,
 // haunch intakes behind the doors, flying buttresses either side of a sunken engine deck.
 import * as THREE from 'three';
-import { makeBody, batches, box, rod, tube, disc, slab, plate, wing, both, mirrorZ, rimGeometry, mirrorHousing, cockpit, quadRegion, ellipseRegion, curve, clamp, lerp } from './kit.js';
+import { makeBody, batches, box, rod, tube, disc, slab, plate, wing, both, mirrorZ, rimGeometry, mirrorHousing, cockpit, quadRegion, curve, clamp, lerp } from './kit.js';
 
 // Smooth strip lofted through rows of [x, y, z] points; `out` is a rough outward direction.
 function loft(rows, out) {

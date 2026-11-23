@@ -1,6 +1,6 @@
 // Rear-engined GT3 coupe in the shape of the 992-generation 911 GT3 R.
 // Real car: 4.62 m long, 2.04 m wide, 1.28 m high, 2.51 m wheelbase.
-import { makeBody, batches, box, ellipsoid, rod, tube, disc, slab, plate, wing, both, rimGeometry, mirrorHousing, cockpit, quadRegion, ellipseRegion, lerp } from './kit.js';
+import { makeBody, batches, box, rod, tube, disc, slab, plate, wing, both, rimGeometry, mirrorHousing, cockpit, quadRegion, ellipseRegion, lerp } from './kit.js';
 
 export function porsche(vehicle, quality = 1) {
   const a = 1.46, b = 1.05;              // axle positions from the physics model

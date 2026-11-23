@@ -28,7 +28,6 @@ import { InputFilter } from './inputfilter.js';
 import { aiParams } from './sim/difficulty.js';
 import { Net, cleanProfile } from './net/session.js';
 import { Lobby } from './lobby.js';
-import { canPlay } from './play-hours.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -288,7 +287,6 @@ let lastGear = 1;
 let camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camVel = new THREE.Vector3();
 let shake = 0;
 let tvSpots = [];
-let tyreFxT = 0;
 let trialGhost = null, trialRec = [], bestRec = null;
 let pitFx = null, lineGrip = 1, drsWas = '', lineOn = true;
 let podium = null, podiumT = 0, pitCam = false;
@@ -347,19 +345,22 @@ function weatherChoices() {
 }
 
 function setupMenu() {
-  const tracksEl = $('tracks');
+  const tracksEl = $('tracks'), previews = [];
   TRACKS.forEach((def) => {
     const card = document.createElement('div');
     card.className = 'tcard' + (def.id === selTrack ? ' sel' : '');
     card.innerHTML = `<canvas></canvas><h3>${def.name}</h3><div class="meta">${def.country}</div><p>${def.blurb}</p>`;
     card.onclick = () => { selTrack = def.id; [...tracksEl.children].forEach((c) => c.classList.remove('sel')); card.classList.add('sel'); };
     tracksEl.appendChild(card);
-    setTimeout(() => {
+    previews.push(() => {
       const T = getTrack(def.id);
       drawTrackPreview(card.querySelector('canvas'), T);
       card.querySelector('.meta').textContent = `${def.country} · ${(T.length / 1000).toFixed(3)} km`;
-    }, 50);
+    });
   });
+  // one circuit at a time, between frames: building all of them in one go froze the menu as it appeared
+  const nextPreview = () => { const job = previews.shift(); if (job) { job(); setTimeout(nextPreview, 30); } };
+  setTimeout(nextPreview, 50);
   $('vehicle').innerHTML = vehicleOptions();
   const teamSel = $('team');
   TEAMS.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t.name; teamSel.appendChild(o); });
@@ -458,11 +459,6 @@ function toMenu() {
 // ---------------------------------------------------------------- online
 // (see net/session.js for how a race is shared between machines)
 const net = new Net();
-window.addEventListener('racehoursend', () => {
-  running = false;
-  net.leave();
-  audio.ctx?.suspend();
-});
 const AUTO = new URLSearchParams(location.search);
 const netProfile = () => ({ ...driverProfile(), vehicle: vehicleId($('vehicle').value), downforce: $('downforce').value, team: +$('team').value, car: { custom: cfg.get('livery') === 'custom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 } });
 const lobby = new Lobby({
@@ -650,7 +646,6 @@ function qualiUpdate() {
 }
 
 function startSession(s) {
-  if (!canPlay()) return;
   settings = s; fifthLightShownAt = greenShownAt = throttleEdgeAt = pauseLaunchAt = null;
   inputFilter.speed = s.steerSpeed || 1;
   inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
@@ -666,7 +661,6 @@ function startSession(s) {
   const isQuali = s.mode === 'race' && !s.net && s.grid === 'quali' && s.field.length > 0 && !s.qualiResult;
   $('loadtxt').textContent = isQuali ? 'QUALIFYING · RIVALS ARE SETTING THEIR TIMES' : 'BUILDING CIRCUIT';
   setTimeout(() => {
-    if (!canPlay()) return;
     const T = getTrack(s.track);
     // teardown
     disposeWorldFx();
@@ -839,9 +833,6 @@ function cycleCamera() {
 // ---------------------------------------------------------------- per-frame visuals
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 
-function carWorldPos(e, out) {
-  return out.set(e.body.X, (e.h ?? 0), -e.body.Y);
-}
 
 function syncCars(dt) {
   const T = race.T;
@@ -904,7 +895,6 @@ function syncCars(dt) {
 
 // Tyre change: the car goes up on its jacks, the four old wheels are pulled off and carried out,
 // the new set (in its compound colour) comes in and goes on, and the car drops.
-const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 function pitAnim(c) {
   const { e, mesh } = c, p = e.pit, wheels = mesh.userData.wheels;
   if (!(p && p.stop && p.phase === 'stop')) {
@@ -1144,7 +1134,6 @@ let resultsLive = false, resultsT = 0;
 let recorder = null, snaps = [], snapT = 0, rewind = null, replay = null, holdT = 0;
 
 function frame(now) {
-  if (!canPlay()) return;
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -1539,7 +1528,7 @@ if (AUTO.get('host')) {
 // renderer (prints "BENCH ..." to the console: ms per frame with the GPU drained, draw calls, triangles)
 if (FXQ.get('bench')) {
   const wait = setInterval(() => {
-    if (!running || !world || frameNo < 90) return;
+    if (!running || !world || frameNo < 90 || race.time < (+FXQ.get('benchat') || 0)) return; // ?benchat=<race seconds> benches mid-race instead of on the grid
     clearInterval(wait);
     const n = parseInt(FXQ.get('bench')) || 40, gl = renderer.getContext(), px = new Uint8Array(4), info = renderer.info;
     const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -1554,6 +1543,9 @@ if (FXQ.get('bench')) {
       noAO: [(on) => { if (post.ao) post.ao.enabled = on; }, full],
       noBloom: [(on) => { if (post.bloom) post.bloom.enabled = on; }, full],
       postOnly: [() => {}, () => { updatePost(performance.now()); post.renderPost(); }],
+      noCars: [(on) => { for (const c of cars) c.mesh.visible = on; }, full],
+      noRivals: [(on) => { for (const c of cars) if (c.e !== player) c.mesh.visible = on; }, full],
+      noWorld: [(on) => { world.root.visible = on; }, full],
     });
     const best = {};
     for (let round = 0; round < 4; round++) for (const [k, [toggle, what]] of Object.entries(variants)) { toggle(false); const ms = run(what); toggle(true); best[k] = Math.min(best[k] ?? 1e9, ms); }
@@ -1564,9 +1556,12 @@ if (FXQ.get('bench')) {
       for (let c = 0; c < 4; c++) { probe.t = 1e9; probe.fade = 1; for (let k = 0; k < 8; k++) { const t0 = performance.now(); updateProbe(0, true); drain(); const ms = performance.now() - t0; if (k >= 1 && k <= 6) face = Math.max(face, ms); if (k === 7) filter = Math.max(filter, ms); } }
       probeNote = ` probeFace=${face.toFixed(2)}ms probeFilter=${filter.toFixed(2)}ms`;
     }
+    // CPU share: the same frames submitted back to back without waiting for the GPU
+    drain(); let cpu = performance.now(); for (let i = 0; i < n; i++) full(); cpu = (performance.now() - cpu) / n; drain();
+    let sim = performance.now(); for (let i = 0; i < 120; i++) race.update(1 / 120, {}); sim = (performance.now() - sim) / 60; // two sim steps per displayed frame
     info.autoReset = false; info.reset(); full(); const calls = info.render.calls, tris = info.render.triangles; info.autoReset = true;
     const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
-    console.log(`BENCH q=${settings.quality} fx=${FXQ.get("fx") || "-"} track=${settings.track} wx=${settings.wx} canvas=${sz.x}x${sz.y} scale=${dyn.scale} calls=${calls} tris=${tris} ` + Object.entries(best).map(([k, v]) => `${k}=${v.toFixed(2)}ms`).join(' ') + probeNote);
+    console.log(`BENCH q=${settings.quality} fx=${FXQ.get("fx") || "-"} track=${settings.track} wx=${settings.wx} canvas=${sz.x}x${sz.y} scale=${dyn.scale} calls=${calls} tris=${tris} ` + Object.entries(best).map(([k, v]) => `${k}=${v.toFixed(2)}ms`).join(' ') + ` cpu=${cpu.toFixed(2)}ms sim=${sim.toFixed(2)}ms` + probeNote);
     window.__benchDone = true;
   }, 200);
 }

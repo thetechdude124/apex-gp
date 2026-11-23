@@ -445,11 +445,6 @@ export class CarBody {
 function slipFor(f, p) { // slip angle that produces normalised lateral force f on the tyre curve
   return Math.tan(Math.asin(Math.min(0.9995, Math.abs(f))) / p.C) / p.B;
 }
-export function steerLock(p, v) {
-  const cdf = (0.5 * RHO * p.ClA) / p.mass;
-  const aLat = p.mu * (G + cdf * v * v);
-  return Math.min(p.steerMax, (p.L * aLat) / Math.max(v * v, 25) + slipFor(0.985, p) - slipFor(0.985 / p.rearGrip, p));
-}
 // Full key asks the front tyres for this share of their limit: all of it in slow corners, a
 // little short of the peak at speed, where the tyre still answers a change of slip (that is
 // what damps the car's yaw when it matters).

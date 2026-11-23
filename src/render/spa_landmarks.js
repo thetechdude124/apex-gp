@@ -6,7 +6,6 @@
 //   - Kemmel Straight & Blanchimont overhead steel-truss circuit bridges
 // Sim (x, y, h) maps to Three.js (x, h, -y).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { Batch, lin } from './batch.js';
 import { buildStand, getVenue, venueFlush } from './grandstand.js';

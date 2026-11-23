@@ -47,24 +47,6 @@ export function macroNoise() {
   return MACRO;
 }
 
-// Break up a tiling ground texture: brightness drifts over tens of metres, and (optionally)
-// the colour drifts toward `tint` in patches (dry grass, dusty sand).
-export function applyMacro(mat, { scale = 0.11, amount = 0.3, tint = null, tintAmt = 0.5 } = {}) {
-  const u = { uMacro: { value: macroNoise() }, uMacTint: { value: new THREE.Color(...(tint || [1, 1, 1])) } };
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.fragmentShader = 'uniform sampler2D uMacro; uniform vec3 uMacTint;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      #ifdef USE_MAP
-        float mA = texture2D(uMacro, vMapUv * ${scale.toFixed(4)}).r;
-        float mB = texture2D(uMacro, vMapUv * ${(scale * 0.27).toFixed(4)} + 0.37).r;
-        float mC = texture2D(uMacro, vMapUv * ${(scale * 3.7).toFixed(4)} + 0.11).r;
-        diffuseColor.rgb *= 1.0 + ${amount.toFixed(3)} * ((mA * 0.5 + mB * 0.3 + mC * 0.2) * 2.0 - 1.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uMacTint, ${tintAmt.toFixed(3)} * smoothstep(0.42, 0.72, mB * 0.6 + mC * 0.4));
-      #endif`);
-  };
-  mat.customProgramCacheKey = () => `macro:${scale}:${amount}:${tintAmt}`;
-  return mat;
-}
 
 // ---------------------------------------------------------------- track wear overlay
 // One grey channel stretched across the full track width and tiled every `TRACK_DET_LEN`
@@ -132,28 +114,6 @@ export function trackDetail() {
   return t;
 }
 
-// Adds the wear overlay + macro variation + glossy rubber to the racing surface material.
-export function applyTrackDetail(mat, trackWidth, uvMetres = 7) {
-  const u = { uDet: { value: trackDetail() }, uMacro: { value: macroNoise() } };
-  const ux = (uvMetres / (trackWidth + 0.4)).toFixed(5), uy = (uvMetres / TRACK_DET_LEN).toFixed(5);
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.fragmentShader = 'uniform sampler2D uDet; uniform sampler2D uMacro;\n' + sh.fragmentShader
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        float apxDet = texture2D(uDet, vec2(vMapUv.x * ${ux} + 0.5, vMapUv.y * ${uy})).r;
-        float apxMac = texture2D(uMacro, vMapUv * vec2(0.09, 0.023)).r * 0.6 + texture2D(uMacro, vMapUv * 0.31 + 0.2).r * 0.4;
-        diffuseColor.rgb *= (apxDet * 2.0) * (0.86 + 0.28 * apxMac);`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        // rubber, tar and oil are smoother than open aggregate: they catch the sun
-        roughnessFactor *= mix(0.7, 1.06, smoothstep(0.2, 0.52, apxDet));
-        #ifdef USE_COLOR
-          roughnessFactor *= mix(0.8, 1.0, smoothstep(0.6, 0.97, vColor.r));
-        #endif
-        roughnessFactor = clamp(roughnessFactor * (0.92 + 0.16 * apxMac), 0.2, 1.0);`);
-  };
-  mat.customProgramCacheKey = () => `trackdet:${ux}`;
-  return mat;
-}
 
 // ---------------------------------------------------------------- catch fence
 // Real debris fencing is fine steel mesh: from a car it reads as a faint grey veil with

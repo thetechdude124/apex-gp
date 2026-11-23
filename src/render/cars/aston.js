@@ -1,7 +1,7 @@
 // Front-mid-engined GT3 coupe in the shape of the Aston Martin Vantage GT3, with the extra-wide
 // stance of the Vantage touring car. Real car: about 4.72 m long, 2.05 m wide, 1.25 m high.
 import { CylinderGeometry } from 'three';
-import { makeBody, batches, box, rod, tube, disc, slab, plate, wing, both, rimGeometry, mirrorHousing, cockpit, quadRegion, lerp, clamp } from './kit.js';
+import { makeBody, batches, box, rod, tube, slab, plate, wing, both, rimGeometry, mirrorHousing, cockpit, quadRegion, lerp, clamp } from './kit.js';
 
 export function aston(vehicle, quality = 1) {
   const a = 1.39, b = 1.32;               // axle positions from the physics model

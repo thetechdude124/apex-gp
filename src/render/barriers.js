@@ -6,7 +6,6 @@
 //   buildBarriers(root, T)   // adds ~8 meshes per side that has every barrier type
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as TX from './textures.js';
 import * as DT from './detail.js';
 import { camberY, ribbon, ribbonWall, profileStrip } from './ribbons.js';
 

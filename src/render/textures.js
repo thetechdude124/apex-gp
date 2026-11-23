@@ -423,49 +423,6 @@ export function spaRunoff() {
   return tex(c);
 }
 
-// Galvanized steel double-beam Armco guardrail for classic Ardennes forest corridors
-export function armco() {
-  const W = 512, H = 128;
-  const [c, g] = canvas(W, H);
-  let seed = 131;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  // dark shadow behind the rails + steel I-beam support posts
-  g.fillStyle = '#2d3136'; g.fillRect(0, 0, W, H);
-  for (let x = 24; x < W; x += 64) {
-    g.fillStyle = '#4e545c'; g.fillRect(x - 4, 0, 9, H);
-    g.fillStyle = '#26292e'; g.fillRect(x + 5, 0, 3, H);
-  }
-  // triple/double corrugated W-beam galvanized rails
-  const drawRail = (y0, h) => {
-    const grd = g.createLinearGradient(0, y0, 0, y0 + h);
-    grd.addColorStop(0.0, '#c8ced6');
-    grd.addColorStop(0.22, '#f0f3f7');
-    grd.addColorStop(0.45, '#7c848e');
-    grd.addColorStop(0.56, '#5a616b');
-    grd.addColorStop(0.76, '#dce1e8');
-    grd.addColorStop(1.0, '#6a717a');
-    g.fillStyle = grd; g.fillRect(0, y0, W, h);
-    // splice joints + bolts
-    for (let x = 0; x < W; x += 128) {
-      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x, y0, 3, h);
-      for (const by of [0.22, 0.78]) {
-        g.fillStyle = '#383d44'; g.beginPath(); g.arc(x + 9, y0 + h * by, 2.2, 0, 6.3); g.fill();
-      }
-    }
-  };
-  drawRail(6, 36);
-  drawRail(48, 36);
-  drawRail(90, 30);
-  // road grime & subtle scuffs
-  for (let i = 0; i < 60; i++) {
-    g.fillStyle = `rgba(25,22,18,${0.06 + rnd() * 0.14})`;
-    g.fillRect(rnd() * W, rnd() * H, 10 + rnd() * 50, 1 + rnd() * 3);
-  }
-  const grdB = g.createLinearGradient(0, H - 28, 0, H);
-  grdB.addColorStop(0, 'rgba(20,18,14,0)'); grdB.addColorStop(1, 'rgba(20,18,14,0.48)');
-  g.fillStyle = grdB; g.fillRect(0, H - 28, W, 28);
-  return tex(c);
-}
 
 export function checker() {
   // one tile = 2 x 2 squares; mipmapped, so the line stays clean at a distance instead of shimmering
@@ -519,19 +476,6 @@ export function concrete() {
   return tex(c);
 }
 
-export function fence() {
-  const S = 128;
-  const [c, g] = canvas(S, S);
-  g.clearRect(0, 0, S, S);
-  g.strokeStyle = 'rgba(190,195,200,0.9)';
-  g.lineWidth = 2;
-  for (let k = -S; k < S * 2; k += 16) {
-    g.beginPath(); g.moveTo(k, 0); g.lineTo(k + S, S); g.stroke();
-    g.beginPath(); g.moveTo(k, S); g.lineTo(k + S, 0); g.stroke();
-  }
-  const t = tex(c);
-  return t;
-}
 
 export function boardNumber(text, bg = '#ffffff', fg = '#111111') {
   const [c, g] = canvas(128, 128);
@@ -542,37 +486,8 @@ export function boardNumber(text, bg = '#ffffff', fg = '#111111') {
   return tex(c, false);
 }
 
-export function numberDecal(num, color = '#ffffff') {
-  const [c, g] = canvas(128, 128);
-  g.clearRect(0, 0, 128, 128);
-  g.fillStyle = color; g.font = 'italic 900 92px "Helvetica Neue", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(String(num), 64, 70);
-  return tex(c, false);
-}
 
-export function garage() {
-  const [c, g] = canvas(1024, 128);
-  g.fillStyle = '#d9dde2'; g.fillRect(0, 0, 1024, 128);
-  for (let k = 0; k < 8; k++) {
-    const [, bg, fg] = SPONSORS[(k * 5) % SPONSORS.length];
-    g.fillStyle = '#15171a'; g.fillRect(k * 128 + 10, 30, 108, 98);
-    g.fillStyle = bg; g.fillRect(k * 128 + 10, 10, 108, 18);
-    g.fillStyle = fg; g.fillRect(k * 128 + 14, 16, 30, 6);
-    g.fillStyle = 'rgba(255,255,255,0.08)';
-    for (let y = 36; y < 128; y += 8) g.fillRect(k * 128 + 10, y, 108, 1);
-  }
-  return tex(c);
-}
 
-export function smokeSprite() {
-  const [c, g] = canvas(64, 64);
-  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.5, 'rgba(255,255,255,0.45)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
-  return tex(c, false);
-}
 
 export function carbon() {
   const [c, g] = canvas(64, 64);

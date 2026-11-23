@@ -1,6 +1,6 @@
 // Race manager: physics substeps, track surfaces, walls, car-to-car contact,
 // slipstream/dirty air, DRS detection, laps/sectors/gaps, track limits, results.
-import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, tyreGrip, warmGrip, WARM } from './physics.js';
+import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, warmGrip, WARM } from './physics.js';
 import { VEHICLES, vehicleId, carParams } from './vehicles.js';
 import { project } from './trackgen.js';
 import { AIDriver, laneOf } from './ai.js';

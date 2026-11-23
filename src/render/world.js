@@ -9,6 +9,7 @@ import { camberY, ribbon } from './ribbons.js';
 import { trackSurface, runoffSurface, grassSurface, gravelSurface, GRAVEL_TILE } from './surface.js';
 import { buildBarriers } from './barriers.js';
 import { tintTerrain } from './terraintint.js';
+import { splitForCulling } from './batch.js';
 import { treeTexture, treeGeometry, crowdTexture } from './nature.js';
 import { buildSpaLandmarks } from './spa_landmarks.js';
 import * as DT from './detail.js';
@@ -326,7 +327,7 @@ export function buildWorld(scene, renderer, T, opts) {
   const ttex = sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: 0, vertexColors: true, sandy: !!sc.sandy }));
   terrain.receiveShadow = true;
-  root.add(terrain);
+  root.add(splitForCulling(terrain, 7));
   {
     // The land carries on past the edge of the detailed terrain, out to the distant ridges: a
     // frame of flat ground around the mesh at the level its rim settles to (open on the seaward side).
@@ -689,32 +690,3 @@ export function buildWorld(scene, renderer, T, opts) {
   };
 }
 
-function makeTreeGeo(kind) {
-  const parts = [];
-  const col = (g, c) => {
-    const n = g.attributes.position.count, a = new Float32Array(n * 3);
-    const cc = new THREE.Color(c);
-    for (let i = 0; i < n; i++) { const v = 0.85 + Math.random() * 0.3; a[i * 3] = cc.r * v; a[i * 3 + 1] = cc.g * v; a[i * 3 + 2] = cc.b * v; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    return g.index ? g.toNonIndexed() : g;
-  };
-  const strip = (g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; };
-  if (kind === 'pine') {
-    const trunk = new THREE.CylinderGeometry(0.25, 0.35, 4, 6); trunk.translate(0, 2, 0); parts.push(col(trunk, 0x4a3426));
-    for (let k = 0; k < 4; k++) {
-      const c = new THREE.ConeGeometry(3.4 - k * 0.7, 5 - k * 0.5, 8); c.translate(0, 4.5 + k * 2.6, 0); parts.push(col(c, 0x1f4a2a));
-    }
-  } else if (kind === 'palm') {
-    const trunk = new THREE.CylinderGeometry(0.22, 0.35, 9, 6); trunk.translate(0, 4.5, 0); parts.push(col(trunk, 0x7a6248));
-    for (let k = 0; k < 7; k++) {
-      const f = new THREE.ConeGeometry(0.6, 4.5, 4); f.scale(1, 1, 0.2); f.rotateZ(Math.PI / 2 + 0.5); f.translate(2.0, 8.6, 0); f.rotateY((k / 7) * Math.PI * 2);
-      parts.push(col(f, 0x4f7a2e));
-    }
-  } else {
-    // mediterranean: umbrella pine + cypress mix in one geometry (two trees close together)
-    const trunk = new THREE.CylinderGeometry(0.3, 0.45, 6, 6); trunk.translate(0, 3, 0); parts.push(col(trunk, 0x5a4030));
-    const crown = new THREE.SphereGeometry(4, 8, 6); crown.scale(1, 0.45, 1); crown.translate(0, 7, 0); parts.push(col(crown, 0x3d5a2a));
-    const cyp = new THREE.ConeGeometry(1.2, 10, 7); cyp.translate(5, 5, 2); parts.push(col(cyp, 0x23402a));
-  }
-  return mergeGeometries(parts.map((g) => { g.computeVertexNormals(); return strip(g); }));
-}

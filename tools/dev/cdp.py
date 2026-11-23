@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Drive headless Chrome in REAL time over the DevTools protocol (stdlib only).
 
-  cdp.py <url> [--size 1600,1000] [--dsf 1] [--port 9333] step...
+  cdp.py <url> [--size 1600,1000] [--dsf 1] [--port 9333] [--profile 30] [--seed 7] step...
+
+--profile N samples the page's JavaScript from navigation to the last step and prints the N
+functions with the most self time. --seed N replaces Math.random with a fixed sequence, so two
+runs build the same grid and scenery and their screenshots can be compared.
 
 steps:  wait:<seconds>   shot:<file.png>   eval:<javascript expression (may be a promise)>
         until:<js expression>  (polls until truthy, 60 s limit)   key:<KeyCode e.g. KeyC>
@@ -115,13 +119,15 @@ class Page:
 def main():
     args = sys.argv[1:]
     url = args.pop(0)
-    size, dsf, port = '1600,1000', '1', '9333'
+    size, dsf, port, profile, seed = '1600,1000', '1', '9333', 0, None
     while args and args[0].startswith('--'):
         k = args.pop(0)
         v = args.pop(0)
         if k == '--size': size = v
         elif k == '--dsf': dsf = v
         elif k == '--port': port = v
+        elif k == '--profile': profile = int(v)
+        elif k == '--seed': seed = int(v)
     prof = tempfile.mkdtemp(prefix='apex-cdp-')
     proc = subprocess.Popen([CHROME, '--headless=new', '--use-angle=metal', '--hide-scrollbars', '--mute-audio', f'--window-size={size}',
                              f'--force-device-scale-factor={dsf}', f'--remote-debugging-port={port}', f'--user-data-dir={prof}',
@@ -138,6 +144,10 @@ def main():
                 time.sleep(0.1)
         page = Page(WS(target['webSocketDebuggerUrl']))
         page.call('Runtime.enable'); page.call('Log.enable'); page.call('Page.enable')
+        if seed is not None:
+            page.call('Page.addScriptToEvaluateOnNewDocument', source=f'(() => {{ let s = {seed} || 1; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; }})()')
+        if profile:
+            page.call('Profiler.enable'); page.call('Profiler.setSamplingInterval', interval=250); page.call('Profiler.start')
         page.call('Page.navigate', url=url)
         for step in args:
             kind, _, val = step.partition(':')
@@ -156,6 +166,16 @@ def main():
             elif kind == 'key':
                 page.call('Input.dispatchKeyEvent', type='keyDown', code=val, key=val, windowsVirtualKeyCode=0)
                 page.call('Input.dispatchKeyEvent', type='keyUp', code=val, key=val, windowsVirtualKeyCode=0)
+        if profile:
+            p = page.call('Profiler.stop')['profile']
+            per = (p['endTime'] - p['startTime']) / 1000 / max(1, sum(n.get('hitCount', 0) for n in p['nodes']))
+            rows = {}
+            for n in p['nodes']:
+                f = n['callFrame']
+                key = f"{f['functionName'] or '(anonymous)'} {f['url'].split('/')[-1]}:{f['lineNumber'] + 1}"
+                rows[key] = rows.get(key, 0) + n.get('hitCount', 0) * per
+            for key, ms in sorted(rows.items(), key=lambda r: -r[1])[:profile]:
+                print(f'{ms:8.0f} ms  {key}', flush=True)
     finally:
         proc.terminate()
         try:

@@ -164,15 +164,6 @@ export function planPlate(outline, y, thick = 0.025) {
   outline.forEach(([x, z], i) => (i ? sh.lineTo(x, z) : sh.moveTo(x, z)));
   return new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, y, 0);
 }
-// one-sided painted face of a plate, looking outward (+z)
-export function skinFace(outline, z, slot) {
-  const sh = new THREE.Shape();
-  outline.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
-  const g = new THREE.ShapeGeometry(sh).translate(0, 0, z);
-  flipIfInward(g, () => [0, 0, 1]);
-  if (slot) g.userData.slot = slot;
-  return g;
-}
 export function block(lx, ly, lz, x, y, z, rz = 0, ry = 0) {
   const g = new THREE.BoxGeometry(lx, ly, lz);
   if (rz) g.rotateZ(rz);

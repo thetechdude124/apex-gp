@@ -287,7 +287,6 @@ function lowerCarbon(d, edge = FLOOR_EDGE, key = null, keyW = 0.012, smooth = fa
   if (key) d.line(e, keyW, key, false);
 }
 // rear wing endplate: carbon with one accent graphic and a small partner mark
-const RWEP = [[-2.04, 0.52], [-2.40, 0.42], [-2.72, 0.42], [-2.75, 1.00], [-2.30, 1.03], [-2.08, 0.985], [-1.99, 0.70]];
 function rearEndplate(d, L, mode, c1, c2, mark, markCol) {
   d.atlas('R', () => {
     d.carbon([[-2.9, 0.3], [-1.9, 0.3], [-1.9, 1.1], [-2.9, 1.1]]);

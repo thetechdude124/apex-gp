@@ -208,42 +208,4 @@ export function crowdTexture(rows = 16) {
   return t;
 }
 
-function fbmGrid(size, seed, oct = 6) {
-  const R = rng(seed);
-  const out = new Float32Array(size * size);
-  let amp = 1, tot = 0;
-  for (let o = 0; o < oct; o++) {
-    const cells = 4 << o, grid = new Float32Array(cells * cells).map(() => R()), cs = size / cells;
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const gx = x / cs, gy = y / cs, x0 = Math.floor(gx), y0 = Math.floor(gy);
-      const fx = gx - x0, fy = gy - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-      const G = (i, j) => grid[(j % cells) * cells + (i % cells)];
-      const a = G(x0, y0), b = G(x0 + 1, y0), c2 = G(x0, y0 + 1), d = G(x0 + 1, y0 + 1);
-      out[y * size + x] += amp * (a + (b - a) * sx + (c2 - a) * sy + (a - b - c2 + d) * sx * sy);
-    }
-    tot += amp; amp *= 0.52;
-  }
-  for (let i = 0; i < out.length; i++) out[i] /= tot;
-  return out;
-}
 
-// tileable cloud deck: cover 0..1 (0.35 = fair weather cumulus, 0.8 = overcast)
-export function cloudTexture(cover = 0.4) {
-  const S = 1024;
-  const n = fbmGrid(S, 91, 7), n2 = fbmGrid(S, 17, 5);
-  const [c, g] = cnv(S, S);
-  const img = g.createImageData(S, S);
-  // broken cumulus on clear days (crisper edges, bright tops), a soft continuous deck when overcast
-  const lo = 0.64 - cover * 0.3, hi = lo + 0.1 + cover * 0.12;
-  for (let i = 0; i < S * S; i++) {
-    let a = (n[i] - lo) / (hi - lo);
-    a = Math.max(0, Math.min(1, a)); a = a * a * (3 - 2 * a);
-    const shade = 0.8 + 0.2 * Math.min(1, Math.max(0, (n2[i] - 0.3) * 2.2)) - a * 0.2 * cover;
-    img.data[i * 4] = img.data[i * 4 + 1] = 255 * shade; img.data[i * 4 + 2] = 255 * Math.min(1, shade * 1.03);
-    img.data[i * 4 + 3] = a * 235;
-  }
-  g.putImageData(img, 0, 0);
-  const t = finish(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}

@@ -461,7 +461,6 @@ function computeRacingLine(T, lo, hi) {
   const { N } = T;
   let alpha = null; // at previous stride
   const strides = [32, 16, 8, 4, 2];
-  let prevStride = 0;
   for (const st of strides) {
     const M = Math.floor(N / st);
     const idx = new Int32Array(M);
@@ -478,25 +477,26 @@ function computeRacingLine(T, lo, hi) {
     }
     const cx = new Float64Array(M), cy = new Float64Array(M), nx = new Float64Array(M), ny = new Float64Array(M);
     for (let k = 0; k < M; k++) { const i = idx[k]; cx[k] = T.x[i]; cy[k] = T.y[i]; nx[k] = T.nx[i]; ny[k] = T.ny[i]; }
-    const px = (k) => { k = (k + M) % M; return cx[k] + a[k] * nx[k]; };
-    const py = (k) => { k = (k + M) % M; return cy[k] + a[k] * ny[k]; };
+    // The line's points are kept alongside the offsets, so each relaxation step reads five
+    // neighbours instead of rebuilding them. (The arithmetic is ordered exactly as the textbook
+    // form px(j-1) - 2 px(j) + px(j+1), so the line is the same to the last bit.)
+    const X = new Float64Array(M), Y = new Float64Array(M);
+    for (let k = 0; k < M; k++) { X[k] = cx[k] + a[k] * nx[k]; Y[k] = cy[k] + a[k] * ny[k]; }
     const iters = st >= 16 ? 1500 : 900;
     for (let it = 0; it < iters; it++) {
       for (let k = 0; k < M; k++) {
-        const ak = a[k];
-        const Dx = (j) => px(j - 1) - 2 * px(j) + px(j + 1);
-        const Dy = (j) => py(j - 1) - 2 * py(j) + py(j + 1);
-        const A1x = Dx(k - 1) - ak * nx[k], A1y = Dy(k - 1) - ak * ny[k];
-        const A2x = Dx(k) + 2 * ak * nx[k], A2y = Dy(k) + 2 * ak * ny[k];
-        const A3x = Dx(k + 1) - ak * nx[k], A3y = Dy(k + 1) - ak * ny[k];
-        const dot = (A1x - 2 * A2x + A3x) * nx[k] + (A1y - 2 * A2y + A3y) * ny[k];
-        let na = -dot / 6;
-        na = ak + (na - ak) * 1.0;
-        a[k] = Math.max(lo, Math.min(hi, na));
+        const b = k >= 2 ? k - 2 : k - 2 + M, c = k >= 1 ? k - 1 : M - 1, e = k + 1 < M ? k + 1 : 0, f = k + 2 < M ? k + 2 : k + 2 - M;
+        const ak = a[k], nxk = nx[k], nyk = ny[k];
+        const A1x = (X[b] - 2 * X[c] + X[k]) - ak * nxk, A1y = (Y[b] - 2 * Y[c] + Y[k]) - ak * nyk;
+        const A2x = (X[c] - 2 * X[k] + X[e]) + 2 * ak * nxk, A2y = (Y[c] - 2 * Y[k] + Y[e]) + 2 * ak * nyk;
+        const A3x = (X[k] - 2 * X[e] + X[f]) - ak * nxk, A3y = (Y[k] - 2 * Y[e] + Y[f]) - ak * nyk;
+        const dot = (A1x - 2 * A2x + A3x) * nxk + (A1y - 2 * A2y + A3y) * nyk;
+        const na = ak + (-dot / 6 - ak) * 1.0;
+        const v = Math.max(lo, Math.min(hi, na));
+        a[k] = v; X[k] = cx[k] + v * nxk; Y[k] = cy[k] + v * nyk;
       }
     }
     alpha = a;
-    prevStride = st;
   }
   // upsample to full resolution
   const M = alpha.length;
@@ -552,18 +552,5 @@ export function project(T, px, py, hint) {
   return { i: i0, f, s: (i0 + f) * T.ds, d, h: lerp(T.h), grade: lerp(T.grade), camber: lerp(T.camber), wallL: lerp(T.wallL), wallR: lerp(T.wallR), nx, ny, tx: lerp(T.tx), ty: lerp(T.ty) };
 }
 
-// Global search for nearest centreline index (used for resets / init)
-export function nearestIndex(T, px, py) {
-  let best = 1e18, bi = 0;
-  T.hash.query(px, py, 60, (i) => {
-    const d = (px - T.x[i]) ** 2 + (py - T.y[i]) ** 2;
-    if (d < best) { best = d; bi = i; }
-  });
-  if (best === 1e18) for (let i = 0; i < T.N; i++) {
-    const d = (px - T.x[i]) ** 2 + (py - T.y[i]) ** 2;
-    if (d < best) { best = d; bi = i; }
-  }
-  return bi;
-}
 
 export { SpatialHash, smoothClosed };

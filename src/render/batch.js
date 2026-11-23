@@ -118,3 +118,33 @@ export class Batch {
     return out;
   }
 }
+
+// One big indexed mesh as a grid of meshes that share its vertex buffers. The triangles and the
+// material are unchanged, so it looks the same, but each piece has its own bounds and the parts
+// of it behind the camera (or outside the mirror's view) are no longer sent to the GPU.
+export function splitForCulling(mesh, cells = 6) {
+  const g = mesh.geometry, pos = g.attributes.position, idx = g.index.array;
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox, sx = cells / (max.x - min.x + 1e-6), sz = cells / (max.z - min.z + 1e-6);
+  const bins = Array.from({ length: cells * cells }, () => []);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+    bins[Math.min(cells - 1, Math.floor((cx - min.x) * sx)) + cells * Math.min(cells - 1, Math.floor((cz - min.z) * sz))].push(a, b, c);
+  }
+  const group = new THREE.Group(), box = new THREE.Box3(), v = new THREE.Vector3();
+  for (const tri of bins) {
+    if (!tri.length) continue;
+    const part = new THREE.BufferGeometry();
+    for (const k in g.attributes) part.setAttribute(k, g.attributes[k]);
+    part.setIndex(tri);
+    box.makeEmpty();
+    for (const i of tri) box.expandByPoint(v.fromBufferAttribute(pos, i));
+    part.boundingBox = box.clone();
+    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(part, mesh.material);
+    m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder;
+    group.add(m);
+  }
+  return group;
+}
