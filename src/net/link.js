@@ -8,10 +8,28 @@
 // For tests there is a second transport that only reaches other tabs of the same browser
 // (BroadcastChannel, ?net=local): no network involved at all.
 const BROKER = 'wss://0.peerjs.com/peerjs?key=peerjs';
-// STUN servers tell a browser its public address so two players can connect directly. There is no
-// relay (TURN) server: no free public one works any more, so two players who are both behind
-// strict firewalls cannot connect. To add one, put { urls: 'turn:…', username, credential } here.
+// STUN servers tell a browser its public address so two players can connect directly.
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] };
+// Two players who are both behind strict firewalls (many school and office networks) cannot
+// connect directly: their traffic has to pass through a relay (TURN) server. No free public one
+// exists, so the game ships without one. To add one, set RELAY to the address of a small service
+// of your own that answers with { "iceServers": [{ "urls": "turn:…", "username": "…", "credential": "…" }] }
+// (see tools/relay/README.md). The credentials are short-lived, so they are asked for again
+// every few minutes; if the service does not answer, the game carries on with direct connections.
+const RELAY = '';
+let relayAt = -1e9;
+async function relay() {
+  if (!RELAY || performance.now() - relayAt < 5 * 60e3) return;
+  relayAt = performance.now();
+  try {
+    const got = await (await fetch(RELAY, { signal: AbortSignal.timeout(4000) })).json();
+    const list = (Array.isArray(got) ? got : got?.iceServers) || [];
+    const ok = list.filter((x) => x && (typeof x.urls === 'string' || Array.isArray(x.urls)));
+    if (ok.length) ICE.iceServers = [...ICE.iceServers.filter((x) => !x.relay), ...ok.map((x) => ({ urls: x.urls, username: x.username, credential: x.credential, relay: true }))];
+  } catch (e) { relayAt = performance.now() - 4.5 * 60e3; /* try again in half a minute */ }
+}
+// (the browser rejects entries with fields it does not know)
+const iceConfig = () => ({ iceServers: ICE.iceServers.map(({ urls, username, credential }) => (username ? { urls, username, credential } : { urls })) });
 const PREFIX = 'agp1-';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
 const rnd = (n) => Array.from({ length: n }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
@@ -99,8 +117,9 @@ async function rtcHost(code, onlink) {
   if (!broker) throw new Error('offline');
   const peers = new Map();
   broker.on.OFFER = async (src, p) => {
+    await relay();
     if (!p?.sdp || peers.has(src)) return;
-    const pc = new RTCPeerConnection(ICE), link = new RtcLink(pc);
+    const pc = new RTCPeerConnection(iceConfig()), link = new RtcLink(pc);
     peers.set(src, { pc, pending: [] });
     link.onopen = () => onlink(link);
     const gone = link._down.bind(link); link._down = () => { peers.delete(src); gone(); };
@@ -125,11 +144,12 @@ async function rtcHost(code, onlink) {
 }
 
 // Player side: connect to the room's host. Resolves with the open link.
-function rtcJoin(code) {
+async function rtcJoin(code) {
+  await relay();
   return new Promise((ok, fail) => {
     const me = PREFIX + rnd(12).toLowerCase(), host = PREFIX + code, connId = 'dc_' + rnd(10).toLowerCase();
     const broker = new Broker(me);
-    const pc = new RTCPeerConnection(ICE), link = new RtcLink(pc);
+    const pc = new RTCPeerConnection(iceConfig()), link = new RtcLink(pc);
     let done = false, pending = [];
     const end = (err) => { if (done) return; done = true; clearTimeout(timer); broker.close(); if (err) { try { pc.close(); } catch (e) { /* closed */ } fail(err); } else ok(link); };
     const timer = setTimeout(() => end(new Error('timeout')), 25000);
