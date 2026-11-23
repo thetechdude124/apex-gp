@@ -63,7 +63,7 @@ const fxOff = new Set((FXQ.get('fx') || '').split(',')); // ?fx=noprobe,noao,...
 // ratio, the internal resolution steps down (and cautiously back up) instead of the game stuttering.
 // The canvas keeps its size: only the off-screen buffers shrink, and the output pass upscales
 // and sharpens. (?rs=<scale> in the URL pins the scale, for testing)
-const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, fixed: +FXQ.get('rs') || 0 };
+const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, slow: 0, told: false, fixed: +FXQ.get('rs') || 0 };
 if (dyn.fixed) dyn.scale = dyn.fixed;
 function applyRenderScale() {
   const p = quality.pr * dyn.scale;
@@ -92,6 +92,11 @@ function adaptResolution(now) {
     return;
   }
   dyn.bad = 0;
+  // Already at the lowest resolution and still slow: say so once, and leave the choice to the player.
+  if (fps < 45 && dyn.scale <= 0.6 && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
+    dyn.told = true;
+    hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN THE MENU OR IN OPTIONS (ESC)`, 'warn');
+  } else if (fps >= 45) dyn.slow = 0;
   if (fps >= 58.5 && dyn.scale < 1 && dyn.block <= 0) {
     if (++dyn.good >= 6) { dyn.scale = Math.min(1, dyn.scale / 0.93); dyn.good = 0; dyn.block = 20; dyn.upAt = now; applyRenderScale(); }
   } else dyn.good = 0;
@@ -296,7 +301,7 @@ const mirror = new Mirror(renderer);
 const probe = new EnvProbe(renderer, scene);
 let mirrorOn = true, mirrorRect = null;
 const tutorial = new Tutorial();
-const options = new Options(() => { syncGridPosition(); applyLive(); });
+const options = new Options(() => { syncGridPosition(); applyLive(); $('quality').value = cfg.get('quality'); });
 
 // ---------------------------------------------------------------- menu
 function drawTrackPreview(cv, T) {
@@ -368,7 +373,7 @@ function setupMenu() {
   const modeSeg = $('mode');
   const setMode = (v) => { modeSeg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === v)); cfg.set('mode', v); syncGridPosition(); for (const id of ['laps', 'grid', 'fieldType', 'weather', 'diff']) $(id).closest('label').style.display = v === 'trial' && id !== 'weather' ? 'none' : ''; };
   modeSeg.querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
-  for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType']) {
+  for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'quality']) {
     const el = $(id);
     // (the weather choice is deliberately not remembered: every visit starts on Random; and a
     // remembered lap count from the short-lived 10-lap default is dropped once)
@@ -453,6 +458,7 @@ function toMenu() {
   $('podium').style.display = 'none';
   $('replaybar').style.display = 'none'; $('rewind').style.display = 'none';
   replay = null; rewind = null;
+  $('quality').value = cfg.get('quality'); // (it can also be changed in Options during a race)
   $('menu').classList.remove('hidden');
 }
 
