@@ -1384,7 +1384,7 @@ function pitFlow() {
   const penalty = player.driveThroughDue && player.finishedAt == null;
   const open = !!penalty || due && (wrong || lap >= w0);
   const r = P.rel(player.s), dl = player.d * P.side;
-  if (!player.autopilot && !player.pit) player.pitReq = open && r > P.e0 - 30 && r < P.nose0 && dl > T.width / 2 - 1.3;
+  if (!player.autopilot && !player.pit) player.pitReq = open && r > P.e0 - 30 && r < (P.entryEnd ?? P.nose0) && dl > T.width / 2 - 1.3;
   pitFx.guide.visible = open;
   // banner: when the window opens, and again on the approach to the pit entry
   const side = P.side === 1 ? 'LEFT' : 'RIGHT';

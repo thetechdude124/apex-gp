@@ -371,24 +371,44 @@ export function buildTrack(def) {
   //   lim0     speed-limit line (80 km/h) .. lim1 limit ends
   //   nose0..nose1  the pit wall that separates the lane from the track
   //   x0..x1   exit road, rejoining at the track edge
+  // A circuit can also supply `def.pitSpec` for custom entry/exit geometry (such as Red Bull Ring's
+  // pit entry cutting inside Turn 10 and pit exit hugging the inside of Turn 1).
   {
     let turn = 0;
     for (let i = 0; i < N; i++) turn += T.kappa[i];
-    const side = def.pitSide ?? (turn >= 0 ? 1 : -1); // infield by default; a track can put its pits on the outside
+    const sp = def.pitSpec;
+    const side = sp?.side ?? def.pitSide ?? (turn >= 0 ? 1 : -1); // infield by default; a track can put its pits on the outside
     const ps = def.pitScale ?? 1;
     const sm = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
     const P = {
       side, edgeD: w2 - 2.5, wallD: w2 + 4.5, laneD: w2 + 8, boxD: w2 + 13.5, garageD: w2 + 17.5, outerD: w2 + 37,
       // a circuit with a short pit straight can shrink the whole complex (def.pitScale < 1)
-      e0: -400 * ps, e1: -300 * ps, nose0: -318 * ps, lim0: -290 * ps, lim1: 80 * ps, x0: 90 * ps, nose1: 108 * ps, x1: 215 * ps,
+      e0: sp?.e0 ?? (-400 * ps),
+      e1: sp?.e1 ?? (-300 * ps),
+      entryEnd: sp?.entryEnd ?? null,
+      nose0: sp?.nose0 ?? (-318 * ps),
+      lim0: sp?.lim0 ?? (-290 * ps),
+      lim1: sp?.lim1 ?? (80 * ps),
+      x0: sp?.x0 ?? (90 * ps),
+      nose1: sp?.nose1 ?? (108 * ps),
+      x1: sp?.x1 ?? (215 * ps),
+      exitLaneD: sp?.exitLaneD ?? null,
       speed: 80 / 3.6, boxes: [],
     };
-    for (let k = 0; k < 10; k++) P.boxes.push((-205 + 27 * k) * ps);
+    if (sp?.boxes) P.boxes = sp.boxes.slice();
+    else for (let k = 0; k < 10; k++) P.boxes.push((-205 + 27 * k) * ps);
     // signed metres from the line for a lap distance s
     P.rel = (s) => { let r = s % L; if (r > L / 2) r -= L; if (r < -L / 2) r += L; return r; };
     // lateral offset (magnitude, toward the pit side) of the pit path at relative distance r
-    P.lat = (r) => (r < P.e1 ? P.edgeD + (P.laneD - P.edgeD) * sm((r - P.e0) / (P.e1 - P.e0))
-      : r < P.x0 ? P.laneD : P.laneD + (P.edgeD - P.laneD) * sm((r - P.x0) / (P.x1 - P.x0)));
+    P.lat = (r) => {
+      if (r < P.e1) return P.edgeD + (P.laneD - P.edgeD) * sm((r - P.e0) / (P.e1 - P.e0));
+      if (P.exitLaneD != null) {
+        if (r < P.nose1) return P.laneD;
+        if (r < P.x0) return P.laneD + (P.exitLaneD - P.laneD) * sm((r - P.nose1) / Math.min(95, Math.max(20, P.x0 - P.nose1)));
+        return P.exitLaneD + (P.edgeD - P.exitLaneD) * sm((r - P.x0) / (P.x1 - P.x0));
+      }
+      return r < P.x0 ? P.laneD : P.laneD + (P.edgeD - P.laneD) * sm((r - P.x0) / (P.x1 - P.x0));
+    };
     // world position on the centreline offset by signed lateral d at lap distance s
     P.pos = (s, d, out = {}) => {
       s = ((s % L) + L) % L;
@@ -398,16 +418,108 @@ export function buildTrack(def) {
       out.h = T.h[i] + (T.h[j] - T.h[i]) * f; out.i = i;
       return out;
     };
-    P.zone = new Uint8Array(N);   // paved apron between the track and the pit complex
-    P.wall = new Uint8Array(N);   // pit wall present
+    // optional independent bypass road for pit entry (e.g. Red Bull Ring cutting inside Turn 10)
+    if (sp?.bypassPts && sp.bypassPts.length >= 3) {
+      const p0 = P.pos(P.e0, side * P.edgeD, {});
+      const p1 = P.pos(P.e1, side * P.laneD, {});
+      const ctrl = sp.bypassPts.map((pt) => pt.slice());
+      ctrl[0] = [p0.x, p0.y];
+      ctrl[ctrl.length - 1] = [p1.x, p1.y];
+      // Catmull-Rom upsampling then arc-length resampling for uniform smooth geometry
+      const dense = [];
+      const K = ctrl.length;
+      for (let k = 0; k < K - 1; k++) {
+        const a = ctrl[Math.max(0, k - 1)], b = ctrl[k], c = ctrl[k + 1], d = ctrl[Math.min(K - 1, k + 2)];
+        const seg = Math.max(4, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 1.5));
+        for (let q = 0; q < seg; q++) {
+          const t = q / seg, t2 = t * t, t3 = t2 * t;
+          const xx = 0.5 * (2 * b[0] + (-a[0] + c[0]) * t + (2 * a[0] - 5 * b[0] + 4 * c[0] - d[0]) * t2 + (-a[0] + 3 * b[0] - 3 * c[0] + d[0]) * t3);
+          const yy = 0.5 * (2 * b[1] + (-a[1] + c[1]) * t + (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1]) * t2 + (-a[1] + 3 * b[1] - 3 * c[1] + d[1]) * t3);
+          dense.push([xx, yy]);
+        }
+      }
+      dense.push([p1.x, p1.y]);
+      const cum = new Float64Array(dense.length);
+      for (let k = 1; k < dense.length; k++) cum[k] = cum[k - 1] + Math.hypot(dense[k][0] - dense[k - 1][0], dense[k][1] - dense[k - 1][1]);
+      const bLen = cum[dense.length - 1];
+      const M = Math.max(40, Math.round(bLen / 2));
+      const bx = new Float64Array(M + 1), by = new Float64Array(M + 1), bh = new Float64Array(M + 1);
+      const btx = new Float64Array(M + 1), bty = new Float64Array(M + 1), bnx = new Float64Array(M + 1), bny = new Float64Array(M + 1);
+      let j = 0;
+      const g0 = T.grade[p0.i], g1 = T.grade[p1.i];
+      for (let q = 0; q <= M; q++) {
+        const u = q / M, target = u * bLen;
+        while (j < dense.length - 2 && cum[j + 1] < target) j++;
+        const f = (target - cum[j]) / (cum[j + 1] - cum[j] || 1);
+        bx[q] = dense[j][0] + (dense[j + 1][0] - dense[j][0]) * f;
+        by[q] = dense[j][1] + (dense[j + 1][1] - dense[j][1]) * f;
+        // cubic Hermite height blend matching exact road height & slope at both ends
+        const u2 = u * u, u3 = u2 * u;
+        bh[q] = (2 * u3 - 3 * u2 + 1) * p0.h + (u3 - 2 * u2 + u) * (g0 * bLen) + (-2 * u3 + 3 * u2) * p1.h + (u3 - u2) * (g1 * bLen);
+      }
+      for (let q = 0; q <= M; q++) {
+        const qa = Math.max(0, q - 1), qb = Math.min(M, q + 1);
+        let tx = bx[qb] - bx[qa], ty = by[qb] - by[qa];
+        const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+        btx[q] = tx; bty[q] = ty; bnx[q] = -ty; bny[q] = tx;
+      }
+      P.bypass = {
+        M, len: bLen, x: bx, y: by, h: bh, tx: btx, ty: bty, nx: bnx, ny: bny, halfW: 4.5,
+        sample(u, extraLat = 0, out = {}) {
+          const uc = u < 0 ? 0 : u > 1 ? 1 : u;
+          const fi = uc * M, i = Math.min(M - 1, Math.floor(fi)), f = fi - i;
+          const nx = bnx[i] + (bnx[i + 1] - bnx[i]) * f, ny = bny[i] + (bny[i + 1] - bny[i]) * f;
+          const d = side * extraLat;
+          out.x = bx[i] + (bx[i + 1] - bx[i]) * f + nx * d;
+          out.y = by[i] + (by[i + 1] - by[i]) * f + ny * d;
+          out.h = bh[i] + (bh[i + 1] - bh[i]) * f;
+          out.nx = nx; out.ny = ny;
+          out.tx = btx[i] + (btx[i + 1] - btx[i]) * f; out.ty = bty[i] + (bty[i + 1] - bty[i]) * f;
+          const r = P.e0 + uc * (P.e1 - P.e0);
+          out.i = Math.floor((((r % L) + L) % L) / ds) % N;
+          return out;
+        },
+      };
+    }
+    // unified position along the pit lane centerline (+ signed extraLat outward toward pit side)
+    P.lanePos = (r, extraLat = 0, out = {}) => {
+      if (P.bypass && r >= P.e0 && r <= P.e1) {
+        return P.bypass.sample((r - P.e0) / (P.e1 - P.e0), extraLat, out);
+      }
+      return P.pos(r, side * (P.lat(r) + extraLat), out);
+    };
+    P.zone = new Uint8Array(N);      // paved apron between the track and the pit complex
+    P.wall = new Uint8Array(N);      // pit wall present
+    P.entryGap = new Uint8Array(N);  // barrier opening where a bypass pit entry peels off the track
     const arr = side === 1 ? T.wallL : T.wallR, ro = side === 1 ? T.runoffL : T.runoffR;
     for (let i = 0; i < N; i++) {
       const r = P.rel(i * ds);
-      if (r > P.e0 - 40 && r < P.x1 + 40) { P.zone[i] = 1; ro[i] = 0; }
+      if (P.bypass && P.entryEnd != null) {
+        if ((r > P.e0 - 30 && r < P.entryEnd) || (r > P.e1 - 15 && r < P.x1 + 35)) { P.zone[i] = 1; ro[i] = 0; }
+        if (r >= P.e0 - 6 && r <= P.entryEnd) P.entryGap[i] = 1;
+      } else {
+        if (r > P.e0 - 40 && r < P.x1 + 40) { P.zone[i] = 1; ro[i] = 0; }
+      }
       if (r >= P.nose0 && r <= P.nose1) P.wall[i] = 1;
       // the outer barrier swings out around the whole pit complex
-      const w = sm((r + 450 * ps) / (125 * ps)) * (1 - sm((r - 70 * ps) / (165 * ps)));
-      if (w > 0) arr[i] = Math.max(arr[i], arr[i] + (P.outerD - arr[i]) * w);
+      if (P.bypass) {
+        // swing out cleanly for the pit building on the straight, then narrow to hug Turn 1's inside pit exit
+        const wStraight = sm((r - (P.e1 - 24)) / 42) * (1 - sm((r - (P.nose1 + 2)) / 58));
+        if (wStraight > 0) arr[i] = Math.max(arr[i], arr[i] + (P.outerD - arr[i]) * wStraight);
+        if (P.exitLaneD != null) {
+          const wExit = sm((r - (P.nose1 - 20)) / 40) * (1 - sm((r - (P.x0 + 30)) / (P.x1 - P.x0 + 15)));
+          const exitWall = P.exitLaneD + 3.6;
+          if (wExit > 0) arr[i] = Math.max(arr[i], arr[i] + (exitWall - arr[i]) * wExit);
+        }
+        // widen slightly through the pit-entry peel-off opening so cars can turn right off the track cleanly
+        if (r >= P.e0 - 15 && r <= P.entryEnd + 10) {
+          const wGap = sm((r - (P.e0 - 15)) / 24) * (1 - sm((r - (P.entryEnd - 15)) / 25));
+          arr[i] = Math.max(arr[i], arr[i] + (w2 + 12 - arr[i]) * wGap);
+        }
+      } else {
+        const w = sm((r + 450 * ps) / (125 * ps)) * (1 - sm((r - 70 * ps) / (165 * ps)));
+        if (w > 0) arr[i] = Math.max(arr[i], arr[i] + (P.outerD - arr[i]) * w);
+      }
     }
     T.pit = P;
   }

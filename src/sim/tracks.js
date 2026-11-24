@@ -3,6 +3,10 @@
 // around each vertex with the given radius. elev: [lap fraction, metres] keyframes.
 import { IMOLA_PATH } from './track_imola.js';
 import { SPA_PATH, SPA_ELEV, SPA_CAMBER, SPA_KERBS, SPA_RUNOFF, SPA_ARMCO } from './track_spa.js';
+import {
+  SPIELBERG_PATH, SPIELBERG_ELEV, SPIELBERG_CAMBER, SPIELBERG_KERBS,
+  SPIELBERG_RUNOFF, SPIELBERG_ARMCO, SPIELBERG_PIT,
+} from './track_spielberg.js';
 
 export const TRACKS = [
   {
@@ -59,36 +63,31 @@ export const TRACKS = [
     time: 'overcast',
   },
   {
-    // Layout follows the circuit at Spielberg, Styria (corner positions fitted to a public
-    // centreline survey, then scaled 1.1% to the real 4.318 km lap).
     id: 'spielberg',
-    name: 'Spielberg Ring',
-    country: 'Styria, Austria',
-    blurb: 'Short, steep and flat-out. Three long uphill straights into heavy stops, then a rollercoaster of fast downhill sweeps back to the line.',
+    name: 'Red Bull Ring · Spielberg',
+    country: 'Spielberg, Styria, Austria',
+    blurb: '4.318 km in the Styrian Alps. Three uphill DRS straights into heavy stops, aggressive yellow sausages, 2024 gravel strips at T9–T10, and the iconic pit bypass inside Turn 10.',
     width: 13,
-    startOffset: 366,
-    drsZones: 3,
-    poly: [
-      [211, 56, 305],     // T10 opens onto the pit straight
-      [-437, -118, 41],   // T1: tight uphill right
-      [-625, 145, 914],
-      [-775, 458, 731],   // T2: flat-out left kink on the climb
-      [-996, 682, 25],    // T3: hairpin at the top of the hill
-      [-756, 687, 914],
-      [-415, 620, 1016],
-      [-117, 607, 38],    // T4: downhill right
-      [-273, 436, 244],   // T5: long right sweep
-      [-694, 513, 78],    // T6: fast left
-      [-481, 136, 81],    // T7: fast left
-      [-343, 315, 142],   // T8: right kink
-      [246, 326, 89],     // T9: fast downhill right
-      [309, 111, 63],     // T10: final right
+    wallBase: 12.0,
+    path: SPIELBERG_PATH,
+    smooth: 200,
+    elevSmooth: 170,
+    wallCurvCap: true,
+    pitSpec: SPIELBERG_PIT,
+    sectorMetres: [1360, 3015],
+    drsMetres: [
+      { detect: 3745, start: 4000, end: 250 },
+      { detect: 170, start: 460, end: 1165 },
+      { detect: 1225, start: 1410, end: 1955 },
     ],
-    // lap fraction of each corner: T1 0.08, T2 0.20, T3 0.30, T4 0.49, T5 0.56, T6 0.61, T7 0.68, T8 0.78, T9 0.85, T10 0.90
-    // steep climb into T1, the big climb through T2 to the top at T3, a plunge to T4, back up
-    // through T5 and T6, down through T7, a crest at T9 and downhill through T10 to the line
-    elev: [[0, 0], [0.045, 4], [0.08, 15], [0.12, 25], [0.20, 49], [0.30, 80], [0.335, 78], [0.40, 60], [0.49, 40],
-      [0.53, 39], [0.565, 46], [0.61, 55], [0.685, 35], [0.78, 28], [0.825, 33], [0.855, 32], [0.90, 15], [0.95, 4]],
+    elev: SPIELBERG_ELEV,
+    camber: SPIELBERG_CAMBER,
+    kerbZones: SPIELBERG_KERBS,
+    runoffZones: SPIELBERG_RUNOFF,
+    armcoZones: SPIELBERG_ARMCO,
+    kerbColors: ['#cc141d', '#ecece8'],
+    runoffColors: ['#c41620', '#e6e7e3'],
+    stands: [], // authentic Spielberg grandstands & Voestalpine Wing built in spielberg_landmarks.js
     scenery: 'alpine',
     time: 'day',
   },

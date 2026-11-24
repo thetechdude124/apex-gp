@@ -46,8 +46,9 @@ export function nearestFn(T) {
 function terrainSampler(root) {
   let mesh = null;
   for (const o of root.children) {
-    if (!o.isMesh || o.isInstancedMesh || !o.geometry.index || !o.geometry.attributes.color || !o.material.vertexColors) continue;
-    if (o.geometry.attributes.position.count > 20000 && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o;
+    const m = o.userData?.apexTerrain ? o.children[0] : o;
+    if (!m || !m.isMesh || m.isInstancedMesh || !m.geometry.index || !m.geometry.attributes.color || !m.material.vertexColors) continue;
+    if (m.geometry.attributes.position.count > 20000 && (!mesh || m.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = m;
   }
   if (!mesh) return null;
   const p = mesh.geometry.attributes.position.array, n = p.length / 3;
@@ -244,7 +245,18 @@ export function upgradeScenery(root, T) {
   // grandstands first: the simple ones world.js built are replaced in place
   new StandBatch(T).adopt(root);
   if (T.pit) buildPaddock(root, T, getVenue(root).mats, ctx.height);
-  ctx.blocked = footprints(root.children.filter((o) => o.isGroup && o.visible));
+  const fpBlocked = footprints(root.children.filter((o) => o.isGroup && o.visible && !o.userData?.apexTerrain));
+  const bp = T.pit && T.pit.bypass;
+  ctx.blocked = (x, y, z, pad = 3) => {
+    if (fpBlocked(x, y, z, pad)) return true;
+    if (bp) {
+      const sy = -z, r2 = (bp.halfW + pad + 4.5) ** 2;
+      for (let q = 0; q <= bp.M; q += 3) if ((x - bp.x[q]) ** 2 + (sy - bp.y[q]) ** 2 < r2) return true;
+      const endP = bp.sample(1.0, 10, {});
+      if ((x - endP.x) ** 2 + (sy - endP.y) ** 2 < 24 * 24) return true;
+    }
+    return false;
+  };
   upgradeTrees(root, T, ctx);
   undergrowth(root, T, ctx);
   buildFurniture(root, T, ctx);

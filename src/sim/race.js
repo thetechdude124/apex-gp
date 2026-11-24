@@ -317,6 +317,11 @@ export class Race {
     if (T.pit && T.pit.zone[i] && left === (T.pit.side === 1)) return S.runoff; // paved pit apron
     const ro = left ? T.runoffL[i] : T.runoffR[i];
     if (ro === 3) return S.runoff;
+    if (ro === 4) {
+      // 2024 FIA Red Bull Ring deterrent strip: 2.5 m gravel right behind the exit kerb, then painted tarmac + outer gravel
+      if (ad <= w2 + 4.1) return S.gravel;
+      return ad <= w2 + 10.5 ? S.runoff : S.gravel;
+    }
     if (ro) return ad <= w2 + 9 ? S.runoff : S.gravel;
     return S.grass;
   }
@@ -374,6 +379,27 @@ export class Race {
     const T = this.T, P = T.pit, p = e.pit, b = e.body;
     p.t += dt;
     let vmax = p.r < P.lim0 ? Math.sqrt(P.speed * P.speed + 2 * 45 * (P.lim0 - p.r)) : p.r < P.lim1 ? P.speed : 110;
+    const posAt = (r, latVal, out) => (P.lanePos ? P.lanePos(r, latVal - P.lat(r), out) : P.pos(r, P.side * latVal, out));
+    // on curved pit entries/exits (e.g. Red Bull Ring bypass & inside T1 exit), cap speed to realistic cornering grip
+    if ((P.bypass && p.r < P.e1) || (P.exitLaneD != null && p.r > P.lim1)) {
+      const a0 = this._pc0 || (this._pc0 = {}), a1 = this._pc1 || (this._pc1 = {}), a2 = this._pc2 || (this._pc2 = {});
+      for (const ahead of [0, 14, 28, 44]) {
+        const rr = Math.min(P.x1, p.r + ahead);
+        posAt(rr - 4, this.pitLat(p, rr - 4), a0);
+        posAt(rr, this.pitLat(p, rr), a1);
+        posAt(rr + 4, this.pitLat(p, rr + 4), a2);
+        const ux = a1.x - a0.x, uy = a1.y - a0.y, vx = a2.x - a1.x, vy = a2.y - a1.y;
+        const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+        if (lu > 0.5 && lv > 0.5) {
+          const ang = Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy));
+          const k = ang / ((lu + lv) * 0.5);
+          if (k > 0.004) {
+            const vTurn = Math.sqrt(28 / k);
+            vmax = Math.min(vmax, Math.sqrt(vTurn * vTurn + 2 * 28 * ahead));
+          }
+        }
+      }
+    }
     if (p.phase === 'stop') {
       p.stopT += dt; p.v = 0;
       if (p.stopT >= p.dur) {
@@ -414,13 +440,18 @@ export class Race {
         const acc = p.r < P.lim1 ? 7 : Math.max(2, Math.min(12.5, 640e3 / (800 * Math.max(p.v, 10)) - 0.0011 * p.v * p.v));
         p.v += Math.max(-70 * dt, Math.min(acc * dt, vmax - p.v));
         if (p.v < 0) p.v = 0;
-        p.r += p.v * dt;
+        const S0 = posAt(p.r, this.pitLat(p, p.r), this._pa || (this._pa = {}));
+        const S1 = posAt(p.r + 1, this.pitLat(p, p.r + 1), this._pb || (this._pb = {}));
+        const stepLen = Math.max(0.25, Math.hypot(S1.x - S0.x, S1.y - S0.y));
+        p.r += (p.v * dt) / stepLen;
       }
     }
     const lat = this.pitLat(p, p.r);
     p.lat = lat;
-    const A = P.pos(p.r, P.side * lat, this._pa || (this._pa = {}));
-    const B = P.pos(p.r + 1, P.side * this.pitLat(p, p.r + 1), this._pb || (this._pb = {}));
+    const A = posAt(p.r, lat, this._pa || (this._pa = {}));
+    const B = posAt(p.r + 1, this.pitLat(p, p.r + 1), this._pb || (this._pb = {}));
+    const stepLen = Math.max(0.25, Math.hypot(B.x - A.x, B.y - A.y));
+    p.h = A.h; p.grade = (B.h - A.h) / stepLen;
     const psi = Math.atan2(B.y - A.y, B.x - A.x);
     if (p.r >= P.x1) {
       // back on the circuit
@@ -546,6 +577,7 @@ export class Race {
         this.pitStep(e, dt);
         e.surfF = e.surfR = this.surf.track;
         this.updateTrackPos(e);
+        if (e.pit && P.bypass && e.pit.h != null) { e.h = e.pit.h; e.grade = e.pit.grade; e.camber = 0; }
         this.timing(e, pI, pS);
         continue;
       }
@@ -596,7 +628,8 @@ export class Race {
       // pit entry: a car in the entry road is taken over by the pit-lane script
       if (P && this.racing && e.finishedAt == null) {
         const r = P.rel(e.s), dl = e.d * P.side;
-        if (r > P.e0 && r < P.nose0 && Math.abs(wrapPi(herr)) < 0.5 && v > 4) {
+        const maxEnter = P.entryEnd ?? P.nose0;
+        if (r > P.e0 && r < maxEnter && Math.abs(wrapPi(herr)) < 0.5 && v > 4) {
           const path = P.lat(r);
           const early = r < P.e0 + 65 && dl > path - 3.5 && (dl > w2 + 1.2 || (e.pitReq && dl > w2 - 4.5));
           if (early || (r >= P.e0 + 65 && dl > P.wallD - 1)) { this.enterPit(e, r, dl); continue; }

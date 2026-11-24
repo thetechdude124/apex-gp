@@ -384,8 +384,8 @@ export function astroturf() {
   return tex(c);
 }
 
-// Iconic Spa-Francorchamps red & yellow painted high-friction tarmac runoff stripes
-export function spaRunoff() {
+// Painted high-friction tarmac runoff stripes (Spa red/yellow default; Austrian red/white for Spielberg)
+export function spaRunoff(c1 = '#a81e24', c2 = '#c9a21b') {
   const S = 512;
   const n = makeNoise(S, 5, 97);
   const [c, g] = canvas(S, S);
@@ -393,10 +393,10 @@ export function spaRunoff() {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   // weathered dark tarmac base
   g.fillStyle = '#383b40'; g.fillRect(0, 0, S, S);
-  // bold diagonal red & Belgian-yellow high-friction paint bands (tileable at 45 deg!)
+  // bold diagonal high-friction paint bands (tileable at 45 deg!)
   const band = S / 4;
   for (let k = -4; k <= 8; k++) {
-    g.fillStyle = k % 2 === 0 ? '#a81e24' : '#c9a21b';
+    g.fillStyle = k % 2 === 0 ? c1 : c2;
     g.beginPath();
     g.moveTo(k * band, 0);
     g.lineTo(k * band + band * 0.62, 0);

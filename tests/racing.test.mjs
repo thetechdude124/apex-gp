@@ -297,6 +297,62 @@ test('Spa-Francorchamps preserves 7.004 km scale, 102 m elevation, multi-type ke
   assert.ok(spa.pit.e0 > -320 && spa.pit.x1 < 180);
 });
 
+test('Red Bull Ring Spielberg preserves 4.318 km scale, ~65 m Styrian elevation, multi-type kerbs, 2024 gravel strips, 3 DRS zones, and authentic T10-bypass / T1-exit pit lane', () => {
+  const rbr = buildTrack(TRACKS.find(t => t.id === 'spielberg'));
+  assert.ok(Math.abs(rbr.length - 4318) < 0.5, `expected 4318 m, got ${rbr.length}`);
+  const height = metres => rbr.h[Math.round(metres / rbr.ds) % rbr.N];
+  const elevSpan = Math.max(...rbr.h) - Math.min(...rbr.h);
+  assert.ok(elevSpan > 62 && elevSpan < 68, `expected ~65 m elevation span, got ${elevSpan.toFixed(2)}`);
+  assert.ok(height(1278) > height(0) + 62, 'Turn 3 Remus sits ~65 m above Start/Finish');
+  assert.ok(height(1278) > height(2075) + 24, 'Schönberg straight drops steeply from T3 into T4');
+  assert.ok(Math.max(...rbr.grade) > 0.10 && Math.max(...rbr.grade) < 0.145, `expected ~11-12% max climb, got ${(Math.max(...rbr.grade) * 100).toFixed(2)}%`);
+  assert.ok(Math.min(...rbr.grade) < -0.075 && Math.min(...rbr.grade) > -0.115, `expected ~8-10% max descent, got ${(Math.min(...rbr.grade) * 100).toFixed(2)}%`);
+  // inside walls stay strictly inside the local curvature center (zero folding at T1, T3, T4, T10)
+  for (let i = 0; i < rbr.N; i++) {
+    if (rbr.kappa[i] > 0.01) assert.ok(rbr.wallL[i] < 1 / rbr.kappa[i] - 0.5);
+    if (rbr.kappa[i] < -0.01) assert.ok(rbr.wallR[i] < 1 / -rbr.kappa[i] - 0.5);
+  }
+  // 3 FIA DRS zones & official sector splits
+  assert.equal(rbr.drs.length, 3);
+  assert.ok(rbr.drs[0].start > rbr.drs[0].end, 'Main straight DRS wraps over Start/Finish');
+  assert.ok(rbr.drs[1].start < rbr.drs[1].end && rbr.drs[2].start < rbr.drs[2].end);
+  assert.ok(Math.abs(rbr.sectors[1] * rbr.ds - 1360) < 4);
+  assert.ok(Math.abs(rbr.sectors[2] * rbr.ds - 3015) < 4);
+  // all five kerb types + 2024 gravel-strip runoff present and physically active
+  const kTypes = new Set([...rbr.kerbL, ...rbr.kerbR]);
+  for (const t of [1, 2, 3, 4, 5]) assert.ok(kTypes.has(t), `missing kerb type ${t}`);
+  const r = new Race(rbr, { mode: 'race', laps: 5, pits: 'on', grid: [{ isPlayer: true, vehicle: 'f1', team: 'Apex' }] });
+  const w2 = rbr.width / 2;
+  assert.equal(r.surfaceAt(Math.round(375 / rbr.ds), w2 + 1.8), SURF.sausage); // T1 exit yellow baguette
+  assert.equal(r.surfaceAt(Math.round(2590 / rbr.ds), w2 + 0.9), SURF.kerbHigh); // T6 tall stepped apex
+  assert.equal(r.surfaceAt(Math.round(3720 / rbr.ds), w2 + 2.5), SURF.gravel); // T9 exit 2024 FIA gravel strip
+  assert.equal(r.surfaceAt(Math.round(3940 / rbr.ds), w2 + 2.5), SURF.gravel); // T10 exit 2024 FIA gravel strip
+  // authentic Red Bull Ring pit lane: right-side entry after T9 bypassing T10, 360 m speed limit, exit after T1
+  const P = rbr.pit;
+  assert.equal(P.side, -1);
+  assert.ok(P.bypass && P.bypass.len > 220);
+  assert.equal(P.lim1 - P.lim0, 360);
+  assert.ok(P.e0 < -550 && P.x1 > 430);
+  // full end-to-end pit stop traverses bypass inside T10, services tyres, and exits after T1
+  r.start();
+  while (!r.racing) r.update(1 / 60, idle);
+  const e = r.player;
+  r.place(e, ((P.e0 + 8) + rbr.length) % rbr.length, P.side * (w2 - 1.2), 55);
+  e.lap = 2; e.pitReq = true;
+  r.update(1 / 60, { ...idle, throttle: 0.5 });
+  assert.ok(e.pit && e.pit.stop, 'car enters pit lane immediately after Turn 9');
+  const idxT10 = Math.round(3868 / rbr.ds);
+  let sepT10 = 0;
+  for (let q = 0; e.pit && q < 4000; q++) {
+    r.update(1 / 60, idle);
+    if (e.pit && e.pit.r > -480 && e.pit.r < -420) sepT10 = Math.max(sepT10, Math.hypot(e.body.X - rbr.x[idxT10], e.body.Y - rbr.y[idxT10]));
+  }
+  assert.ok(sepT10 > 30, `pit bypass should cut well inside Turn 10, got ${sepT10.toFixed(1)} m`);
+  assert.equal(e.pit, null);
+  assert.equal(e.stops, 1);
+  assert.ok(e.s > 440 && e.s < 480, `pit exit should rejoin after Turn 1 (~460 m), got ${e.s.toFixed(1)} m`);
+});
+
 test('changeable weather starts partway through a one-lap race or an open time trial', () => {
   for (const mode of ['race', 'trial']) {
     const r = raceWith({ laps: 1, mode, weather: 'raining', changeAt: 0.4 });

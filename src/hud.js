@@ -53,7 +53,11 @@ export class HUD {
     }
     this.pitPath = new Path2D();
     const P = T.pit, o = {};
-    for (let r = P.e0; r <= P.x1; r += 8) { P.pos(r, P.side * (P.lat(r) + 22), o); if (r === P.e0) this.pitPath.moveTo(this.mx(o.x), this.my(o.y)); else this.pitPath.lineTo(this.mx(o.x), this.my(o.y)); }
+    for (let r = P.e0; r <= P.x1; r += 8) {
+      if (P.lanePos) P.lanePos(r, P.bypass && r < P.e1 ? 0 : 22, o);
+      else P.pos(r, P.side * (P.lat(r) + 22), o);
+      if (r === P.e0) this.pitPath.moveTo(this.mx(o.x), this.my(o.y)); else this.pitPath.lineTo(this.mx(o.x), this.my(o.y));
+    }
     this.drsShown = this.pitHtml = this.bannerHtml = null;
     // the same shapes in world coordinates, for the follow (heading-up) map
     const wp = (path, list) => list.forEach(([x, y], k) => (k ? path.lineTo(x, y) : path.moveTo(x, y)));
@@ -62,7 +66,7 @@ export class HUD {
     this.wDrs = new Path2D();
     for (const z of T.drs) { const pts = []; const n = (z.end - z.start + T.N) % T.N; for (let q = 0; q <= n; q += 2) { const k = (z.start + q) % T.N; pts.push([T.x[k], T.y[k]]); } wp(this.wDrs, pts); }
     this.wPit = new Path2D();
-    { const pts = []; for (let r = P.e0; r <= P.x1; r += 6) { P.pos(r, P.side * P.lat(r), o); pts.push([o.x, o.y]); } wp(this.wPit, pts); }
+    { const pts = []; for (let r = P.e0; r <= P.x1; r += 6) { if (P.lanePos) P.lanePos(r, 0, o); else P.pos(r, P.side * P.lat(r), o); pts.push([o.x, o.y]); } wp(this.wPit, pts); }
   }
 
   show(on) { this.el.style.display = on ? 'block' : 'none'; }
