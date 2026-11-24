@@ -23,6 +23,22 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+// One bad pixel must stay one pixel. Some graphics chips return "not a number" or infinity where
+// others return a plain value (a zero-length normal, a mirror-sharp sun glint in a half-float
+// buffer). Bloom, the motion blur and the reflection probe all average their neighbours, so a
+// single such pixel becomes a black patch, or a black world once it has been filtered into the
+// environment map. SAFE is applied where the scene image is read; every built-in material also
+// cleans its own output.
+export const SAFE = /* glsl */`
+  vec3 apxSafe(vec3 c){ if (any(isnan(c))) return vec3(0.0); return clamp(c, vec3(0.0), vec3(4096.0)); }
+`;
+if (!THREE.ShaderChunk.opaque_fragment.includes('apx: finite')) {
+  THREE.ShaderChunk.opaque_fragment += `
+  // apx: finite output only
+  if ( any( isnan( gl_FragColor.rgb ) ) ) gl_FragColor.rgb = vec3( 0.0 );
+  gl_FragColor.rgb = min( gl_FragColor.rgb, vec3( 4096.0 ) );`;
+}
 const MAXC = 6; // cars the lens pass knows about (motion-blur mask, heat haze)
 
 // Ground-truth ambient occlusion from the scene's own depth buffer, at a fraction of the
@@ -139,6 +155,8 @@ const LensShader = {
     uniform float rain; uniform vec2 rainFlow;
     uniform float exposure; uniform float ca; uniform float sat; uniform float con; uniform vec3 tintLo; uniform vec3 tintHi;
     varying vec2 vUv;
+    ${SAFE}
+    vec3 src(vec2 u){ return apxSafe(texture2D(tDiffuse, u).rgb); }
 
     float h11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
     float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -237,7 +255,7 @@ const LensShader = {
         }
       }
       #endif
-      vec3 col = texture2D(tDiffuse, uv).rgb;
+      vec3 col = src(uv);
       #if BLUR_TAPS > 0
       if (blur > 0.0) {
         vec4 pc = reproj * vec4(uv * 2.0 - 1.0, d0 * 2.0 - 1.0, 1.0);
@@ -258,7 +276,7 @@ const LensShader = {
             // do not drag a car's colours out over the road beside it
             w = smoothstep(0.0, 0.3, carDist(viewPos(u2, texture2D(tDepth, u2).x), min(carN, 2)));
             #endif
-            sum += texture2D(tDiffuse, u2).rgb * w; wsum += w;
+            sum += src(u2) * w; wsum += w;
           }
           col = sum / wsum;
         }
@@ -267,8 +285,8 @@ const LensShader = {
       // a trace of lens fringing toward the corners
       if (ca > 0.0) {
         vec2 off = c * ca * dot(c, c) * 4.0;
-        col.r = mix(col.r, texture2D(tDiffuse, uv + off).r, 0.5);
-        col.b = mix(col.b, texture2D(tDiffuse, uv - off).b, 0.5);
+        col.r = mix(col.r, src(uv + off).r, 0.5);
+        col.b = mix(col.b, src(uv - off).b, 0.5);
       }
       #ifdef USE_AO
       {
@@ -286,7 +304,7 @@ const LensShader = {
       }
       #endif
       #ifdef USE_BLOOM
-      col += texture2D(tBloom, uv).rgb;
+      col += apxSafe(texture2D(tBloom, uv).rgb);
       #endif
       col *= 1.0 + wetLens * 0.1;                                      // drops catch the light
       col = filmic(col);
@@ -441,6 +459,10 @@ export function createPipeline(renderer, scene, camera, preset) {
   // threshold is in HDR units: only emissive lights, sparks and sun glare bloom, not the whole sky
   if (preset.bloom) {
     bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.22, 0.4, 2.6);
+    {
+      const hp = bloom.materialHighPassFilter, read = 'vec4 texel = texture2D( tDiffuse, vUv );';
+      if (hp.fragmentShader.includes(read)) { hp.fragmentShader = hp.fragmentShader.replace('void main()', SAFE + 'void main()').replace(read, read + ' texel.rgb = apxSafe( texel.rgb );'); hp.needsUpdate = true; }
+    }
     // bloom is a soft glow: a quarter-resolution first mip is indistinguishable and much cheaper
     const full = bloom.setSize.bind(bloom);
     bloom.setSize = (W, H) => full(Math.ceil(W / 2), Math.ceil(H / 2));

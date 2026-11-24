@@ -15,6 +15,7 @@
 //   probe.update(dt, position, hideList);   // every frame; draws at most one cube face per call
 //   probe.detach();                         // before the world is disposed
 import * as THREE from 'three';
+import { SAFE } from './post.js';
 
 const SIZE = 256; // cube face size: must match PMREMGenerator.fromScene's default so the layouts are identical
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -35,10 +36,18 @@ export class EnvProbe {
     this.cubeRT = new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.HalfFloatType, generateMipmaps: false });
     this.cam = new THREE.CubeCamera(0.4, 30000, this.cubeRT);
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    // the capture is cleaned as it is read for filtering: a bad pixel filtered into the
+    // environment map would turn every reflective surface black until the next capture
+    this.pmrem.compileCubemapShader();
+    const cm = this.pmrem._cubemapMaterial, read = 'gl_FragColor = vec4( textureCube(';
+    if (cm && cm.fragmentShader.includes(read)) {
+      cm.fragmentShader = cm.fragmentShader.replace('void main()', SAFE + 'void main()').replace(/gl_FragColor = vec4\( (textureCube\([^;]*\)\.rgb), 1\.0 \);/, 'gl_FragColor = vec4( apxSafe( $1 ), 1.0 );');
+      cm.needsUpdate = true;
+    }
     this.mix = new THREE.ShaderMaterial({
       uniforms: { a: { value: null }, b: { value: null }, t: { value: 0 } },
       vertexShader: VS,
-      fragmentShader: 'uniform sampler2D a; uniform sampler2D b; uniform float t; varying vec2 vUv; void main(){ gl_FragColor = mix(texture2D(a, vUv), texture2D(b, vUv), t); }',
+      fragmentShader: 'uniform sampler2D a; uniform sampler2D b; uniform float t; varying vec2 vUv; ' + SAFE + 'void main(){ gl_FragColor = vec4(apxSafe(mix(texture2D(a, vUv), texture2D(b, vUv), t).rgb), 1.0); }',
       depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mix);
