@@ -44,6 +44,8 @@ export const TIMES = {
     tint: [0.075, 0.095, 0.13], cloud: [0.3, 0.1, 0.12, 0.17], mount: [0.006, 0.009, 0.016], mountLit: [0.022, 0.03, 0.045],
   },
 };
+// the same night under rain cloud: no stars, a dimmer and softer moon
+TIMES.nightrain = { ...TIMES.night, stars: 0, sun: 0.3, cover: 0.86, soft: 0.3, shadowR: 5 };
 
 // ---------------------------------------------------------------- noise
 function fbmLayer(S, octaves, seed) {

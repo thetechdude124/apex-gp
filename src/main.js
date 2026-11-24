@@ -301,7 +301,7 @@ const mirror = new Mirror(renderer);
 const probe = new EnvProbe(renderer, scene);
 let mirrorOn = true, mirrorRect = null;
 const tutorial = new Tutorial();
-const options = new Options(() => { syncGridPosition(); applyLive(); $('quality').value = cfg.get('quality'); });
+const options = new Options(() => { syncGridPosition(); applyLive(); $('quality').value = cfg.get('quality'); $('time').value = cfg.get('time'); });
 
 // ---------------------------------------------------------------- menu
 function drawTrackPreview(cv, T) {
@@ -375,7 +375,7 @@ function setupMenu() {
   const modeSeg = $('mode');
   const setMode = (v) => { modeSeg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === v)); cfg.set('mode', v); syncGridPosition(); for (const id of ['laps', 'grid', 'fieldType', 'weather', 'diff']) $(id).closest('label').style.display = v === 'trial' && id !== 'weather' ? 'none' : ''; };
   modeSeg.querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
-  for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'quality']) {
+  for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'quality', 'time']) {
     const el = $(id);
     // (the weather choice is deliberately not remembered: every visit starts on Random; and a
     // remembered lap count from the short-lived 10-lap default is dropped once)
@@ -460,6 +460,7 @@ function toMenu() {
   $('podium').style.display = 'none';
   $('replaybar').style.display = 'none'; $('rewind').style.display = 'none';
   replay = null; rewind = null;
+  $('time').value = cfg.get('time');
   $('quality').value = cfg.get('quality'); // (it can also be changed in Options during a race)
   $('menu').classList.remove('hidden');
 }
@@ -697,7 +698,7 @@ function startSession(s) {
     player = race.player;
     const prof = race.profileFor(1.0).I.v;
     lineGrip = 1; drsWas = '';
-    world = buildWorld(scene, renderer, T, { time: weather !== 'dry' ? 'overcast' : s.time, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide() });
+    world = buildWorld(scene, renderer, T, { time: weather !== 'dry' ? (s.time === 'night' ? 'nightrain' : 'overcast') : s.time, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide() });
     pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)) });
     buildDrsMarkers(world.root, T);
     world.startWeather({ wet: weather !== 'dry', wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
