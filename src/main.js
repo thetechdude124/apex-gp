@@ -358,7 +358,7 @@ function syncTrackTime() {
   const opts = def?.timeOptions;
   if (!opts || !opts.length) { field.classList.add('hidden'); return; }
   field.classList.remove('hidden');
-  $('trackTimeLegend').textContent = `${def.name.split(' ')[0]} lighting`;
+  $('trackTimeLegend').textContent = `${def.timeLabel || def.name.split(' ')[0]} lighting`;
   const saved = cfg.get('trackTimes') || {};
   const active = opts.some((o) => o.value === saved[def.id]) ? saved[def.id] : (def.time || opts[0].value);
   box.innerHTML = opts.map((o) => {

@@ -478,7 +478,7 @@ export function buildWorld(scene, renderer, T, opts) {
     root.add(g);
   }
   if (T.id === 'spa') {
-    const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat });
+    const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night: !!activeTime.night });
     treeClear.push(...lm.clearZones);
   } else if (T.id === 'spielberg') {
     const lm = buildSpielbergLandmarks(root, T, { heightAt });

@@ -190,7 +190,7 @@ export class Lobby {
     const timeL = q('lTimeL'), timeSel = q('lTime');
     if (timeOpts && timeOpts.length) {
       timeL.classList.remove('hidden');
-      const sig = timeOpts.map((o) => o.value).join(',');
+      const sig = `${trackDef.id}:${timeOpts.map((o) => o.value).join(',')}`;
       if (timeSel.dataset.opts !== sig) {
         timeSel.innerHTML = timeOpts.map((o) => `<option value="${o.value}">${o.label}${o.detail ? ` (${o.detail})` : ''}</option>`).join('');
         timeSel.dataset.opts = sig;

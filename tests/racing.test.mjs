@@ -257,8 +257,18 @@ test('Imola preserves lap length, corner elevations and the main-straight DRS zo
   assert.ok(track.drs[0].start > track.drs[0].end);
 });
 
-test('Spa-Francorchamps preserves 7.004 km scale, 102 m elevation, multi-type kerbs, banking, dual DRS and clean pit lane', () => {
-  const spa = buildTrack(TRACKS.find(t => t.id === 'spa'));
+test('Spa-Francorchamps preserves 7.004 km scale, 102 m elevation, multi-type kerbs, banking, dual DRS, clean pit lane, and Day/Night lighting options', () => {
+  const def = TRACKS.find(t => t.id === 'spa');
+  assert.ok(def, 'spa track should be registered');
+  assert.equal(def.time, 'day');
+  assert.deepEqual(def.timeOptions.map(o => o.value), ['day', 'night']);
+  assert.equal(resolveSessionTime(def, { weather: 'dry' }), 'day');
+  assert.equal(resolveSessionTime(def, { weather: 'wet' }), 'overcast');
+  assert.equal(resolveSessionTime(def, { trackTimes: { spa: 'night' }, weather: 'dry' }), 'night');
+  assert.equal(resolveSessionTime(def, { trackTimes: { spa: 'night' }, weather: 'wet' }), 'night');
+  assert.equal(resolveSessionTime(def, { time: 'sunset', trackTimes: { spa: 'night' }, weather: 'dry' }), 'sunset');
+
+  const spa = buildTrack(def);
   assert.ok(Math.abs(spa.length - 7004) < 0.5);
   const height = metres => spa.h[Math.round(metres / spa.ds) % spa.N];
   const elevSpan = Math.max(...spa.h) - Math.min(...spa.h);

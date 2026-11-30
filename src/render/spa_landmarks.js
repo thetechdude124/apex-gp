@@ -24,9 +24,9 @@ function canvasTex(w, h, draw, repeat = false) {
   return t;
 }
 
-function bridgeBannerTexture(title, sub) {
+function bridgeBannerTexture(title, sub, night) {
   return canvasTex(1024, 160, (g, W, H) => {
-    g.fillStyle = '#14171d'; g.fillRect(0, 0, W, H);
+    g.fillStyle = night ? '#0e1118' : '#14171d'; g.fillRect(0, 0, W, H);
     // Belgian tricolor accent bar along top & bottom
     g.fillStyle = '#111111'; g.fillRect(0, 0, W / 3, 12);
     g.fillStyle = '#f0c419'; g.fillRect(W / 3, 0, W / 3, 12);
@@ -42,11 +42,37 @@ function bridgeBannerTexture(title, sub) {
   });
 }
 
-export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat }) {
+let SPA_FLOOD_HALO = null;
+function spaFloodHaloTex() {
+  if (SPA_FLOOD_HALO) return SPA_FLOOD_HALO;
+  const S = 128, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  r.addColorStop(0, 'rgba(255, 250, 238, 1)');
+  r.addColorStop(0.14, 'rgba(255, 240, 212, 0.78)');
+  r.addColorStop(0.38, 'rgba(255, 222, 174, 0.24)');
+  r.addColorStop(0.7, 'rgba(255, 198, 142, 0.05)');
+  r.addColorStop(1, 'rgba(255, 190, 130, 0)');
+  g.fillStyle = r; g.fillRect(0, 0, S, S);
+  SPA_FLOOD_HALO = new THREE.CanvasTexture(c);
+  SPA_FLOOD_HALO.colorSpace = THREE.SRGBColorSpace;
+  return SPA_FLOOD_HALO;
+}
+
+export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night = false } = {}) {
   const clearZones = []; // { x, y, r } in sim coords so trees stay clear of landmarks
   const mats = getVenue(root).mats;
   let standSeed = 0;
   const idxAt = (m) => Math.round((((m % T.length) + T.length) % T.length) / T.ds) % T.N;
+  const minTrackDist = (x, y) => {
+    let best = 1e18;
+    for (let i = 0; i < T.N; i += 4) {
+      const d = (x - T.x[i]) ** 2 + (y - T.y[i]) ** 2;
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  };
   const darkSteel = new THREE.MeshStandardMaterial({ color: 0x262a31, metalness: 0.65, roughness: 0.4 });
   const redAccent = new THREE.MeshStandardMaterial({ color: 0xc2151f, roughness: 0.55 });
 
@@ -63,9 +89,17 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat }) {
     if (tiltWithGrade) g.rotation.z = Math.atan(T.grade[i]) * 0.85;
 
     const out = side === 1 ? -1 : 1;
-    const rowD = 0.88, depth = rows * rowD, L = len / 2;
+    const rowD = 0.88, rowH = 0.54, y0 = 2.0, depth = rows * rowD, L = len / 2;
     // structured stand (terraces, crowd, truss roof) on a deep footing so a slope never undercuts it
-    const st = buildStand(mats, { len, rows, rowD, rowH: 0.54, y0: 2.0, covered, foot: 13, accent: '#c2151f', accent2: '#e9e2c8', seats: standSeed % 2 ? 2 : 0, seed: 20 + standSeed++ });
+    const st = buildStand(mats, { len, rows, rowD, rowH, y0, covered, foot: 13, accent: '#c2151f', accent2: '#e9e2c8', seats: standSeed % 2 ? 2 : 0, seed: 20 + standSeed++ });
+    if (night && covered) {
+      // Warm Belgian red/gold canopy accent strip on the track-facing roof fascia at night
+      const zb = depth + 0.75, zf = -2.4, yb = y0 + rows * rowH + 3.4, yf = yb + 0.085 * (zb - zf);
+      const B = new Batch();
+      B.box(mats.glow, len + 2.2, 0.16, 0.14, 0, yf + 0.22, zf - 0.5, { color: [2.2, 1.75, 0.45] });
+      B.box(mats.glow, len + 2.2, 0.14, 0.12, 0, yf - 0.32, zf - 0.48, { color: [2.1, 0.25, 0.32] });
+      B.flush(st, venueFlush(mats));
+    }
     if (out < 0) st.rotation.y = Math.PI;
     g.add(st);
     g.userData.apexStand = { len };
@@ -114,6 +148,15 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat }) {
       // glazed hospitality floor, terrace rail, roof with a red edge
       B.box(mats.clad, W, 3.3, depth - 2.4, 0, 6.85, -1.2, { color: CL, skip: 'bf' });
       B.quad(mats.glass, [-W / 2, 5.25, F - 2.4], [W / 2, 5.25, F - 2.4], [W / 2, 8.5, F - 2.4], [-W / 2, 8.5, F - 2.4], { uv: [0, 0.22, W / 8, 0.985] });
+      if (night) {
+        // Warm 24h hospitality lounge window bays and overhanging roof soffit light bar
+        for (let q = 0; q < bays; q++) {
+          const wx0 = -W / 2 + q * bw + 0.55, wx1 = wx0 + bw - 1.1;
+          B.quad(mats.glow, [wx0, 7.55, F - 2.36], [wx1, 7.55, F - 2.36], [wx1, 8.15, F - 2.36], [wx0, 8.15, F - 2.36], { color: [1.35, 1.12, 0.76] });
+        }
+        B.quad(mats.glow, [-W / 2 + 0.4, 8.48, F + 0.9], [W / 2 - 0.4, 8.48, F + 0.9], [W / 2 - 0.4, 8.48, F + 0.62], [-W / 2 + 0.4, 8.48, F + 0.62], { color: [2.2, 2.05, 1.7] });
+        B.box(mats.glow, W + 0.12, 0.14, 0.1, 0, 4.32, F + 0.06, { color: [2.4, 1.9, 0.35] });
+      }
       B.box(mats.paint, segLen, 0.12, depth, 0, 5.26, 0, { color: WH });
       B.box(mats.steel, W, 0.06, 0.06, 0, 6.3, F - 0.1, { color: SL });
       for (let x = -W / 2; x <= W / 2 + 0.01; x += W / 12) B.box(mats.steel, 0.05, 1.0, 0.05, x, 5.8, F - 0.1, { color: SL });
@@ -170,8 +213,13 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat }) {
     g.position.copy(V(wx, wy, T.h[i]));
     g.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
 
-    const bTex = bridgeBannerTexture(title, sub);
-    const faceMat = new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.48, vertexColors: true });
+    const bTex = bridgeBannerTexture(title, sub, night);
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: bTex,
+      roughness: 0.48,
+      vertexColors: true,
+      ...(night ? { emissiveMap: bTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.68 } : {}),
+    });
     const B = new Batch(), ST = lin('#2a2e35'), CN = lin('#b9bcc0'), RD = lin('#c2151f');
     // enclosed footbridge: banner along each side, a strip of windows above it, a box truss around it
     B.box(mats.paint, 3.0, 0.3, span, 0, 7.2, 0, { color: lin('#8d9299') });
@@ -179,6 +227,10 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat }) {
       const x = sx * 1.52, a = [x, 7.35, sx * span / 2], b = [x, 7.35, -sx * span / 2];
       B.quad(faceMat, a, b, [b[0], 9.3, b[2]], [a[0], 9.3, a[2]], { uv: [0, 0, 1, 1] });
       B.quad(mats.glass, [a[0], 9.3, a[2]], [b[0], 9.3, b[2]], [b[0], 10.3, b[2]], [a[0], 10.3, a[2]], { uv: [0, 0.4, span / 8, 0.8] });
+      if (night) {
+        B.quad(mats.glow, [x + sx * 0.02, 7.22, sx * span / 2], [x + sx * 0.02, 7.22, -sx * span / 2], [x + sx * 0.02, 7.34, -sx * span / 2], [x + sx * 0.02, 7.34, sx * span / 2], { color: [2.4, 1.85, 0.35] });
+        B.quad(mats.glow, [x + sx * 0.01, 9.88, sx * (span / 2 - 1)], [x + sx * 0.01, 9.88, -sx * (span / 2 - 1)], [x + sx * 0.01, 10.14, -sx * (span / 2 - 1)], [x + sx * 0.01, 10.14, sx * (span / 2 - 1)], { color: [1.4, 1.2, 0.85] });
+      }
     }
     B.box(mats.sheet, 3.5, 0.16, span + 0.6, 0, 10.42, 0, { color: lin('#d9dcdf') });
     trussZ(B, mats.steel, 0, 3.3, 7.1, 10.6, -span / 2, span / 2, ST, 3.2, 0.16);
@@ -201,6 +253,130 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat }) {
 
   addBridge(1345, 'SPA-FRANCORCHAMPS', 'KEMMEL STRAIGHT · ARDENNES');
   addBridge(5610, 'APEX GRAND PRIX', 'BLANCHIMONT · BELGIUM');
+
+  // 6. 24-Hour Endurance Floodlight Towers (Pit Straight, La Source, Eau Rouge / Raidillon & key braking zones)
+  // Leaves the long forest straights (Kemmel, Pouhon drop, Blanchimont) dark under moonlight & headlights.
+  {
+    const CH = 4;
+    const batches = [...Array(CH)].map(() => new Batch());
+    const POLE = lin('#cfd3d9'), POLE_D = lin('#7d838c'), HEAD = lin('#1a1d24'), LAMP_DAY = lin('#c6ccd4');
+    const haloPos = [];
+    const m4 = new THREE.Matrix4();
+    const P = T.pit;
+
+    const placeMast = (m, side, extra, mastH, { cols = 4, headW = 4.0, skipDistCheck = false } = {}) => {
+      const i = idxAt(m);
+      const wall = side === 1 ? T.wallL[i] : T.wallR[i];
+      const d = side * (wall + extra);
+      const wx = T.x[i] + T.nx[i] * d, wy = T.y[i] + T.ny[i] * d;
+      if (!skipDistCheck && minTrackDist(wx, wy) < wall + 1.5) return;
+      const gy = heightAt ? heightAt(wx, wy).h : T.h[i] - 0.3;
+      const baseH = Math.max(gy - 0.4, T.h[i] - 2.2);
+      const yaw = Math.atan2(T.ty[i], T.tx[i]) + (side === 1 ? 0 : Math.PI); // +z faces the track
+      const normM = ((m % T.length) + T.length) % T.length;
+      const B = batches[Math.min(CH - 1, Math.floor((normM / T.length) * CH))];
+      B.setFrame(m4.makeRotationY(yaw).setPosition(wx, baseH, -wy));
+
+      B.box(mats.conc, 1.3, 1.1, 1.3, 0, 0.55, 0, { color: lin('#8f949b'), skip: 'b' });
+      B.tube(mats.steel, [0, 0.9, 0], [0, mastH - 1.1, 0.55], 0.28, 7, { color: POLE, r1: 0.13 });
+      B.tube(mats.steel, [0, mastH - 1.1, 0.55], [0, mastH + 0.3, 1.55], 0.13, 6, { color: POLE_D, r1: 0.10 });
+      B.box(mats.paint, headW, 1.5, 0.3, 0, mastH + 0.45, 1.65, { color: HEAD, rx: 0.52 });
+      B.box(mats.paint, headW + 0.16, 0.14, 0.38, 0, mastH + 1.12, 1.32, { color: POLE, rx: 0.52 });
+
+      for (let a = 0; a < cols; a++) {
+        const lx = -headW * 0.38 + (a * headW * 0.76) / (cols - 1);
+        for (let b = 0; b < 2; b++) {
+          const ly = mastH + 0.16 + b * 0.58;
+          const lz = 1.92 - b * 0.30;
+          if (night) B.box(mats.glow, 0.72, 0.46, 0.08, lx, ly, lz, { color: [3.4, 3.15, 2.55], rx: 0.52 });
+          else B.box(mats.paint, 0.72, 0.46, 0.08, lx, ly, lz, { color: LAMP_DAY, rx: 0.52 });
+        }
+      }
+      if (night) {
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const lz = 2.15;
+        haloPos.push(wx + sinY * lz, baseH + mastH + 0.45, -wy + cosY * lz);
+      }
+      clearZones.push({ x: wx, y: wy, r: 4.5 });
+    };
+
+    // Main Pit Complex tall masts behind the pit building illuminating Start/Finish & the pit lane
+    if (P) {
+      for (let k = 0; k < 6; k++) {
+        const r = P.lim0 + 18 + k * ((P.lim1 - P.lim0 - 36) / 5);
+        const i = idxAt(r);
+        const wall = P.side === 1 ? T.wallL[i] : T.wallR[i];
+        placeMast(r, P.side, P.garageD + 16.5 - wall, 26.5, { cols: 5, headW: 5.0, skipDistCheck: true });
+      }
+    }
+
+    // Strategic 24h endurance lighting towers at La Source, Endurance Pits, Eau Rouge / Raidillon & major complexes
+    const towers = [
+      // Start/Finish & La Source hairpin
+      [6830, 1, 3.5, 23],
+      [115, 1, 3.5, 23],
+      [200, -1, 3.5, 22],
+      [255, -1, 3.5, 22],
+      [305, 1, 3.5, 22],
+      // Endurance Pits & plunge toward Eau Rouge
+      [410, -1, 21, 24.5],
+      [520, -1, 21, 24.5],
+      [650, 1, 3.5, 21],
+      [760, -1, 3.5, 21],
+      // Eau Rouge & Raidillon climb
+      [845, 1, 3.5, 22],
+      [915, -1, 3.5, 23],
+      [985, 1, 3.5, 23],
+      [1085, -1, 3.5, 24],
+      [1185, 1, 3.5, 23],
+      // Les Combes chicane
+      [2195, 1, 3.5, 21],
+      [2305, -1, 3.5, 21],
+      [2415, 1, 3.5, 20],
+      // Bruxelles (Rivage) hairpin
+      [2845, 1, 3.5, 21],
+      [2945, 1, 3.5, 21],
+      // Pouhon double-left
+      [3630, -1, 3.5, 22],
+      [3825, 1, 3.5, 22],
+      [4005, -1, 3.5, 21],
+      // Campus / Fagnes chicane
+      [4320, 1, 3.5, 20],
+      [4460, -1, 3.5, 20],
+      // Stavelot / Paul Frere
+      [4815, 1, 3.5, 21],
+      [4970, -1, 3.5, 21],
+      // Bus Stop chicane & pit entry
+      [6460, 1, 3.5, 22],
+      [6565, -1, 3.5, 22],
+      [6670, 1, 3.5, 22],
+    ];
+    for (const [m, side, extra, mastH] of towers) placeMast(m, side, extra, mastH);
+
+    for (const B of batches) { B.setFrame(null); B.flush(root, venueFlush(mats)); }
+
+    if (night && haloPos.length) {
+      const hg = new THREE.BufferGeometry();
+      hg.setAttribute('position', new THREE.Float32BufferAttribute(haloPos, 3));
+      const hm = new THREE.PointsMaterial({
+        map: spaFloodHaloTex(),
+        size: 19,
+        sizeAttenuation: true,
+        color: new THREE.Color(1.45, 1.32, 1.06),
+        transparent: true,
+        opacity: 0.8,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: true,
+        toneMapped: false,
+      });
+      const halos = new THREE.Points(hg, hm);
+      halos.renderOrder = 6;
+      halos.frustumCulled = false;
+      halos.userData.noAO = true;
+      root.add(halos);
+    }
+  }
 
   return { clearZones };
 }

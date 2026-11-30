@@ -158,7 +158,7 @@ export const TRACKS = [
     id: 'spa',
     name: 'Circuit de Spa-Francorchamps',
     country: 'Stavelot, Belgium',
-    blurb: 'Seven kilometres in the Ardennes forest. Plunge into Eau Rouge, climb blind up Raidillon, sweep through banked Pouhon and Blanchimont, and nail the Bus Stop chicane.',
+    blurb: 'Seven kilometres in the Ardennes forest, by day or under 24-hour night skies. Plunge into Eau Rouge, climb blind up Raidillon, sweep through banked Pouhon and Blanchimont, and nail the Bus Stop chicane.',
     width: 13.5,
     wallBase: 12.2,
     path: SPA_PATH,
@@ -185,6 +185,11 @@ export const TRACKS = [
     ],
     scenery: 'ardennes',
     time: 'day',
+    timeLabel: 'Spa',
+    timeOptions: [
+      { value: 'day', label: 'Day', detail: 'Ardennes sun', icon: '☀' },
+      { value: 'night', label: 'Night', detail: '24h endurance', icon: '☽' },
+    ],
   },
   {
     id: 'bahrain',
