@@ -48,19 +48,19 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
   const flags = [];
 
   // ---- ground floor shell: back half is solid, end blocks, bay dividers
-  B.box(mats.clad, XL * 2, gh, depth - gd, 0, gh / 2, -F + (depth - gd) / 2, { color: CLAD, skip: 'b' });
+  B.box(mats.clad, XL * 2, gh, depth - gd, 0, gh / 2, -F + (depth - gd) / 2, { color: CLAD, skip: 'bf' }); // (the lane-side face is wholly behind the garages: drawn, it flickered through their back walls)
   for (const sx of [-1, 1]) {
     B.box(mats.clad, 12, gh, gd + 0.02, sx * (len / 2 + 6), gh / 2, F - gd / 2, { color: CLAD, skip: 'b' });
     // end blocks: a window band and a door facing the lane
-    B.quad(mats.glass, [sx * (len / 2 + 6) - 4.5, 2.2, F + 0.03], [sx * (len / 2 + 6) + 4.5, 2.2, F + 0.03], [sx * (len / 2 + 6) + 4.5, 3.9, F + 0.03], [sx * (len / 2 + 6) - 4.5, 3.9, F + 0.03], { uv: [0, 0.05, 1.125, 0.72] });
-    B.box(mats.paint, 1.3, 2.2, 0.08, sx * (len / 2 + 2.2), 1.1, F + 0.03, { color: STEEL });
+    B.quad(mats.glass, [sx * (len / 2 + 6) - 4.5, 2.2, F + 0.12], [sx * (len / 2 + 6) + 4.5, 2.2, F + 0.12], [sx * (len / 2 + 6) + 4.5, 3.9, F + 0.12], [sx * (len / 2 + 6) - 4.5, 3.9, F + 0.12], { uv: [0, 0.05, 1.125, 0.72] });
+    B.box(mats.paint, 1.3, 2.2, 0.16, sx * (len / 2 + 2.2), 1.1, F + 0.06, { color: STEEL });
   }
   for (let k = 0; k < nB; k++) {
     const x0 = (P.boxes[k] - (r0 + r1) / 2) * zf, t = list[k], tc = lin(t.color), tc2 = lin(t.color2 || '#ffffff');
     const xa = x0 - bay / 2, xb = x0 + bay / 2, wall = 0.3;
     const nD = bay > 22 ? 3 : 2, pil = 0.9, dw = (bay - wall * 2 - (nD - 1) * pil) / nD;
     // dividing walls and the pillars between the doors
-    for (const xw of [xa + wall / 2, xb - wall / 2]) B.box(mats.clad, wall, gh, gd, xw, gh / 2, F - gd / 2, { color: CLAD, skip: 'b' });
+    for (const xw of [xa + wall / 2, xb - wall / 2]) B.box(mats.clad, wall, gh, 0.5, xw, gh / 2, F - 0.25, { color: CLAD, skip: 'b' }); // (only the part beside the doors: further in, the garages' own side walls stand in the same plane)
     for (let d = 1; d < nD; d++) B.box(mats.clad, pil, doorH, 0.5, xa + wall + d * dw + (d - 0.5) * pil, doorH / 2, F - 0.25, { color: CLAD, skip: 'b' });
     for (let d = 0; d < nD; d++) { // door frames: guide rails and the rolled-up shutter
       const dx = xa + wall + d * (dw + pil) + dw / 2;
@@ -70,11 +70,11 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
     // lintel with the team fascia
     B.box(mats.clad, bay, gh - doorH, 0.5, x0, (gh + doorH) / 2, F - 0.25, { color: CLAD, skip: 'f' });
     const kk = k / nB, k1 = (k + 1) / nB, ua = zf === 1 ? kk : k1, ub = zf === 1 ? k1 : kk;
-    B.quad(fascia, [xa + 0.25, doorH + 0.12, F + 0.02], [xb - 0.25, doorH + 0.12, F + 0.02], [xb - 0.25, gh - 0.1, F + 0.02], [xa + 0.25, gh - 0.1, F + 0.02], { uv: zf === 1 ? [ua, 0, ub, 1] : [ub, 0, ua, 1] });
+    B.quad(fascia, [xa + 0.25, doorH + 0.12, F + 0.1], [xb - 0.25, doorH + 0.12, F + 0.1], [xb - 0.25, gh - 0.1, F + 0.1], [xa + 0.25, gh - 0.1, F + 0.1], { uv: zf === 1 ? [ua, 0, ub, 1] : [ub, 0, ua, 1] });
     B.quad(mats.clad, [xa, doorH, F], [xb, doorH, F], [xb, gh, F], [xa, gh, F], { color: CLAD_D, uv: [0, 0, bay / 4, 0.36] });
     // interior: floor, back wall with a team band, side walls, ceiling with strip lights
-    const zi = F - gd + 0.01, xi0 = xa + wall, xi1 = xb - wall;
-    B.quad(inner, [xi0, 0.02, F], [xi1, 0.02, F], [xi1, 0.02, zi], [xi0, 0.02, zi], { color: FLOOR });
+    const zi = F - gd + 0.05, xi0 = xa + wall, xi1 = xb - wall;
+    B.quad(inner, [xi0, 0.06, F], [xi1, 0.06, F], [xi1, 0.06, zi], [xi0, 0.06, zi], { color: FLOOR });
     B.quad(inner, [xi0, 0, zi], [xi1, 0, zi], [xi1, 1.1, zi], [xi0, 1.1, zi], { color: tc });
     B.quad(inner, [xi0, 1.1, zi], [xi1, 1.1, zi], [xi1, 1.22, zi], [xi0, 1.22, zi], { color: tc2 });
     B.quad(inner, [xi0, 1.22, zi], [xi1, 1.22, zi], [xi1, gh - 0.9, zi], [xi0, 1.22 + gh - 0.9 - 1.22, zi], { color: WHITE });
@@ -87,7 +87,7 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
     for (let q = 0; q < nCab; q++) {
       const cx = xi0 + 1.6 + q * ((xi1 - xi0 - 3.2) / Math.max(1, nCab - 1));
       B.box(inner, 1.5, 1.05, 0.65, cx, 0.53, zi + 0.4, { color: q % 2 ? DARK : tc, topColor: STEEL_L, skip: 'b' });
-      if (q % 2 === 0) B.quad(mats.glow, [cx - 0.62, 1.55, zi + 0.06], [cx + 0.62, 1.55, zi + 0.06], [cx + 0.62, 2.3, zi + 0.06], [cx - 0.62, 2.3, zi + 0.06], { color: q % 4 ? [0.25, 0.55, 0.9] : [0.5, 0.75, 0.6] });
+      if (q % 2 === 0) B.quad(mats.glow, [cx - 0.62, 1.55, zi + 0.16], [cx + 0.62, 1.55, zi + 0.16], [cx + 0.62, 2.3, zi + 0.16], [cx - 0.62, 2.3, zi + 0.16], { color: q % 4 ? [0.25, 0.55, 0.9] : [0.5, 0.75, 0.6] });
     }
     for (const sx of [-1, 1]) for (let q = 0; q < 2; q++) {
       const tx = (sx < 0 ? xi0 + 0.75 : xi1 - 0.75), tz = F - 2.2 - q * 0.95;
@@ -119,19 +119,19 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
   // ---- canopy over the garage doors (also the balcony), with a lit soffit edge
   B.box(mats.paint, XL * 2, 0.3, depth + 3.4, 0, gh + 0.15, 1.7, { color: WHITE, botColor: lin('#b7bbc0') });
   B.box(mats.paint, XL * 2, 0.5, 0.12, 0, gh + 0.15, F + 3.42, { color: lin('#2b2f36') });
-  B.quad(mats.glow, [-XL, gh - 0.01, F + 2.9], [XL, gh - 0.01, F + 2.9], [XL, gh - 0.01, F + 3.1], [-XL, gh - 0.01, F + 3.1], { color: [1.5, 1.5, 1.4] });
+  B.quad(mats.glow, [-XL, gh - 0.06, F + 2.9], [XL, gh - 0.06, F + 2.9], [XL, gh - 0.06, F + 3.1], [-XL, gh - 0.06, F + 3.1], { color: [1.5, 1.5, 1.4] });
   // ---- hospitality floor: glazing set back behind a balcony with a glass balustrade
   const zg = F - 2.0, uh = 9.3 - gh - 0.3;
   B.box(mats.clad, XL * 2, uh, depth - 2.0, 0, gh + 0.3 + uh / 2, -1.0, { color: CLAD, skip: 'bf' });
   B.quad(mats.glass, [-XL, gh + 0.3, zg], [XL, gh + 0.3, zg], [XL, gh + 0.3 + uh, zg], [-XL, gh + 0.3 + uh, zg], { uv: [0, 0.22, (XL * 2) / 8, 0.985] });
-  B.quad(mats.glass, [XL, gh + 1.2, -F - 0.02], [-XL, gh + 1.2, -F - 0.02], [-XL, gh + 2.9, -F - 0.02], [XL, gh + 2.9, -F - 0.02], { uv: [0, 0.3, (XL * 2) / 8, 0.9] });
+  B.quad(mats.glass, [XL, gh + 1.2, -F - 0.1], [-XL, gh + 1.2, -F - 0.1], [-XL, gh + 2.9, -F - 0.1], [XL, gh + 2.9, -F - 0.1], { uv: [0, 0.3, (XL * 2) / 8, 0.9] });
   B.quad(mats.glass, [-XL, gh + 0.32, F + 3.3], [XL, gh + 0.32, F + 3.3], [XL, gh + 1.35, F + 3.3], [-XL, gh + 1.35, F + 3.3], { uv: [0, 0.3, (XL * 2) / 8, 0.75], color: lin('#aab6c2') });
   B.box(mats.steel, XL * 2, 0.07, 0.09, 0, gh + 1.38, F + 3.3, { color: STEEL_L });
   // ---- roof: overhanging slab on the balcony posts, accent fascia
   B.box(mats.paint, XL * 2 + 4, 0.35, depth + 4.6, 0, 9.3 + 0.17, 1.3, { color: WHITE, botColor: lin('#aeb2b7') });
   B.box(mats.paint, XL * 2 + 4.1, 0.2, depth + 4.7, 0, 9.3 + 0.42, 1.3, { color: lin('#c8102e'), skip: 'tb' });
   // seen from the air: a sheeted deck inside a parapet, solar arrays over the bays, a walkway
-  B.quad(mats.sheet, [-XL - 1.7, 9.66, F + 3.3], [XL + 1.7, 9.66, F + 3.3], [XL + 1.7, 9.66, -F - 0.7], [-XL - 1.7, 9.66, -F - 0.7], { uv: [0, 0, (XL * 2 + 3.4) / 4, (depth + 4) / 4], color: lin('#c3c7cb') });
+  B.quad(mats.sheet, [-XL - 1.7, 9.72, F + 3.3], [XL + 1.7, 9.72, F + 3.3], [XL + 1.7, 9.72, -F - 0.7], [-XL - 1.7, 9.72, -F - 0.7], { uv: [0, 0, (XL * 2 + 3.4) / 4, (depth + 4) / 4], color: lin('#c3c7cb') });
   B.box(mats.paint, XL * 2 + 4, 0.5, 0.25, 0, 9.85, F + 3.5, { color: WHITE }); B.box(mats.paint, XL * 2 + 4, 0.5, 0.25, 0, 9.85, -F - 0.9, { color: WHITE });
   for (const sx of [-1, 1]) B.box(mats.paint, 0.25, 0.5, depth + 4.6, sx * (XL + 1.9), 9.85, 1.3, { color: WHITE });
   B.box(mats.paint, XL * 2, 0.06, 1.2, 0, 9.7, -F + 0.4, { color: lin('#7d838a') });
