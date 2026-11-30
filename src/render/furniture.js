@@ -215,8 +215,9 @@ export function buildFurniture(root, T, ctx) {
     }
   }
 
-  // ---- floodlight masts along the pit straight (outside the circuit, clear of the stands)
-  if (P) for (let k = 0; k < 6; k++) {
+  // ---- floodlight masts along the pit straight (outside the circuit, clear of the stands;
+  // Bahrain places its own full-circuit Sakhir floodlight system in bahrain_landmarks.js)
+  if (P && T.id !== 'bahrain') for (let k = 0; k < 6; k++) {
     const i = idxAt(P.e0 + 40 + k * ((P.x1 - P.e0 - 80) / 5)), side = P.side;
     const B = place(i, side, wallAt(i, side) + 3.5);
     if (!B) continue;

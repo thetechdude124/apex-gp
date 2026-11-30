@@ -29,7 +29,7 @@ function flareTexture() {
 
 const _f = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3();
 
-export function buildHeadlights(scene, cars, { pool = 4 } = {}) {
+export function buildHeadlights(scene, cars, { pool = 4, floodlit = false } = {}) {
   const lights = [];
   for (let i = 0; i < pool; i++) {
     const l = new THREE.SpotLight(0xe4edff, 0, 190, 0.6, 0.85, 0.8);
@@ -73,7 +73,7 @@ export function buildHeadlights(scene, cars, { pool = 4 } = {}) {
         if (!r) { l.intensity = 0; continue; }
         const m = r.c.mesh, mine = r.d < 0;
         const k = mine ? 1 : THREE.MathUtils.clamp((cut - r.d) / 18, 0, 1);
-        l.intensity = (mine ? 72 : 24) * k;
+        l.intensity = (floodlit ? (mine ? 28 : 12) : (mine ? 72 : 24)) * k;
         // The source sits well above the nose and looks down the road. A lamp at its true height meets
         // the tarmac at such a shallow angle that the road stays black while everything upright burns
         // out; from up here the road ahead is lit and the car's own bodywork stays behind the cone.

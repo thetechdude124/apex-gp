@@ -13,6 +13,7 @@ import { splitForCulling } from './batch.js';
 import { treeTexture, treeGeometry, crowdTexture } from './nature.js';
 import { buildSpaLandmarks } from './spa_landmarks.js';
 import { buildSpielbergLandmarks } from './spielberg_landmarks.js';
+import { buildBahrainLandmarks } from './bahrain_landmarks.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -58,6 +59,8 @@ const SCENERY = {
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
+  // Sakhir desert: golden Bahrain sand, low limestone dunes, oasis palms, no skyscrapers on the horizon
+  sakhir: { grass: [188, 160, 118], dry: 1.0, terrain: [204, 174, 130], hills: 14, kinds: ['palm'], count: 420, sea: false, sandy: true, town: false, fields: 0 },
   // alpine meadows below wooded mountainsides; no town on the horizon
   alpine: { grass: [72, 104, 50], dry: 0.14, terrain: [64, 92, 46], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 7200, sea: false, town: false, fields: 0.45 },
   // dry inland hills with umbrella pines and a low town skyline
@@ -78,7 +81,8 @@ export function buildWorld(scene, renderer, T, opts) {
   const nearest = nearestFn(T);
 
   // ---------- sky, sun, environment (sky.js)
-  const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy });
+  const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
+  const activeTime = atmo.time || time;
   const { sun, hemi, sky, envRT } = atmo;
 
   // ---------- track surface (materials in surface.js)
@@ -479,6 +483,9 @@ export function buildWorld(scene, renderer, T, opts) {
   } else if (T.id === 'spielberg') {
     const lm = buildSpielbergLandmarks(root, T, { heightAt });
     treeClear.push(...lm.clearZones);
+  } else if (T.id === 'bahrain') {
+    const lm = buildBahrainLandmarks(root, T, { heightAt, night: !!activeTime.night });
+    treeClear.push(...lm.clearZones);
   }
 
   // ---------- trees: painted cross-billboards (alpha-tested, cast real shadows)
@@ -514,7 +521,7 @@ export function buildWorld(scene, renderer, T, opts) {
       const list = spots[kind];
       if (!list.length) continue;
       const tt = treeTexture(kind, 3);
-      const mat = new THREE.MeshBasicMaterial({ map: tt.map, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: new THREE.Color(...time.tint) });
+      const mat = new THREE.MeshBasicMaterial({ map: tt.map, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: new THREE.Color(...activeTime.tint) });
       const mesh = new THREE.InstancedMesh(treeGeometry(tt.w, tt.h), mat, list.length);
       const col = new THREE.Color();
       list.forEach(([x, y, z, sc4, rot], k) => {
@@ -562,8 +569,8 @@ export function buildWorld(scene, renderer, T, opts) {
     root.add(gantry);
   }
 
-  // sponsor bridge over the second DRS straight (or mid-lap); Spa & Spielberg place their own landmarks
-  if (T.id !== 'spa' && T.id !== 'spielberg') {
+  // sponsor bridge over the second DRS straight (or mid-lap); Spa, Spielberg & Bahrain place their own landmarks
+  if (T.id !== 'spa' && T.id !== 'spielberg' && T.id !== 'bahrain') {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();
@@ -693,7 +700,7 @@ export function buildWorld(scene, renderer, T, opts) {
   atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
 
   return {
-    root, sun, sky, gantry, line, envRT, hemi, night: !!time.night,
+    root, sun, sky, gantry, line, envRT, hemi, night: !!activeTime.night, floodlit: !!activeTime.floodlit,
     // road-type materials, for weather.js to soak when it rains
     surfaces: { track: trackMat, run: runMat, kerb: kerbMat, kerbStep: kerbStepMat, sausage: sausageMat, astroturf: astroMat, striped: stripedMat, line: lineMat, gravel: gravelMat, verge: vergeMat },
     weather: null,

@@ -18,6 +18,8 @@ Imola follows the modern 4.909 km Grand Prix layout. The mapped centerline is sc
 
 Spa-Francorchamps follows the modern 7.004 km Belgian Grand Prix layout through the Ardennes forest, with 102 m of elevation change from Stavelot to Malmedy, the steep climb through Eau Rouge and Raidillon, corner banking, multi-type Belgian red-and-yellow kerbs with anti-cut chicane sausages, striped tarmac and gravel runoff, official sector splits, and both Kemmel Straight and pit-straight DRS zones. [Centerline data](https://github.com/bacinger/f1-circuits/blob/master/circuits/be-1925.geojson)
 
+Bahrain International Circuit follows the 5.412 km Sakhir Grand Prix layout with selectable floodlit **Night** and **Day** desert lighting, ~18 m of desert elevation change including the downhill off-camber Turn 10, three FIA DRS zones, red-and-white kerbs and striped runoff, the Sakhir VIP Tower, tensile-sail grandstands, and full-circuit floodlights. [Centerline data](https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson)
+
 Run locally with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository and open [the local game](http://localhost:8000/). Run the simulation checks with `node --test tests/racing.test.mjs` using Node 22.7 or newer.
 
 Built with three.js ([MIT license](vendor/three/LICENSE)).

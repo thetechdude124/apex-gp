@@ -40,6 +40,7 @@ export class Lobby {
             <div><h3>Drivers <span id="lCount"></span></h3><div id="lPlayers"></div></div>
             <div class="lset"><h3>Race <span id="lWho"></span></h3>
               <label>Circuit<select id="lTrack">${api.tracks.map((t) => opt(t.id, t.name)).join('')}</select></label>
+              <label id="lTimeL" class="hidden">Lighting<select id="lTime"></select></label>
               <label>Laps<input type="number" id="lLaps" min="1" max="50"></label>
               <label>Weather<select id="lWeather">${opt('random', 'Random')}${opt('dry', 'Dry')}${opt('changing', 'Changeable')}${opt('wet', 'Rain all race')}</select></label>
               <label>Car class rule<select id="lField">${opt('mixed', 'Each driver chooses')}${opt('single', 'Lock to host’s class')}</select></label>
@@ -64,10 +65,15 @@ export class Lobby {
     q('lLeave').onclick = () => { this.net.leave(); this.status(''); this.refresh(); };
     q('lCopy').onclick = () => this.copy();
     q('lStart').onclick = () => { if (this.net.isHost && !this.net.inRace) api.start(); };
-    for (const [id, key] of [['lField', 'fieldType'], ['lTrack', 'track'], ['lLaps', 'laps'], ['lWeather', 'weather'], ['lAi', 'ai'], ['lDiff', 'diff']]) {
+    for (const [id, key] of [['lField', 'fieldType'], ['lTrack', 'track'], ['lTime', 'time'], ['lLaps', 'laps'], ['lWeather', 'weather'], ['lAi', 'ai'], ['lDiff', 'diff']]) {
       q(id).addEventListener('input', () => {
         if (!this.net.isHost) return;
         const el = q(id), v = key === 'laps' ? Math.max(1, Math.min(50, Math.round(+el.value) || 1)) : key === 'diff' ? +el.value : el.value;
+        if (key === 'track') {
+          const def = api.tracks.find((t) => t.id === v);
+          this.net.setCfg({ track: v, time: def?.timeOptions ? def.time : '' });
+          return;
+        }
         this.net.setCfg({ [key]: v });
       });
     }
@@ -178,6 +184,22 @@ export class Lobby {
       const el = q(id);
       el.disabled = !host;
       if (document.activeElement !== el && c[key] !== undefined) el.value = c[key];
+    }
+    const trackDef = this.api.tracks.find((t) => t.id === c.track);
+    const timeOpts = trackDef?.timeOptions;
+    const timeL = q('lTimeL'), timeSel = q('lTime');
+    if (timeOpts && timeOpts.length) {
+      timeL.classList.remove('hidden');
+      const sig = timeOpts.map((o) => o.value).join(',');
+      if (timeSel.dataset.opts !== sig) {
+        timeSel.innerHTML = timeOpts.map((o) => `<option value="${o.value}">${o.label}${o.detail ? ` (${o.detail})` : ''}</option>`).join('');
+        timeSel.dataset.opts = sig;
+      }
+      timeSel.disabled = !host;
+      const chosen = timeOpts.some((o) => o.value === c.time) ? c.time : (trackDef.time || timeOpts[0].value);
+      if (document.activeElement !== timeSel) timeSel.value = chosen;
+    } else {
+      timeL.classList.add('hidden');
     }
     q('lDiffV').textContent = c.diff ?? '';
     q('lDiffL').style.display = c.ai === 'none' ? 'none' : '';
