@@ -190,20 +190,20 @@ class Engine extends AudioWorkletProcessor {
       e = Math.tanh(e * dg) / Math.tanh(Math.max(0.4, ex.drive * 0.4 * 0.8));
       let ef = e * (ex.dry ?? 0.6);
       for (const f of this.formants) ef += tick(f.f, e) * f.g;
-      ef += tick(this.hiss, this.rnd() * 2 - 1) * (ex.hiss ?? 0.02) * 0.5 * (0.15 + load) * rf * rf;
+      ef += tick(this.hiss, this.rnd() * 2 - 1) * (ex.hiss ?? 0.02) * 0.08 * (0.15 + load) * rf * rf;
       const eo = ef - this.exPrev + 0.9975 * this.exDc; this.exPrev = ef; this.exDc = eo;
       const exOut = (eo + body * (v.h.body ?? 0) * (0.4 + 0.6 * load)) * (0.55 + 0.6 * rf) * ex.gain;
 
       // ---------------------------------------------------------------- intake
       const thr = 0.04 + 0.96 * Math.pow(load, 1.3);
-      let a = intake * thr + (this.rnd() * 2 - 1) * (v.intake.hiss ?? 0.15) * 0.2 * thr * rf;
+      let a = intake * thr + (this.rnd() * 2 - 1) * (v.intake.hiss ?? 0.15) * 0.02 * thr * rf;
       this.inLp += (a - this.inLp) * 0.25; a = this.inLp;
       a = a * (v.intake.dry ?? 0.35) + tick(this.inRes, a) * 1.3 + tick(this.inRes2, a) * 0.6;
       const ao = a - this.inPrev + 0.9975 * this.inDc; this.inPrev = a; this.inDc = ao;
-      const inOut = Math.tanh(ao * 1.4) * (0.4 + 0.8 * rf) * v.intake.gain;
+      const inOut = Math.tanh(ao * 1.4) * (0.4 + 0.8 * rf) * v.intake.gain * 0.4;
 
       // ---------------------------------------------------------------- mechanical
-      const mOut = (tick(this.mechF, mech) + tick(this.mechF2, mech) * 0.7) * (0.25 + 0.75 * rf) * v.mech.gain * 0.25;
+      const mOut = (tick(this.mechF, mech) + tick(this.mechF2, mech) * 0.7) * (0.25 + 0.75 * rf) * v.mech.gain * 0.06;
 
       // ---------------------------------------------------------------- transmission
       let tOut = 0;
@@ -255,7 +255,7 @@ class Engine extends AudioWorkletProcessor {
           if (Math.abs(hz - this.whHz) > 20) { const z1 = this.whF.z1, z2 = this.whF.z2; this.whF = bandpass(hz, 16, sr); this.whF.z1 = z1; this.whF.z2 = z2; this.whHz = hz; }
         }
         // the whistle is a tone with breath in it, not a sine
-        uOut = tick(this.whF, nz) * 2.2 * s * s * tb.whistleGain + tick(this.rush, nz) * s * s * tb.rushGain * 0.4;
+        uOut = tick(this.whF, nz) * 0.8 * s * s * tb.whistleGain + tick(this.rush, nz) * s * s * tb.rushGain * 0.12;
         if (this.fl > 0.01) {
           // compressor surge on a closed throttle: the air backs out through the wheel in a flutter
           this.flPh += (tb.flutterHz * (0.55 + 0.45 * this.fl)) / sr; if (this.flPh >= 1) this.flPh -= 1;

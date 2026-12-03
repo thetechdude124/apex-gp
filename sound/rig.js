@@ -116,10 +116,10 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
       }
       // air: grows with the square of the speed; an open DRS flap sheds less and at a lower pitch
       const q = Math.min(1.3, (s.speed / 85) ** 2), drs = s.drs ? 1 : 0, g = mix.g;
-      T(wind.f.frequency, mix.windHz + s.speed * 9, 0.1); T(wind.g.gain, q * 0.1 * g[5] * (1 - 0.22 * drs), 0.1);
-      T(wing.f.frequency, (260 + s.speed * 11) * (1 - 0.3 * drs), 0.08); T(wing.g.gain, q * 0.03 * g[6] * (1 - 0.45 * drs), 0.1);
-      T(floor.f.frequency, 90 + s.speed * 0.9, 0.1); T(floor.g.gain, q * 0.3 * g[7], 0.1);
-      T(tyre.f.frequency, 300 + s.speed * 4, 0.1); T(tyre.g.gain, Math.min(1, s.speed / 60) * 0.03 * g[8], 0.1);
+      T(wind.f.frequency, mix.windHz + s.speed * 9, 0.1); T(wind.g.gain, q * 0.035 * g[5] * (1 - 0.22 * drs), 0.1);
+      T(wing.f.frequency, (260 + s.speed * 11) * (1 - 0.3 * drs), 0.08); T(wing.g.gain, q * 0.006 * g[6] * (1 - 0.45 * drs), 0.1);
+      T(floor.f.frequency, 90 + s.speed * 0.9, 0.1); T(floor.g.gain, q * 0.1 * g[7], 0.1);
+      T(tyre.f.frequency, 300 + s.speed * 4, 0.1); T(tyre.g.gain, Math.min(1, s.speed / 60) * 0.012 * g[8], 0.1);
       // distance (trackside): quieter, duller, and somewhere to the left or right
       const d = cam === 'TRACKSIDE' ? Math.max(6, s.dist ?? 12) : cam === 'FAR CHASE' ? 14 : 8;
       T(dry.gain, cam === 'TRACKSIDE' ? Math.min(1.2, 14 / d) : 1, 0.03);

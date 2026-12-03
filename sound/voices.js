@@ -14,7 +14,7 @@
 //   turbo    whistle/rush: [Hz at rest, Hz at full boost]; held: boost kept up off throttle (MGU-H)
 //   rpmScale the engine turns this many times faster than the game's rev counter says
 
-const HOUSE = { spread: 1.0, width: 1.0, lp: 0.36, noise: 2.0, jitter: 1.0, h: { nzK: 0.07, drift: 0.2, body: 2.2, bodyHz: 240, turb: 1.6 } };
+const HOUSE = { spread: 1.0, width: 1.0, lp: 0.36, noise: 0.25, jitter: 1.0, h: { nzK: 0.05, drift: 0.3, body: 2.2, bodyHz: 240, turb: 0.1 } };
 // (cylinders differ from each other by a third of what is written below: enough to be alive, not enough to sound like half an engine)
 const even = (n, banks, gains = [], runners = []) => Array.from({ length: n }, (_, i) => [i * 720 / n, banks[i % banks.length], 1 + ((gains[i] ?? 1) - 1) * HOUSE.spread, (runners[i] ?? 0) * 0.5]);
 
@@ -155,27 +155,27 @@ const porscheBase = {
     formants: [[410, 3.2, 0.7], [840, 4.5, 1.2], [1620, 5.5, 1.5], [2750, 6, 1.3], [4100, 6, 0.8]] },
   intake: { hz: 610, q: 3.4, gain: 1.7, hiss: 0.22, dry: 0.3 },
   mech: { gain: 0.6, hz: 3400 },
-  trans: { ...GT_BOX },
+  trans: { ...GT_BOX, gain: 0.2 },
   overrun: { base: 0.09, rate: 0.2, level: 0.9, crackle: 0.2, from: 0.42, hold: 1.1 },
 };
 const PORSCHE = [
   mk({ id: 'onboard', name: 'Onboard: gearbox forward', note: 'How it sounds strapped into the car. The straight-cut gears scream over everything, stepping down in pitch on every upshift, and the flat-six pulses through the whine. Each gear has its own pitch against the engine.', ...porscheBase,
-    trans: { ...GT_BOX, gear: 0.74, final: 0.46, ripple: 0.6, lash: 0.7 } }),
+    trans: { ...GT_BOX, gain: 0.2, gear: 0.74, final: 0.46, ripple: 0.6, lash: 0.7 } }),
   mk({ id: 'howl', name: 'Flat-six howl forward', note: 'The engine leads: the hard metallic wail of the 4.2 with the intake trumpets roaring under load. The gear whine is still there in every gear, sitting underneath.', ...porscheBase,
     ex: { ...porscheBase.ex, gain: 1.05 }, intake: { ...porscheBase.intake, gain: 2.0 },
-    trans: { ...GT_BOX, gear: 0.4, final: 0.26, ripple: 0.7 } }),
+    trans: { ...GT_BOX, gain: 0.2, gear: 0.4, final: 0.26, ripple: 0.7 } }),
   mk({ id: 'rasp', name: 'Raw: unequal headers, hard overrun', note: 'Rougher and angrier. One bank shouts over the other, so the half-order rasp comes through, and lifting off sets off a volley of bangs and crackle from the side exits.', ...porscheBase,
     cyl: FLAT6_UNEQUAL,
     pulse: { ...porscheBase.pulse, noise: 0.34, jitter: 0.11, decay: 9 },
     ex: { ...porscheBase.ex, bal: [0.78, 0.22], cross: 0, drive: 4.6, lp: [2100, 5200, 3000], formants: [[380, 3, 0.9], [760, 4, 1.0], [1500, 5, 1.1], [2600, 5.5, 0.9], [4300, 5, 0.5]] },
-    trans: { ...GT_BOX, gear: 0.52, final: 0.32, ripple: 0.7, lash: 0.9 },
+    trans: { ...GT_BOX, gain: 0.2, gear: 0.52, final: 0.32, ripple: 0.7, lash: 0.9 },
     overrun: POP_HARD }),
   mk({ id: 'scream', name: 'High scream to 9,400', note: 'The engine let off the leash: revs a tenth higher than the rev counter shows, shorter pipes, a thinner and more piercing wail at the top, with a finer, higher gear whine to match.', ...porscheBase,
     rpmScale: 1.105,
     pulse: { ...porscheBase.pulse, width: 0.18, ms: 0.18, decay: 10 },
     ex: { ...porscheBase.ex, pipeMs: [2.0, 2.3], lp: [2200, 5200, 3400], drive: 3.9, formants: [[520, 3.2, 0.7], [1050, 4.5, 1.0], [2000, 5.5, 1.1], [3300, 6, 0.9], [4800, 6, 0.5]] },
     intake: { ...porscheBase.intake, hz: 720, gain: 1.9 },
-    trans: { ...GT_BOX, teeth: [9, 11, 12, 14, 16, 17], finalTeeth: 25, gear: 0.4, final: 0.2, ripple: 0.6, harm: [1, 0.2, 0.05] } }),
+    trans: { ...GT_BOX, gain: 0.2, teeth: [9, 11, 12, 14, 16, 17], finalTeeth: 25, gear: 0.4, final: 0.2, ripple: 0.6, harm: [1, 0.2, 0.05] } }),
 ];
 
 // ======================================================================= McLaren 720S GT3
