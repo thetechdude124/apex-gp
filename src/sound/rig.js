@@ -94,7 +94,9 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
   master.gain.setTargetAtTime(1, ctx.currentTime, 0.04);
 
   let mix = TABLE['TV POD'], cam = 'TV POD', gone = false, asleep = false;
-  const T = (param, val, tc = 0.03) => param.setTargetAtTime(val, ctx.currentTime, tc);
+  // (a parameter is only written when its value has moved: four cars times thirty parameters, sixty times a second, is otherwise a queue of thousands of events)
+  const lastV = new Map();
+  const T = (param, val, tc = 0.03) => { const was = lastV.get(param); if (was !== undefined && Math.abs(val - was) <= 1e-4 * Math.max(1, Math.abs(val))) return; lastV.set(param, val); param.setTargetAtTime(val, ctx.currentTime, tc); };
   const burst = (type, f0, f1, q, level, dur, attack = 0.004) => {
     const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noise(ctx);
     const f = F(type, f0, q); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
