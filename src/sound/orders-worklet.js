@@ -24,6 +24,8 @@ class Orders extends AudioWorkletProcessor {
     super();
     const v = (this.v = options.processorOptions.voice), d = v.data, sr = sampleRate;
     this.seed = 991;
+    // 'stop': disposed (a processor that keeps returning true runs for ever). 'sleep' / 'wake': parked, costing nothing, until a car needs it again.
+    this.port.onmessage = (e) => { if (e.data === 'stop') this.dead = true; else this.asleep = e.data === 'sleep'; };
     this.K = d.orders.length;                     // orders 0.5, 1, 1.5, ...
     this.ph = 0; this.wph = 0;
     this.theta = Float32Array.from({ length: this.K }, () => this.rnd() * TAU);
@@ -47,6 +49,8 @@ class Orders extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, p) {
+    if (this.dead) return false;
+    if (this.asleep) return true;
     const out = outputs[0], N = out[0].length, sr = sampleRate, v = this.v, d = v.data, K = this.K;
     const rpmT = p.rpm[0], loadT = p.load[0], pitch = p.pitch[0], cut = p.cut[0] > 0.5, finT = p.finalHz[0];
     const on = Math.min(1, Math.max(0, loadT * 3));          // 0 off the throttle .. 1 on it

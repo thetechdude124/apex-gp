@@ -93,7 +93,7 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
   master.connect(out);
   master.gain.setTargetAtTime(1, ctx.currentTime, 0.04);
 
-  let mix = TABLE['TV POD'], cam = 'TV POD', gone = false;
+  let mix = TABLE['TV POD'], cam = 'TV POD', gone = false, asleep = false;
   const T = (param, val, tc = 0.03) => param.setTargetAtTime(val, ctx.currentTime, tc);
   const burst = (type, f0, f1, q, level, dur, attack = 0.004) => {
     const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noise(ctx);
@@ -147,11 +147,14 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
       thud(dir > 0 ? 150 : 120, 55, 0.3 * body, 0.07);
       if (dir < 0) burst('lowpass', 500, 220, 0.6, 0.22 * mix.g[0], 0.11, 0.008);
     },
+    // parked: silent and not computing, but ready to be handed to another car at once
+    sleep() { if (gone) return; master.gain.setTargetAtTime(0, ctx.currentTime, 0.03); setTimeout(() => { if (asleep) node.port.postMessage('sleep'); }, 200); asleep = true; },
+    wake() { if (gone) return; asleep = false; node.port.postMessage('wake'); master.gain.setTargetAtTime(1, ctx.currentTime, 0.03); },
     mute() { if (!gone) { T(dry.gain, 0, 0.04); T(wet.gain, 0, 0.04); } },
     dispose() {
       if (gone) return; gone = true;
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
-      setTimeout(() => { try { for (const s of srcs) s.stop(); node.disconnect(); master.disconnect(); } catch (e) { /* already gone */ } }, 300);
+      setTimeout(() => { try { node.port.postMessage('stop'); for (const s of srcs) s.stop(); node.disconnect(); master.disconnect(); } catch (e) { /* already gone */ } }, 300);
     },
   };
 }

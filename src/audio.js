@@ -117,11 +117,18 @@ export class Audio {
   rigFor(e, vehicle) {
     if (!this.ctx.audioWorklet || this.noRigs) return null;
     if (e.rigCar !== vehicle) {
-      e.rigCar = vehicle; e.rig?.dispose(); e.rig = null;
-      const p = carParams(vehicle), my = (e.rigGen = (e.rigGen || 0) + 1);
-      createRig(this.ctx, { voice: voiceFor(vehicle), car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[vehicle] }, out: this.rigOut })
-        .then((r) => { if (e.rigGen !== my) { r.dispose(); return; } e.rig = r; e.rigCam = ''; })
-        .catch(() => { this.noRigs = true; });
+      // the voice this slot had is parked, not thrown away: the next slot that needs that car takes it over at once
+      const idle = (this.idle ||= {});
+      if (e.rig) { e.rig.sleep(); (idle[e.rigCar] ||= []).push(e.rig); }
+      e.rigCar = vehicle; e.rig = null; e.rigCam = '';
+      const my = (e.rigGen = (e.rigGen || 0) + 1), parked = idle[vehicle]?.pop();
+      if (parked) { parked.wake(); e.rig = parked; }
+      else {
+        const p = carParams(vehicle);
+        createRig(this.ctx, { voice: voiceFor(vehicle), car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[vehicle] }, out: this.rigOut })
+          .then((r) => { if (e.rigGen !== my) { r.sleep(); (idle[vehicle] ||= []).push(r); return; } e.rig = r; e.rigCam = ''; })
+          .catch(() => { this.noRigs = true; });
+      }
     }
     return e.rig;
   }
@@ -129,7 +136,10 @@ export class Audio {
   setEngine(e, rpm, throttle, gain, panv = 0, doppler = 1, vehicle = 'f1', x = null) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const rig = gain > 0 ? this.rigFor(e, vehicle) : e.rig;
+    const can = !!this.ctx.audioWorklet && !this.noRigs;
+    const rig = can ? (gain > 0 ? this.rigFor(e, vehicle) : e.rig) : null;
+    // (while a voice is still being built its slot stays quiet: the oscillator engine below is only for browsers that cannot run the new one)
+    if (can && !rig) { e.out.gain.setTargetAtTime(0, t, 0.03); e.tg.gain.setTargetAtTime(0, t, 0.03); return; }
     if (rig) {
       const mine = e === this.player, cam = mine ? this.camera : 'CHASE';
       if (e.rigCam !== cam) { rig.camera(cam); e.rigCam = cam; }

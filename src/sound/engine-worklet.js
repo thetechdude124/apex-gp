@@ -37,6 +37,8 @@ class Engine extends AudioWorkletProcessor {
   constructor(options) {
     super();
     this.seed = 22222;
+    // 'stop': disposed (a processor that keeps returning true runs for ever). 'sleep' / 'wake': parked, costing nothing, until a car needs it again.
+    this.port.onmessage = (e) => { if (e.data === 'stop') this.dead = true; else this.asleep = e.data === 'sleep'; };
     this.setup(options.processorOptions.voice);
   }
 
@@ -84,6 +86,8 @@ class Engine extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, p) {
+    if (this.dead) return false;
+    if (this.asleep) return true;
     const out = outputs[0], N = out[0].length, sr = sampleRate, v = this.v;
     const rpmT = p.rpm[0], loadT = p.load[0], cutT = p.cut[0], gearT = p.gearHz[0], finalT = p.finalHz[0], drvT = p.drive[0], pitch = p.pitch[0], regT = p.regen[0];
     const kR = pole(22, sr), kL = pole(16, sr), kC = pole(260, sr), kG = pole(60, sr);

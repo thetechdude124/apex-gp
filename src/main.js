@@ -1131,6 +1131,7 @@ function updateCamera(dt) {
 
 // ---------------------------------------------------------------- audio mix
 let lastCamDist = null;
+const rivalSlot = [null, null, null];
 function updateAudio() {
   if (!audio.ctx || paused || (player.dsq && !replay)) return;
   const b = player.body;
@@ -1168,7 +1169,14 @@ function updateAudio() {
   player.impact = 0;
   for (const c of cars) if (!c.e.isPlayer) c.e.impact = 0;
   // nearest rivals
-  const near = cars.filter((c) => !c.e.isPlayer && !c.e.dsq).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d).slice(0, 3);
+  const nearest = cars.filter((c) => !c.e.isPlayer && !c.e.dsq).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d).slice(0, 3);
+  // each rival keeps the engine slot it was given for as long as it stays among the nearest: slots are
+  // not reshuffled every time two of them swap places (a slot that changes car has to rebuild its voice)
+  const near = [null, null, null];
+  const ranked = cars.filter((c) => !c.e.isPlayer && !c.e.dsq).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d);
+  // (a car keeps its slot until it has dropped to sixth nearest or is well out of earshot: two cars trading fourth place do not trade engines)
+  for (let k = 0; k < 3; k++) { const i = ranked.findIndex((n) => n.c === rivalSlot[k]); if (i >= 0 && i < 5 && ranked[i].d < 160) { near[k] = ranked[i]; const j = nearest.findIndex((n) => n.c === rivalSlot[k]); if (j >= 0) nearest.splice(j, 1); } }
+  for (let k = 0; k < 3; k++) { if (!near[k]) { while (nearest.length && near.some((n) => n && n.c === nearest[0].c)) nearest.shift(); if (nearest.length) near[k] = nearest.shift(); } rivalSlot[k] = near[k]?.c || null; }
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
   audio.rivals.forEach((eng, k) => {
     const n = near[k];
