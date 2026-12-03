@@ -1,0 +1,86 @@
+<!doctype html><meta charset="utf-8">
+<title>measuring</title>
+<body style="margin:0;background:#0b0d10;color:#ccd;font:12px system-ui">
+<canvas id="c" width="1400" height="700"></canvas>
+<script type="module">
+// Renders a voice off-line and shows what is in it.
+//   measure.html?car=porsche&opt=1&cam=COCKPIT&secs=16        the scripted lap, as a spectrogram
+//   measure.html?car=porsche&opt=1&steady=7000,1,4            held rpm, throttle, gear: level of each engine order
+// Results are also left in window.__out. opt counts from 1 (the first candidate).
+import { carParams } from '../../src/sim/vehicles.js';
+import { VOICES, CLOSED } from '../voices.js';
+import { createRig } from '../rig.js';
+import { createDrive } from '../drive.js';
+
+const Q = new URLSearchParams(location.search), car = Q.get('car') || 'porsche', opt = (+Q.get('opt') || 1) - 1, cam = Q.get('cam') || 'COCKPIT';
+const secs = +Q.get('secs') || 16, SR = 48000, steady = Q.get('steady')?.split(',').map(Number);
+const voice = VOICES[car][opt], p = carParams(car);
+const ctx = new OfflineAudioContext(2, SR * (steady ? 2 : secs), SR);
+const rig = await createRig(ctx, { voice, car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[car] }, out: ctx.destination, workletUrl: new URL('../engine-worklet.js', import.meta.url) });
+rig.camera(cam);
+if (Q.has('solo')) rig.solo(+Q.get('solo'));
+const drive = createDrive(p, { hybrid: car === 'f1' || car === 'hybrid', drs: p.drsCd > 0, seamless: car === 'f1' });
+drive.onShift = (d) => rig.shift(d);
+const log = [];
+if (steady) {
+  const [rpm, thr, gear] = steady, speed = gear ? (rpm / p.rpmMax) * p.gears[gear - 1] : 0;
+  rig.set({ rpm, throttle: thr, gear, speed, drive: thr > 0.05 ? thr : -0.6, cut: false });
+} else {
+  const dt = 1 / 60;
+  for (let k = 0; k * dt < secs; k++) ctx.suspend(k * dt).then(() => { const s = drive.auto(dt); log.push([s.rpm, s.gear, s.throttle, s.speed]); rig.set(s); ctx.resume(); });
+}
+const buf = await ctx.startRendering(), L = buf.getChannelData(0), R = buf.getChannelData(1);
+const x = new Float32Array(L.length); let peak = 0, bad = 0, sq = 0;
+for (let i = 0; i < x.length; i++) { x[i] = 0.5 * (L[i] + R[i]); if (!Number.isFinite(x[i])) bad++; const a = Math.abs(x[i]); if (a > peak) peak = a; sq += x[i] * x[i]; }
+
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr; re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } }
+  }
+}
+function spectrum(at, n) {
+  const re = new Float32Array(n), im = new Float32Array(n);
+  for (let i = 0; i < n; i++) re[i] = (x[at + i] || 0) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n));
+  fft(re, im);
+  const m = new Float32Array(n / 2); for (let i = 0; i < n / 2; i++) m[i] = Math.hypot(re[i], im[i]) / (n / 4);
+  return m;
+}
+const out = { car, option: voice.id, cam, peak: +peak.toFixed(3), rms: +Math.sqrt(sq / x.length).toFixed(4), nonFinite: bad };
+const c = document.getElementById('c'), g = c.getContext('2d'), W = c.width, H = c.height;
+g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
+if (steady) {
+  const n = 32768, m = spectrum(SR * 0.9, n), hz = SR / n, f1 = steady[0] * (voice.rpmScale || 1) / 60; // first engine order
+  const db = (v) => 20 * Math.log10(v + 1e-9);
+  out.orders = {};
+  for (let o = 0.5; o <= 12; o += 0.5) { let v = 0; const k = Math.round(o * f1 / hz); for (let j = k - 2; j <= k + 2; j++) v = Math.max(v, m[j] || 0); out.orders[o] = +db(v).toFixed(1); }
+  const bands = [0, 150, 300, 600, 1200, 2400, 4800, 9600, 24000], e = new Array(bands.length - 1).fill(0); let tot = 0, cen = 0;
+  for (let k = 1; k < m.length; k++) { const f = k * hz, pw = m[k] * m[k]; tot += pw; cen += pw * f; for (let b = 0; b < e.length; b++) if (f >= bands[b] && f < bands[b + 1]) e[b] += pw; }
+  out.centroid = Math.round(cen / tot); out.bands = Object.fromEntries(e.map((v, b) => [`${bands[b]}-${bands[b + 1]}`, Math.round(100 * v / tot)]));
+  let top = []; for (let k = 2; k < m.length - 2; k++) if (m[k] > m[k - 1] && m[k] > m[k + 1]) top.push([m[k], k * hz]);
+  out.peaks = top.sort((a, b) => b[0] - a[0]).slice(0, 8).map(([v, f]) => `${Math.round(f)}Hz(${(f / f1).toFixed(2)}x) ${db(v).toFixed(0)}dB`);
+  g.strokeStyle = '#ff5a1f'; g.beginPath();
+  for (let px = 0; px < W; px++) { const f = 30 * (12000 / 30) ** (px / W), v = db(m[Math.round(f / hz)]); g.lineTo(px, H - 20 - Math.max(0, (v + 90) / 90) * (H - 40)); }
+  g.stroke();
+} else {
+  const n = 4096, hop = Math.floor((x.length - n) / W), hz = SR / n, f0 = 40, f1 = 12000;
+  const img = g.createImageData(W, H);
+  for (let px = 0; px < W; px++) {
+    const m = spectrum(px * hop, n);
+    for (let py = 0; py < H; py++) {
+      const f = f0 * (f1 / f0) ** (1 - py / H), k = f / hz, v = m[Math.round(k)] || 0, t = Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-9) + 85) / 70)), o = (py * W + px) * 4;
+      img.data[o] = 255 * Math.min(1, t * 1.6); img.data[o + 1] = 255 * Math.max(0, t * 1.7 - 0.55); img.data[o + 2] = 255 * Math.max(0, 0.5 - Math.abs(t - 0.3)) + 255 * Math.max(0, t * 3 - 2.3); img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  g.fillStyle = '#fff';
+  for (const f of [100, 200, 500, 1000, 2000, 5000, 10000]) { const y = H * (1 - Math.log(f / f0) / Math.log(f1 / f0)); g.fillRect(0, y, 8, 1); g.fillText(f, 10, y + 4); }
+  // the gear as a white trace along the bottom
+  for (let px = 0; px < W; px++) { const s = log[Math.floor(px / W * log.length)]; if (s) { g.fillRect(px, H - 4 - s[1] * 6, 1, 2); } }
+  out.gears = Math.max(...log.map((s) => s[1])); out.topSpeed = Math.round(Math.max(...log.map((s) => s[3])) * 3.6);
+}
+g.fillStyle = '#fff'; g.fillText(`${car} / ${voice.id} / ${cam}  peak ${out.peak} rms ${out.rms}`, 60, 14);
+window.__out = out; document.title = 'done';
+</script>

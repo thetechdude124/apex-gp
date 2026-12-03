@@ -129,7 +129,7 @@ def main():
         elif k == '--profile': profile = int(v)
         elif k == '--seed': seed = int(v)
     prof = tempfile.mkdtemp(prefix='apex-cdp-')
-    proc = subprocess.Popen([CHROME, '--headless=new', '--use-angle=metal', '--hide-scrollbars', '--mute-audio', f'--window-size={size}',
+    proc = subprocess.Popen([CHROME, '--headless=new', '--use-angle=metal', '--hide-scrollbars', '--mute-audio', '--autoplay-policy=no-user-gesture-required', f'--window-size={size}',
                              f'--force-device-scale-factor={dsf}', f'--remote-debugging-port={port}', f'--user-data-dir={prof}',
                              '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
