@@ -15,7 +15,7 @@ export class Audio {
     if (this.ctx) return;
     const ctx = (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
     this.master = ctx.createGain(); this.master.gain.value = this.volume;
-    const comp = ctx.createDynamicsCompressor();
+    const comp = (this.comp = ctx.createDynamicsCompressor());
     comp.threshold.value = -14; comp.ratio.value = 6;
     this.master.connect(comp).connect(ctx.destination);
     // noise buffer
@@ -35,7 +35,7 @@ export class Audio {
     this.howlWave = ctx.createPeriodicWave(new Float32Array(howl.length), howl);
     this.player = this.makeEngine(1.0);
     this.rivals = [this.makeEngine(0.5), this.makeEngine(0.5), this.makeEngine(0.5)];
-    this.rigOut = ctx.createGain(); this.rigOut.gain.value = 0.85; this.rigOut.connect(this.master);
+    this.rigOut = ctx.createGain(); this.rigOut.gain.value = 0.5; // with the master at 0.7 this is the level the voices were auditioned at this.rigOut.connect(this.master);
     this.camera = 'TV POD';
     // tyre squeal
     this.squeal = this.makeNoise('bandpass', 1500, 6);
@@ -147,7 +147,7 @@ export class Audio {
       const speed = x?.speed ?? 0, gear = x?.gear ?? 3, brake = x?.brake ?? 0, rf = rpm / (rig.voice.rpmMax / (rig.voice.rpmScale || 1));
       rig.set({ rpm, throttle, gear: gear >= 1 ? gear : 0, speed, drive: throttle > 0.05 ? throttle : speed > 2 ? -(0.3 + 0.45 * rf + 0.25 * brake) : 0,
         cut: mine && t < (this.cutUntil || 0), regen: x?.hybrid ? (brake > 0.1 ? Math.min(1, 0.4 + brake) : throttle < 0.05 && speed > 20 ? 0.3 : 0) : 0,
-        drs: !!x?.drs, pitch: doppler, dist: x?.dist, pan: panv, gain: mine ? gain / 0.8 : gain * e.level });
+        drs: !!x?.drs, pitch: doppler, dist: x?.dist, pan: panv, gain: mine ? 1 : gain * e.level * 0.7 });
       e.out.gain.setTargetAtTime(0, t, 0.03); e.tg.gain.setTargetAtTime(0, t, 0.03);
       return;
     }
@@ -264,7 +264,8 @@ export class Audio {
     const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
     src.connect(f).connect(g).connect(this.master); src.start(t, Math.random()); src.stop(t + 0.05);
   }
-  setWind(v) { if (this.ctx) { this.wind.g.gain.setTargetAtTime(Math.min(0.25, (v / 90) ** 2 * 0.25), this.ctx.currentTime, 0.1); } }
+  // (with a modelled engine voice the wind is kept well under it: the voices were chosen without a wall of air noise over them)
+  setWind(v) { if (this.ctx) { this.wind.g.gain.setTargetAtTime(Math.min(0.25, (v / 90) ** 2 * 0.25) * (this.player.rig ? 0.2 : 1), this.ctx.currentTime, 0.1); } }
   setGravel(a) { if (this.ctx) this.gravel.g.gain.setTargetAtTime(a * 0.5, this.ctx.currentTime, 0.05); }
   // short dry noise burst (impacts, wheel guns)
   crack(level = 0.4) {

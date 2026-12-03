@@ -34,13 +34,14 @@ const MIX = {
   },
 };
 // Voices measured inside a real car already contain the cabin: the cockpit is played as measured,
-// and the other positions take the cabin away (less gearbox and machinery, more of the engine itself).
+// and the other positions keep the same character (the whine and the machinery are what make it this car)
+// with a little less of the cabin and a little more of the engine itself.
 const MIX_MEASURED = {
   'COCKPIT':   { g: [1.0, 0, 1.0, 1.0, 0, 0, 0, 0, 0], exLp: 20000, lp: 18000, boom: 0, wet: 0.02, windHz: 500 },
-  'TV POD':    { g: [1.0, 0, 0.6, 0.5, 0, 0.5, 0, 0, 0], exLp: 20000, lp: 16000, boom: 0, wet: 0.04, windHz: 1400 },
-  'CHASE':     { g: [1.25, 0, 0.22, 0.2, 0, 0.15, 0, 0.3, 0.3], exLp: 9000, lp: 15000, boom: 3, wet: 0.1, windHz: 900 },
-  'FAR CHASE': { g: [1.1, 0, 0.12, 0.12, 0, 0.1, 0, 0.2, 0.2], exLp: 6000, lp: 9000, boom: 3, wet: 0.2, windHz: 800 },
-  'TRACKSIDE': { g: [1.3, 0, 0.1, 0.12, 0, 0, 0, 0.2, 0.3], exLp: 10000, lp: 14000, boom: 2, wet: 0.32, windHz: 800 },
+  'TV POD':    { g: [1.0, 0, 0.85, 0.8, 0, 0.3, 0, 0, 0], exLp: 20000, lp: 16000, boom: 0, wet: 0.03, windHz: 1400 },
+  'CHASE':     { g: [1.1, 0, 0.65, 0.6, 0, 0.1, 0, 0.2, 0.2], exLp: 14000, lp: 15000, boom: 2, wet: 0.07, windHz: 900 },
+  'FAR CHASE': { g: [1.0, 0, 0.5, 0.5, 0, 0.1, 0, 0.2, 0.2], exLp: 12000, lp: 10000, boom: 2, wet: 0.15, windHz: 800 },
+  'TRACKSIDE': { g: [1.15, 0, 0.4, 0.45, 0, 0, 0, 0.2, 0.3], exLp: 12000, lp: 14000, boom: 2, wet: 0.3, windHz: 800 },
 };
 export const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
 
