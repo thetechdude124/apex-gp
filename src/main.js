@@ -1130,10 +1130,23 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- audio mix
+let lastCamDist = null;
 function updateAudio() {
   if (!audio.ctx || paused || (player.dsq && !replay)) return;
   const b = player.body;
-  audio.setEngine(audio.player, b.rpm, player.input?.throttle ?? 0, camMode <= 1 ? 0.85 : 0.7, 0, 1, player.vehicle);
+  // where the sound is heard from follows the camera; from trackside the car is at a distance and moving past
+  const camName = CAMS[camMode], pMesh = cars.find((c) => c.e === player)?.mesh;
+  audio.camera = camName;
+  let pDist, pPitch = 1, pPan = 0;
+  if (camName === 'TRACKSIDE' && pMesh) {
+    pDist = pMesh.position.distanceTo(camera.position);
+    if (lastCamDist != null) pPitch = clamp(343 / (343 + (pDist - lastCamDist) * 60), 0.75, 1.35);
+    pPan = pMesh.position.clone().sub(camera.position).normalize().dot(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion));
+  }
+  lastCamDist = pDist ?? null;
+  const hybridCar = (v) => v === 'f1' || v === 'hybrid';
+  audio.setEngine(audio.player, b.rpm, player.input?.throttle ?? 0, camMode <= 1 ? 0.85 : 0.7, pPan, pPitch, player.vehicle,
+    { gear: b.gear, speed: b.speed(), brake: player.input?.brake ?? 0, drs: !!b.drsOpen, hybrid: hybridCar(player.vehicle), dist: pDist });
   if (b.gear !== lastGear) {
     if (b.gear > lastGear && lastGear >= 1) audio.upshift(0.2);
     else if (b.gear < lastGear && b.gear >= 1) audio.downshift(0.3);
@@ -1168,7 +1181,7 @@ function updateAudio() {
     const radial = rel.clone().normalize().dot(ov.clone().sub(pv));
     const doppler = clamp(1 - radial / 343, 0.8, 1.25);
     const g = 1 / Math.pow(1 + n.d / 12, 1.3);
-    audio.setEngine(eng, ob.rpm, n.c.e.input?.throttle ?? 0.5, g * 1.4, pan, doppler, n.c.e.vehicle);
+    audio.setEngine(eng, ob.rpm, n.c.e.input?.throttle ?? 0.5, g * 1.4, pan, doppler, n.c.e.vehicle, { gear: ob.gear, speed: ob.speed(), brake: n.c.e.input?.brake ?? 0, hybrid: hybridCar(n.c.e.vehicle) });
   });
 }
 

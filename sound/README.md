@@ -1,6 +1,6 @@
 # Engine sound showroom
 
-A review page for replacement engine sounds. It is separate from the game: nothing in `src/` or `index.html` loads anything from this folder, so the game still plays its current sound.
+A review page for the engine sounds. The synth itself lives in `src/sound/` and the game uses it too: the voice each car plays in the game is the `PICKS` table at the bottom of `src/sound/voices.js`. This folder is only the page for comparing options.
 
 ## Open it
 
@@ -22,7 +22,7 @@ Each car has a tab. The first card is what the game plays today; below it are th
 
 ## How the sounds are made
 
-Nothing is a recording. `engine-worklet.js` computes each engine sample by sample from its layout:
+Nothing is a recording. `src/sound/engine-worklet.js` computes each engine sample by sample from its layout:
 
 - every cylinder fires in its real order and throws a pressure pulse into its own bank's exhaust;
 - each bank's pipe rings at fixed frequencies set by its length, so the note sweeps through resonances as the revs climb;
@@ -30,9 +30,9 @@ Nothing is a recording. `engine-worklet.js` computes each engine sample by sampl
 - off the throttle the pipe pops and crackles, or (blown diffuser options) the engine keeps firing late with cylinders dropped;
 - the gearbox whine is the tooth-mesh frequency of the engaged gear plus the final drive, cut up by the engine's own firing pulses.
 
-Exhaust, intake, mechanical noise, transmission and turbo leave on separate channels. `rig.js` mixes them differently for each camera (helmet, cabin, behind the car, trackside) and adds wind, wing and floor noise that follow speed and DRS.
+Exhaust, intake, mechanical noise, transmission and turbo leave on separate channels. `src/sound/rig.js` mixes them differently for each camera (helmet, cabin, behind the car, trackside) and adds wind, wing and floor noise that follow speed and DRS.
 
-`voices.js` holds the options: one block of numbers per voice. `drive.js` is the straight-line car used to exercise them, built from the game's own gear ratios, power and mass.
+`src/sound/voices.js` holds the options: one block of numbers per voice. `drive.js` is the straight-line car used to exercise them, built from the game's own gear ratios, power and mass.
 
 ## Measuring
 

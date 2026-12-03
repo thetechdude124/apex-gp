@@ -259,4 +259,7 @@ const ASTON = [
 ];
 
 export const VOICES = { f1: F1, f2: F2, hybrid: HYBRID, porsche: PORSCHE, mclaren: MCLAREN, ferrari: FERRARI, aston: ASTON };
+// The voice each car uses in the game (picked in the sound showroom, sound/).
+export const PICKS = { f1: 'v8', f2: 'v6t', hybrid: 'v8na', porsche: 'measured-quiet', mclaren: 'smooth', ferrari: 'sweet', aston: 'thunder' };
+export const voiceFor = (car) => VOICES[car]?.find((v) => v.id === PICKS[car]) || VOICES[car]?.[0] || VOICES.f1[0];
 export const CLOSED = { porsche: true, mclaren: true, ferrari: true, aston: true }; // closed cockpit

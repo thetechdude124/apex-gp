@@ -2,8 +2,8 @@
 // Separate from the game: nothing in src/ loads from this folder.
 import { VEHICLES, carParams } from '../src/sim/vehicles.js';
 import { Audio as GameAudio } from '../src/audio.js';
-import { VOICES, CLOSED } from './voices.js';
-import { createRig, CAMS } from './rig.js';
+import { VOICES, CLOSED } from '../src/sound/voices.js';
+import { createRig, CAMS } from '../src/sound/rig.js';
 import { createDrive } from './drive.js';
 
 const $ = (id) => document.getElementById(id);

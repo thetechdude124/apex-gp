@@ -1,5 +1,10 @@
-// Synthesised audio: V6-hybrid style engine per car (player + nearest rivals), tyre squeal,
-// wind, gear-shift cracks, impacts. No samples needed.
+// Synthesised audio: an engine per car (player + nearest rivals), tyre squeal, wind, gear-shift
+// cracks, impacts. No samples. The engines themselves are the voices in src/sound/ (one rig per
+// car heard); the oscillator engines below only sound until those have loaded, or where the
+// browser has no AudioWorklet.
+import { createRig } from './sound/rig.js';
+import { voiceFor, CLOSED } from './sound/voices.js';
+import { carParams } from './sim/vehicles.js';
 export class Audio {
   constructor() {
     this.ctx = null;
@@ -30,6 +35,8 @@ export class Audio {
     this.howlWave = ctx.createPeriodicWave(new Float32Array(howl.length), howl);
     this.player = this.makeEngine(1.0);
     this.rivals = [this.makeEngine(0.5), this.makeEngine(0.5), this.makeEngine(0.5)];
+    this.rigOut = ctx.createGain(); this.rigOut.gain.value = 0.85; this.rigOut.connect(this.master);
+    this.camera = 'TV POD';
     // tyre squeal
     this.squeal = this.makeNoise('bandpass', 1500, 6);
     this.wind = this.makeNoise('lowpass', 700, 0.7);
@@ -105,9 +112,35 @@ export class Audio {
     out.connect(this.master);
     return { out, oscs, lp, pan, level, turbo, tg, mix };
   }
-  setEngine(e, rpm, throttle, gain, panv = 0, doppler = 1, vehicle = 'f1') {
+  // The modelled voice for one engine slot. Built (and rebuilt when the slot is handed to a different
+  // kind of car) in the background; returns it once it is ready.
+  rigFor(e, vehicle) {
+    if (!this.ctx.audioWorklet || this.noRigs) return null;
+    if (e.rigCar !== vehicle) {
+      e.rigCar = vehicle; e.rig?.dispose(); e.rig = null;
+      const p = carParams(vehicle), my = (e.rigGen = (e.rigGen || 0) + 1);
+      createRig(this.ctx, { voice: voiceFor(vehicle), car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[vehicle] }, out: this.rigOut })
+        .then((r) => { if (e.rigGen !== my) { r.dispose(); return; } e.rig = r; e.rigCam = ''; })
+        .catch(() => { this.noRigs = true; });
+    }
+    return e.rig;
+  }
+  // x (optional): { gear, speed, brake, drs, hybrid, dist } for the modelled voice
+  setEngine(e, rpm, throttle, gain, panv = 0, doppler = 1, vehicle = 'f1', x = null) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    const rig = gain > 0 ? this.rigFor(e, vehicle) : e.rig;
+    if (rig) {
+      const mine = e === this.player, cam = mine ? this.camera : 'CHASE';
+      if (e.rigCam !== cam) { rig.camera(cam); e.rigCam = cam; }
+      if (mine && t < this.blipUntil) throttle = Math.max(throttle, 0.75);
+      const speed = x?.speed ?? 0, gear = x?.gear ?? 3, brake = x?.brake ?? 0, rf = rpm / (rig.voice.rpmMax / (rig.voice.rpmScale || 1));
+      rig.set({ rpm, throttle, gear: gear >= 1 ? gear : 0, speed, drive: throttle > 0.05 ? throttle : speed > 2 ? -(0.3 + 0.45 * rf + 0.25 * brake) : 0,
+        cut: mine && t < (this.cutUntil || 0), regen: x?.hybrid ? (brake > 0.1 ? Math.min(1, 0.4 + brake) : throttle < 0.05 && speed > 20 ? 0.3 : 0) : 0,
+        drs: !!x?.drs, pitch: doppler, dist: x?.dist, pan: panv, gain: mine ? gain / 0.8 : gain * e.level });
+      e.out.gain.setTargetAtTime(0, t, 0.03); e.tg.gain.setTargetAtTime(0, t, 0.03);
+      return;
+    }
     const f = (rpm / 60) * 3 * doppler; // 6 cylinders, 4-stroke -> 3 firings/rev
     // voice: the default V6 turbo, the Porsche's flat-six burble, or the F2 car's flat-six howl
     const voice = vehicle === 'porsche' ? 'boxer' : vehicle === 'f2' ? 'howl' : 'v6', boxer = voice === 'boxer', howl = voice === 'howl';
@@ -149,7 +182,7 @@ export class Audio {
   setTurbo(rpm, throttle, dt) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    if (this.player.voice !== 'v6') { // naturally aspirated voices: no turbo spool, whistle or blown-diffuser drone
+    if (this.player.rig || this.player.voice !== 'v6') { // the modelled voices carry their own turbo and overrun; naturally aspirated ones have none
       this.spool = 0;
       this.lastThr = throttle;
       this.turboAir.g.gain.setTargetAtTime(0, t, 0.03);
@@ -202,6 +235,7 @@ export class Audio {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
     this.blipUntil = t + 0.12;
+    if (this.player.rig) { this.player.rig.shift(-1); return; }
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 0.5;
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(level * 0.5, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
@@ -214,6 +248,7 @@ export class Audio {
   upshift(level = 0.12) {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
+    if (this.player.rig) { this.cutUntil = t + (this.player.rigCar === 'f1' ? 0.03 : 0.07); this.player.rig.shift(1); return; }
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.7;
     const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
@@ -249,7 +284,7 @@ export class Audio {
   silence() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    for (const e of [this.player, ...this.rivals]) e.out.gain.setTargetAtTime(0, t, 0.05);
+    for (const e of [this.player, ...this.rivals]) { e.out.gain.setTargetAtTime(0, t, 0.05); e.rig?.mute(); }
     this.setSqueal(0); this.setWind(0); this.setGravel(0); this.setScrub(0); this.setKerb(0);
     this.turboAir.g.gain.setTargetAtTime(0, t, 0.05); this.whistleG.gain.setTargetAtTime(0, t, 0.05); this.blownG.gain.setTargetAtTime(0, t, 0.05);
     this.setScrape(0); this.setRain(0); this.spool = 0;

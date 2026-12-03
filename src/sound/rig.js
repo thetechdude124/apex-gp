@@ -132,9 +132,10 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
       T(tyre.f.frequency, 300 + s.speed * 4, 0.1); T(tyre.g.gain, Math.min(1, s.speed / 60) * 0.012 * g[8], 0.1);
       // distance (trackside): quieter, duller, and somewhere to the left or right
       const d = cam === 'TRACKSIDE' ? Math.max(6, s.dist ?? 12) : cam === 'FAR CHASE' ? 14 : 8;
-      T(dry.gain, cam === 'TRACKSIDE' ? Math.min(1.2, 14 / d) : 1, 0.03);
+      T(wet.gain, mix.wet * (s.gain ?? 1), 0.05);
+      T(dry.gain, (cam === 'TRACKSIDE' ? Math.min(1.2, 14 / d) : 1) * (s.gain ?? 1), 0.03);
       if (cam === 'TRACKSIDE') T(allLp.frequency, Math.max(1800, 14000 / (1 + d / 90)), 0.05);
-      T(pan.pan, cam === 'TRACKSIDE' ? Math.max(-0.9, Math.min(0.9, s.pan ?? 0)) : 0, 0.05);
+      T(pan.pan, Math.max(-0.9, Math.min(0.9, s.pan ?? 0)), 0.05);
     },
     // test hook: hear one engine channel alone, at unit gain and unfiltered
     solo(i) { mix = { ...mix, g: mix.g.map((_, k) => (k === i ? 1 : 0)), exLp: 20000, lp: 20000, boom: 0, wet: 0 }; this.camera('solo'); },
@@ -146,6 +147,7 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
       thud(dir > 0 ? 150 : 120, 55, 0.3 * body, 0.07);
       if (dir < 0) burst('lowpass', 500, 220, 0.6, 0.22 * mix.g[0], 0.11, 0.008);
     },
+    mute() { if (!gone) { T(dry.gain, 0, 0.04); T(wet.gain, 0, 0.04); } },
     dispose() {
       if (gone) return; gone = true;
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
