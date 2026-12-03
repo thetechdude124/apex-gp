@@ -15,6 +15,7 @@ class Pool {
     this.grow = new Float32Array(n);
     this.rot = new Float32Array(n);
     this.spin = new Float32Array(n);
+    this.ground = new Float32Array(n); // the road height each particle bounces on (cars at different heights emit into one pool)
     this.tint = new Float32Array(n * 3).fill(1);
     this.next = 0;
     this.live = 0; // particles alive after the last update (nothing is uploaded or drawn while it is 0)
@@ -33,10 +34,11 @@ class Pool {
       material.uniforms.scale.value = h * 0.5 * camera.projectionMatrix.elements[5];
     };
   }
-  emit(x, y, z, vx, vy, vz, life, size, grow = 0, tint = null) {
+  emit(x, y, z, vx, vy, vz, life, size, grow = 0, tint = null, ground = -1e9) {
     const i = this.next; this.next = (this.next + 1) % this.n;
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
     this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
+    this.ground[i] = ground;
     this.life[i] = life; this.max[i] = life; this.size[i] = size; this.grow[i] = grow;
     this.rot[i] = Math.random() * 6.283; this.spin[i] = (Math.random() - 0.5) * 1.6;
     if (tint) { this.tint[i * 3] = tint[0]; this.tint[i * 3 + 1] = tint[1]; this.tint[i * 3 + 2] = tint[2]; }
@@ -56,7 +58,7 @@ class Pool {
       const dr = Math.max(0, 1 - drag * dt);
       this.vel[k] *= dr; this.vel[k + 1] *= dr; this.vel[k + 2] *= dr;
       this.pos[k] += this.vel[k] * dt; this.pos[k + 1] += this.vel[k + 1] * dt; this.pos[k + 2] += this.vel[k + 2] * dt;
-      if (gravity > 0 && this.pos[k + 1] < this.floor) { this.pos[k + 1] = this.floor; this.vel[k + 1] *= -0.3; }
+      if (gravity > 0 && this.pos[k + 1] < this.ground[i]) { this.pos[k + 1] = this.ground[i]; this.vel[k + 1] *= -0.3; }
       this.size[i] += this.grow[i] * dt;
       this.rot[i] += this.spin[i] * dt;
       const t = this.life[i] / this.max[i];
@@ -158,10 +160,8 @@ export class Effects {
       vertexShader: vs, fragmentShader: puffFs, transparent: true, depthWrite: false,
     });
     this.sprayPool = new Pool(3200, this.sprayMat);
-    this.sprayPool.floor = -1e9;
     this.smoke = new Pool(2500, this.smokeMat);
     this.sparks = new Pool(1500, this.sparkMat);
-    this.smoke.floor = -1e9; this.sparks.floor = 0;
     // spark trails: a short line from where each spark is to where it was a moment ago
     const sg = new THREE.BufferGeometry();
     this.trailPos = new Float32Array(this.sparks.n * 6);
@@ -204,11 +204,10 @@ export class Effects {
       0.9 + Math.random() * 0.9, 0.7 + Math.random() * 0.45, 2.6 + 2.8 * amount);
   }
   spark(p, v, floorY) {
-    this.sparks.floor = floorY;
     for (let k = 0; k < 3; k++) {
       this.sparks.emit(p.x + (Math.random() - 0.5) * 0.6, p.y, p.z + (Math.random() - 0.5) * 0.6,
         v.x * (0.75 + Math.random() * 0.2) + (Math.random() - 0.5) * 4, Math.random() * 2.5, v.z * (0.75 + Math.random() * 0.2) + (Math.random() - 0.5) * 4,
-        0.18 + Math.random() * 0.3, 0.05 + Math.random() * 0.045, 0);
+        0.18 + Math.random() * 0.3, 0.05 + Math.random() * 0.045, 0, null, floorY);
     }
   }
   update(dt) {
@@ -224,7 +223,7 @@ export class Effects {
         ta[i * 2] = a; ta[i * 2 + 1] = 0;
         if (a <= 0) { tp[o] = tp[o + 3] = 0; tp[o + 1] = tp[o + 4] = -1e4; tp[o + 2] = tp[o + 5] = 0; continue; }
         tp[o] = s.pos[k]; tp[o + 1] = s.pos[k + 1]; tp[o + 2] = s.pos[k + 2];
-        tp[o + 3] = s.pos[k] - s.vel[k] * 0.03; tp[o + 4] = Math.max(s.floor, s.pos[k + 1] - s.vel[k + 1] * 0.03); tp[o + 5] = s.pos[k + 2] - s.vel[k + 2] * 0.03;
+        tp[o + 3] = s.pos[k] - s.vel[k] * 0.03; tp[o + 4] = Math.max(s.ground[i], s.pos[k + 1] - s.vel[k + 1] * 0.03); tp[o + 5] = s.pos[k + 2] - s.vel[k + 2] * 0.03;
       }
       const ga = this.trails.geometry.attributes;
       ga.position.needsUpdate = true; ga.alpha.needsUpdate = true;

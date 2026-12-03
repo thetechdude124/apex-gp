@@ -81,7 +81,7 @@ function soak(mat, WET, FX, { dark = 0.62, gloss = 0.5, puddles = 0.6, key }) {
             float apxT = fract(apxTime * (0.8 + apxR.x) + apxR.y * 7.0);
             vec2 apxD = fract(apxG) - 0.5 - (apxR - 0.5) * 0.4;
             float apxL = length(apxD), apxRing = apxT * 0.28;
-            float apxH = sin((apxL - apxRing) * 55.0) * smoothstep(0.075, 0.0, abs(apxL - apxRing)) * (1.0 - apxT);
+            float apxH = sin((apxL - apxRing) * 55.0) * (1.0 - smoothstep(0.0, 0.075, abs(apxL - apxRing))) * (1.0 - apxT);
             vec2 apxB = apxD / max(apxL, 1e-3) * apxH * 0.55 * apxRain * apxPud * apxNear;
             normal = normalize(normal + (viewMatrix * vec4(apxB.x, 0.0, apxB.y, 0.0)).xyz);
           }

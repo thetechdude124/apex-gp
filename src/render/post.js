@@ -188,7 +188,7 @@ const LensShader = {
       float life = fract(time * (0.05 + 0.1 * r.x) + r.y);
       float rad = (0.1 + 0.22 * r.x) * smoothstep(0.0, 0.2, life) * (1.0 - smoothstep(0.8, 1.0, life));
       vec2 d = f - (r.xy - 0.5) * 0.45;
-      float m = smoothstep(rad, rad * 0.25, length(d));
+      float m = (1.0 - smoothstep(rad * 0.25, rad, length(d)));
       return vec3(-d / max(rad, 1e-3) * m * rad * 1.6, m) / vec3(scale, scale, 1.0);
     }
     // runners: heavier drops dragged across the glass by gravity or by the airflow, with a thin trail
@@ -202,8 +202,8 @@ const LensShader = {
       float fx = fract(s.x) - 0.5 - (r.y - 0.5) * 0.5 - sin(y * 9.0 + r.y * 30.0) * 0.07;
       vec2 d = vec2(fx, (fy - 0.82) / 0.3);
       float rad = 0.13 + 0.1 * r.y;
-      float head = smoothstep(rad, rad * 0.25, length(d));
-      float trail = smoothstep(rad * 0.45, 0.0, abs(fx)) * smoothstep(0.1, 0.82, fy) * step(fy, 0.82) * 0.4;
+      float head = (1.0 - smoothstep(rad * 0.25, rad, length(d)));
+      float trail = (1.0 - smoothstep(0.0, rad * 0.45, abs(fx))) * smoothstep(0.1, 0.82, fy) * step(fy, 0.82) * 0.4;
       vec2 off = -d / rad * head * rad * 1.6 - vec2(fx, 0.0) * trail * 1.2;
       // back from (across, along) to screen axes
       return vec3((vec2(-rainFlow.y, rainFlow.x) * off.x + rainFlow * off.y) / scale, max(head, trail));
@@ -244,9 +244,10 @@ const LensShader = {
           vec3 hp = heat[i].xyz; float along = dot(hp, ray);
           if (along <= 0.0 || -vp.z < -hp.z + 0.3) continue;            // only what lies behind the hot air is bent
           float rr = 0.55 + 0.02 * along;
-          hz += smoothstep(rr, rr * 0.2, length(hp - ray * along)) * heat[i].w * clamp(14.0 / along, 0.15, 1.0); }
+          hz += (1.0 - smoothstep(rr * 0.2, rr, length(hp - ray * along))) * heat[i].w * clamp(14.0 / along, 0.15, 1.0); }
         float dist = -vp.z;
         hz += shimmer * smoothstep(90.0, 260.0, dist) * (1.0 - smoothstep(0.0, 0.035, abs(dot(ray, upView)))) * step(d0, 0.99999);
+        hz = min(hz, 1.5);
         if (hz > 0.002) {
           vec2 q = uv / px.yx * px.y * 420.0;
           vec2 n = vec2(vnoise(q * vec2(0.5, 1.0) + vec2(0.0, -time * 3.2)), vnoise(q * vec2(0.5, 1.0) + vec2(17.0, -time * 2.6))) - 0.5;
@@ -306,6 +307,7 @@ const LensShader = {
       #ifdef USE_BLOOM
       col += apxSafe(texture2D(tBloom, uv).rgb);
       #endif
+      col = apxSafe(col);                                              // (whatever an earlier stage handed over, the picture stays a picture)
       col *= 1.0 + wetLens * 0.1;                                      // drops catch the light
       col = filmic(col);
       col = mix(col * 12.92, 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col)); // display encoding (the grade works on display values)

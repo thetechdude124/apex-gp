@@ -131,12 +131,12 @@ const SKY_FRAG = `uniform sampler2D uN; uniform vec3 uSun, uZen, uHor, uGnd, uSu
     if (uStars > 0.0 && d.y > 0.0) {
       vec3 g = d * 190.0, cell = floor(g), f = fract(g) - 0.5;
       float h = fract(sin(dot(cell, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-      float star = step(0.988, h) * smoothstep(0.34, 0.05, length(f)) * (0.25 + 3.0 * fract(h * 917.3) * fract(h * 917.3));
+      float star = step(0.988, h) * (1.0 - smoothstep(0.05, 0.34, length(f))) * (0.25 + 3.0 * fract(h * 917.3) * fract(h * 917.3));
       col += uStars * star * mix(vec3(1.0, 0.86, 0.7), vec3(0.75, 0.86, 1.0), fract(h * 57.1)) * (1.0 - cov) * smoothstep(0.02, 0.3, d.y);
     }
     col += uSunCol * uDisc * (1.0 - cov) * smoothstep(0.99988, 0.99996, mu);
     // below the horizon: haze into the ground colour (only ever seen past the edge of the terrain)
-    col = mix(col, uGnd, smoothstep(0.0, -0.09, d.y));
+    col = mix(col, uGnd, (1.0 - smoothstep(-0.09, 0.0, d.y)));
     gl_FragColor = vec4(col, 1.0);
   }`;
 
