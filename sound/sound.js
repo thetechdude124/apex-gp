@@ -37,7 +37,7 @@ function ensureCtx() {
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.14;
   vol = ctx.createGain(); vol.gain.value = +$('vol').value;
   analyser = ctx.createAnalyser(); analyser.fftSize = 8192; analyser.smoothingTimeConstant = 0.6;
-  const trim = ctx.createGain(); trim.gain.value = 0.9;
+  const trim = ctx.createGain(); trim.gain.value = 0.5;
   outBus.connect(trim).connect(comp).connect(vol).connect(analyser).connect(ctx.destination);
   window.__sound = { ctx, analyser, get rig() { return rig; }, get drive() { return drive; } };
 }

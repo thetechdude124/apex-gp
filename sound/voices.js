@@ -14,8 +14,9 @@
 //   turbo    whistle/rush: [Hz at rest, Hz at full boost]; held: boost kept up off throttle (MGU-H)
 //   rpmScale the engine turns this many times faster than the game's rev counter says
 
+const HOUSE = { spread: 1.0, width: 1.0, lp: 0.36, noise: 2.0, jitter: 1.0, h: { nzK: 0.07, drift: 0.2, body: 2.2, bodyHz: 240, turb: 1.6 } };
 // (cylinders differ from each other by a third of what is written below: enough to be alive, not enough to sound like half an engine)
-const even = (n, banks, gains = [], runners = []) => Array.from({ length: n }, (_, i) => [i * 720 / n, banks[i % banks.length], 1 + ((gains[i] ?? 1) - 1) * 0.33, (runners[i] ?? 0) * 0.5]);
+const even = (n, banks, gains = [], runners = []) => Array.from({ length: n }, (_, i) => [i * 720 / n, banks[i % banks.length], 1 + ((gains[i] ?? 1) - 1) * HOUSE.spread, (runners[i] ?? 0) * 0.5]);
 
 // --- cylinder layouts
 const V6 = even(6, [0, 1], [1, 0.94, 1.05, 0.97, 1.02, 0.95]);                         // 120 degree intervals, banks alternate
@@ -38,9 +39,10 @@ const F1_BOX = { teeth: [5, 6, 7, 8, 9, 10, 11, 12], finalTeeth: 19, harm: [1, 0
 // equally (the firing order leads, the half orders only colour it).
 const mk = (o) => {
   const v = { rpmScale: 1, overrun: POP_SOFT, mech: { gain: 0.5, hz: 3200 }, ...o };
-  v.pulse = { ...v.pulse, width: v.pulse.width * 0.55, rise: v.pulse.rise * 0.7, jitter: v.pulse.jitter * 0.3, noise: v.pulse.noise * 0.5, timeJitter: 0.012 };
+  v.pulse = { ...v.pulse, width: v.pulse.width * HOUSE.width, jitter: v.pulse.jitter * HOUSE.jitter, noise: v.pulse.noise * HOUSE.noise, timeJitter: 0.03 };
+  v.h = HOUSE.h;
   // (pipe resonances are kept broad: a narrow one rings like a whistle each time a harmonic crosses it)
-  v.ex = { ...v.ex, bal: v.ex.bal.map((b) => 0.5 + (b - 0.5) * 0.4), formants: v.ex.formants.map(([f, q, g]) => [f, Math.min(q, 1.4 + 0.25 * q), f > 2000 ? g * 0.6 : g]) };
+  v.ex = { ...v.ex, bal: v.ex.bal.map((b) => 0.5 + (b - 0.5) * 0.4), lp: v.ex.lp.map((x) => x * HOUSE.lp), formants: v.ex.formants.map(([f, q, g]) => [f, Math.min(q, 1.4 + 0.25 * q), f > 1200 ? g * 0.45 : g]) };
   if (v.elec) v.elec = { ...v.elec, gain: v.elec.gain * 0.2 };
   if (v.turbo) v.turbo = { ...v.turbo, whistleGain: v.turbo.whistleGain * 0.3 };
   return v;

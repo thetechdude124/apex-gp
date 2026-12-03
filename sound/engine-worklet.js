@@ -44,7 +44,7 @@ class Engine extends AudioWorkletProcessor {
 
   setup(v) {
     const sr = sampleRate;
-    this.v = v;
+    this.v = v; v.h = v.h || {};
     const n = (this.n = v.cyl.length);
     this.off = Float32Array.from(v.cyl, (c) => c[0] / 720);
     this.bank = Uint8Array.from(v.cyl, (c) => c[1]);
@@ -52,14 +52,16 @@ class Engine extends AudioWorkletProcessor {
     this.runner = Float32Array.from(v.cyl, (c) => (c[3] ?? 0) / 1000); // header length, as seconds of travel
     this.lastP = new Float32Array(n).fill(1);
     this.amp = new Float32Array(n); this.wid = new Float32Array(n).fill(v.pulse.width); this.nz = new Float32Array(n);
-    this.tk = new Float32Array(n);
+    this.tk = new Float32Array(n); this.drift = new Float32Array(n); this.nzB = 0;
+    // how strongly each cylinder reaches the listener through the structure: very unequal (some are right next to the ear, some at the far end)
+    this.bw = Float32Array.from(v.cyl, (c, i) => [1.7, 0.35, 1.15, 0.5, 1.45, 0.8, 0.3, 1.25, 0.6, 1.5][i % 10]); this.bodyLp = 0; this.bodyLp2 = 0; this.bodyDc = 0; this.bodyPrev = 0;
     this.ph = 0;
     // exhaust pipes: one per bank (a delay line whose open end reflects the pulse back inverted)
     const L = 4096;
     this.pipe = [new Float32Array(L), new Float32Array(L)];
     this.pipeD = v.ex.pipeMs.map((ms) => Math.max(2, Math.min(L - 2, Math.round(ms * sr / 1000))));
     this.pipeLp = [0, 0]; this.pw = 0;
-    this.pipeK = pole(v.ex.pipeLp ?? 2600, sr);
+    this.pipeK = pole(v.ex.pipeLp ?? 2600, sr); this.bodyK = pole(v.h.bodyHz ?? 200, sr);
     this.exLp = [0, 0]; this.exDc = 0; this.exPrev = 0;
     this.formants = (v.ex.formants || []).map(([f, q, g]) => ({ f: bandpass(f, q, sr), g }));
     this.hiss = bandpass(v.ex.hissHz ?? 2400, 0.8, sr);
@@ -109,9 +111,9 @@ class Engine extends AudioWorkletProcessor {
       this.ph += fc / sr; if (this.ph >= 1) this.ph -= 1;
 
       // ---------------------------------------------------------------- cylinders
-      let b0 = 0, b1 = 0, intake = 0, mech = 0, torque = 0;
+      let b0 = 0, b1 = 0, intake = 0, mech = 0, torque = 0, bodyIn = 0;
       // gas turbulence: a low rumble of randomness, never a hiss
-      this.nzLp += ((this.rnd() * 2 - 1) * 2.2 - this.nzLp) * 0.06;
+      this.nzLp += ((this.rnd() * 2 - 1) * 3.2 - this.nzLp) * (v.h.nzK ?? 0.06);
       const wAngle = pu.width, wTime = (pu.ms ?? 0) / 1000 * fc; // part of a pulse's length is set by the valve, part by the gas
       const blownOn = v.blown && load < 0.3 && rf > (v.blown.from ?? 0.42);
       this.blownS += ((blownOn ? 1 : 0) - this.blownS) * 0.002;
@@ -134,7 +136,9 @@ class Engine extends AudioWorkletProcessor {
             a = skip ? 0.05 : b.level * (0.7 + 0.5 * this.rnd()) * (0.6 + 0.4 * rf);
             w = Math.min(0.5, w * (b.wide ?? 1.5)); nz = b.rough;
           }
-          this.amp[c] = a * this.cg[c] * (1 + pu.jitter * (this.rnd() * 2 - 1));
+          // every cylinder also drifts on its own, cycle to cycle: mixture, charge, the last cycle's leftovers
+          this.drift[c] += ((this.rnd() * 2 - 1) - this.drift[c]) * 0.35;
+          this.amp[c] = a * this.cg[c] * (1 + pu.jitter * (this.rnd() * 2 - 1) + (v.h.drift ?? 0) * this.drift[c]);
           this.wid[c] = w * (1 + (pu.timeJitter ?? 0.04) * (this.rnd() * 2 - 1));
           this.nz[c] = nz;
           this.tk[c] = 1;
@@ -145,9 +149,9 @@ class Engine extends AudioWorkletProcessor {
           // blow-down: a steep front, then the gas drains
           const x = q / w, r = pu.rise;
           const s = x < r ? 0.5 - 0.5 * Math.cos(Math.PI * x / r) : Math.exp(-(x - r) * pu.decay) * (1 - x) / (1 - r);
-          const e = this.amp[c] * s * (1 + this.nz[c] * this.nzLp);
+          const e = this.amp[c] * s * (1 + this.nz[c] * this.nzLp) ;
           if (this.bank[c]) b1 += e; else b0 += e;
-          torque += this.amp[c] * s;
+          torque += this.amp[c] * s; bodyIn += e * this.bw[c];
         }
         // intake stroke, most of a turn later: a soft gulp, only as deep as the throttle allows
         let qi = q + 0.52; if (qi >= 1) qi -= 1;
@@ -169,6 +173,12 @@ class Engine extends AudioWorkletProcessor {
         this.pw = (pw + 1) & mask;
       }
       let e = b0 * ex.bal[0] + b1 * ex.bal[1];
+      // the body of the sound: the same gas, heard through the car and the ground rather than out of the tailpipe.
+      // Only its slow part survives, which is where the uneven, cylinder-by-cylinder beat lives.
+      this.nzB += ((this.rnd() * 2 - 1) * 2.5 - this.nzB) * 0.16;
+      e += this.nzB * this.tq * (v.h.turb ?? 0) * (0.3 + 0.7 * load);
+      this.bodyLp += (bodyIn - this.bodyLp) * this.bodyK; this.bodyLp2 += (this.bodyLp - this.bodyLp2) * this.bodyK;
+      const bodyRaw = this.bodyLp2, body = bodyRaw - this.bodyPrev + 0.997 * this.bodyDc; this.bodyPrev = bodyRaw; this.bodyDc = body;
       // the turbine (or a silencer) takes the edge off every pulse; an open pipe keeps it
       if ((i & 31) === 0) this.exK = pole(Math.min(18000, ex.lp[0] + ex.lp[1] * load + (ex.lp[2] ?? 0) * rf), sr);
       this.exLp[0] += (e - this.exLp[0]) * this.exK; this.exLp[1] += (this.exLp[0] - this.exLp[1]) * this.exK;
@@ -180,9 +190,9 @@ class Engine extends AudioWorkletProcessor {
       e = Math.tanh(e * dg) / Math.tanh(Math.max(0.4, ex.drive * 0.4 * 0.8));
       let ef = e * (ex.dry ?? 0.6);
       for (const f of this.formants) ef += tick(f.f, e) * f.g;
-      ef += tick(this.hiss, this.rnd() * 2 - 1) * (ex.hiss ?? 0.02) * 0.25 * (0.15 + load) * rf * rf;
+      ef += tick(this.hiss, this.rnd() * 2 - 1) * (ex.hiss ?? 0.02) * 0.5 * (0.15 + load) * rf * rf;
       const eo = ef - this.exPrev + 0.9975 * this.exDc; this.exPrev = ef; this.exDc = eo;
-      const exOut = eo * (0.55 + 0.6 * rf) * ex.gain;
+      const exOut = (eo + body * (v.h.body ?? 0) * (0.4 + 0.6 * load)) * (0.55 + 0.6 * rf) * ex.gain;
 
       // ---------------------------------------------------------------- intake
       const thr = 0.04 + 0.96 * Math.pow(load, 1.3);
