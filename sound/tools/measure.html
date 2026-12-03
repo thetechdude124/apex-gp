@@ -59,6 +59,16 @@ if (steady) {
   const bands = [0, 150, 300, 600, 1200, 2400, 4800, 9600, 24000], e = new Array(bands.length - 1).fill(0); let tot = 0, cen = 0;
   for (let k = 1; k < m.length; k++) { const f = k * hz, pw = m[k] * m[k]; tot += pw; cen += pw * f; for (let b = 0; b < e.length; b++) if (f >= bands[b] && f < bands[b + 1]) e[b] += pw; }
   out.centroid = Math.round(cen / tot); out.bands = Object.fromEntries(e.map((v, b) => [`${bands[b]}-${bands[b + 1]}`, Math.round(100 * v / tot)]));
+  {
+    const gearHz = steady[2] ? f1 * voice.trans.teeth[steady[2] - 1] : 0, speed = steady[2] ? (steady[0] / p.rpmMax) * p.gears[steady[2] - 1] : 0, finHz = speed / (2 * Math.PI * 0.34) * voice.trans.finalTeeth;
+    let eng = 0, whine = 0, nz = 0;
+    for (let k = 3; k * hz < 10000; k++) {
+      const f = k * hz, pw = m[k] * m[k], near = (base) => base > 0 && Math.abs(f / base - Math.round(f / base)) * base < Math.max(3 * hz, f * 0.006) && Math.round(f / base) >= 1;
+      if (near(gearHz) && Math.round(f / gearHz) <= 3 || near(finHz) && Math.round(f / finHz) <= 3) whine += pw; else if (near(f1 / 2)) eng += pw; else nz += pw;
+    }
+    const t = eng + whine + nz; out.share = { engine: Math.round(100 * eng / t), whine: Math.round(100 * whine / t), noise: Math.round(100 * nz / t) };
+    let hi = 0, all = 0; for (let k = 3; k < m.length; k++) { const pw = m[k] * m[k]; all += pw; if (k * hz > 1000 && k * hz < 5000) hi += pw; } out.presence = +(10 * Math.log10(hi / all)).toFixed(1);
+  }
   let top = []; for (let k = 2; k < m.length - 2; k++) if (m[k] > m[k - 1] && m[k] > m[k + 1]) top.push([m[k], k * hz]);
   out.peaks = top.sort((a, b) => b[0] - a[0]).slice(0, 8).map(([v, f]) => `${Math.round(f)}Hz(${(f / f1).toFixed(2)}x) ${db(v).toFixed(0)}dB`);
   g.strokeStyle = '#ff5a1f'; g.beginPath();

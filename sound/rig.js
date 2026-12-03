@@ -64,7 +64,7 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
   const srcs = [], src = (offset) => { const s = ctx.createBufferSource(); s.buffer = noise(ctx); s.loop = true; s.start(0, offset); srcs.push(s); return s; };
   const wind = { f: F('lowpass', 700, 0.6), g: G(0) }; src(0.1).connect(wind.f).connect(wind.g).connect(bus);
   // the wing and its endplates shed vortices at a rate set by the speed: a breathy tone that climbs
-  const wing = { f: F('bandpass', 700, 3.5), g: G(0) }; src(0.9).connect(wing.f).connect(wing.g).connect(bus);
+  const wing = { f: F('bandpass', 700, 1.2), g: G(0) }; src(0.9).connect(wing.f).connect(wing.g).connect(bus);
   // the floor and diffuser: a low roar that swells as the car is sucked down
   const floor = { f: F('lowpass', 130, 1.2), g: G(0) }; src(1.7).connect(floor.f).connect(floor.g).connect(bus);
   const tyre = { f: F('bandpass', 420, 0.8), g: G(0) }; src(2.3).connect(tyre.f).connect(tyre.g).connect(bus);
@@ -116,10 +116,10 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
       }
       // air: grows with the square of the speed; an open DRS flap sheds less and at a lower pitch
       const q = Math.min(1.3, (s.speed / 85) ** 2), drs = s.drs ? 1 : 0, g = mix.g;
-      T(wind.f.frequency, mix.windHz + s.speed * 9, 0.1); T(wind.g.gain, q * 0.3 * g[5] * (1 - 0.22 * drs), 0.1);
-      T(wing.f.frequency, (260 + s.speed * 11) * (1 - 0.3 * drs), 0.08); T(wing.g.gain, q * 0.3 * g[6] * (1 - 0.45 * drs), 0.1);
-      T(floor.f.frequency, 90 + s.speed * 0.9, 0.1); T(floor.g.gain, q * 0.9 * g[7], 0.1);
-      T(tyre.f.frequency, 300 + s.speed * 4, 0.1); T(tyre.g.gain, Math.min(1, s.speed / 60) * 0.1 * g[8], 0.1);
+      T(wind.f.frequency, mix.windHz + s.speed * 9, 0.1); T(wind.g.gain, q * 0.1 * g[5] * (1 - 0.22 * drs), 0.1);
+      T(wing.f.frequency, (260 + s.speed * 11) * (1 - 0.3 * drs), 0.08); T(wing.g.gain, q * 0.03 * g[6] * (1 - 0.45 * drs), 0.1);
+      T(floor.f.frequency, 90 + s.speed * 0.9, 0.1); T(floor.g.gain, q * 0.3 * g[7], 0.1);
+      T(tyre.f.frequency, 300 + s.speed * 4, 0.1); T(tyre.g.gain, Math.min(1, s.speed / 60) * 0.03 * g[8], 0.1);
       // distance (trackside): quieter, duller, and somewhere to the left or right
       const d = cam === 'TRACKSIDE' ? Math.max(6, s.dist ?? 12) : cam === 'FAR CHASE' ? 14 : 8;
       T(dry.gain, cam === 'TRACKSIDE' ? Math.min(1.2, 14 / d) : 1, 0.03);

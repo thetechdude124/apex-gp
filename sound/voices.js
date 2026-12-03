@@ -14,13 +14,14 @@
 //   turbo    whistle/rush: [Hz at rest, Hz at full boost]; held: boost kept up off throttle (MGU-H)
 //   rpmScale the engine turns this many times faster than the game's rev counter says
 
-const even = (n, banks, gains = [], runners = []) => Array.from({ length: n }, (_, i) => [i * 720 / n, banks[i % banks.length], gains[i] ?? 1, runners[i] ?? 0]);
+// (cylinders differ from each other by a third of what is written below: enough to be alive, not enough to sound like half an engine)
+const even = (n, banks, gains = [], runners = []) => Array.from({ length: n }, (_, i) => [i * 720 / n, banks[i % banks.length], 1 + ((gains[i] ?? 1) - 1) * 0.33, (runners[i] ?? 0) * 0.5]);
 
 // --- cylinder layouts
 const V6 = even(6, [0, 1], [1, 0.94, 1.05, 0.97, 1.02, 0.95]);                         // 120 degree intervals, banks alternate
 const V6_ROUGH = even(6, [0, 1], [1, 0.86, 1.1, 0.92, 1.06, 0.84], [0, 0.5, 0.2, 0.9, 0.4, 0.1]);
 const FLAT6 = even(6, [0, 1], [1, 0.93, 1.06, 0.96, 1.03, 0.9], [0, 0.25, 0.5, 0.1, 0.35, 0.6]); // 1-6-2-4-3-5
-const FLAT6_UNEQUAL = even(6, [0, 1], [1, 0.84, 1.1, 0.9, 1.07, 0.8], [0, 0.9, 1.7, 0.3, 1.2, 2.0]);
+const FLAT6_UNEQUAL = even(6, [0, 1], [1, 0.84, 1.1, 0.9, 1.07, 0.8], [0, 0.3, 0.6, 0.1, 0.4, 0.7]);
 const V8_FLAT = even(8, [0, 1], [1, 0.95, 1.04, 0.97, 1.02, 0.94, 1.05, 0.96]);        // flat-plane crank: banks alternate evenly
 const V8_CROSS = even(8, [0, 1, 0, 0, 1, 0, 1, 1], [1, 0.92, 1.06, 0.95, 1.04, 0.9, 1.08, 0.94], [0, 0.4, 0.9, 0.2, 0.7, 0.3, 1.0, 0.5]); // cross-plane: each bank fires in a lope
 
@@ -29,10 +30,21 @@ const POP_SOFT = { base: 0.07, rate: 0.1, level: 0.5, crackle: 0.06, from: 0.5, 
 const POP_HARD = { base: 0.08, rate: 0.3, level: 1.1, crackle: 0.3, from: 0.4, hold: 1.3 };
 const POP_NONE = { base: 0.06, rate: 0, level: 0, crackle: 0, from: 1, hold: 0.5 };
 
-const GT_BOX = { teeth: [13, 16, 19, 22, 24, 27], finalTeeth: 37, harm: [1, 0.55, 0.34, 0.2, 0.1], harmCoast: [0.7, 0.8, 0.3, 0.12], gear: 0.5, final: 0.32, ripple: 0.45, coast: 0.55, lash: 0.5, ecc: 0.003, gain: 0.45 };
-const F1_BOX = { teeth: [14, 16, 18, 20, 22, 24, 26, 28], finalTeeth: 41, harm: [1, 0.4, 0.2, 0.08], harmCoast: [0.6, 0.6, 0.2], gear: 0.3, final: 0.2, ripple: 0.3, coast: 0.6, lash: 0.15, ecc: 0.002, gain: 0.6 };
+const GT_BOX = { teeth: [8, 9, 11, 12, 14, 15], finalTeeth: 23, harm: [1, 0.22, 0.06], harmCoast: [0.8, 0.3, 0.05], gear: 0.5, final: 0.2, ripple: 0.6, coast: 0.55, lash: 0.3, ecc: 0.003, gain: 0.13 };
+const F1_BOX = { teeth: [5, 6, 7, 8, 9, 10, 11, 12], finalTeeth: 19, harm: [1, 0.2, 0.05], harmCoast: [0.7, 0.3], gear: 0.3, final: 0.15, ripple: 0.5, coast: 0.6, lash: 0.1, ecc: 0.002, gain: 0.1 };
 
-const mk = (o) => ({ rpmScale: 1, overrun: POP_SOFT, mech: { gain: 0.5, hz: 3200 }, ...o });
+// House voicing, applied to every option: short hard pulses (a bright, harmonic-rich note), very
+// little cycle-to-cycle scatter (a race engine at speed is smooth), and both banks heard nearly
+// equally (the firing order leads, the half orders only colour it).
+const mk = (o) => {
+  const v = { rpmScale: 1, overrun: POP_SOFT, mech: { gain: 0.5, hz: 3200 }, ...o };
+  v.pulse = { ...v.pulse, width: v.pulse.width * 0.55, rise: v.pulse.rise * 0.7, jitter: v.pulse.jitter * 0.3, noise: v.pulse.noise * 0.5, timeJitter: 0.012 };
+  // (pipe resonances are kept broad: a narrow one rings like a whistle each time a harmonic crosses it)
+  v.ex = { ...v.ex, bal: v.ex.bal.map((b) => 0.5 + (b - 0.5) * 0.4), formants: v.ex.formants.map(([f, q, g]) => [f, Math.min(q, 1.4 + 0.25 * q), f > 2000 ? g * 0.6 : g]) };
+  if (v.elec) v.elec = { ...v.elec, gain: v.elec.gain * 0.2 };
+  if (v.turbo) v.turbo = { ...v.turbo, whistleGain: v.turbo.whistleGain * 0.3 };
+  return v;
+};
 
 // ======================================================================= Formula One
 const f1Base = {
@@ -61,7 +73,7 @@ const F1 = [
   mk({ id: 'v8', name: '2.4 V8, 18,000 rpm, blown diffuser (2011)', note: 'No turbo. A flat-plane V8 screaming to 18,000, and off throttle the four-cylinder blowing mode: the hard, hollow bark the 2011 cars made into slow corners.',
     rpmScale: 1.44, cyl: V8_FLAT,
     pulse: { width: 0.17, ms: 0.12, rise: 0.07, decay: 8, jitter: 0.05, noise: 0.2 },
-    ex: { pipeMs: [1.5, 1.56], pipeLp: 5200, refl: 0.62, bal: [0.52, 0.48], cross: 0.15, lp: [2600, 5200, 3600], drive: 3.6, dry: 0.5, hiss: 0.08, hissHz: 3600, gain: 0.85,
+    ex: { pipeMs: [1.5, 1.56], pipeLp: 5200, refl: 0.62, bal: [0.52, 0.48], cross: 0.15, lp: [2600, 5200, 3600], drive: 3.6, dry: 0.5, hiss: 0.08, hissHz: 3600, gain: 1.4,
       formants: [[620, 3, 0.7], [1350, 4, 1.0], [2500, 5, 0.9], [4200, 5, 0.5]] },
     intake: { hz: 880, q: 3, gain: 0.9, hiss: 0.25, dry: 0.3 },
     mech: { gain: 0.5, hz: 4200 },
@@ -91,7 +103,7 @@ const F2 = [
   mk({ id: 'v8na', name: '4.0 V8, naturally aspirated (GP2 era)', note: 'The engine the series used before the turbo: a 10,000 rpm V8 with a clean, hard howl and no turbo to soften it.',
     rpmScale: 1.15, cyl: V8_FLAT,
     pulse: { width: 0.18, ms: 0.2, rise: 0.08, decay: 7, jitter: 0.06, noise: 0.2 },
-    ex: { pipeMs: [2.3, 2.4], pipeLp: 4200, refl: 0.6, bal: [0.53, 0.47], cross: 0.2, lp: [1900, 4200, 2400], drive: 3.3, dry: 0.5, hiss: 0.07, hissHz: 3000, gain: 0.9,
+    ex: { pipeMs: [2.3, 2.4], pipeLp: 4200, refl: 0.6, bal: [0.53, 0.47], cross: 0.2, lp: [1900, 4200, 2400], drive: 3.3, dry: 0.5, hiss: 0.07, hissHz: 3000, gain: 1.4,
       formants: [[430, 3, 0.8], [950, 4, 1.0], [1900, 4.5, 0.8], [3300, 5, 0.4]] },
     intake: { hz: 640, q: 3, gain: 0.85, hiss: 0.25, dry: 0.3 }, mech: { gain: 0.5, hz: 3600 },
     trans: { ...GT_BOX, gear: 0.34, final: 0.22, lash: 0.3 }, overrun: { ...POP_SOFT, rate: 0.2, level: 0.8 } }),
@@ -105,7 +117,7 @@ const HYBRID = [
     ex: { pipeMs: [2.7, 2.95], pipeLp: 2600, refl: 0.52, bal: [0.5, 0.5], cross: 0.1, lp: [800, 2200, 1100], drive: 2.6, dry: 0.55, hiss: 0.05, hissHz: 2200, gain: 1,
       formants: [[300, 2.2, 0.9], [700, 3, 0.9], [1450, 3.5, 0.5], [2500, 4, 0.2]] },
     intake: { hz: 480, q: 2.5, gain: 0.5, hiss: 0.3, dry: 0.3 }, mech: { gain: 0.4, hz: 3400 },
-    trans: { ...GT_BOX, teeth: [13, 15, 18, 20, 22, 24, 27], gear: 0.36, final: 0.24 },
+    trans: { ...GT_BOX, teeth: [7, 8, 10, 11, 12, 14, 15], gear: 0.36, final: 0.24 },
     elec: { order: 11, idle: 0.02, drive: 0.16, regen: 0.3, gain: 0.5 },
     turbo: { type: 'bov', from: 0.35, full: 0.7, up: 3.5, down: 3, whistle: [2800, 7000], rush: [900, 2500], whistleGain: 0.08, rushGain: 0.7, blowGain: 0.6, flutterHz: 26, gain: 1 } }),
   mk({ id: 'v8na', name: '5.5 V8, naturally aspirated, cross-plane', note: 'The loud one. A big cross-plane V8 with no turbos: a deep, loping thunder low down that hardens into a roar at the top. Hybrid whine kept faint.',
@@ -114,7 +126,7 @@ const HYBRID = [
     ex: { pipeMs: [3.6, 3.95], pipeLp: 3000, refl: 0.62, bal: [0.6, 0.4], cross: 0.05, lp: [1500, 3200, 1500], drive: 3.4, dry: 0.6, hiss: 0.07, hissHz: 2200, gain: 0.85,
       formants: [[150, 2, 1.1], [360, 2.6, 1.0], [820, 3.2, 0.8], [1700, 4, 0.5], [3000, 4, 0.25]] },
     intake: { hz: 380, q: 2.6, gain: 0.8, hiss: 0.25, dry: 0.35 }, mech: { gain: 0.5, hz: 3000 },
-    trans: { ...GT_BOX, teeth: [13, 15, 18, 20, 22, 24, 27], gear: 0.36, final: 0.24 },
+    trans: { ...GT_BOX, teeth: [7, 8, 10, 11, 12, 14, 15], gear: 0.36, final: 0.24 },
     elec: { order: 11, idle: 0.01, drive: 0.06, regen: 0.14, gain: 0.5 },
     overrun: { ...POP_HARD, rate: 0.22 } }),
   mk({ id: 'v8tt', name: '4.6 V8 twin-turbo, flat-plane', note: 'A flat-plane V8 behind two turbos: higher and smoother than the big V8, a busy rasp rather than a rumble, with turbo rush and flutter off throttle.',
@@ -123,7 +135,7 @@ const HYBRID = [
     ex: { pipeMs: [2.9, 3.05], pipeLp: 2600, refl: 0.55, bal: [0.54, 0.46], cross: 0.1, lp: [900, 2600, 1200], drive: 3.0, dry: 0.55, hiss: 0.06, hissHz: 2400, gain: 0.95,
       formants: [[280, 2.2, 0.8], [640, 3, 1.0], [1350, 3.6, 0.7], [2500, 4, 0.3]] },
     intake: { hz: 520, q: 2.5, gain: 0.5, hiss: 0.3, dry: 0.3 }, mech: { gain: 0.45, hz: 3400 },
-    trans: { ...GT_BOX, teeth: [13, 15, 18, 20, 22, 24, 27], gear: 0.38, final: 0.25 },
+    trans: { ...GT_BOX, teeth: [7, 8, 10, 11, 12, 14, 15], gear: 0.38, final: 0.25 },
     elec: { order: 11, idle: 0.015, drive: 0.1, regen: 0.2, gain: 0.5 },
     turbo: { type: 'flutter', from: 0.35, full: 0.72, up: 3, down: 3.2, whistle: [2600, 6600], rush: [900, 2400], whistleGain: 0.07, rushGain: 0.85, blowGain: 0.8, flutterHz: 24, gain: 1 },
     overrun: { ...POP_SOFT, rate: 0.18, level: 0.8 } }),
@@ -136,7 +148,7 @@ const HYBRID = [
 // as loud as the engine.
 const porscheBase = {
   cyl: FLAT6,
-  pulse: { width: 0.13, ms: 0.25, rise: 0.05, decay: 9, jitter: 0.07, noise: 0.22 },
+  pulse: { width: 0.2, ms: 0.25, rise: 0.07, decay: 9, jitter: 0.07, noise: 0.22 },
   ex: { pipeMs: [1.9, 2.15], pipeLp: 5200, refl: 0.62, bal: [0.57, 0.43], cross: 0.08, lp: [2200, 5200, 3200], drive: 3.8, dry: 0.4, hiss: 0.07, hissHz: 3200, gain: 0.9,
     formants: [[410, 3.2, 0.7], [840, 4.5, 1.2], [1620, 5.5, 1.5], [2750, 6, 1.3], [4100, 6, 0.8]] },
   intake: { hz: 610, q: 3.4, gain: 1.7, hiss: 0.22, dry: 0.3 },
@@ -158,10 +170,10 @@ const PORSCHE = [
     overrun: POP_HARD }),
   mk({ id: 'scream', name: 'High scream to 9,400', note: 'The engine let off the leash: revs a tenth higher than the rev counter shows, shorter pipes, a thinner and more piercing wail at the top, with a finer, higher gear whine to match.', ...porscheBase,
     rpmScale: 1.105,
-    pulse: { ...porscheBase.pulse, width: 0.115, ms: 0.18, decay: 10 },
+    pulse: { ...porscheBase.pulse, width: 0.18, ms: 0.18, decay: 10 },
     ex: { ...porscheBase.ex, pipeMs: [2.0, 2.3], lp: [2200, 5200, 3400], drive: 3.9, formants: [[520, 3.2, 0.7], [1050, 4.5, 1.0], [2000, 5.5, 1.1], [3300, 6, 0.9], [4800, 6, 0.5]] },
     intake: { ...porscheBase.intake, hz: 720, gain: 1.9 },
-    trans: { ...GT_BOX, teeth: [15, 18, 21, 24, 27, 30], finalTeeth: 41, gear: 0.56, final: 0.34, ripple: 0.6, harm: [1, 0.45, 0.25, 0.12] } }),
+    trans: { ...GT_BOX, teeth: [9, 11, 12, 14, 16, 17], finalTeeth: 25, gear: 0.4, final: 0.2, ripple: 0.6, harm: [1, 0.2, 0.05] } }),
 ];
 
 // ======================================================================= McLaren 720S GT3

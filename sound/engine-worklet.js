@@ -78,7 +78,7 @@ class Engine extends AudioWorkletProcessor {
     this.rush = bandpass(1400, 0.9, sr); this.rushHz = 0; this.whF = bandpass(5000, 14, sr); this.whHz = 0;
     // smoothed inputs
     this.rpm = v.rpmIdle || 1000; this.load = 0; this.cutS = 0; this.drv = 0; this.pop = 0; this.reg = 0;
-    this.blownS = 0;
+    this.blownS = 0; this.nzLp = 0; this.pre1 = 0; this.pre2 = 0;
   }
 
   process(inputs, outputs, p) {
@@ -110,6 +110,8 @@ class Engine extends AudioWorkletProcessor {
 
       // ---------------------------------------------------------------- cylinders
       let b0 = 0, b1 = 0, intake = 0, mech = 0, torque = 0;
+      // gas turbulence: a low rumble of randomness, never a hiss
+      this.nzLp += ((this.rnd() * 2 - 1) * 2.2 - this.nzLp) * 0.06;
       const wAngle = pu.width, wTime = (pu.ms ?? 0) / 1000 * fc; // part of a pulse's length is set by the valve, part by the gas
       const blownOn = v.blown && load < 0.3 && rf > (v.blown.from ?? 0.42);
       this.blownS += ((blownOn ? 1 : 0) - this.blownS) * 0.002;
@@ -122,8 +124,8 @@ class Engine extends AudioWorkletProcessor {
           else if (load < 0.08) {
             a = v.overrun.base ?? 0.08;
             const pr = v.overrun.rate * this.pop * (rf > (v.overrun.from ?? 0.45) ? 1 : 0);
-            if (this.rnd() < pr) { a = v.overrun.level * (0.35 + 0.65 * this.rnd()) * (0.5 + 0.5 * this.pop); w *= 0.55; nz = 1.4; }
-            else if (this.rnd() < (v.overrun.crackle ?? 0) * this.pop) { a = v.overrun.level * 0.3 * this.rnd(); w *= 0.4; nz = 2.2; }
+            if (this.rnd() < pr) { a = v.overrun.level * (0.35 + 0.65 * this.rnd()) * (0.5 + 0.5 * this.pop); w *= 0.55; nz = 0.6; }
+            else if (this.rnd() < (v.overrun.crackle ?? 0) * this.pop) { a = v.overrun.level * 0.3 * this.rnd(); w *= 0.4; nz = 0.8; }
           }
           if (blownOn && this.cutS <= 0.5) {
             // hot blowing: the engine keeps firing late, into the open exhaust valve, with the
@@ -143,7 +145,7 @@ class Engine extends AudioWorkletProcessor {
           // blow-down: a steep front, then the gas drains
           const x = q / w, r = pu.rise;
           const s = x < r ? 0.5 - 0.5 * Math.cos(Math.PI * x / r) : Math.exp(-(x - r) * pu.decay) * (1 - x) / (1 - r);
-          const e = this.amp[c] * s * (1 + this.nz[c] * (this.rnd() * 2 - 1));
+          const e = this.amp[c] * s * (1 + this.nz[c] * this.nzLp);
           if (this.bank[c]) b1 += e; else b0 += e;
           torque += this.amp[c] * s;
         }
@@ -171,24 +173,27 @@ class Engine extends AudioWorkletProcessor {
       if ((i & 31) === 0) this.exK = pole(Math.min(18000, ex.lp[0] + ex.lp[1] * load + (ex.lp[2] ?? 0) * rf), sr);
       this.exLp[0] += (e - this.exLp[0]) * this.exK; this.exLp[1] += (this.exLp[0] - this.exLp[1]) * this.exK;
       e = this.exLp[1];
-      const dg = ex.drive * (0.45 + 0.55 * load + (v.blown ? this.blownS * 0.5 : 0));
-      e = Math.tanh(e * dg) / Math.tanh(Math.max(0.6, ex.drive * 0.8));
+      // (the pulses all push one way: take the standing pressure out first, or the saturation
+      // below flattens their tips, and the tips are where the brightness is)
+      { const y = e - this.pre1 + 0.995 * this.pre2; this.pre1 = e; this.pre2 = y; e = y; }
+      const dg = ex.drive * 0.4 * (0.45 + 0.55 * load + (v.blown ? this.blownS * 0.5 : 0));
+      e = Math.tanh(e * dg) / Math.tanh(Math.max(0.4, ex.drive * 0.4 * 0.8));
       let ef = e * (ex.dry ?? 0.6);
       for (const f of this.formants) ef += tick(f.f, e) * f.g;
-      ef += tick(this.hiss, this.rnd() * 2 - 1) * (ex.hiss ?? 0.02) * (0.15 + load) * rf * rf;
+      ef += tick(this.hiss, this.rnd() * 2 - 1) * (ex.hiss ?? 0.02) * 0.25 * (0.15 + load) * rf * rf;
       const eo = ef - this.exPrev + 0.9975 * this.exDc; this.exPrev = ef; this.exDc = eo;
       const exOut = eo * (0.55 + 0.6 * rf) * ex.gain;
 
       // ---------------------------------------------------------------- intake
       const thr = 0.04 + 0.96 * Math.pow(load, 1.3);
-      let a = intake * thr + (this.rnd() * 2 - 1) * (v.intake.hiss ?? 0.15) * thr * rf;
+      let a = intake * thr + (this.rnd() * 2 - 1) * (v.intake.hiss ?? 0.15) * 0.2 * thr * rf;
       this.inLp += (a - this.inLp) * 0.25; a = this.inLp;
       a = a * (v.intake.dry ?? 0.35) + tick(this.inRes, a) * 1.3 + tick(this.inRes2, a) * 0.6;
       const ao = a - this.inPrev + 0.9975 * this.inDc; this.inPrev = a; this.inDc = ao;
       const inOut = Math.tanh(ao * 1.4) * (0.4 + 0.8 * rf) * v.intake.gain;
 
       // ---------------------------------------------------------------- mechanical
-      const mOut = (tick(this.mechF, mech) + tick(this.mechF2, mech) * 0.7) * (0.25 + 0.75 * rf) * v.mech.gain;
+      const mOut = (tick(this.mechF, mech) + tick(this.mechF2, mech) * 0.7) * (0.25 + 0.75 * rf) * v.mech.gain * 0.25;
 
       // ---------------------------------------------------------------- transmission
       let tOut = 0;
@@ -240,7 +245,7 @@ class Engine extends AudioWorkletProcessor {
           if (Math.abs(hz - this.whHz) > 20) { const z1 = this.whF.z1, z2 = this.whF.z2; this.whF = bandpass(hz, 16, sr); this.whF.z1 = z1; this.whF.z2 = z2; this.whHz = hz; }
         }
         // the whistle is a tone with breath in it, not a sine
-        uOut = (Math.sin(TAU * this.tph) * 0.5 + tick(this.whF, nz) * 5) * s * s * tb.whistleGain + tick(this.rush, nz) * s * s * tb.rushGain;
+        uOut = tick(this.whF, nz) * 2.2 * s * s * tb.whistleGain + tick(this.rush, nz) * s * s * tb.rushGain * 0.4;
         if (this.fl > 0.01) {
           // compressor surge on a closed throttle: the air backs out through the wheel in a flutter
           this.flPh += (tb.flutterHz * (0.55 + 0.45 * this.fl)) / sr; if (this.flPh >= 1) this.flPh -= 1;
