@@ -12,6 +12,8 @@ import { tintTerrain } from './terraintint.js';
 import { splitForCulling } from './batch.js';
 import { treeTexture, treeGeometry, crowdTexture } from './nature.js';
 import { buildSpaLandmarks } from './spa_landmarks.js';
+import { buildSpielbergLandmarks } from './spielberg_landmarks.js';
+import { buildBahrainLandmarks } from './bahrain_landmarks.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -57,8 +59,10 @@ const SCENERY = {
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
+  // Sakhir desert: golden Bahrain sand, low limestone dunes, oasis palms, no skyscrapers on the horizon
+  sakhir: { grass: [188, 160, 118], dry: 1.0, terrain: [204, 174, 130], hills: 14, kinds: ['palm'], count: 420, sea: false, sandy: true, town: false, fields: 0 },
   // alpine meadows below wooded mountainsides; no town on the horizon
-  alpine: { grass: [78, 108, 54], dry: 0.15, terrain: [70, 98, 50], hills: 95, kinds: ['pine', 'pine', 'oak', 'pine'], count: 6000, sea: false, town: false, fields: 0.5 },
+  alpine: { grass: [72, 104, 50], dry: 0.14, terrain: [64, 92, 46], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 7200, sea: false, town: false, fields: 0.45 },
   // dry inland hills with umbrella pines and a low town skyline
   catalan: { grass: [104, 110, 60], dry: 0.8, terrain: [118, 112, 70], hills: 34, kinds: ['umbrella', 'oak', 'cypress', 'umbrella'], count: 3000, sea: false, fields: 0.8 },
   // lush Belgian Ardennes: towering dark spruces, pines, European beeches and deep wooded valleys
@@ -77,7 +81,8 @@ export function buildWorld(scene, renderer, T, opts) {
   const nearest = nearestFn(T);
 
   // ---------- sky, sun, environment (sky.js)
-  const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy });
+  const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
+  const activeTime = atmo.time || time;
   const { sun, hemi, sky, envRT } = atmo;
 
   // ---------- track surface (materials in surface.js)
@@ -202,15 +207,17 @@ export function buildWorld(scene, renderer, T, opts) {
     }
   }
 
-  // verges: asphalt strip, paved runoff (plain or Spa red/yellow striped), gravel traps, grass
+  // verges: asphalt strip, paved runoff (plain or striped), gravel traps, 2024 tight gravel strips, grass
   const runMat = runoffSurface(asp);
   const hasStriped = T.runoffL.some((v) => v >= 2) || T.runoffR.some((v) => v >= 2);
-  const stripedMat = hasStriped ? new THREE.MeshStandardMaterial({ map: TX.spaRunoff(), roughness: 0.88 }) : null;
+  const [rc1, rc2] = T.def.runoffColors || ['#a81e24', '#c9a21b'];
+  const stripedMat = hasStriped ? new THREE.MeshStandardMaterial({ map: TX.spaRunoff(rc1, rc2), roughness: 0.88 }) : null;
   const gv = TX.gravel();
   const gravelMat = gravelSurface(gv);
   const mg = sc.sandy ? TX.sand() : TX.mowedGrass(sc.grass, sc.dry);
   const vergeMat = grassSurface(mg, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: sc.sandy ? 0 : 0.085, verge: { edge: w2 + 1.4 }, sandy: !!sc.sandy });
   const blueMat = new THREE.MeshStandardMaterial({ color: 0x2a5d9c, roughness: 0.8 });
+  const fiaBlueMat = hasStriped ? new THREE.MeshStandardMaterial({ color: 0x2898dc, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2 }) : null;
   for (const side of [1, -1]) {
     const kerbF = side === 1 ? T.kerbL : T.kerbR;
     const ro = side === 1 ? T.runoffL : T.runoffR;
@@ -220,10 +227,15 @@ export function buildWorld(scene, renderer, T, opts) {
     add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 1, uScale: 1 / 7, vScale: 7, y: () => -0.01 }), runMat);
     add(ribbon(T, { d0: () => side * (w2 + 2.6), d1: () => side * (w2 + 3.2), mask: (i) => ro[i] === 1 && !hasMultiKerb, y: () => 0.0 }), blueMat);
     if (hasStriped) {
-      // style 2: iconic Spa red/yellow striped high-friction tarmac + gravel behind
+      // style 2: striped high-friction tarmac + gravel behind
       add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 2, uScale: 1 / 8, vScale: 8, y: () => -0.01 }), stripedMat);
-      // style 3: wide red/yellow striped paved escape runoff all the way to the barrier
+      // style 3: wide striped paved escape runoff all the way to the barrier
       add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * (wall[i] - 0.1), mask: (i) => ro[i] === 3, uScale: 1 / 8, vScale: 8, y: () => -0.01 }), stripedMat);
+      // style 4: 2024 Red Bull Ring FIA layout — crisp light-blue contrast line + 2.5 m immediate gravel strip behind kerb + striped tarmac + outer gravel
+      add(ribbon(T, { d0: () => side * (w2 - 0.56), d1: () => side * (w2 - 0.30), mask: (i) => ro[i] === 4, y: () => 0.011 }), fiaBlueMat);
+      add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i] - 0.1, w2 + 4.1), mask: (i) => ro[i] === 4, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.025 }), gravelMat);
+      add(ribbon(T, { d0: () => side * (w2 + 4.1), d1: (i) => side * Math.min(wall[i] - 0.1, w2 + 10.5), mask: (i) => ro[i] === 4 && wall[i] > w2 + 4.4, uScale: 1 / 8, vScale: 8, y: () => -0.012 }), stripedMat);
+      add(ribbon(T, { d0: () => side * (w2 + 10.5), d1: (i) => side * (wall[i] - 0.1), mask: (i) => ro[i] === 4 && wall[i] > w2 + 11.0, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.03 }), gravelMat);
     }
     add(ribbon(T, { d0: () => side * (w2 + 9), d1: (i) => side * (wall[i] - 0.1), mask: (i) => (ro[i] === 1 || ro[i] === 2) && wall[i] > w2 + 9.5, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.03 }), gravelMat);
     add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * (wall[i] + 0.5), mask: (i) => !ro[i], uScale: 1 / 20, vScale: 14, y: (i, t) => -0.03 - t * 0.05 }), vergeMat);
@@ -290,6 +302,7 @@ export function buildWorld(scene, renderer, T, opts) {
   };
   const tc = new THREE.Color(...sc.terrain.map((v) => v / 255));
   let p = 0;
+  const bp = T.pit && T.pit.bypass;
   const heightAt = (x, y) => {
     const nr = nearest(x, y);
     const i = nr.i;
@@ -301,7 +314,23 @@ export function buildWorld(scene, renderer, T, opts) {
     const drop = 3.0 - 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
     const near = T.h[i] - drop;
     const t = THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
-    return { h: near * (1 - t) + far(x, y) * t, dist: nr.dist, wl };
+    let h = near * (1 - t) + far(x, y) * t;
+    if (bp) {
+      // Sink terrain cleanly below the independent pit-entry bypass road so grass never pokes through
+      let bBest = 1e18, bIdx = -1;
+      for (let q = 0; q <= bp.M; q += 2) {
+        const d2 = (x - bp.x[q]) ** 2 + (y - bp.y[q]) ** 2;
+        if (d2 < bBest) { bBest = d2; bIdx = q; }
+      }
+      const bd = Math.sqrt(bBest);
+      if (bd < 28) {
+        const bDrop = 2.4 - 2.0 * THREE.MathUtils.smoothstep(bd, bp.halfW + 0.5, bp.halfW + 4.5);
+        const bh = bp.h[bIdx] - bDrop;
+        const bt = THREE.MathUtils.smoothstep(bd, bp.halfW + 1.5, 28);
+        h = bh * (1 - bt) + h * bt;
+      }
+    }
+    return { h, dist: nr.dist, wl };
   };
   for (let yv = 0; yv <= nyv; yv++) for (let xv = 0; xv <= nxv; xv++) {
     const x = X0 + xv * spacing, y = Y0 + yv * spacing;
@@ -449,7 +478,13 @@ export function buildWorld(scene, renderer, T, opts) {
     root.add(g);
   }
   if (T.id === 'spa') {
-    const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat });
+    const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night: !!activeTime.night });
+    treeClear.push(...lm.clearZones);
+  } else if (T.id === 'spielberg') {
+    const lm = buildSpielbergLandmarks(root, T, { heightAt });
+    treeClear.push(...lm.clearZones);
+  } else if (T.id === 'bahrain') {
+    const lm = buildBahrainLandmarks(root, T, { heightAt, night: !!activeTime.night });
     treeClear.push(...lm.clearZones);
   }
 
@@ -486,7 +521,7 @@ export function buildWorld(scene, renderer, T, opts) {
       const list = spots[kind];
       if (!list.length) continue;
       const tt = treeTexture(kind, 3);
-      const mat = new THREE.MeshBasicMaterial({ map: tt.map, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: new THREE.Color(...time.tint) });
+      const mat = new THREE.MeshBasicMaterial({ map: tt.map, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: new THREE.Color(...activeTime.tint) });
       const mesh = new THREE.InstancedMesh(treeGeometry(tt.w, tt.h), mat, list.length);
       const col = new THREE.Color();
       list.forEach(([x, y, z, sc4, rot], k) => {
@@ -534,8 +569,8 @@ export function buildWorld(scene, renderer, T, opts) {
     root.add(gantry);
   }
 
-  // sponsor bridge over the second DRS straight (or mid-lap); Spa places its own landmarks
-  if (T.id !== 'spa') {
+  // sponsor bridge over the second DRS straight (or mid-lap); Spa, Spielberg & Bahrain place their own landmarks
+  if (T.id !== 'spa' && T.id !== 'spielberg' && T.id !== 'bahrain') {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();
@@ -665,7 +700,7 @@ export function buildWorld(scene, renderer, T, opts) {
   atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
 
   return {
-    root, sun, sky, gantry, line, envRT, hemi, night: !!time.night,
+    root, sun, sky, gantry, line, envRT, hemi, night: !!activeTime.night, floodlit: !!activeTime.floodlit,
     // road-type materials, for weather.js to soak when it rains
     surfaces: { track: trackMat, run: runMat, kerb: kerbMat, kerbStep: kerbStepMat, sausage: sausageMat, astroturf: astroMat, striped: stripedMat, line: lineMat, gravel: gravelMat, verge: vergeMat },
     weather: null,

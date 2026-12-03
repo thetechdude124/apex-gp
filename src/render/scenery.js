@@ -46,8 +46,9 @@ export function nearestFn(T) {
 function terrainSampler(root) {
   let mesh = null;
   for (const o of root.children) {
-    if (!o.isMesh || o.isInstancedMesh || !o.geometry.index || !o.geometry.attributes.color || !o.material.vertexColors) continue;
-    if (o.geometry.attributes.position.count > 20000 && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o;
+    const m = o.userData?.apexTerrain ? o.children[0] : o;
+    if (!m || !m.isMesh || m.isInstancedMesh || !m.geometry.index || !m.geometry.attributes.color || !m.material.vertexColors) continue;
+    if (m.geometry.attributes.position.count > 20000 && (!mesh || m.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = m;
   }
   if (!mesh) return null;
   const p = mesh.geometry.attributes.position.array, n = p.length / 3;
@@ -96,7 +97,7 @@ function footprints(groups) {
 // woods in around the road (and line the desert straights with palms).
 function treeLines(T, ctx, kinds) {
   const sc = T.def.scenery;
-  const dens = { ardennes: 0.85, forest: 0.75, alpine: 0.55, med: 0.42, catalan: 0.42, desert: 0 }[sc] ?? 0.4;
+  const dens = { ardennes: 0.85, forest: 0.75, alpine: 0.55, med: 0.42, catalan: 0.42, desert: 0, sakhir: 0 }[sc] ?? 0.4;
   const out = Object.fromEntries(kinds.map((k) => [k, []]));
   const R = rng(31337 + T.N), N = T.N;
   const vn = (x, y) => { // smooth value noise for glades
@@ -116,12 +117,13 @@ function treeLines(T, ctx, kinds) {
     out[kind].push({ d: nr.dist, m: new THREE.Matrix4().compose(new THREE.Vector3(x, gy - 0.25, -y), q.setFromEuler(e.set(0, R() * Math.PI, 0)), new THREE.Vector3(s, s * (0.9 + R() * 0.22), s)), c: new THREE.Color(v, v * (0.96 + R() * 0.08), v * 0.94) });
   };
   const step = Math.max(1, Math.round(5 / T.ds));
-  if (sc === 'desert') { // palm avenues along the straights
+  if (sc === 'desert' || sc === 'sakhir') { // palm avenues along the straights
     const kind = kinds[0];
-    for (let i = 0; i < N; i += Math.max(1, Math.round(16 / T.ds))) {
+    const spacing = sc === 'sakhir' ? 24 : 16;
+    for (let i = 0; i < N; i += Math.max(1, Math.round(spacing / T.ds))) {
       let k = 0; for (let a = -10; a <= 10; a += 5) k += Math.abs(T.kappa[(i + a + N) % N]);
       if (k / 5 > 1 / 700) continue;
-      for (const side of [1, -1]) { const d = side * ((side === 1 ? T.wallL[i] : T.wallR[i]) + 7); add(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, kind, 0.85 + R() * 0.3); }
+      for (const side of [1, -1]) { const d = side * ((side === 1 ? T.wallL[i] : T.wallR[i]) + (sc === 'sakhir' ? 11 : 7)); add(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, kind, 0.85 + R() * 0.3); }
     }
     return out;
   }
@@ -181,8 +183,8 @@ function upgradeTrees(root, T, ctx) {
 
 // Shrubs and saplings in the strip behind the fences, thickest where the woods come close.
 function undergrowth(root, T, ctx) {
-  const sc = T.def.scenery, sandy = sc === 'desert';
-  const lush = { ardennes: 1.0, forest: 0.9, alpine: 0.75, med: 0.6, catalan: 0.55, desert: 0.14 }[sc] ?? 0.5;
+  const sc = T.def.scenery, sandy = sc === 'desert' || sc === 'sakhir';
+  const lush = { ardennes: 1.0, forest: 0.9, alpine: 0.75, med: 0.6, catalan: 0.55, desert: 0.14, sakhir: 0.08 }[sc] ?? 0.5;
   const R = rng(9917 + T.N);
   const N = T.N, list = [];
   const noise = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -244,7 +246,18 @@ export function upgradeScenery(root, T) {
   // grandstands first: the simple ones world.js built are replaced in place
   new StandBatch(T).adopt(root);
   if (T.pit) buildPaddock(root, T, getVenue(root).mats, ctx.height);
-  ctx.blocked = footprints(root.children.filter((o) => o.isGroup && o.visible));
+  const fpBlocked = footprints(root.children.filter((o) => o.isGroup && o.visible && !o.userData?.apexTerrain));
+  const bp = T.pit && T.pit.bypass;
+  ctx.blocked = (x, y, z, pad = 3) => {
+    if (fpBlocked(x, y, z, pad)) return true;
+    if (bp) {
+      const sy = -z, r2 = (bp.halfW + pad + 4.5) ** 2;
+      for (let q = 0; q <= bp.M; q += 3) if ((x - bp.x[q]) ** 2 + (sy - bp.y[q]) ** 2 < r2) return true;
+      const endP = bp.sample(1.0, 10, {});
+      if ((x - endP.x) ** 2 + (sy - endP.y) ** 2 < 24 * 24) return true;
+    }
+    return false;
+  };
   upgradeTrees(root, T, ctx);
   undergrowth(root, T, ctx);
   buildFurniture(root, T, ctx);

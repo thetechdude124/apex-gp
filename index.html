@@ -32,8 +32,17 @@
   .tcard canvas { width: 100%; aspect-ratio: 1.5; background: #0b0d12; border-radius: 6px; }
   .tcard h3 { margin: 10px 0 2px; font-size: 15px; font-style: italic; }
   .tcard .meta { color: #9aa0aa; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+  .tcard .tbadge { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: #1a1d26; border: 1px solid #2e3444; color: #e6e8ec; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; }
   .tcard p { color: #c4c8d0; font-size: 12.5px; line-height: 1.4; margin: 8px 0 0; }
-  .settings { background: #11131a; border: 1px solid #1d2029; border-radius: 10px; padding: 18px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-content: start; }
+  .visually-hidden { position: absolute; clip-path: inset(50%); overflow: hidden; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; white-space: nowrap; }
+  .seg-field { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 5px; }
+  .seg-field legend { padding: 0; font-size: 11px; color: #9aa0aa; letter-spacing: 1.2px; text-transform: uppercase; }
+  .seg-radios { display: flex; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
+  .seg-radios label { flex: 1; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 8px 10px; min-height: 36px; background: #1a1d26; color: #c4c8d0; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; transition: background .12s, color .12s; }
+  .seg-radios label small { font-size: 10.5px; font-weight: 600; opacity: 0.8; text-transform: none; letter-spacing: 0.2px; }
+  .seg-radios input:checked + label { background: var(--red); color: #fff; }
+  .seg-radios input:focus-visible + label { outline: 2px solid #fff; outline-offset: -2px; }
+  .settings { background: #11131a; border: 1px solid #1d2029; border-radius: 10px; padding: 18px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-content: start; align-self: start; position: sticky; top: 0; }
   .settings label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #9aa0aa; letter-spacing: 1.2px; text-transform: uppercase; }
   .settings select, .settings input[type=number] { background: #1a1d26; color: #fff; border: 1px solid #2a2e3a; border-radius: 6px; padding: 6px 8px; font-size: 14px; }
   .settings input[type=range] { accent-color: var(--red); }
@@ -301,6 +310,7 @@
     <div class="settings">
       <div class="step full"><b>2</b> Set up your race</div>
       <label class="full">Mode<div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX</button><button data-v="trial">TIME TRIAL</button></div></label>
+      <fieldset class="full seg-field hidden" id="trackTimeField"><legend id="trackTimeLegend">Session lighting</legend><div class="seg-radios" id="trackTimeOpts"></div></fieldset>
       <label>Your car<select id="vehicle"></select></label>
       <label>Team<select id="team"></select></label>
       <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>

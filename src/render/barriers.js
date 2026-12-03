@@ -64,16 +64,17 @@ export function buildBarriers(root, T) {
   for (const side of [1, -1]) {
     const wall = side === 1 ? T.wallL : T.wallR;
     const arm = side === 1 ? T.armcoL : T.armcoR;
-    const isArmco = (i) => hasArmco && !!arm[i] && !(T.pit && T.pit.zone[i] && side === T.pit.side);
+    const isGap = (i) => !!(T.pit && T.pit.entryGap && T.pit.entryGap[i] && side === T.pit.side);
+    const isArmco = (i) => hasArmco && !!arm[i] && !(T.pit && T.pit.zone[i] && side === T.pit.side) && !isGap(i);
     const line = (i) => side * wall[i];
 
-    // ---- concrete wall (everywhere there is no guardrail)
-    add(profileStrip(T, { d: line, side, profile: CONCRETE, uLen: 8, mask: (i) => !isArmco(i) }), concreteMat);
+    // ---- concrete wall (everywhere there is no guardrail or pit-entry opening)
+    add(profileStrip(T, { d: line, side, profile: CONCRETE, uLen: 8, mask: (i) => !isArmco(i) && !isGap(i) }), concreteMat);
 
     // ---- sponsor boards: a flat panel standing just proud of the concrete, with a capping rail
-    const board = ribbonWall(T, (i) => side * (wall[i] - 0.03), 0.09, WALL_H + 0.03, side === 1 ? 60 : -60, 1, (i) => !isArmco(i) && adZone(i));
+    const board = ribbonWall(T, (i) => side * (wall[i] - 0.03), 0.09, WALL_H + 0.03, side === 1 ? 60 : -60, 1, (i) => !isArmco(i) && !isGap(i) && adZone(i));
     add(board, adMat);
-    add(profileStrip(T, { d: (i) => side * (wall[i] - 0.05), side, profile: [[0, WALL_H, 0], [0, WALL_H + 0.05, 0], [0.22, WALL_H + 0.05, 1], [0.22, WALL_H, 1]], uLen: 4, mask: (i) => !isArmco(i) && adZone(i) }), frameMat);
+    add(profileStrip(T, { d: (i) => side * (wall[i] - 0.05), side, profile: [[0, WALL_H, 0], [0, WALL_H + 0.05, 0], [0.22, WALL_H + 0.05, 1], [0.22, WALL_H, 1]], uLen: 4, mask: (i) => !isArmco(i) && !isGap(i) && adZone(i) }), frameMat);
 
     // ---- Armco: two W-beams on steel posts, over a low kerb
     if (hasArmco && [...Array(N).keys()].some(isArmco)) {
@@ -92,14 +93,15 @@ export function buildBarriers(root, T) {
     }
 
     // ---- shadow caster for everything on this side: a plain strip down the middle of the barrier
-    root.add(Object.assign(new THREE.Mesh(ribbonWall(T, (i) => side * (wall[i] + 0.33), -0.1, WALL_H, 8), shadowMat), { castShadow: true, renderOrder: -1 }));
+    root.add(Object.assign(new THREE.Mesh(ribbonWall(T, (i) => side * (wall[i] + 0.33), -0.1, WALL_H, 8, 1, (i) => !isGap(i)), shadowMat), { castShadow: true, renderOrder: -1 }));
 
     // ---- soft contact shadow where the barrier meets the ground
-    root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 0.02), d1: (i) => side * (wall[i] - 1.5), y: () => 0.012 }), contactMat), { renderOrder: 1 }));
+    root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 0.02), d1: (i) => side * (wall[i] - 1.5), y: () => 0.012, mask: (i) => !isGap(i) }), contactMat), { renderOrder: 1 }));
 
     // ---- debris fence and its posts (every 8 m, following the crank at the top)
-    root.add(Object.assign(new THREE.Mesh(profileStrip(T, { d: line, side, profile: FENCE, uLen: 1 }), fenceMat), { renderOrder: 3, userData: { noAO: true } }));
+    root.add(Object.assign(new THREE.Mesh(profileStrip(T, { d: line, side, profile: FENCE, uLen: 1, mask: (i) => !isGap(i) }), fenceMat), { renderOrder: 3, userData: { noAO: true } }));
     for (let i = 0; i < N; i += 4) {
+      if (isGap(i)) continue;
       const pts = FENCE.map(([x, y]) => at(i, side * (wall[i] + x + 0.04), y));
       postGeos.push(post(at(i, side * (wall[i] + 0.34), 0.9), pts[1], 0.075), post(pts[1], pts[2], 0.06));
     }

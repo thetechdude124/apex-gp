@@ -10,7 +10,7 @@ const DEFAULTS = {
   // menu essentials
   mode: 'race', laps: 5, diff: 30, team: 3, grid: 'random', gridPosition: 1, weather: 'random',
   // race
-  opps: 19, pits: 'required', tyres: 'M', time: '', limits: 'on',
+  opps: 19, pits: 'required', tyres: 'M', time: '', trackTimes: {}, limits: 'on',
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'f1', fieldType: 'single',
   // view
@@ -30,6 +30,17 @@ export const cfg = {
   set(k, v) { prefs.set('cfg', { ...prefs.get('cfg', {}), [k]: v }); },
   reset(keys) { const c = { ...prefs.get('cfg', {}) }; for (const k of keys) delete c[k]; prefs.set('cfg', c); },
 };
+
+// Effective time-of-day for a session: explicit override > per-circuit option (e.g. Bahrain Night/Day) > track default.
+// Wet or changeable weather clouds over daytime skies, while preserving night sessions under the lights.
+export function resolveSessionTime(trackDef, { time = '', trackTimes = null, weather = 'dry' } = {}) {
+  const opts = trackDef?.timeOptions;
+  const saved = trackTimes && trackDef ? trackTimes[trackDef.id] : '';
+  const validSaved = opts && opts.some((o) => o.value === saved) ? saved : '';
+  const base = time || validSaved || trackDef?.time || 'day';
+  if (weather && weather !== 'dry' && base !== 'night') return 'overcast';
+  return base;
+}
 
 export const view = {
   fov(cam) { const v = prefs.get('fov', {})[cam]; return typeof v === 'number' ? v : CAM_FOV[cam] ?? 60; },

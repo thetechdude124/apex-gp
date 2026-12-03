@@ -133,6 +133,7 @@ export function splitForCulling(mesh, cells = 6) {
     bins[Math.min(cells - 1, Math.floor((cx - min.x) * sx)) + cells * Math.min(cells - 1, Math.floor((cz - min.z) * sz))].push(a, b, c);
   }
   const group = new THREE.Group(), box = new THREE.Box3(), v = new THREE.Vector3();
+  group.userData.apexTerrain = true;
   for (const tri of bins) {
     if (!tri.length) continue;
     const part = new THREE.BufferGeometry();

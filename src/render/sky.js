@@ -172,20 +172,33 @@ function fbm1(x, y) {
 }
 
 // ---------------------------------------------------------------- build
-export function buildAtmosphere(scene, renderer, { time, sandy = false }) {
-  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - time.elev), THREE.MathUtils.degToRad(time.az));
-  const sky = skyDome(time, sunDir, time.disc ?? 26);
+// Floodlit night venues (e.g. Bahrain International Circuit): deep starry desert sky overhead,
+// warm-white stadium floodlight illumination across the circuit, and high overhead light rings
+// baked into the reflection probe so paint and tarmac catch sparkling stadium glare.
+const FLOODLIT_NIGHT = {
+  night: true, floodlit: true, stars: 1.2, disc: 3.4,
+  elev: 62, az: 145, sun: 2.4, sunCol: [1.0, 0.94, 0.85], hemi: 0.46, env: 0.88, exposure: 0.90,
+  zen: [0.0025, 0.0055, 0.016], hor: [0.042, 0.035, 0.032], glow: 0.24, gnd: [0.02, 0.018, 0.018],
+  cover: 0.14, soft: 0.09, cLit: [0.06, 0.064, 0.08], cShade: [0.01, 0.012, 0.02],
+  fog: [0.022, 0.020, 0.025], fogD: 0.00021, shadowR: 2.2,
+  tint: [0.38, 0.36, 0.32], cloud: [0.14, 0.09, 0.1, 0.13], mount: [0.014, 0.012, 0.016], mountLit: [0.042, 0.034, 0.028],
+};
+
+export function buildAtmosphere(scene, renderer, { time, sandy = false, floodlit = false }) {
+  const active = time.night && floodlit ? FLOODLIT_NIGHT : time;
+  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - active.elev), THREE.MathUtils.degToRad(active.az));
+  const sky = skyDome(active, sunDir, active.disc ?? 26);
   scene.add(sky);
 
   // ---- reflection environment: the same sky plus a lit ground and a dark tree line, so
   // undersides go dark and paint reflects a horizon instead of floating in mid-air
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  const envSky = skyDome(time, sunDir, 0);
+  const envSky = skyDome(active, sunDir, 0);
   envScene.add(envSky);
   {
-    const sinE = Math.sin(THREE.MathUtils.degToRad(time.elev));
-    const lit = (time.sun * sinE) / Math.PI + 0.22 * time.hemi + 0.1;
+    const sinE = Math.sin(THREE.MathUtils.degToRad(active.elev));
+    const lit = (active.sun * sinE) / Math.PI + 0.22 * active.hemi + 0.1;
     const alb = sandy ? [0.36, 0.28, 0.19] : [0.1, 0.12, 0.07];
     const gcol = new THREE.Color(alb[0] * lit, alb[1] * lit, alb[2] * lit);
     const gnd = new THREE.Mesh(new THREE.CircleGeometry(4500, 48), new THREE.MeshBasicMaterial({ color: gcol }));
@@ -202,19 +215,36 @@ export function buildAtmosphere(scene, renderer, { time, sandy = false }) {
     }
     const bcol = sandy ? gcol.clone().multiplyScalar(0.8) : new THREE.Color(0.035 * lit, 0.055 * lit, 0.03 * lit);
     envScene.add(new THREE.Mesh(band, new THREE.MeshBasicMaterial({ color: bcol, side: THREE.BackSide })));
+    // Stadium floodlight ring for floodlit night circuits: car paint & visors reflect crisp light banks
+    if (active.floodlit) {
+      const lampGeo = new THREE.PlaneGeometry(18, 6);
+      const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.4, 4.0, 3.3), side: THREE.DoubleSide });
+      const N = 24, R = 200;
+      for (let k = 0; k < N; k++) {
+        const a = (k / N) * Math.PI * 2;
+        const lp = new THREE.Mesh(lampGeo, lampMat);
+        lp.position.set(Math.cos(a) * R, 72 + (k % 2) * 14, Math.sin(a) * R);
+        lp.lookAt(0, 0, 0);
+        envScene.add(lp);
+      }
+    }
   }
   const envRT = pmrem.fromScene(envScene, 0.02, 1, 6000);
-  for (const o of envScene.children) { o.geometry.dispose(); o.material.dispose(); }
+  const disposedGeo = new Set(), disposedMat = new Set();
+  for (const o of envScene.children) {
+    if (o.geometry && !disposedGeo.has(o.geometry)) { o.geometry.dispose(); disposedGeo.add(o.geometry); }
+    if (o.material && !disposedMat.has(o.material)) { o.material.dispose(); disposedMat.add(o.material); }
+  }
   pmrem.dispose();
   scene.environment = envRT.texture;
-  scene.environmentIntensity = time.env ?? 1.0;
-  const fogC = new THREE.Color(time.fog[0], time.fog[1], time.fog[2]);
-  scene.fog = new THREE.FogExp2(0xffffff, time.fogD);
+  scene.environmentIntensity = active.env ?? 1.0;
+  const fogC = new THREE.Color(active.fog[0], active.fog[1], active.fog[2]);
+  scene.fog = new THREE.FogExp2(0xffffff, active.fogD);
   scene.fog.color.copy(fogC);
-  renderer.toneMappingExposure = time.exposure;
+  renderer.toneMappingExposure = active.exposure;
 
   // ---- sun + sky fill
-  const sun = new THREE.DirectionalLight(new THREE.Color(time.sunCol[0], time.sunCol[1], time.sunCol[2]), time.sun);
+  const sun = new THREE.DirectionalLight(new THREE.Color(active.sunCol[0], active.sunCol[1], active.sunCol[2]), active.sun);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   const HALF = 80;
@@ -222,11 +252,14 @@ export function buildAtmosphere(scene, renderer, { time, sandy = false }) {
   cam.left = -HALF; cam.right = HALF; cam.top = HALF; cam.bottom = -HALF; cam.near = 200; cam.far = 640;
   // tight depth range keeps the bias small, so shadows start right at the tyres
   sun.shadow.bias = -0.00028; sun.shadow.normalBias = 0.03;
-  sun.shadow.radius = time.shadowR ?? 1.5;
+  sun.shadow.radius = active.shadowR ?? 1.5;
   scene.add(sun); scene.add(sun.target);
-  const skyFill = new THREE.Color(time.zen[0], time.zen[1], time.zen[2]).lerp(new THREE.Color(time.hor[0], time.hor[1], time.hor[2]), 0.6);
+  const skyFill = active.floodlit
+    ? new THREE.Color(0.86, 0.87, 0.94)
+    : new THREE.Color(active.zen[0], active.zen[1], active.zen[2]).lerp(new THREE.Color(active.hor[0], active.hor[1], active.hor[2]), 0.6);
   const m = Math.max(skyFill.r, skyFill.g, skyFill.b); skyFill.multiplyScalar(1 / m);
-  const hemi = new THREE.HemisphereLight(skyFill, sandy ? 0x9a7a50 : 0x4a5a30, time.hemi);
+  const gndFill = active.floodlit ? (sandy ? 0x6b563c : 0x3b4048) : (sandy ? 0x9a7a50 : 0x4a5a30);
+  const hemi = new THREE.HemisphereLight(skyFill, gndFill, active.hemi);
   scene.add(hemi);
 
   // the shadow camera's own axes: snapping the followed point to whole shadow texels along them
@@ -237,7 +270,7 @@ export function buildAtmosphere(scene, renderer, { time, sandy = false }) {
   let clock = 0, lastT = performance.now();
 
   return {
-    sky, sun, hemi, envRT, sunDir, fogColor: fogC,
+    sky, sun, hemi, envRT, sunDir, fogColor: fogC, time: active,
     followSun(target) {
       const texel = (2 * HALF) / sun.shadow.mapSize.x;
       const a = Math.round(target.dot(right) / texel) * texel, b = Math.round(target.dot(upV) / texel) * texel, c = target.dot(sunDir);
@@ -252,9 +285,9 @@ export function buildAtmosphere(scene, renderer, { time, sandy = false }) {
     // Rings of distant ridges around the venue. Each ring is a strip with a few rows so the
     // slopes can be shaded: sunlit and shadowed flanks, darker wooded crests, bases lost in haze.
     addHorizon(root, { cx, cz, radius, baseY, sea = false }) {
-      const hazeC = new THREE.Color(time.fog[0], time.fog[1], time.fog[2]);
-      const shadeC = new THREE.Color(time.mount[0], time.mount[1], time.mount[2]);
-      const litC = new THREE.Color(time.mountLit[0], time.mountLit[1], time.mountLit[2]);
+      const hazeC = new THREE.Color(active.fog[0], active.fog[1], active.fog[2]);
+      const shadeC = new THREE.Color(active.mount[0], active.mount[1], active.mount[2]);
+      const litC = new THREE.Color(active.mountLit[0], active.mountLit[1], active.mountLit[2]);
       const SEG = 240, ROWS = 5;
       const rings = [
         { r: radius * 0.55, h: 0.38, seed: 3.1, haze: 0.34, rough: 1.0 },
