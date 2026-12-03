@@ -33,6 +33,15 @@ const MIX = {
     'TRACKSIDE': { g: [1.0, 0.25, 0.04, 0.14, 0.45, 0.0, 0.45, 0.25, 0.5], exLp: 12000, lp: 14000, boom: 0, wet: 0.32, windHz: 800 },
   },
 };
+// Voices measured inside a real car already contain the cabin: the cockpit is played as measured,
+// and the other positions take the cabin away (less gearbox and machinery, more of the engine itself).
+const MIX_MEASURED = {
+  'COCKPIT':   { g: [1.0, 0, 1.0, 1.0, 0, 0, 0, 0, 0], exLp: 20000, lp: 18000, boom: 0, wet: 0.02, windHz: 500 },
+  'TV POD':    { g: [1.0, 0, 0.6, 0.5, 0, 0.5, 0, 0, 0], exLp: 20000, lp: 16000, boom: 0, wet: 0.04, windHz: 1400 },
+  'CHASE':     { g: [1.25, 0, 0.22, 0.2, 0, 0.15, 0, 0.3, 0.3], exLp: 9000, lp: 15000, boom: 3, wet: 0.1, windHz: 900 },
+  'FAR CHASE': { g: [1.1, 0, 0.12, 0.12, 0, 0.1, 0, 0.2, 0.2], exLp: 6000, lp: 9000, boom: 3, wet: 0.2, windHz: 800 },
+  'TRACKSIDE': { g: [1.3, 0, 0.1, 0.12, 0, 0, 0, 0.2, 0.3], exLp: 10000, lp: 14000, boom: 2, wet: 0.32, windHz: 800 },
+};
 export const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
 
 let noiseBuf = null, loaded = new WeakSet();
@@ -44,10 +53,11 @@ function noise(ctx) {
 }
 
 export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
-  if (!loaded.has(ctx)) { await ctx.audioWorklet.addModule(workletUrl); loaded.add(ctx); }
+  if (!loaded.has(ctx)) { await ctx.audioWorklet.addModule(workletUrl); await ctx.audioWorklet.addModule(new URL('./orders-worklet.js', workletUrl)); loaded.add(ctx); }
+  const TABLE = voice.measured ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
-  const node = new AudioWorkletNode(ctx, 'apex-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], processorOptions: { voice: v } });
+  const node = new AudioWorkletNode(ctx, voice.measured ? 'apex-orders' : 'apex-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], processorOptions: { voice: v } });
   const P = (n) => node.parameters.get(n);
   const split = ctx.createChannelSplitter(5);
   node.connect(split);
@@ -83,7 +93,7 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
   master.connect(out);
   master.gain.setTargetAtTime(1, ctx.currentTime, 0.04);
 
-  let mix = MIX[car.closed ? 'closed' : 'open']['TV POD'], cam = 'TV POD', gone = false;
+  let mix = TABLE['TV POD'], cam = 'TV POD', gone = false;
   const T = (param, val, tc = 0.03) => param.setTargetAtTime(val, ctx.currentTime, tc);
   const burst = (type, f0, f1, q, level, dur, attack = 0.004) => {
     const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noise(ctx);
@@ -100,7 +110,7 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
   return {
     node, voice: v,
     camera(name) {
-      cam = name; mix = MIX[car.closed ? 'closed' : 'open'][name] || mix;
+      cam = name; mix = TABLE[name] || mix;
       T(exLp.frequency, mix.exLp, 0.05); T(allLp.frequency, mix.lp, 0.05); T(boom.gain, mix.boom, 0.05); T(wet.gain, mix.wet, 0.05);
       for (let i = 0; i < 5; i++) T(ch[i].gain, mix.g[i], 0.05);
     },

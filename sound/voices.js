@@ -1,3 +1,4 @@
+import GT3R from './data/porsche-gt3r.js';
 // The engines on offer, per car. Each is a set of physical facts (firing order, which bank each
 // cylinder breathes into, pipe lengths, what sits in the exhaust) plus a voicing. See
 // engine-worklet.js for what the numbers drive.
@@ -159,6 +160,9 @@ const porscheBase = {
   overrun: { base: 0.09, rate: 0.2, level: 0.9, crackle: 0.2, from: 0.42, hold: 1.1 },
 };
 const PORSCHE = [
+  // measured voices: played from a table of order, whine and noise levels taken off a real GT3 R onboard (see orders-worklet.js)
+  { id: 'measured', name: 'Measured from a real GT3 R onboard', note: 'Not designed: measured. Every engine order, the transmission whine and the cabin noise are set to the levels found in a real 911 GT3 R onboard at each engine speed. Cockpit is the position it was measured in.', measured: true, data: GT3R, gain: 2.6, noise: 1, live: 0.3, ripple: 0.3, shake: 0.35, rpmScale: 1.06, trans: { teeth: [20, 20, 20, 20, 20, 20], finalTeeth: 20.7 } },
+  { id: 'measured-quiet', name: 'Measured, with the cabin noise turned down', note: 'The same measured engine and whine, with the noise of the cabin (tyres, wind, machinery) at a third of its real level, so the engine and gearbox stand clear.', measured: true, data: GT3R, gain: 3.0, noise: 0.33, live: 0.3, ripple: 0.3, shake: 0.35, rpmScale: 1.06, trans: { teeth: [20, 20, 20, 20, 20, 20], finalTeeth: 20.7 } },
   mk({ id: 'onboard', name: 'Onboard: gearbox forward', note: 'How it sounds strapped into the car. The straight-cut gears scream over everything, stepping down in pitch on every upshift, and the flat-six pulses through the whine. Each gear has its own pitch against the engine.', ...porscheBase,
     trans: { ...GT_BOX, gain: 0.2, gear: 0.74, final: 0.46, ripple: 0.6, lash: 0.7 } }),
   mk({ id: 'howl', name: 'Flat-six howl forward', note: 'The engine leads: the hard metallic wail of the 4.2 with the intake trumpets roaring under load. The gear whine is still there in every gear, sitting underneath.', ...porscheBase,
