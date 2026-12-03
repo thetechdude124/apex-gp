@@ -1004,7 +1004,9 @@ function emitEffects(dt) {
 }
 
 // ---------------------------------------------------------------- camera
+const camDir = new THREE.Vector3(1, 0, 0); let camDirSet = false;
 function snapCamera() {
+  camDirSet = false;
   if (!player) return;
   const m = cars.find((c) => c.e === player).mesh;
   const fwd = _v.set(1, 0, 0).applyQuaternion(m.quaternion);
@@ -1062,20 +1064,21 @@ function updateCamera(dt) {
     const far = mode === 'FAR CHASE';
     fov = view.fov(far ? 'FAR CHASE' : 'CHASE') + clamp(v / 90, 0, 1) * 9;
     // chase sits low and tight on the rear wing; far chase stands well back and above
-    const dist = (far ? 8.5 : 3.9) + v * (far ? 0.01 : 0.007);
-    const hgt = far ? 2.6 : 1.22;
+    // The distance behind the car is set outright, growing with speed. (It used to come from the camera
+    // lagging a smoothed position: that lag depends on the frame time, so every uneven frame threw the
+    // car forward or back on screen.) Only the direction the camera trails in is smoothed.
+    const dist = (far ? 8.5 : 4.7) + v * (far ? 0.06 : 0.032);
+    // high enough to see the road and the racing line over the car, not just its rear wing
+    const hgt = far ? 2.9 : 1.85;
     // blend heading toward velocity direction (shows slides)
     const velDir = new THREE.Vector3(b.vx * Math.cos(b.psi) - b.vy * Math.sin(b.psi), 0, -(b.vx * Math.sin(b.psi) + b.vy * Math.cos(b.psi)));
     const dir = v > 5 ? fwd.clone().lerp(velDir.normalize(), 0.35).normalize() : fwd.clone();
     const sign = mode === 'back' ? -1 : 1;
-    const want = m.position.clone().addScaledVector(dir, -dist * sign).add(new THREE.Vector3(0, hgt, 0));
-    // the camera trails by speed / stiffness, so a tight chase needs a stiffer follow than the far one
-    const k = 1 - Math.exp(-dt * (mode === 'back' ? 30 : far ? 9 : 22));
-    camPos.lerp(want, k);
-    // keep vertical tight to the car (crests)
-    camPos.y += (want.y - camPos.y) * (1 - Math.exp(-dt * 14));
-    const look = m.position.clone().addScaledVector(fwd, 4 * sign).add(new THREE.Vector3(0, 0.9, 0));
-    camLook.lerp(look, 1 - Math.exp(-dt * 20));
+    if (!camDirSet) { camDir.copy(dir); camDirSet = true; }
+    camDir.lerp(dir, 1 - Math.exp(-dt * (mode === 'back' ? 30 : far ? 5 : 8))).normalize();
+    camPos.copy(m.position).addScaledVector(camDir, -dist * sign); camPos.y += hgt;
+    // look down the road ahead of the car, low, so the track surface fills the lower half of the view
+    camLook.copy(m.position).addScaledVector(camDir, (far ? 10 : 9) * sign); camLook.y += far ? 0.6 : 0.45;
     camera.position.copy(camPos);
     camera.lookAt(camLook);
   } else if (mode === 'TV POD' || mode === 'COCKPIT') {

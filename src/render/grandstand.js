@@ -17,7 +17,7 @@ export function venueMats() {
     paint: std({ roughness: 0.6 }),                                  // painted metal / plastic, colour from the vertices
     sheet: std({ map: VT.sheetTex(), roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide }),
     clad: std({ map: VT.claddingTex(), roughness: 0.55, metalness: 0.1 }),
-    glass: std({ map: VT.glazingTex(), roughness: 0.08, metalness: 0.55 }),
+    glass: std({ map: VT.glazingTex(), roughness: 0.08, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), // glazing lies a few centimetres off its wall: from across the circuit the depth buffer cannot tell them apart without help
     seat: std({ map: VT.seatTex(), roughness: 0.55 }),
     crowd: std({ map: VT.crowdStrips(), roughness: 1, alphaTest: 0.5, alphaToCoverage: true }),
     banner: std({ map: DT.banners(), roughness: 0.55 }),

@@ -147,7 +147,7 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
     const tx = -(len / 2 + 20) * zf;
     B.box(mats.clad, 11, 20, 11, tx, 10, 0, { color: CLAD, skip: 'b' });
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { // a glazed stair slot up each face
-      const px = tx + nx * 5.53, pz = nz * 5.53;
+      const px = tx + nx * 5.62, pz = nz * 5.62;
       const a = [px - nz * 1.6, 1.5, pz + nx * 1.6], b = [px + nz * 1.6, 1.5, pz - nx * 1.6];
       B.quad(mats.glass, a, b, [b[0], 19.3, b[2]], [a[0], 19.3, a[2]], { uv: [0, 0.22, 0.4, 4.6] });
     }
@@ -256,8 +256,8 @@ export function buildPaddock(root, T, mats, height) {
   for (let q = 0; q < 3; q++) {
     const x = (-(len / 2) - 7.5) * zf, z = -F + 5 + q * 9.2;
     B.box(mats.clad, 11, 6.4, 7.6, x, 3.2, z, { color: WHITE, skip: 'b' });
-    B.quad(mats.glass, [x - 5.2, 0.4, z + 3.83], [x + 5.2, 0.4, z + 3.83], [x + 5.2, 2.9, z + 3.83], [x - 5.2, 2.9, z + 3.83], { uv: [0, 0.22, 1.3, 0.985] });
-    B.quad(mats.glass, [x - 5.2, 3.5, z + 3.83], [x + 5.2, 3.5, z + 3.83], [x + 5.2, 6.0, z + 3.83], [x - 5.2, 6.0, z + 3.83], { uv: [0.25, 0.22, 1.55, 0.985] });
+    B.quad(mats.glass, [x - 5.2, 0.4, z + 3.92], [x + 5.2, 0.4, z + 3.92], [x + 5.2, 2.9, z + 3.92], [x - 5.2, 2.9, z + 3.92], { uv: [0, 0.22, 1.3, 0.985] });
+    B.quad(mats.glass, [x - 5.2, 3.5, z + 3.92], [x + 5.2, 3.5, z + 3.92], [x + 5.2, 6.0, z + 3.92], [x - 5.2, 6.0, z + 3.92], { uv: [0.25, 0.22, 1.55, 0.985] });
     B.box(mats.paint, 11.4, 0.2, 8.0, x, 6.5, z, { color: lin(['#c8102e', '#1f4a8c', '#2b2f36'][q]) });
     B.box(mats.steel, 11, 0.05, 0.05, x, 7.55, z + 3.7, { color: STEEL_L });
   }
