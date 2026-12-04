@@ -2,7 +2,7 @@
 """Records the race engineer's lines with the Kokoro voice model (see README.md).
 
   node --experimental-default-type=module tools/radio/list.mjs > clips.json
-  python tools/radio/render.py clips.json <model dir> assets/radio [--voice bm_george] [--speed 1.1] [--only id,id]
+  python tools/radio/render.py clips.json <model dir> assets/radio [--voice bm_lewis] [--speed 1.1] [--only id,id]
 
 Each clip is trimmed of silence, set to the same loudness and written as a small mono mp3.
 A clip whose words have not changed (kept in <out>/index.json) is not recorded again.
@@ -14,7 +14,7 @@ from kokoro_onnx import Kokoro
 args = sys.argv[1:]
 opt = lambda k, d: args[args.index(k) + 1] if k in args else d
 clips = json.load(open(args[0])); model, out = args[1], args[2]
-voice, speed, only = opt('--voice', 'bm_george'), float(opt('--speed', '1.1')), opt('--only', '')
+voice, speed, only = opt('--voice', 'bm_lewis'), float(opt('--speed', '1.1')), opt('--only', '')
 os.makedirs(out, exist_ok=True)
 index_path = os.path.join(out, 'index.json')
 index = json.load(open(index_path)) if os.path.exists(index_path) and '--all' not in args else {}

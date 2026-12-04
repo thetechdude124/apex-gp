@@ -2,7 +2,7 @@
 
 The engineer's voice is a set of short recordings in `assets/radio/`, one per phrase. The phrases are listed in `src/radio-lines.js`; the game strings a few together for each message ("Gap to Varga ahead," + "one point two." + "You're catching him.") and plays them through a radio effect it makes itself (`radio()` in `src/audio.js`). The recordings are clean speech.
 
-The voice is synthetic: [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (open source, Apache 2.0), voice `bm_george`. Nothing is needed to play the game; this is only for changing what he says.
+The voice is synthetic: [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (open source, Apache 2.0), voice `bm_lewis` (the deepest of its British voices, about 113 Hz). Nothing is needed to play the game; this is only for changing what he says.
 
 ## Change a line
 

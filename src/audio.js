@@ -303,9 +303,9 @@ export class Audio {
     if (!this.ctx) return null;
     const ctx = this.ctx, t = ctx.currentTime;
     if (!this.radioIn) {
-      const hp = (this.radioIn = ctx.createBiquadFilter()); hp.type = 'highpass'; hp.frequency.value = 420; hp.Q.value = 0.9;
+      const hp = (this.radioIn = ctx.createBiquadFilter()); hp.type = 'highpass'; hp.frequency.value = 280; hp.Q.value = 0.8;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3100; lp.Q.value = 0.9;
-      const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1900; mid.Q.value = 1.1; mid.gain.value = 7;
+      const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1700; mid.Q.value = 1.0; mid.gain.value = 3.5;
       const grit = ctx.createWaveShaper(), curve = new Float32Array(1024);
       for (let i = 0; i < 1024; i++) { const x = (i / 511.5 - 1) * 3.2; curve[i] = Math.tanh(x) * 0.8; }
       grit.curve = curve; grit.oversample = '2x';

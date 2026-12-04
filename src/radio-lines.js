@@ -19,6 +19,7 @@ export const FIXED = {
   t_H: ["He's on hards."],
   must_stop: ['He still has to stop.'],
   brake_early: ['Braking too early there. Brake later.', "You're early on the brakes into that one."],
+  slow_exit: ['Slow exit there. Get on the power earlier.', 'You lost time on that exit.'],
   over_slow: ["You're over-slowing there. Carry more speed in.", 'Too slow at the apex there. Less brake.'],
   tyres_low: ['Tyres are nearly gone.'],
   box_tyres: ['Box this lap. Tyres are gone. Box, box.'],
@@ -41,6 +42,16 @@ export const FIXED = {
   dsq: ['We are disqualified. Bring the car back.'],
   pen_carry: ['Remember the penalty. You need the gap behind.'],
   last_lap: ['Last lap.'],
+  purple_1: ['Fastest of anyone in sector one.'],
+  purple_2: ['Fastest of anyone in sector two.'],
+  purple_3: ['Fastest of anyone in sector three.'],
+  lose_1: ['You lose most in sector one.'],
+  lose_2: ['You lose most in sector two.'],
+  lose_3: ['You lose most in sector three.'],
+  fastest: ['That is the fastest lap.'],
+  pb_1: ['Personal best sector one.'],
+  pb_2: ['Personal best sector two.'],
+  pb_3: ['Personal best sector three.'],
   win: ['P one! You won the race! Brilliant drive.'],
   p2: ['P two. Podium. Great job.'],
   p3: ['P three. Podium. Well done.'],
@@ -53,6 +64,7 @@ export const NAMED = {
   ahead: ['Gap to {n} ahead,', 'Gap to the car ahead,'],
   behind: ['{n} behind,', 'Car behind,'],
   def: ['{n} behind has DRS.', 'Car behind has DRS.'],
+  quicker: ['{n} is quicker there,', 'The fastest car is quicker there,'],
 };
 
 // drivers we have recordings for: timing code -> [name on screen, name as the voice should read it]

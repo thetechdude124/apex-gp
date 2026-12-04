@@ -486,4 +486,7 @@ test('the braking coach speaks about a corner only when the same thing happens t
   assert.equal(lap(4, 180, 40), 'brake_early');                             // early again: a habit
   assert.equal(lap(5, 180, 40), null);                                      // already told
   assert.equal(lap(8, 196, 30), null); assert.equal(lap(9, 196, 30), 'over_slow');
+  assert.equal(lap(12, 175, 40), 'brake_early');                            // 125 m early: said the first time
+  const exit = (n, k) => { let out = null; for (let i = 150; i < 300; i++) out = c.feed(i, i < 196 ? 80 : i <= 246 ? v[i] : v[i] * k, i >= 196 && i < 240 ? 1 : 0, n, true) || out; return out; };
+  assert.equal(exit(16, 0.88), null); assert.equal(exit(17, 0.88), 'slow_exit'); assert.equal(exit(21, 0.8), 'slow_exit');
 });
