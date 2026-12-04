@@ -35,7 +35,8 @@ export class Audio {
     this.howlWave = ctx.createPeriodicWave(new Float32Array(howl.length), howl);
     this.player = this.makeEngine(1.0);
     this.rivals = [this.makeEngine(0.5), this.makeEngine(0.5), this.makeEngine(0.5)];
-    this.rigOut = ctx.createGain(); this.rigOut.gain.value = 0.5; // with the master at 0.7 this is the level the voices were auditioned at this.rigOut.connect(this.master);
+    this.rigOut = ctx.createGain(); this.rigOut.gain.value = 0.5; // with the master at 0.7 this is the level the voices were auditioned at
+    this.rigOut.connect(this.master);
     this.camera = 'TV POD';
     // tyre squeal
     this.squeal = this.makeNoise('bandpass', 1500, 6);
