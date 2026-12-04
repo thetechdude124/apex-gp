@@ -1,8 +1,9 @@
 // The race engineer. He speaks only when he has something the driver can use, in the clipped
 // phrases of a real team radio:
-//   your sectors against the field (fastest of anyone, or where you lose most and to whom);
-//   who is attacking and whether they have DRS;  who you have caught and what tyres he is on;
-//   a gap that is closing, either way;  pit calls, penalties, track limits, the weather;
+//   every lap: laps to go, the gap ahead and behind by name and how each moved that lap, what the
+//   car ahead is on or owes (tyres, a stop, a penalty), and the sector that cost you most;
+//   as it happens: the car behind getting DRS, a rival pitting, the fastest sector of anyone,
+//   pit calls, penalties, track limits, the weather;
 //   and where you are giving time away in a corner: braking, minimum speed, exit (src/coach.js).
 // No praise, no running commentary, and never two messages close together unless one is urgent.
 //
@@ -49,7 +50,7 @@ export class Radio {
   reset(race) {
     const p = race?.player;
     this.seen = race ? race.events.length : 0;
-    this.st = { lap: p?.lap ?? 0, gaps: null, wear: 0, wasPit: false, outT: 0, last: -99, def: null, defT: -99, fight: null, fightT: -99, was: new Map(), sec: p?.sectorIdx ?? 0, lose: '' };
+    this.st = { lap: p?.lap ?? 0, gaps: null, wear: 0, wasPit: false, outT: 0, last: -99, def: null, defT: -99, pos: 0, na: null, nb: null, pitted: null, sec: p?.sectorIdx ?? 0, lose: '' };
     this.coach = null;
     this.next = null; this.gen++; this.busy = false;
     for (const s of this.playing || []) { try { s.stop(); } catch (e) { /* not started */ } }
@@ -140,41 +141,52 @@ export class Radio {
 
     // in and out of the pits: where you have come out, and the gap to the car in front
     if (p.pit) { s.wasPit = true; return; }
-    if (s.wasPit) { s.wasPit = false; s.outT = 2.5; s.wear = 0; s.gaps = null; s.outLap = p.lap; }
-    if (s.outT > 0 && (s.outT -= dt) <= 0) line(() => { const a = race.order[race.order.indexOf(p) - 1]; return a && p.interval < 6 ? [F('out'), P(p.pos), N('ahead', a), G(p.interval)] : [F('out'), P(p.pos)]; }, true) && ahead && (s.fight = ahead.id, s.fightT = race.time);
+    if (s.wasPit) { s.wasPit = false; s.outT = 2.5; s.wear = 0; s.gaps = null; s.outLap = p.lap; s.lap = p.lap; s.pos = p.pos; } // (the pit exit call stands in for this lap's update)
+    if (s.outT > 0 && (s.outT -= dt) <= 0) line(() => { const a = race.order[race.order.indexOf(p) - 1]; return a && p.interval < 6 ? [F('out'), P(p.pos), N('ahead', a), G(p.interval)] : [F('out'), P(p.pos)]; }, true) ;
     if (s.outT > 0 || p.lap < 2) return; // the first lap sorts itself out without him
-    // (who was where a moment ago: a car that has just gone past you is not one you have "caught")
-    if (behind) s.was.set(behind.id, race.time);
 
     // attacked: the car behind has DRS on you (or, where there is no DRS, is right on you)
     if (behind && behind.finishedAt == null && !behind.pit && (drs ? behind.drsAvail : behind.interval > 0 && behind.interval < 0.5) && (s.def !== behind.id || race.time - s.defT > 120)) {
       if (line(drs ? [N('def', behind)] : [N('behind', behind), G(behind.interval)])) { s.def = behind.id; s.defT = race.time; }
     }
-    // attacking: you have caught someone. Who, how far, and what he is on if it differs from you
-    if (ahead && !ahead.pit && p.interval > 0 && p.interval < 1.0 && race.time - (s.was.get(ahead.id) ?? -99) > 45 && (s.fight !== ahead.id || race.time - s.fightT > 120)) {
-      const segs = [N('ahead', ahead), G(p.interval)];
-      if (race.pitRule === 'required' && ahead.stops === 0 && p.stops > 0) segs.push(F('must_stop'));
-      else if (ahead.body.compound !== p.body.compound && ahead.body.compound !== 'W') segs.push(F(`t_${ahead.body.compound}`));
-      if (line(segs)) { s.fight = ahead.id; s.fightT = race.time; }
+    // a car you are racing has pitted
+    for (const e of [s.na, s.nb]) if (e && e.pit && s.pitted !== e.id && e.finishedAt == null && line([N('pitted', e)])) s.pitted = e.id;
+    s.na = ahead && !ahead.pit && p.interval < 4 ? ahead : null; s.nb = behind && !behind.pit && behind.interval < 4 ? behind : null;
+
+    // tyres, once a stint at each stage
+    const wear = p.body.tyreWear;
+    if (race.pitRule !== 'off' && left > 1) {
+      if (wear > 0.8 && s.wear < 2) { if (line([F('tyres_low')])) s.wear = 2; }
+      else if (wear > 0.5 && s.wear < 1 && line([F('tyres_half')])) s.wear = 1;
     }
 
-    // tyres at the end of their life, once a stint
-    if (race.pitRule !== 'off' && left > 1 && p.body.tyreWear > 0.8 && s.wear < 1 && line([F('tyres_low')])) s.wear = 1;
-
-    // across the line: only a gap that is moving, and the last lap
+    // Every lap, across the line, the update a driver gets on a real radio: laps to go, position if
+    // it has changed, the gap to the car ahead and whether it is coming or going, what he is on, the
+    // car behind the same way. Then where the lap was lost against the field.
     if (p.lap !== s.lap) {
       s.lap = p.lap;
       if (left < 1) return;
-      const g = { a: ahead ? p.interval : null, b: behind && behind.finishedAt == null ? behind.interval : null, an: ahead?.id, bn: behind?.id };
+      const g = { a: ahead && p.interval < 10 ? p.interval : null, b: behind && behind.finishedAt == null && behind.interval < 10 ? behind.interval : null, an: ahead?.id, bn: behind?.id };
       const o = s.gaps, da = o && o.an === g.an && g.a != null && o.a != null ? g.a - o.a : 0, db = o && o.bn === g.bn && g.b != null && o.b != null ? g.b - o.b : 0;
       s.gaps = g;
       const say = [];
       if (left === 1) say.push(F('last_lap'));
-      if (db < -0.2 && g.b > 1 && g.b < 4) say.push(N('behind', behind), G(g.b), F('closing'));
-      else if (da < -0.2 && g.a > 1 && g.a < 4) say.push(N('ahead', ahead), G(g.a), F('catching'));
-      if (p.penalty > 0 && left <= 2 && g.b != null && g.b < p.penalty + 2) say.push(F('pen_carry'), N('behind', behind), G(g.b));
+      else if (left === 2 || left === 3 || left === 5 || left === 10) say.push(F(`laps_${left}`));
+      if (p.pos !== s.pos) { s.pos = p.pos; say.push(P(p.pos)); }
+      if (g.a != null) {
+        say.push(N('ahead', ahead), G(g.a));
+        if (da < -0.15) say.push(F('catch_by'), G(-da)); else if (da > 0.3) say.push(F('away'));
+        if (ahead.penalty > 0 && g.a < ahead.penalty + 3) say.push(F('pen_ahead'));
+        else if (g.a < 2.5 && race.pitRule === 'required' && ahead.stops === 0 && p.stops > 0) say.push(F('must_stop'));
+        else if (g.a < 2.5 && ahead.body.compound !== p.body.compound && ahead.body.compound !== 'W') say.push(F(`t_${ahead.body.compound}`));
+      }
+      if (g.b != null) {
+        say.push(N('behind', behind), G(g.b));
+        if (db < -0.15) say.push(F('close_by'), G(-db));
+      }
+      if (p.penalty > 0 && left <= 2 && g.b != null && g.b < p.penalty + 2) say.push(F('pen_carry'));
       // the lap just done against the field: the fastest lap, or the sector that costs you most and who is quickest there
-      if (p.lap >= 3 && p.lastLap != null && p.lap - 1 > (s.outLap ?? -1)) { // (not a lap with a pit stop in it)
+      if (say.length <= 6 && p.lap >= 3 && p.lastLap != null && p.lap - 1 > (s.outLap ?? -1)) { // (not a lap with a pit stop in it)
         if (race.bestBy === p && p.lastLap === p.bestLap) say.push(F('fastest'));
         else {
           let worst = null;
@@ -186,7 +198,7 @@ export class Radio {
           if (worst && worst.d < 3 && key !== s.lose) { s.lose = key; say.push(F(`lose_${worst.q + 1}`), N('quicker', worst.e), G(worst.d)); }
         }
       }
-      if (say.length) line(say, left === 1);
+      if (say.length) line(say, true); // (the lap update is the one message that waits for him to finish, briefly)
     }
   }
 }

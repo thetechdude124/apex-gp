@@ -12,8 +12,15 @@ import { TEAMS } from './teams.js';
 // lines with nothing to fill in: id -> the ways of saying it
 export const FIXED = {
   drs_on: ['DRS enabled.'],
-  closing: ["He's closing."],
-  catching: ["You're catching him."],
+  catch_by: ["You're catching him by"],
+  close_by: ["He's closing by"],
+  away: ["He's pulling away."],
+  pen_ahead: ['He has a time penalty. Stay close.'],
+  laps_10: ['Ten laps to go.'],
+  laps_5: ['Five laps to go.'],
+  laps_3: ['Three laps to go.'],
+  laps_2: ['Two laps to go.'],
+  tyres_half: ['Tyre wear fifty percent.'],
   t_S: ["He's on softs."],
   t_M: ["He's on mediums."],
   t_H: ["He's on hards."],
@@ -65,6 +72,7 @@ export const NAMED = {
   behind: ['{n} behind,', 'Car behind,'],
   def: ['{n} behind has DRS.', 'Car behind has DRS.'],
   quicker: ['{n} is quicker there,', 'The fastest car is quicker there,'],
+  pitted: ['{n} has pitted.', 'He has pitted.'],
 };
 
 // drivers we have recordings for: timing code -> [name on screen, name as the voice should read it]

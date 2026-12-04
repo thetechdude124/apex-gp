@@ -458,23 +458,25 @@ test('the engineer only speaks with information, live, and every phrase has a re
   radio.reset(r); runLights(r);
   const p = r.player, [a, , b] = r.entries, tick = (n = 1) => { for (let i = 0; i < n; i++) radio.update(r, p, 1 / 60, true); };
   r.order = [a, p, b]; p.pos = 2; p.interval = 3.0; b.interval = 2.5; r.drsEnabled = true;
-  r.time = r.raceStart + 30; p.lap = 1; tick(); p.lap = 2; tick();
-  assert.equal(said.length, 0); // nothing to report: he says nothing
-  r.time += 80; b.interval = 2.0; p.lap = 3; tick();
-  assert.equal(said.at(-1), "Arakawa behind, 2.0. He's closing.");
+  r.time = r.raceStart + 30; p.lap = 1; tick();
+  assert.equal(said.length, 0); // lap one: nothing
+  p.lap = 2; tick();
+  assert.equal(said.at(-1), 'P2. Gap to Varga ahead, 3.0. Arakawa behind, 2.5.');
+  r.time += 80; p.interval = 2.6; b.interval = 2.0; a.body.compound = 'H'; a.penalty = 3; p.lap = 3; tick();
+  assert.equal(said.at(-1), "Three laps to go. Gap to Varga ahead, 2.6. You're catching him by 0.4. He has a time penalty. Stay close. Arakawa behind, 2.0. He's closing by 0.5.");
   r.time += 5; b.interval = 0.8; b.drsAvail = true; tick();
-  assert.equal(said.length, 1); // he spoke a moment ago: not said, and not saved up for later
+  assert.equal(said.length, 2); // he spoke a moment ago: not said, and not saved up for later
   r.time += 10; tick();
   assert.equal(said.at(-1), 'Arakawa behind has DRS.');
-  r.time += 30; p.interval = 0.7; a.body.compound = 'H'; tick();
-  assert.equal(said.at(-1), "Gap to Varga ahead, 0.7. He's on hards.");
+  r.time += 30; a.pit = { serviced: false }; tick();
+  assert.equal(said.at(-1), 'Varga has pitted.'); a.pit = null;
   r.events.push({ t: r.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); tick();
   assert.equal(said.at(-1), 'Three second penalty. Track limits.');
   const n = said.length; r.events.push({ t: r.time, type: 'radio', text: 'DRS ENABLED' }); radio.update(r, p, 1 / 60, false);
   assert.equal(said.length, n); // silent in replays and rewinds
 });
 
-test('the braking coach speaks about a corner only when the same thing happens twice running', async () => {
+test('the corner coach calls early braking, over-slowing and slow exits as they happen, without nagging', async () => {
   const { Coach } = await import('../src/coach.js');
   const N = 600, ds = 5, v = new Float32Array(N).fill(80);
   for (let i = 200; i <= 240; i++) v[i] = 80 - (i - 200); // slows from 80 to 40 over 200 m
@@ -482,11 +484,10 @@ test('the braking coach speaks about a corner only when the same thing happens t
   const c = new Coach(v, ds); assert.equal(c.corners.length, 1);
   const lap = (n, brakeAt, vmin) => { let out = null; for (let i = 150; i < 300; i++) out = c.feed(i, i < brakeAt ? 80 : v[i] * vmin / 40, i >= brakeAt && i < 240 ? 1 : 0, n, true) || out; return out; };
   assert.equal(lap(1, 196, 40), null); assert.equal(lap(2, 196, 40), null); // on the limit: nothing to say
-  assert.equal(lap(3, 180, 40), null);                                      // early once: a mistake
-  assert.equal(lap(4, 180, 40), 'brake_early');                             // early again: a habit
-  assert.equal(lap(5, 180, 40), null);                                      // already told
-  assert.equal(lap(8, 196, 30), null); assert.equal(lap(9, 196, 30), 'over_slow');
-  assert.equal(lap(12, 175, 40), 'brake_early');                            // 125 m early: said the first time
+  assert.equal(lap(3, 180, 40), 'brake_early');                             // 20 idx (100 m) early
+  assert.equal(lap(4, 180, 40), null);                                      // just told
+  assert.equal(lap(5, 180, 40), 'brake_early');
+  assert.equal(lap(8, 196, 30), 'over_slow');
   const exit = (n, k) => { let out = null; for (let i = 150; i < 300; i++) out = c.feed(i, i < 196 ? 80 : i <= 246 ? v[i] : v[i] * k, i >= 196 && i < 240 ? 1 : 0, n, true) || out; return out; };
-  assert.equal(exit(16, 0.88), null); assert.equal(exit(17, 0.88), 'slow_exit'); assert.equal(exit(21, 0.8), 'slow_exit');
+  assert.equal(exit(12, 0.95), null); assert.equal(exit(13, 0.88), 'slow_exit');
 });

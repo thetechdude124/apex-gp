@@ -2,7 +2,7 @@
 """Records the race engineer's lines with the Kokoro voice model (see README.md).
 
   node --experimental-default-type=module tools/radio/list.mjs > clips.json
-  python tools/radio/render.py clips.json <model dir> assets/radio [--voice bm_lewis] [--speed 1.1] [--only id,id]
+  python tools/radio/render.py clips.json <model dir> assets/radio [--voice bm_george] [--speed 1.1] [--pitch 0.9] [--only id,id]
 
 Each clip is trimmed of silence, set to the same loudness and written as a small mono mp3.
 A clip whose words have not changed (kept in <out>/index.json) is not recorded again.
@@ -14,17 +14,19 @@ from kokoro_onnx import Kokoro
 args = sys.argv[1:]
 opt = lambda k, d: args[args.index(k) + 1] if k in args else d
 clips = json.load(open(args[0])); model, out = args[1], args[2]
-voice, speed, only = opt('--voice', 'bm_lewis'), float(opt('--speed', '1.1')), opt('--only', '')
+voice, speed, only = opt('--voice', 'bm_george'), float(opt('--speed', '1.1')), opt('--only', '')
+pitch = float(opt('--pitch', '0.9'))  # lowers the voice: spoken faster, then played back slower by the same amount
 os.makedirs(out, exist_ok=True)
 index_path = os.path.join(out, 'index.json')
 index = json.load(open(index_path)) if os.path.exists(index_path) and '--all' not in args else {}
 tts = Kokoro(os.path.join(model, 'kokoro-v1.0.onnx'), os.path.join(model, 'voices-v1.0.bin'))
 done = 0
 for c in clips:
-    key = f"{voice}|{speed}|{c['say']}"
+    key = f"{voice}|{speed}|{pitch}|{c['say']}"
     if only and c['id'] not in only.split(','): continue
     if not only and index.get(c['id']) == key and os.path.exists(os.path.join(out, c['id'] + '.mp3')): continue
-    x, sr = tts.create(c['say'], voice=voice, speed=speed, lang='en-gb')
+    x, sr = tts.create(c['say'], voice=voice, speed=speed / pitch, lang='en-gb')
+    sr = int(round(sr * pitch))
     x = np.asarray(x, dtype=np.float32)
     loud = np.flatnonzero(np.abs(x) > 0.012)
     if len(loud): x = x[max(0, loud[0] - int(0.01 * sr)): loud[-1] + int(0.05 * sr)]

@@ -5,13 +5,11 @@
 //   'brake_early'  on the brakes well before he had to be
 //   'over_slow'    took off far more speed than the corner needs
 //   'slow_exit'    fine to the apex, then well down on speed where the ideal car is back up to it
-// A corner is reported when it is clearly bad, or when it gets the same milder verdict on two
-// visits running; then not again for a couple of laps.
+// A corner is reported as he leaves it, then not again until the lap after next.
 // (calibrated on the game's own drivers: the best brake 10 to 50 m before the ideal point and reach
 // the ideal minimum speed; a weak one gets down to about 0.8 of it)
 // and are within a few percent of the ideal speed 150 m after the apex)
-const EARLY_M = 75, SLOW = 0.8, EXIT = 0.9, EXIT_M = 140, LEAD_M = 140;
-const BAD = { early: 110, slow: 0.72, exit: 0.84 }; // clearly bad: said the first time
+const EARLY_M = 75, SLOW = 0.8, EXIT = 0.91, EXIT_M = 140, LEAD_M = 140;
 
 export function findCorners(v, ds) {
   const N = v.length, at = (i) => v[((i % N) + N) % N], top = Math.max(...v), out = [];
@@ -47,8 +45,7 @@ export class Coach {
     if (!p.clean || ((p.from - (c.b - lead) + 2 * N) % N) > 12) return null;           // joined half way through, or not a clean run
     const e = p.on > 0 ? p.on - (c.a - c.b) * this.ds : 0, m = p.vmin / c.va, x = (c.x - c.a) * this.ds >= EXIT_M ? p.vx / this.v[c.x % N] : 1;
     const verdict = e > EARLY_M ? 'brake_early' : m < SLOW ? 'over_slow' : x < EXIT && m > 0.88 ? 'slow_exit' : null;
-    const bad = e > BAD.early || m < BAD.slow || (verdict === 'slow_exit' && x < BAD.exit);
-    const again = verdict && (bad || this.last.get(c) === verdict) && lap - (this.told.get(c) ?? -9) > 2;
+    const again = verdict && lap - (this.told.get(c) ?? -9) > 1; // said when it happens; the same corner not again until the lap after next
     this.last.set(c, verdict);
     if (again) { this.told.set(c, lap); return verdict; }
     return null;
