@@ -316,17 +316,17 @@
       <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
       <label>Difficulty: <span id="diffv">Easy</span><input type="range" id="diff" min="0" max="110" value="30"></label>
       <label>Time of day<select id="time"><option value="">Track default</option><option value="day">Clear day</option><option value="sunset">Golden hour</option><option value="overcast">Overcast</option><option value="night">Night · headlights on</option></select></label>
+      <label>Weather<select id="weather"><option value="dry" selected>Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option><option value="random">Random</option></select></label>
+      <fieldset class="full" id="weatherPool" hidden><legend>Include in random weather</legend>
+        <label><input type="checkbox" value="dry" checked>Dry</label>
+        <label><input type="checkbox" value="changing" checked>Changeable</label>
+        <label><input type="checkbox" value="wet" checked>Rain all race</label>
+      </fieldset>
+      <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
+      <label class="hidden" id="positionField">Starting position<select id="gridPosition"></select></label>
       <button id="go">START ▸</button>
-      <details class="full" id="more"><summary>More race options<small>weather · grid · downforce · graphics · driver name</small></summary>
+      <details class="full" id="more"><summary>More race options<small>grid classes · downforce · graphics · driver name</small></summary>
         <div class="moregrid">
-        <label>Weather<select id="weather"><option value="random" selected>Random</option><option value="dry">Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option></select></label>
-          <fieldset class="full" id="weatherPool"><legend>Include in random weather</legend>
-            <label><input type="checkbox" value="dry" checked>Dry</label>
-            <label><input type="checkbox" value="changing" checked>Changeable</label>
-            <label><input type="checkbox" value="wet" checked>Rain all race</label>
-          </fieldset>
-          <label>Qualifying position<select id="grid"><option value="random">Random</option><option value="custom">Custom</option></select></label>
-          <label class="hidden" id="positionField">Starting position<select id="gridPosition"></select></label>
           <label>Grid classes<select id="fieldType"><option value="single">My class only</option><option value="mixed">Multi-class</option></select></label>
           <label>Downforce<select id="downforce"><option value="low">Low · straight-line speed</option><option value="balanced">Medium · balanced</option><option value="high">High · cornering grip</option></select></label>
           <label>Graphics<select id="quality"><option value="low">Low · smoothest on slower computers</option><option value="med">Medium</option><option value="high">Ultra · best looking</option></select></label>

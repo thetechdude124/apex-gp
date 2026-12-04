@@ -292,17 +292,30 @@ export class Audio {
     const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
-  setMaster(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
-  // pit radio: everything drops while the engineer talks, and the channel clicks open and shut
-  duck(on) { if (this.master) this.master.gain.setTargetAtTime(this.volume * (on ? 0.4 : 1), this.ctx.currentTime, on ? 0.04 : 0.25); }
-  chirp(open) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, t = ctx.currentTime, g = ctx.createGain(); g.connect(ctx.destination);
-    for (const [k, f] of (open ? [1250, 1650] : [1650, 1150]).entries()) {
+  setMaster(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v * (this.radioOn ? 0.5 : 1), this.ctx.currentTime, 0.02); }
+  // pit radio: while the engineer talks the channel clicks open, a little hiss sits under him and
+  // everything else is held down; it clicks shut when he stops
+  radio(on) {
+    if (!this.ctx || !!this.radioOn === on) return;
+    this.radioOn = on;
+    const ctx = this.ctx, t = ctx.currentTime;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setTargetAtTime(this.volume * (on ? 0.5 : 1), t, on ? 0.04 : 0.2);
+    if (!this.hiss) {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2100; f.Q.value = 0.7;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(f).connect(g).connect(ctx.destination); src.start();
+      this.hiss = g;
+    }
+    this.hiss.gain.setTargetAtTime(on ? 0.012 * this.volume : 0, t, 0.03);
+    const g = ctx.createGain(); g.connect(ctx.destination);
+    for (const [k, f] of (on ? [1250, 1650] : [1650, 1150]).entries()) {
       const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
       const t0 = t + k * 0.075; o.connect(g); o.start(t0); o.stop(t0 + 0.06);
     }
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07 * this.volume, t + 0.008); g.gain.setValueAtTime(0.07 * this.volume, t + 0.13); g.gain.linearRampToValueAtTime(0, t + 0.15);
+    const lv = 0.06 * this.volume;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + 0.008); g.gain.setValueAtTime(lv, t + 0.13); g.gain.linearRampToValueAtTime(0, t + 0.15);
   }
   silence() {
     if (!this.ctx) return;

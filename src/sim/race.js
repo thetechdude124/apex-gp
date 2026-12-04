@@ -42,9 +42,6 @@ export class Race {
     this.lightsAt = null;
     // track limits: 'on' | 'off' (off: never warned, never penalised, laps always count)
     this.trackLimits = (opts.trackLimits ?? D.trackLimits) === 'off' ? 'off' : 'on';
-    // contact: 'on' | 'off'. On: running into the back of a car that is racing normally is a
-    // warning the first time and five seconds every time after (see judge)
-    this.contactRule = (opts.contact ?? D.contact) === 'off' ? 'off' : 'on';
     this.pitRule = this.mode === 'race' ? (opts.pits ?? 'off') : 'off';
     if (this.pitRule === 'required' && this.laps < 3) this.pitRule = 'optional';
     // tyre life is scaled to the race distance; with pit stops switched off every set lasts the race
@@ -88,7 +85,7 @@ export class Race {
         pit: null, pitReq: false, pitCompound: null, stops: 0, used: new Set([body.compound]), stintLap: 0,
         drsNote: null, classPos: 1,
         launchPending: !!g.isPlayer && this.mode === 'race', launchHeld: false, reaction: null,
-        driveThroughDue: 0, dsq: false, contacts: 0, contactCool: 0,
+        driveThroughDue: 0, dsq: false,
       };
       if (!boxOf.has(g.team)) boxOf.set(g.team, boxOf.size % 10);
       e.box = boxOf.get(g.team);
@@ -215,12 +212,12 @@ export class Race {
     e.stintLap++;
     if (e.isPlayer && !e.autopilot) {
       // race engineer
-      const say = (text, type = 'radio', spoken) => this.events.push({ t: this.time, type, text, say: spoken });
+      const say = (text, type = 'radio') => this.events.push({ t: this.time, type, text });
       if (this.pitRule === 'required' && e.stops === 0) {
-        if (left === 1) say('NO PIT STOP MADE: +20s AT THE FLAG', 'warn', 'No pit stop made. That is twenty seconds at the flag.');
-        else if (left === 2) say('LAST CHANCE: MAKE YOUR PIT STOP THIS LAP', 'warn', 'Box this lap, box, box. It is your last chance to stop.');
-        else if (e.lap === e.plan.window[0]) say(`PIT WINDOW OPEN: LAP ${e.plan.window[0]}${e.plan.window[1] > e.plan.window[0] ? '–' + e.plan.window[1] : ''}`, 'radio', e.plan.window[1] > e.plan.window[0] ? `Pit window is open until lap ${e.plan.window[1]}. Box when you are ready.` : 'Pit window is open. Box this lap, box, box.');
-      } else if (left >= 3 && w + perLap * left > 1.0 && w > 0.55 && !e.pitReq) say('TYRES ARE GOING OFF: PIT AT THE END OF THE LAP', 'radio', 'These tyres will not make the finish. Box this lap, box, box.');
+        if (left === 1) say('NO PIT STOP MADE: +20s AT THE FLAG', 'warn');
+        else if (left === 2) say('LAST CHANCE: MAKE YOUR PIT STOP THIS LAP', 'warn');
+        else if (e.lap === e.plan.window[0]) say(`PIT WINDOW OPEN: LAP ${e.plan.window[0]}${e.plan.window[1] > e.plan.window[0] ? '–' + e.plan.window[1] : ''}`);
+      } else if (left >= 3 && w + perLap * left > 1.0 && w > 0.55 && !e.pitReq) say('TYRES ARE GOING OFF: PIT AT THE END OF THE LAP');
       return;
     }
     if (e.pitReq || left < 2) return;
@@ -237,7 +234,6 @@ export class Race {
   requestPit(e, on = !e.pitReq) {
     if (this.pitRule === 'off' || this.mode !== 'race' || e.pit || e.finishedAt != null) return false;
     e.pitReq = on;
-    if (e.isPlayer && !e.autopilot) this.events.push({ t: this.time, type: 'radio', text: on ? 'PIT STOP CONFIRMED: THIS LAP' : 'PIT STOP CANCELLED', say: on ? `Copy, box this lap. ${COMPOUNDS[this.nextCompound(e)].name}s are ready.` : 'Copy, staying out.' });
     if (on && e.isPlayer && e.stops === 0 && Math.max(1, e.lap) < e.plan.window[0]) this.events.push({ t: this.time, type: 'warn', text: `PIT WINDOW OPENS ON LAP ${e.plan.window[0]}: A STOP NOW WILL BE SLOW` });
     return true;
   }
@@ -737,51 +733,10 @@ export class Race {
             const imp = -vrel;
             A.impact = Math.max(A.impact, imp); B.impact = Math.max(B.impact, imp);
             if (imp > 4) A.contact = B.contact = this.time;
-            if (imp > 5) this.judge(A, B, imp);
           }
         }
       }
     }
-  }
-
-  // Who is to blame for a hit. Only the clear case is judged: nose into tail, the car in front
-  // travelling at racing speed and pointing down the road. Side-by-side contact, and hitting a
-  // car that has spun or is crawling, are racing incidents. The opening seconds are let go.
-  judge(A, B, imp) {
-    if (this.contactRule === 'off' || this.mode !== 'race' || !this.racing || this.time - this.raceStart < 12) return;
-    const L = this.T.length;
-    let d = A.s - B.s; if (d > L / 2) d -= L; else if (d < -L / 2) d += L;
-    if (Math.abs(d) < 3) return;
-    const front = d > 0 ? A : B, rear = d > 0 ? B : A, fb = front.body;
-    if (rear.remote || rear.finishedAt != null || front.finishedAt != null || this.time < rear.contactCool) return;
-    if (fb.vx < 14 || Math.abs(fb.vy) > 0.35 * fb.vx) return;
-    rear.contactCool = this.time + 6;
-    rear.contacts++;
-    const say = (type, text, spoken) => this.events.push({ t: this.time, type, text, say: spoken });
-    if (rear.contacts === 1) {
-      if (rear.isPlayer) say('warn', 'CONTACT WARNING: THE NEXT ONE IS A PENALTY', 'Careful. That contact is noted. The next one is a penalty.');
-      return;
-    }
-    rear.penalty += 5;
-    if (rear.isPlayer) say('pen', '+5s PENALTY: CAUSING A COLLISION', 'Five second penalty for causing a collision.');
-    else if (front.isPlayer) say('radio', `${(rear.short || rear.name || 'CAR BEHIND').toUpperCase()}: +5s FOR HITTING YOU`, 'The car behind has five seconds for that hit.');
-  }
-
-  // the race engineer at the start of each lap: laps left, position, the gaps either side
-  engineer(e) {
-    if (this.mode !== 'race' || !this.racing || e.lap < 2 || e.lap > this.laps || !this.order) return;
-    const left = this.laps - e.lap + 1, k = this.order.indexOf(e), behind = this.order[k + 1];
-    const t = [], v = [];
-    if (left === 1) { t.push('LAST LAP'); v.push('Last lap.'); }
-    else { t.push(`LAP ${e.lap}/${this.laps}`); if (left <= 3 || left === 5 || left === 10) v.push(`${left} laps to go.`); }
-    if (this.bestBy === e && e.lastLap != null && e.lastLap === e.bestLap) { t.push('FASTEST LAP'); v.push('That is the fastest lap of the race.'); }
-    t.push(`P${e.pos}`); v.push(`P ${e.pos}.`);
-    const gap = (x) => x.toFixed(1);
-    if (e.pos > 1 && e.interval < 30) { t.push(`${gap(e.interval)} AHEAD`); v.push(e.interval < 1 ? `Car ahead is ${gap(e.interval)}, you have D R S range.` : `${gap(e.interval)} to the car ahead.`); }
-    if (behind && behind.finishedAt == null && behind.interval < 30) { t.push(`${gap(behind.interval)} BEHIND`); v.push(behind.interval < 1 ? `Car behind is ${gap(behind.interval)}, defend.` : `${gap(behind.interval)} behind.`); }
-    if (e.penalty > 0) v.push(`You are carrying ${e.penalty} seconds of penalty.`);
-    if (this.pitRule !== 'off' && e.body.tyreWear > 0.45 && left > 1) v.push(`Tyres are ${Math.round(e.body.tyreWear * 100)} percent worn.`);
-    this.events.push({ t: this.time, type: 'radio', text: t.join(' · '), say: v.join(' ') });
   }
 
   timing(e, prevIdx, prevS) {
@@ -822,7 +777,7 @@ export class Race {
         this.drsEnabled = true;
         if (this.player?.body.p.drsCd) this.events.push({ t: this.time, type: 'radio', text: 'DRS ENABLED' });
       }
-      if (e.finishedAt == null) { if (e.isPlayer && !e.autopilot) this.engineer(e); this.strategy(e); }
+      if (e.finishedAt == null) this.strategy(e);
     }
     // sectors
     if (e.lapStart != null) {
@@ -883,7 +838,7 @@ export class Race {
     e.finishedAt = tCross + e.penalty;
     this.leaderFinished = true;
     this.finishOrder.push(e);
-    if (e.isPlayer) { this.events.push({ t: this.time, type: 'finish', text: 'CHEQUERED FLAG', say: e.pos === 1 ? 'Chequered flag. P 1! You have won it. Brilliant drive.' : e.pos <= 3 ? `Chequered flag. P ${e.pos}. That is a podium. Great job.` : `Chequered flag. P ${e.pos}. Good effort.` }); }
+    if (e.isPlayer) { this.events.push({ t: this.time, type: 'finish', text: 'CHEQUERED FLAG' }); }
     if (!e.ai && e.isPlayer) {
       // let the AI bring the player car home on the cool-down lap
       e.ai = new AIDriver(e, this, { skill: 0.9, aggression: 0, consistency: 1 });

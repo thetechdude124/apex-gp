@@ -404,9 +404,10 @@ function setupMenu() {
   modeSeg.querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
   for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'quality', 'time']) {
     const el = $(id);
-    // (the weather choice is deliberately not remembered: every visit starts on Random; and a
+    // (the weather choice is deliberately not remembered: every visit starts on Dry; and a
     // remembered lap count from the short-lived 10-lap default is dropped once)
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
+    if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
     if (id !== 'weather') el.value = cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
     el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); });
@@ -459,7 +460,7 @@ function readSettings() {
     diff: +$('diff').value, team: +$('team').value, grid: $('grid').value, gridPosition: +$('gridPosition').value, weatherPool: weatherChoices(), weather: $('weather').value, tyres: cfg.get('tyres'), time: cfg.get('time'), trackTimes: cfg.get('trackTimes'),
     tc: on('tc'), abs: on('abs'), steerAssist: on('stability'), steerSpeed: cfg.get('steerSpeed') / 100, brakeAssist: on('brakeAssist'), manual: cfg.get('gearbox') === 'manual', line: on('line'),
     driver: driverProfile(), car: { custom, color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
-    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), contact: cfg.get('contact'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
+    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
   };
 }
 
@@ -537,7 +538,7 @@ function netStart() {
   const trackDef = TRACKS.find((t) => t.id === c.track);
   const netTime = c.time && trackDef?.timeOptions?.some((o) => o.value === c.time) ? c.time : cfg.get('time');
   net.startRace({ track: c.track, laps: c.laps, wx: pickWeather(c.weather, weatherChoices()), changeAt: 0.26 + Math.random() * 0.3,
-    pits: cfg.get('pits'), limits: cfg.get('limits'), contact: cfg.get('contact'), time: netTime, grid, takeover: aiParams(c.diff, 1, 1) });
+    pits: cfg.get('pits'), limits: cfg.get('limits'), time: netTime, grid, takeover: aiParams(c.diff, 1, 1) });
 }
 
 // every machine: the grid of the event as this machine runs it (its own car driven here, the
@@ -587,7 +588,7 @@ net.on.go = (m) => {
   lobby.hide();
   const s = readSettings();
   Object.assign(s, { mode: 'race', track: TRACKS.some((t) => t.id === m.track) ? m.track : TRACKS[0].id, laps: clamp(Math.round(+m.laps) || 5, 1, 50),
-    wx: pickWeather(m.wx, 'race'), pits: m.pits === 'off' ? 'off' : 'required', limits: m.limits === 'off' ? 'off' : 'on', contact: m.contact === 'off' ? 'off' : 'on', time: typeof m.time === 'string' ? m.time : '', net: m });
+    wx: pickWeather(m.wx, 'race'), pits: m.pits === 'off' ? 'off' : 'required', limits: m.limits === 'off' ? 'off' : 'on', time: typeof m.time === 'string' ? m.time : '', net: m });
   startSession(s);
 };
 net.on.end = () => { if (running) toMenu(); lobby.show(); };
@@ -728,7 +729,7 @@ function startSession(s) {
       race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', trackLimits: s.limits });
       race.quali = { board: s.qualiBoard, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits, contact: s.contact,
+      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits,
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
     player = race.player;
@@ -1295,7 +1296,7 @@ function liveFrame(dt, hit, handsOff = false) {
   hud.boost = boosting;
   hud.update(race, player, dt);
   radio.on = cfg.get('radio') !== 'off';
-  radio.update(race, !replay && !rewind && !paused);
+  radio.update(race, player, dt, !replay && !rewind && !paused && !podium);
   timeTrial(dt);
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
     resultsShown += dt;
