@@ -20,7 +20,6 @@ const BASE = new URL('../assets/radio/', import.meta.url);
 // what he says when the race raises one of its banners (null: nothing)
 function onEvent(text, race, p) {
   let m;
-  if (/^DRS ENABLED/.test(text)) return [[F('drs_on')], 0];
   if ((m = text.match(/TRACK LIMITS WARNING (\d)/))) return [[F(`tl_${Math.min(3, +m[1])}`)], 1];
   if (/PENALTY: TRACK LIMITS/.test(text)) return [[F('tl_pen')], 1];
   if (/^LAP INVALIDATED/.test(text)) return [[F('lap_deleted')], 0];
@@ -50,7 +49,7 @@ export class Radio {
   reset(race) {
     const p = race?.player;
     this.seen = race ? race.events.length : 0;
-    this.st = { lap: p?.lap ?? 0, gaps: null, wear: 0, wasPit: false, outT: 0, last: -99, def: null, defT: -99, pos: 0, na: null, nb: null, pitted: null, sec: p?.sectorIdx ?? 0, lose: '' };
+    this.st = { lap: p?.lap ?? 0, gaps: null, wear: 0, wasPit: false, outT: 0, last: -99, def: null, defT: -99, drsOn: null, drsT: -99, pos: 0, na: null, nb: null, pitted: null, sec: p?.sectorIdx ?? 0, lose: '' };
     this.coach = null;
     this.next = null; this.gen++; this.busy = false;
     for (const s of this.playing || []) { try { s.stop(); } catch (e) { /* not started */ } }
@@ -148,6 +147,10 @@ export class Radio {
     // attacked: the car behind has DRS on you (or, where there is no DRS, is right on you)
     if (behind && behind.finishedAt == null && !behind.pit && (drs ? behind.drsAvail : behind.interval > 0 && behind.interval < 0.5) && (s.def !== behind.id || race.time - s.defT > 120)) {
       if (line(drs ? [N('def', behind)] : [N('behind', behind), G(behind.interval)])) { s.def = behind.id; s.defT = race.time; }
+    }
+    // attacking: you have DRS on the car ahead (said when you get it on a new car, not every zone)
+    if (drs && p.drsAvail && ahead && !ahead.pit && (s.drsOn !== ahead.id || race.time - s.drsT > 120)) {
+      if (line([F('have_drs')])) { s.drsOn = ahead.id; s.drsT = race.time; }
     }
     // a car you are racing has pitted
     for (const e of [s.na, s.nb]) if (e && e.pit && s.pitted !== e.id && e.finishedAt == null && line([N('pitted', e)])) s.pitted = e.id;

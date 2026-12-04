@@ -472,7 +472,10 @@ test('the engineer only speaks with information, live, and every phrase has a re
   assert.equal(said.at(-1), 'Varga has pitted.'); a.pit = null;
   r.events.push({ t: r.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); tick();
   assert.equal(said.at(-1), 'Three second penalty. Track limits.');
-  const n = said.length; r.events.push({ t: r.time, type: 'radio', text: 'DRS ENABLED' }); radio.update(r, p, 1 / 60, false);
+  let n = said.length; r.time += 20; r.events.push({ t: r.time, type: 'radio', text: 'DRS ENABLED' }); tick();
+  assert.equal(said.length, n); // DRS being switched on for the field is not news: only having it is
+  p.drsAvail = true; tick(); assert.equal(said.at(-1), 'You have DRS.');
+  n = said.length; r.events.push({ t: r.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); radio.update(r, p, 1 / 60, false);
   assert.equal(said.length, n); // silent in replays and rewinds
 });
 

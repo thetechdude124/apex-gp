@@ -11,7 +11,7 @@ import { TEAMS } from './teams.js';
 
 // lines with nothing to fill in: id -> the ways of saying it
 export const FIXED = {
-  drs_on: ['DRS enabled.'],
+  have_drs: ['You have DRS.'],
   catch_by: ["You're catching him by"],
   close_by: ["He's closing by"],
   away: ["He's pulling away."],
