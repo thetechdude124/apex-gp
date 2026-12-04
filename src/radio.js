@@ -119,7 +119,7 @@ export class Radio {
     // in and out of the pits: where you have come out, and the gap to the car in front
     if (p.pit) { s.wasPit = true; this.coach && (this.coach.cur = null); return; }
     if (s.wasPit) { s.wasPit = false; s.outT = 2.5; s.wear = 0; s.gaps = null; }
-    if (s.outT > 0 && (s.outT -= dt) <= 0) line(() => { const a = race.order[race.order.indexOf(p) - 1]; return a && p.interval < 6 ? [F('out'), P(p.pos), N('ahead', a), G(p.interval)] : [F('out'), P(p.pos)]; }, true);
+    if (s.outT > 0 && (s.outT -= dt) <= 0) line(() => { const a = race.order[race.order.indexOf(p) - 1]; return a && p.interval < 6 ? [F('out'), P(p.pos), N('ahead', a), G(p.interval)] : [F('out'), P(p.pos)]; }, true) && ahead && (s.fight = ahead.id, s.fightT = race.time);
     if (s.outT > 0 || p.lap < 2) return; // the first lap sorts itself out without him
     // (who was where a moment ago: a car that has just gone past you is not one you have "caught")
     if (behind) s.was.set(behind.id, race.time);
