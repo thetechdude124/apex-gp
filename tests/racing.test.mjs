@@ -443,29 +443,35 @@ test('changeable weather starts partway through a one-lap race or an open time t
   }
 });
 
-test('the engineer talks about the race instead of reading the screen', async () => {
-  const { Radio, gapWords, lapWords } = await import('../src/radio.js');
-  assert.equal(gapWords(0.42), '4 tenths'); assert.equal(gapWords(1.23), '1.2'); assert.equal(gapWords(14.2), '14 seconds');
-  assert.equal(lapWords(84.31), '1 24.3'); assert.equal(lapWords(65.02), '1 oh 5.0');
+test('the engineer talks like a pit wall, in recorded phrases, and every phrase has a recording', async () => {
+  const { Radio } = await import('../src/radio.js');
+  const { allClips, gap, pos, named } = await import('../src/radio-lines.js');
+  const { existsSync } = await import('node:fs');
+  const ids = new Set(allClips().map((c) => c.id));
+  for (const id of ids) assert.ok(existsSync(new URL(`../assets/radio/${id}.mp3`, import.meta.url)), `no recording for ${id}`);
+  assert.deepEqual(gap(0.42), { id: 'gap_4', text: '0.4.' }); assert.equal(gap(1.23).id, 'gap_12'); assert.equal(gap(14.2).id, 'sec_14'); assert.equal(pos(4).text, 'P4.');
+  assert.equal(named('ahead', { short: 'VAR' }).text, 'Gap to Varga ahead,'); assert.equal(named('ahead', { short: 'VAR', remote: true }).id, 'ahead_X');
   const said = [], radio = new Radio({});
-  radio.synth = { cancel() {}, speaking: true, pending: false }; radio.say = (t) => said.push(t);
-  const grid = [{ name: 'Elias Varga', team: 'A' }, { isPlayer: true, team: 'B' }, { name: 'Kenji Arakawa', team: 'C' }];
+  radio.say = (segs) => { for (const s of segs) assert.ok(ids.has(s.id), s.id); said.push(segs.map((s) => s.text).join(' ')); };
+  const grid = [{ name: 'Elias Varga', short: 'VAR', team: 'A' }, { isPlayer: true, team: 'B' }, { name: 'Kenji Arakawa', short: 'ARA', team: 'C' }];
   const r = new Race(T, { mode: 'race', laps: 5, pits: 'off', grid });
-  radio.reset(r); runLights(r);
+  radio.reset(r); radio.update(r, r.player, 1 / 60, true);
+  assert.match(said.at(-1), /Radio check/);
+  runLights(r);
   const p = r.player, [a, , b] = r.entries;
   r.order = [a, p, b]; p.pos = 2; p.startPos = 2; p.interval = 1.4; b.interval = 0.9;
   r.time = r.raceStart + 9; radio.update(r, p, 1 / 60, true);
-  assert.match(said.at(-1), /start|getaway/i);
+  assert.match(said.at(-1), /start.* P2\./i);
   p.lap = 1; radio.update(r, p, 1 / 60, true);
   p.lap = 2; radio.update(r, p, 1 / 60, true);
-  assert.match(said.at(-1), /Varga/); assert.match(said.at(-1), /Arakawa/);
+  assert.match(said.at(-1), /Gap to Varga ahead, 1\.4\. Arakawa behind, 0\.9\./);
   p.interval = 1.0; p.lap = 3; radio.update(r, p, 1 / 60, true);
-  assert.match(said.at(-1), /4 tenths out of Varga|catching/);
+  assert.match(said.at(-1), /Gap to Varga ahead, 1\.0\. (You're|Closing)/);
   r.order = [p, a, b]; p.pos = 1; a.interval = 0.5; r.time += 1;
   for (let i = 0; i < 200; i++) radio.update(r, p, 1 / 60, true);
   assert.ok(said.some((t) => /lead/i.test(t)));
   r.events.push({ t: r.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); radio.update(r, p, 1 / 60, true);
-  assert.doesNotMatch(said.at(-1), /^\+3s/); assert.match(said.at(-1), /track limits/i);
-  const n = said.length; radio.update(r, p, 1 / 60, false); r.events.push({ t: r.time, type: 'radio', text: 'DRS ENABLED' }); radio.update(r, p, 1 / 60, false);
+  assert.match(said.at(-1), /^Three second penalty for track limits/);
+  const n = said.length; r.events.push({ t: r.time, type: 'radio', text: 'DRS ENABLED' }); radio.update(r, p, 1 / 60, false);
   assert.equal(said.length, n); // silent in replays and rewinds
 });

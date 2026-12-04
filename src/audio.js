@@ -17,7 +17,9 @@ export class Audio {
     this.master = ctx.createGain(); this.master.gain.value = this.volume;
     const comp = (this.comp = ctx.createDynamicsCompressor());
     comp.threshold.value = -14; comp.ratio.value = 6;
-    this.master.connect(comp).connect(ctx.destination);
+    const makeup = ctx.createGain(); makeup.gain.value = 1.4; // the compressor holds peaks near 0.6: use the headroom
+    const limit = (this.limit = ctx.createDynamicsCompressor()); limit.threshold.value = -5; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.05; // engine + radio together never clip
+    this.master.connect(comp).connect(makeup).connect(limit).connect(ctx.destination);
     // noise buffer
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -35,7 +37,7 @@ export class Audio {
     this.howlWave = ctx.createPeriodicWave(new Float32Array(howl.length), howl);
     this.player = this.makeEngine(1.0);
     this.rivals = [this.makeEngine(0.5), this.makeEngine(0.5), this.makeEngine(0.5)];
-    this.rigOut = ctx.createGain(); this.rigOut.gain.value = 0.5; // with the master at 0.7 this is the level the voices were auditioned at
+    this.rigOut = ctx.createGain(); this.rigOut.gain.value = 1.0;
     this.rigOut.connect(this.master);
     this.camera = 'TV POD';
     // tyre squeal
@@ -292,30 +294,48 @@ export class Audio {
     const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
-  setMaster(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v * (this.radioOn ? 0.5 : 1), this.ctx.currentTime, 0.02); }
-  // pit radio: while the engineer talks the channel clicks open, a little hiss sits under him and
-  // everything else is held down; it clicks shut when he stops
+  setMaster(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v * (this.radioOn ? 0.6 : 1), this.ctx.currentTime, 0.02); }
+  // Pit radio. radio(true) opens the channel and returns the node to play the engineer's clips
+  // into: a narrow telephone band with some grit, squeezed hard, the way a team radio sounds. A
+  // beep and a slight static sit either side of and under the voice, and the rest of the sound
+  // is held down a little while he talks. radio(false) closes it.
   radio(on) {
-    if (!this.ctx || !!this.radioOn === on) return;
-    this.radioOn = on;
+    if (!this.ctx) return null;
     const ctx = this.ctx, t = ctx.currentTime;
-    this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setTargetAtTime(this.volume * (on ? 0.5 : 1), t, on ? 0.04 : 0.2);
-    if (!this.hiss) {
+    if (!this.radioIn) {
+      const hp = (this.radioIn = ctx.createBiquadFilter()); hp.type = 'highpass'; hp.frequency.value = 420; hp.Q.value = 0.9;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3100; lp.Q.value = 0.9;
+      const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1900; mid.Q.value = 1.1; mid.gain.value = 7;
+      const grit = ctx.createWaveShaper(), curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = (i / 511.5 - 1) * 3.2; curve[i] = Math.tanh(x) * 0.8; }
+      grit.curve = curve; grit.oversample = '2x';
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 10; comp.attack.value = 0.002; comp.release.value = 0.08;
+      const out = (this.radioOut = ctx.createGain()); out.gain.value = 0;
+      hp.connect(lp).connect(mid).connect(grit).connect(comp).connect(out).connect(this.limit);
+      // static: band noise with a slow uneven crackle on it
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2100; f.Q.value = 0.7;
-      const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(f).connect(g).connect(ctx.destination); src.start();
-      this.hiss = g;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2300; f.Q.value = 0.6;
+      const g = (this.hiss = ctx.createGain()); g.gain.value = 0;
+      const wob = ctx.createOscillator(); wob.type = 'sawtooth'; wob.frequency.value = 23; const wobG = ctx.createGain(); wobG.gain.value = 0.35;
+      const am = ctx.createGain(); am.gain.value = 0.65; wob.connect(wobG).connect(am.gain); wob.start();
+      src.connect(f).connect(am).connect(g).connect(ctx.destination); src.start();
     }
-    this.hiss.gain.setTargetAtTime(on ? 0.012 * this.volume : 0, t, 0.03);
+    if (!!this.radioOn === !!on) return this.radioIn;
+    this.radioOn = !!on;
+    const v = this.volume / 0.7;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setTargetAtTime(this.volume * (on ? 0.6 : 1), t, on ? 0.04 : 0.2);
+    this.radioOut.gain.setTargetAtTime(1.3 * v, t, 0.01);
+    this.hiss.gain.setTargetAtTime(on ? 0.02 * v : 0, t, 0.02);
+    // the beep that opens the channel (two rising notes) and closes it (one falling)
     const g = ctx.createGain(); g.connect(ctx.destination);
-    for (const [k, f] of (on ? [1250, 1650] : [1650, 1150]).entries()) {
+    for (const [k, f] of (on ? [1320, 1760] : [1480, 1100]).entries()) {
       const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
-      const t0 = t + k * 0.075; o.connect(g); o.start(t0); o.stop(t0 + 0.06);
+      const t0 = t + k * 0.07; o.connect(g); o.start(t0); o.stop(t0 + 0.055);
     }
-    const lv = 0.06 * this.volume;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + 0.008); g.gain.setValueAtTime(lv, t + 0.13); g.gain.linearRampToValueAtTime(0, t + 0.15);
+    const lv = 0.05 * v;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + 0.006); g.gain.setValueAtTime(lv, t + 0.12); g.gain.linearRampToValueAtTime(0, t + 0.14);
+    return this.radioIn;
   }
   silence() {
     if (!this.ctx) return;

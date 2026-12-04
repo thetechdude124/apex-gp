@@ -276,7 +276,7 @@ function readInput(dt, v) {
 
 // ---------------------------------------------------------------- state
 const audio = new Audio();
-const radio = new Radio(audio);
+const radio = new Radio(audio, (text) => { const el = $('radio'); if (text) $('radioTxt').textContent = `“${text}”`; el.classList.toggle('show', !!text); });
 const hud = new HUD();
 const effects = new Effects(scene);
 const trackCache = new Map();
@@ -733,6 +733,7 @@ function startSession(s) {
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
     player = race.player;
+    $('radio').style.setProperty('--team', player.color || '#35b6ff');
     const prof = race.profileFor(1.0).I.v;
     lineGrip = 1; drsWas = '';
     const baseTime = resolveSessionTime(T.def, { time: s.time, trackTimes: s.trackTimes, weather });
@@ -1295,7 +1296,7 @@ function liveFrame(dt, hit, handsOff = false) {
   followSun();
   hud.boost = boosting;
   hud.update(race, player, dt);
-  radio.on = cfg.get('radio') !== 'off';
+  radio.voice = cfg.get('radio') !== 'off';
   radio.update(race, player, dt, !replay && !rewind && !paused && !podium);
   timeTrial(dt);
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
@@ -1639,5 +1640,5 @@ if (FXQ.get('bench')) {
     window.__benchDone = true;
   }, 200);
 }
-window.__apex = { get race() { return race; }, net, get cars() { return cars; }, renderer, scene, camera, audio, cfg,
+window.__apex = { get race() { return race; }, net, get cars() { return cars; }, renderer, scene, camera, audio, radio, cfg,
   autopilot() { player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); } }; // test hook
