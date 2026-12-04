@@ -443,7 +443,7 @@ test('changeable weather starts partway through a one-lap race or an open time t
   }
 });
 
-test('the engineer talks like a pit wall, in recorded phrases, and every phrase has a recording', async () => {
+test('the engineer only speaks with information, live, and every phrase has a recording', async () => {
   const { Radio } = await import('../src/radio.js');
   const { allClips, gap, pos, named } = await import('../src/radio-lines.js');
   const { existsSync } = await import('node:fs');
@@ -452,26 +452,38 @@ test('the engineer talks like a pit wall, in recorded phrases, and every phrase 
   assert.deepEqual(gap(0.42), { id: 'gap_4', text: '0.4.' }); assert.equal(gap(1.23).id, 'gap_12'); assert.equal(gap(14.2).id, 'sec_14'); assert.equal(pos(4).text, 'P4.');
   assert.equal(named('ahead', { short: 'VAR' }).text, 'Gap to Varga ahead,'); assert.equal(named('ahead', { short: 'VAR', remote: true }).id, 'ahead_X');
   const said = [], radio = new Radio({});
-  radio.say = (segs) => { for (const s of segs) assert.ok(ids.has(s.id), s.id); said.push(segs.map((s) => s.text).join(' ')); };
+  radio.say = (segs) => { if (typeof segs === 'function') segs = segs(); for (const s of segs) assert.ok(ids.has(s.id), s.id); said.push(segs.map((s) => s.text).join(' ')); return true; };
   const grid = [{ name: 'Elias Varga', short: 'VAR', team: 'A' }, { isPlayer: true, team: 'B' }, { name: 'Kenji Arakawa', short: 'ARA', team: 'C' }];
   const r = new Race(T, { mode: 'race', laps: 5, pits: 'off', grid });
-  radio.reset(r); radio.update(r, r.player, 1 / 60, true);
-  assert.match(said.at(-1), /Radio check/);
-  runLights(r);
-  const p = r.player, [a, , b] = r.entries;
-  r.order = [a, p, b]; p.pos = 2; p.startPos = 2; p.interval = 1.4; b.interval = 0.9;
-  r.time = r.raceStart + 9; radio.update(r, p, 1 / 60, true);
-  assert.match(said.at(-1), /start.* P2\./i);
-  p.lap = 1; radio.update(r, p, 1 / 60, true);
-  p.lap = 2; radio.update(r, p, 1 / 60, true);
-  assert.match(said.at(-1), /Gap to Varga ahead, 1\.4\. Arakawa behind, 0\.9\./);
-  p.interval = 1.0; p.lap = 3; radio.update(r, p, 1 / 60, true);
-  assert.match(said.at(-1), /Gap to Varga ahead, 1\.0\. (You're|Closing)/);
-  r.order = [p, a, b]; p.pos = 1; a.interval = 0.5; r.time += 1;
-  for (let i = 0; i < 200; i++) radio.update(r, p, 1 / 60, true);
-  assert.ok(said.some((t) => /lead/i.test(t)));
-  r.events.push({ t: r.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); radio.update(r, p, 1 / 60, true);
-  assert.match(said.at(-1), /^Three second penalty for track limits/);
+  radio.reset(r); runLights(r);
+  const p = r.player, [a, , b] = r.entries, tick = (n = 1) => { for (let i = 0; i < n; i++) radio.update(r, p, 1 / 60, true); };
+  r.order = [a, p, b]; p.pos = 2; p.interval = 3.0; b.interval = 2.5; r.drsEnabled = true;
+  r.time = r.raceStart + 30; p.lap = 1; tick(); p.lap = 2; tick();
+  assert.equal(said.length, 0); // nothing to report: he says nothing
+  r.time += 80; b.interval = 2.0; p.lap = 3; tick();
+  assert.equal(said.at(-1), "Arakawa behind, 2.0. He's closing.");
+  r.time += 5; b.interval = 0.8; b.drsAvail = true; tick();
+  assert.equal(said.length, 1); // he spoke a moment ago: not said, and not saved up for later
+  r.time += 10; tick();
+  assert.equal(said.at(-1), 'Arakawa behind has DRS.');
+  r.time += 30; p.interval = 0.7; a.body.compound = 'H'; tick();
+  assert.equal(said.at(-1), "Gap to Varga ahead, 0.7. He's on hards.");
+  r.events.push({ t: r.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); tick();
+  assert.equal(said.at(-1), 'Three second penalty. Track limits.');
   const n = said.length; r.events.push({ t: r.time, type: 'radio', text: 'DRS ENABLED' }); radio.update(r, p, 1 / 60, false);
   assert.equal(said.length, n); // silent in replays and rewinds
+});
+
+test('the braking coach speaks about a corner only when the same thing happens twice running', async () => {
+  const { Coach } = await import('../src/coach.js');
+  const N = 600, ds = 5, v = new Float32Array(N).fill(80);
+  for (let i = 200; i <= 240; i++) v[i] = 80 - (i - 200); // slows from 80 to 40 over 200 m
+  for (let i = 241; i < 281; i++) v[i] = 40 + (i - 240);
+  const c = new Coach(v, ds); assert.equal(c.corners.length, 1);
+  const lap = (n, brakeAt, vmin) => { let out = null; for (let i = 150; i < 300; i++) out = c.feed(i, i < brakeAt ? 80 : v[i] * vmin / 40, i >= brakeAt && i < 240 ? 1 : 0, n, true) || out; return out; };
+  assert.equal(lap(1, 196, 40), null); assert.equal(lap(2, 196, 40), null); // on the limit: nothing to say
+  assert.equal(lap(3, 180, 40), null);                                      // early once: a mistake
+  assert.equal(lap(4, 180, 40), 'brake_early');                             // early again: a habit
+  assert.equal(lap(5, 180, 40), null);                                      // already told
+  assert.equal(lap(8, 196, 30), null); assert.equal(lap(9, 196, 30), 'over_slow');
 });
