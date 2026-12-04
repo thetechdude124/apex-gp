@@ -22,6 +22,7 @@ import { buildCar, setCompound } from './render/carmodel.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
 import { Audio } from './audio.js';
+import { Radio } from './radio.js';
 import { HUD, fmtTime } from './hud.js';
 import { TEAMS } from './teams.js';
 import { InputFilter } from './inputfilter.js';
@@ -275,6 +276,7 @@ function readInput(dt, v) {
 
 // ---------------------------------------------------------------- state
 const audio = new Audio();
+const radio = new Radio(audio);
 const hud = new HUD();
 const effects = new Effects(scene);
 const trackCache = new Map();
@@ -457,7 +459,7 @@ function readSettings() {
     diff: +$('diff').value, team: +$('team').value, grid: $('grid').value, gridPosition: +$('gridPosition').value, weatherPool: weatherChoices(), weather: $('weather').value, tyres: cfg.get('tyres'), time: cfg.get('time'), trackTimes: cfg.get('trackTimes'),
     tc: on('tc'), abs: on('abs'), steerAssist: on('stability'), steerSpeed: cfg.get('steerSpeed') / 100, brakeAssist: on('brakeAssist'), manual: cfg.get('gearbox') === 'manual', line: on('line'),
     driver: driverProfile(), car: { custom, color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
-    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
+    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), contact: cfg.get('contact'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
   };
 }
 
@@ -485,7 +487,7 @@ function toMenu() {
   $('results').style.display = 'none';
   $('podium').style.display = 'none';
   $('replaybar').style.display = 'none'; $('rewind').style.display = 'none';
-  replay = null; rewind = null;
+  replay = null; rewind = null; radio.reset(null);
   $('time').value = cfg.get('time');
   $('quality').value = cfg.get('quality'); // (it can also be changed in Options during a race)
   $('menu').classList.remove('hidden');
@@ -535,7 +537,7 @@ function netStart() {
   const trackDef = TRACKS.find((t) => t.id === c.track);
   const netTime = c.time && trackDef?.timeOptions?.some((o) => o.value === c.time) ? c.time : cfg.get('time');
   net.startRace({ track: c.track, laps: c.laps, wx: pickWeather(c.weather, weatherChoices()), changeAt: 0.26 + Math.random() * 0.3,
-    pits: cfg.get('pits'), limits: cfg.get('limits'), time: netTime, grid, takeover: aiParams(c.diff, 1, 1) });
+    pits: cfg.get('pits'), limits: cfg.get('limits'), contact: cfg.get('contact'), time: netTime, grid, takeover: aiParams(c.diff, 1, 1) });
 }
 
 // every machine: the grid of the event as this machine runs it (its own car driven here, the
@@ -585,7 +587,7 @@ net.on.go = (m) => {
   lobby.hide();
   const s = readSettings();
   Object.assign(s, { mode: 'race', track: TRACKS.some((t) => t.id === m.track) ? m.track : TRACKS[0].id, laps: clamp(Math.round(+m.laps) || 5, 1, 50),
-    wx: pickWeather(m.wx, 'race'), pits: m.pits === 'off' ? 'off' : 'required', limits: m.limits === 'off' ? 'off' : 'on', time: typeof m.time === 'string' ? m.time : '', net: m });
+    wx: pickWeather(m.wx, 'race'), pits: m.pits === 'off' ? 'off' : 'required', limits: m.limits === 'off' ? 'off' : 'on', contact: m.contact === 'off' ? 'off' : 'on', time: typeof m.time === 'string' ? m.time : '', net: m });
   startSession(s);
 };
 net.on.end = () => { if (running) toMenu(); lobby.show(); };
@@ -726,7 +728,7 @@ function startSession(s) {
       race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', trackLimits: s.limits });
       race.quali = { board: s.qualiBoard, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits,
+      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits, contact: s.contact,
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
     player = race.player;
@@ -756,7 +758,7 @@ function startSession(s) {
     for (const c of cars) if (c.e.friend) { c.tag = document.createElement('i'); c.tag.textContent = c.e.name; c.tag.style.borderColor = c.e.color; c.tag.style.display = 'none'; $('tags').appendChild(c.tag); }
     setupPlayerCar();
     recorder = new Recorder(race.entries.length);
-    snaps = []; snapT = 0; rewind = null; replay = null;
+    snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
     hud.mapMode = view.map;
     if (s.mode === 'trial') {
       trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle);
@@ -1292,6 +1294,8 @@ function liveFrame(dt, hit, handsOff = false) {
   followSun();
   hud.boost = boosting;
   hud.update(race, player, dt);
+  radio.on = cfg.get('radio') !== 'off';
+  radio.update(race, !replay && !rewind && !paused);
   timeTrial(dt);
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
     resultsShown += dt;
@@ -1354,7 +1358,7 @@ function rewindFrame(dt) {
   rewind = null; holdT = 0.7; snapT = 0;
   $('rewind').style.display = 'none';
   inputFilter.wheel = 0; inputFilter.throttle = inputFilter.brake = 0;
-  hud.lastEvt = race.events.length;
+  hud.lastEvt = race.events.length; radio.reset(race);
   lastGear = player.body.gear; drsWas = ''; lineGrip = -1;
   for (const c of cars) setCompound(c.mesh, (COMPOUNDS[c.e.body.compound] || COMPOUNDS.M).color);
   trialRec = []; trialRec.lapStart = player.lapStart; trialRec.partial = true; // this lap's ghost recording is no longer complete

@@ -10,7 +10,7 @@ const DEFAULTS = {
   // menu essentials
   mode: 'race', laps: 5, diff: 30, team: 3, grid: 'random', gridPosition: 1, weather: 'random',
   // race
-  opps: 19, pits: 'required', tyres: 'M', time: '', trackTimes: {}, limits: 'on',
+  opps: 19, pits: 'required', tyres: 'M', time: '', trackTimes: {}, limits: 'on', contact: 'on', radio: 'voice',
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'f1', fieldType: 'single',
   // view
@@ -58,6 +58,8 @@ const ROWS = [
   ['race', 'pits', 'Pit stop', 'seg', [['required', 'ONE STOP'], ['off', 'NONE']], 'One stop: every driver must change tyres once, inside their pit window.'],
   ['race', 'tyres', 'Starting tyres', 'seg', [['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD']], 'Soft is fastest and wears soonest; hard is slowest and lasts longest.'],
   ['race', 'limits', 'Track limits', 'seg', [['on', 'ENFORCED'], ['off', 'OFF']], 'Enforced: laps with all four wheels off the track are flagged and repeat offences cost time.'],
+  ['race', 'contact', 'Contact penalties', 'seg', [['on', 'ENFORCED'], ['off', 'OFF']], 'Enforced: running into the back of another car is a warning the first time and 5 seconds after that. Side-by-side contact is not penalised.'],
+  ['race', 'radio', 'Race engineer', 'seg', [['voice', 'VOICE'], ['off', 'TEXT ONLY']], 'Voice: your engineer reads out pit calls, gaps, laps to go and penalties.'],
   ['race', 'time', 'Time of day', 'seg', [['', 'TRACK DEFAULT'], ['day', 'CLEAR'], ['sunset', 'GOLDEN HOUR'], ['overcast', 'OVERCAST'], ['night', 'NIGHT']]],
   ['assists', 'line', 'Racing line', 'seg', ONOFF, 'Arrows on the road: green = flat out, yellow = lift, red = brake.'],
   ['assists', 'brakeAssist', 'Brake assist', 'seg', ONOFF, 'Slows the car for corners if you miss the braking point.'],

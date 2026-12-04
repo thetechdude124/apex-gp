@@ -292,6 +292,17 @@ export class Audio {
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
   setMaster(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
+  // pit radio: everything drops while the engineer talks, and the channel clicks open and shut
+  duck(on) { if (this.master) this.master.gain.setTargetAtTime(this.volume * (on ? 0.4 : 1), this.ctx.currentTime, on ? 0.04 : 0.25); }
+  chirp(open) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime, g = ctx.createGain(); g.connect(ctx.destination);
+    for (const [k, f] of (open ? [1250, 1650] : [1650, 1150]).entries()) {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+      const t0 = t + k * 0.075; o.connect(g); o.start(t0); o.stop(t0 + 0.06);
+    }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07 * this.volume, t + 0.008); g.gain.setValueAtTime(0.07 * this.volume, t + 0.13); g.gain.linearRampToValueAtTime(0, t + 0.15);
+  }
   silence() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
