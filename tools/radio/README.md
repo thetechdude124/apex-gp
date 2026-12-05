@@ -18,10 +18,13 @@ The voice is synthetic: [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (o
 
        node --experimental-default-type=module tools/radio/list.mjs > /tmp/clips.json
        ~/kokoro/bin/python tools/radio/render.py /tmp/clips.json ~/kokoro/model assets/radio
+       node --experimental-default-type=module tools/radio/pack.mjs
 
    Only lines whose words changed are recorded again; recordings for lines that no longer exist are removed. `--voice` and `--speed` pick another voice (add `--all` to redo everything).
 
-The test suite fails if a phrase has no recording.
+The last command bundles the clips into `assets/radio/pack.bin`, which is what the game loads (one request instead of hundreds).
+
+The test suite fails if a phrase has no recording or is missing from the bundle.
 
 ## Names
 

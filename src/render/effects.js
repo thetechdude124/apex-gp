@@ -262,15 +262,15 @@ export class Effects {
     const n = Math.min(40, Math.round(v * 2.5));
     for (let k = 0; k < n; k++) {
       this.sparks.emit(p.x + (Math.random() - 0.5) * 1.6, p.y + 0.1 + Math.random() * 0.4, p.z + (Math.random() - 0.5) * 1.6,
-        vel.x * 0.6 + (Math.random() - 0.5) * (6 + v), 1 + Math.random() * (2 + v * 0.3), vel.z * 0.6 + (Math.random() - 0.5) * (6 + v),
-        0.25 + Math.random() * 0.5, 0.05 + Math.random() * 0.05, 0, null, floorY);
+        vel.x * (0.8 + Math.random() * 0.4) + (Math.random() - 0.5) * (6 + v), 1 + Math.random() * (2 + v * 0.3), vel.z * (0.8 + Math.random() * 0.4) + (Math.random() - 0.5) * (6 + v),
+        0.35 + Math.random() * 0.7, 0.06 + Math.random() * 0.06, 0, null, floorY);
     }
     if (v < 7) return;
-    const pieces = Math.min(26, Math.round(3 + (v - 7) * 1.6));
+    const pieces = Math.min(36, Math.round(6 + (v - 7) * 2.2));
     for (let k = 0; k < pieces; k++) {
       const big = k < 3 && v > 14; // a wing element or two among the splinters
       this.wreckage.throw(p.x + (Math.random() - 0.5) * 1.8, p.y + 0.2 + Math.random() * 0.5, p.z + (Math.random() - 0.5) * 1.8,
-        vel.x * (0.35 + Math.random() * 0.5) + (Math.random() - 0.5) * (4 + v * 0.6), 1.5 + Math.random() * (2 + v * 0.22), vel.z * (0.35 + Math.random() * 0.5) + (Math.random() - 0.5) * (4 + v * 0.6),
+        vel.x * (0.7 + Math.random() * 0.6) + (Math.random() - 0.5) * (5 + v * 0.7), 2 + Math.random() * (3 + v * 0.3), vel.z * (0.7 + Math.random() * 0.6) + (Math.random() - 0.5) * (5 + v * 0.7), // (thrown on ahead as the car is stopped)
         big ? 0.3 + Math.random() * 0.35 : 0.07 + Math.random() * 0.2, Math.random() < 0.45 ? color : 0x0b0b0d, floorY);
     }
     for (let k = 0; k < 6; k++) this.smoke.emit(p.x, p.y + 0.4, p.z, vel.x * 0.3 + (Math.random() - 0.5) * 5, 1 + Math.random() * 2, vel.z * 0.3 + (Math.random() - 0.5) * 5, 1.5 + Math.random(), 0.9, 2.4, this.dustTint);

@@ -52,7 +52,7 @@ export class Radio {
   // show(text | null): the on-screen callout
   constructor(audio, show) {
     this.audio = audio; this.show = show || (() => {}); this.voice = true; this.on = true;
-    this.clips = new Map(); this.next = null; this.busy = false; this.gen = 0;
+    this.clips = new Map(); this.decoded = new Map(); this.next = null; this.busy = false; this.gen = 0;
     this.reset(null);
   }
   reset(race) {
@@ -60,35 +60,44 @@ export class Radio {
     this.seen = race ? race.events.length : 0;
     this.st = { lap: p?.lap ?? 0, gaps: null, wear: 0, wasPit: false, outT: 0, last: -99, def: null, defT: -99, drsOn: null, drsT: -99, pos: 0, na: null, nb: null, pitted: null, sec: p?.sectorIdx ?? 0, lose: '' };
     this.coach = null;
-    this.next = null; this.gen++; this.busy = false;
-    for (const s of this.playing || []) { try { s.stop(); } catch (e) { /* not started */ } }
-    this.playing = []; this.audio.radio?.(false); this.show(null);
+    this.stop();
   }
 
-  // the recordings are fetched once, ahead of time (preload), so a message starts the moment it is called
+  // The recordings come as one bundle (assets/radio/pack.bin, see tools/radio/pack.mjs), fetched once
+  // when the session starts. Until it has arrived (or if it never does) a clip is fetched on its own.
   bytes(id) {
     if (!this.clips.has(id)) this.clips.set(id, fetch(new URL(`${id}.mp3`, BASE)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(id)))).catch(() => { this.clips.delete(id); return null; }));
     return this.clips.get(id);
   }
-  clip(id) { return this.bytes(id).then((b) => (b ? this.audio.ctx.decodeAudioData(b.slice(0)) : null)).catch(() => null); }
+  clip(id) {
+    if (!this.decoded.has(id)) this.decoded.set(id, Promise.resolve(this.bytes(id)).then((b) => (b ? this.audio.ctx.decodeAudioData(b.slice(0)) : null)).catch(() => null).then((buf) => { if (!buf) this.decoded.delete(id); return buf; }));
+    return this.decoded.get(id);
+  }
   preload() {
     if (this.loaded || typeof fetch === 'undefined') return;
     this.loaded = true;
-    const ids = allClips().map((c) => c.id); let k = 0;
-    const next = () => { if (k < ids.length) this.bytes(ids[k++]).then(next); };
-    for (let n = 0; n < 3; n++) next(); // (a few at a time: they are small, and the game is loading other things)
+    Promise.all([fetch(new URL('pack.json', BASE)).then((r) => r.json()), fetch(new URL('pack.bin', BASE)).then((r) => r.arrayBuffer())])
+      .then(([at, bin]) => { for (const id in at) this.clips.set(id, bin.slice(at[id][0], at[id][0] + at[id][1])); })
+      .catch(() => { /* no bundle: clips are fetched one by one as they are needed */ });
   }
 
-  // A message is live or it is nothing: there is no queue. If he is already talking, an ordinary
-  // message is dropped; an urgent one (a pit call, a penalty) waits for him to finish, but only
-  // for a few seconds. segs may be a function, called at the moment he starts to speak, so the
-  // position and the gaps in it are the ones that are true right then (it returns null to say
-  // nothing after all).
+  // A message is live or it is nothing: there is no queue, and he never waits for a recording. If
+  // he is already talking, an ordinary message is dropped; an urgent one (a pit call, a penalty)
+  // waits for him to finish, but only a few seconds; the ones that cannot wait (you have crashed,
+  // the safety car, the green flag) cut him off. segs may be a function, called at the moment he
+  // starts to speak, so the position and the gaps in it are the ones that are true right then (it
+  // returns null to say nothing after all).
   say(segs, urgent) {
     if (!segs || !this.on) return false;
-    if (this.busy) { if (urgent) this.next = { segs, until: Date.now() + (urgent === 2 ? 20000 : 5000) }; return !!urgent; }
+    if (this.busy && urgent === 2) this.stop();
+    if (this.busy) { if (urgent) this.next = { segs, until: Date.now() + 4000 }; return !!urgent; }
     this.play(segs);
     return true;
+  }
+  stop() {
+    this.gen++; this.busy = false; this.next = null;
+    for (const s of this.playing || []) { try { s.stop(); } catch (e) { /* not started */ } }
+    this.playing = []; this.audio.radio?.(false); this.show(null);
   }
   async play(make) {
     const segs = typeof make === 'function' ? make() : make;
@@ -101,10 +110,12 @@ export class Radio {
       const n = this.next; this.next = null;
       if (n && Date.now() < n.until) setTimeout(() => { if (gen === this.gen && !this.busy) this.play(n.segs); }, 300);
     };
-    const bufs = this.voice && ctx && this.audio.volume !== 0 ? await Promise.all(segs.map((s) => this.clip(s.id))) : [];
-    if (gen !== this.gen) return;
+    // the words go up at once; the voice joins them if the recordings are to hand within a moment, and otherwise this one is read, not heard
     this.show(text);
-    if (!bufs.length || bufs.some((b) => !b)) { setTimeout(done, 1500 + text.length * 50); return; } // no voice: the callout alone
+    const late = new Promise((r) => setTimeout(r, 500, null));
+    const bufs = this.voice && ctx && this.audio.volume !== 0 ? await Promise.race([Promise.all(segs.map((s) => this.clip(s.id))), late]) : null;
+    if (gen !== this.gen) return;
+    if (!bufs || bufs.some((b) => !b)) { setTimeout(done, 1500 + text.length * 50); return; } // no voice: the callout alone
     const input = this.audio.radio(true);
     let t = ctx.currentTime + 0.16;
     this.playing = bufs.map((b) => { const src = ctx.createBufferSource(); src.buffer = b; src.connect(input); src.start(t); t += b.duration + 0.04; return src; });
@@ -112,7 +123,9 @@ export class Radio {
   }
 
   update(race, p, dt, live) {
-    if (!this.loaded && this.audio.ctx) this.preload();
+    if (!this.loaded) this.preload();
+    // the calls that cannot wait are decoded ahead of time, so the first one is as quick as the rest
+    if (!this.warm && this.audio.ctx && this.clips.size > 100) { this.warm = true; for (const id of this.clips.keys()) if (/^(out_me|sc_|green|yellow|dmg_|box_|tl_|crashed_X|flag)/.test(id)) this.clip(id); }
     const n = race.events.length;
     if (n < this.seen) this.seen = n;
     const talk = live && this.on && p && !p.autopilot;

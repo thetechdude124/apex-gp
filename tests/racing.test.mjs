@@ -450,6 +450,9 @@ test('the engineer only speaks with information, live, and every phrase has a re
   const { existsSync } = await import('node:fs');
   const ids = new Set(allClips().map((c) => c.id));
   for (const id of ids) assert.ok(existsSync(new URL(`../assets/radio/${id}.mp3`, import.meta.url)), `no recording for ${id}`);
+  const { readFileSync, statSync } = await import('node:fs');
+  const pack = JSON.parse(readFileSync(new URL('../assets/radio/pack.json', import.meta.url)));
+  for (const id of ids) assert.equal(pack[id]?.[1], statSync(new URL(`../assets/radio/${id}.mp3`, import.meta.url)).size, `the bundle is out of date for ${id}: run tools/radio/pack.mjs`);
   assert.deepEqual(gap(0.42), { id: 'gap_4', text: '0.4.' }); assert.equal(gap(1.23).id, 'gap_12'); assert.equal(gap(14.2).id, 'sec_14'); assert.equal(pos(4).text, 'P4.');
   assert.equal(named('ahead', { short: 'VAR' }).text, 'Gap to Varga ahead,'); assert.equal(named('ahead', { short: 'VAR', remote: true }).id, 'ahead_X');
   const said = [], radio = new Radio({});

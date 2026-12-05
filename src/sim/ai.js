@@ -57,6 +57,7 @@ export class AIDriver {
     this.mode = 'line';
     this.defendUsed = -1;
     this.mistake = 0;
+    this.error = 0;
     this.stuckT = 0;
     this.thinkT = 0;
     this.near = [];
@@ -281,6 +282,15 @@ export class AIDriver {
     // attacking down the inside: brake that little bit later
     if (this.mode === 'lane' && this.ahead && this.aheadGap < 16 && this.corner && this.corner.dist < v * 2.2 && Math.sign(this.u) === this.corner.side) vt *= 1 + 0.02 * this.aggr * this.craft;
     if (this.blue && kap < 1 / 150) vt *= 0.94;
+    // Drivers get it wrong. Now and then one misses a braking point (he arrives too fast and runs
+    // wide), and once in a while one loses the car altogether and goes off into the barrier on the
+    // outside: that is his race. More often with a car on his gearbox, on the first lap, in the wet.
+    if (this.error > 0) { vt *= 1.32; this.error -= dt; }
+    else if (R.damage && R.racing && !R.scOut && e.finishedAt == null && this.corner && this.corner.dist < v * 2.2 && v > 45 && R.time - R.raceStart > 12) {
+      const risk = (1 - this.consistency + 0.012) * dt * (this.aheadGap < 15 ? 2 : 1) * (e.lap <= 1 ? 1.8 : 1) * (R.wet ? 2 : 1), x = Math.random();
+      if (x < risk * 0.011 && !e.isPlayer) { e.losing = R.time; e.loseSide = -this.corner.side || 1; }
+      else if (x < risk * 0.1) this.error = 0.9 + Math.random() * 0.6;
+    }
     if (this.mistake > 0) { vt *= 1.05; this.mistake -= dt; }
     else if (R.racing && kap > 1 / 100 && Math.random() < (1 - this.consistency) * dt * 0.3) this.mistake = 0.7;
 
