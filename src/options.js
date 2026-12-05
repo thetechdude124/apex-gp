@@ -10,7 +10,7 @@ const DEFAULTS = {
   // menu essentials
   mode: 'race', laps: 5, diff: 30, team: 3, grid: 'quali', gridPosition: 1, weather: 'dry',
   // race
-  opps: 19, pits: 'required', tyres: 'M', time: '', trackTimes: {}, limits: 'on', radio: 'voice', safetycar: 'on',
+  opps: 19, pits: 'required', tyres: 'M', time: '', trackTimes: {}, limits: 'on', radio: 'voice', safetycar: 'on', damage: 'on',
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'f1', fieldType: 'single',
   // view
@@ -57,7 +57,8 @@ const ROWS = [
   ['race', 'opps', 'Opponents', 'range', [0, 19, 1]],
   ['race', 'pits', 'Pit stop', 'seg', [['required', 'ONE STOP'], ['off', 'NONE']], 'One stop: every driver must change tyres once, inside their pit window.'],
   ['race', 'tyres', 'Starting tyres', 'seg', [['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD']], 'Soft is fastest and wears soonest; hard is slowest and lasts longest.'],
-  ['race', 'safetycar', 'Safety car', 'seg', [['on', 'ON'], ['off', 'OFF']], 'On: in some races of five laps or more a car breaks down and the safety car comes out. Nobody may overtake until the green flag. Not in online races.'],
+  ['race', 'damage', 'Damage', 'seg', [['on', 'ON'], ['off', 'OFF']], 'On: a hard hit on a barrier or another car breaks the front wing (less grip until you pit for a new one); a very hard one ends your race. Rivals crash too. Not in online races.'],
+  ['race', 'safetycar', 'Safety car', 'seg', [['on', 'ON'], ['off', 'OFF']], 'On: a car wrecked beside the track brings out the safety car. Nobody may overtake until the green flag. Not in online races.'],
   ['race', 'limits', 'Track limits', 'seg', [['on', 'ENFORCED'], ['off', 'OFF']], 'Enforced: laps with all four wheels off the track are flagged and repeat offences cost time.'],
   ['race', 'radio', 'Race engineer', 'seg', [['voice', 'VOICE'], ['off', 'TEXT ONLY']], 'Your engineer on the team radio: gaps, pit calls, tyres. Text only keeps the on-screen callout without the voice.'],
   ['race', 'time', 'Time of day', 'seg', [['', 'TRACK DEFAULT'], ['day', 'CLEAR'], ['sunset', 'GOLDEN HOUR'], ['overcast', 'OVERCAST'], ['night', 'NIGHT']]],

@@ -10,7 +10,7 @@
 // Every phrase is a recorded clip (src/radio-lines.js lists them, assets/radio/ holds them). A
 // message is a few clips played in a row through a radio channel (audio.js: narrow band, a little
 // grit, slight static, a beep either side), with its words shown in the on-screen callout.
-import { fixed as F, named as N, gap as G, pos as P, allClips } from './radio-lines.js';
+import { fixed as F, named as N, gap as G, pos as P, allClips, MAX_TURN } from './radio-lines.js';
 import { Coach } from './coach.js';
 
 const QUIET = 12; // seconds he leaves between messages that are not urgent
@@ -20,7 +20,9 @@ const BASE = new URL('../assets/radio/', import.meta.url);
 // what he says when the race raises one of its banners (null: nothing)
 function onEvent(ev, race, p) {
   const text = ev.text; let m;
-  if (/^YELLOW FLAG ·/.test(text)) return [[N('stopped', race.entries[ev.car])], 1];
+  if (/^YELLOW FLAG ·/.test(text)) return [[N('crashed', race.entries[ev.car])], 1];
+  if (/^FRONT WING DAMAGE/.test(text)) return [[F(race.pitRule !== 'off' && race.laps - p.lap >= 1 ? 'dmg_box' : 'dmg_stay')], 1];
+  if (/^CRASHED · OUT/.test(text)) return [[F('out_me')], 2];
   if (/^SAFETY CAR DEPLOYED/.test(text)) return [[F(race.scStop(p) ? 'sc_box' : 'sc_out')], 2];
   if (/^SAFETY CAR IN THIS LAP/.test(text)) return [[F('sc_in')], 2];
   if (/^GREEN FLAG/.test(text)) return [[F('green')], 2];
@@ -128,8 +130,16 @@ export class Radio {
     else {
       const near = race.order?.[race.order.indexOf(p) - 1];
       const clean = race.wetness < 0.2 && !race.scOut && Math.abs(p.d) < race.T.width / 2 + 1 && !(near && p.interval > 0 && p.interval < 0.5) && p.body.tyreWear < 0.8;
-      const verdict = this.coach.feed(p.idx, p.body.speed(), p.input?.brake ?? 0, p.lap, clean, race.time);
-      if (verdict) tell(this.coach.lost >= 0.25 && this.coach.lost < 3 ? [F(verdict), F('lost'), G(this.coach.lost)] : [F(verdict)]);
+      const verdict = this.coach.feed(p.idx, p.body.speed(), p.input?.brake ?? 0, p.lap, clean, race.time, Math.abs(p.d) > race.T.width / 2 + 1.2);
+      if (verdict) {
+        // "Turn four. You're braking too early. Try twenty metres later."
+        const d = this.coach.detail, say = [F(d.last ? 'last_corner' : `turn_${Math.min(MAX_TURN, d.turn)}`), F(verdict)];
+        if (verdict === 'brake_early' && d.later >= 10) say.push(F(`later_${Math.min(60, d.later)}`));
+        else if (verdict === 'too_hot') say.push(F(`earlier_${d.earlier}`));
+        else if (verdict === 'over_slow' && d.kmh >= 5) say.push(F(`kmh_${Math.min(30, d.kmh)}`));
+        else if (this.coach.lost >= 0.25 && this.coach.lost < 3) say.push(F('lost'), G(this.coach.lost));
+        tell(say);
+      }
     }
 
     // a sector just finished: fastest of anyone, or (alone on track) your own best
@@ -154,10 +164,10 @@ export class Radio {
     if (p.pit) { s.wasPit = true; return; }
     if (s.wasPit) { s.wasPit = false; s.outT = 2.5; s.wear = 0; s.gaps = null; s.outLap = p.lap; s.lap = p.lap; s.pos = p.pos; } // (the pit exit call stands in for this lap's update)
     if (s.outT > 0 && (s.outT -= dt) <= 0) line(() => { const a = race.order[race.order.indexOf(p) - 1]; return a && p.interval < 6 ? [F('out'), P(p.pos), N('ahead', a), G(p.interval)] : [F('out'), P(p.pos)]; }, true) ;
-    if (s.outT > 0 || p.lap < 2) return; // the first lap sorts itself out without him
+    if (s.outT > 0 || T < 15) return; // (the run to the first corner sorts itself out without him)
 
     // attacked: the car behind has DRS on you (or, where there is no DRS, is right on you)
-    if (behind && behind.finishedAt == null && !behind.pit && (drs ? behind.drsAvail : behind.interval > 0 && behind.interval < 0.5) && (s.def !== behind.id || race.time - s.defT > 120)) {
+    if (behind && behind.finishedAt == null && !behind.pit && (drs ? behind.drsAvail : p.lap >= 2 && behind.interval > 0 && behind.interval < 0.5) && (s.def !== behind.id || race.time - s.defT > 120)) {
       if (line(drs ? [N('def', behind)] : [N('behind', behind), G(behind.interval)])) { s.def = behind.id; s.defT = race.time; }
     }
     // attacking: you have DRS on the car ahead (said when you get it on a new car, not every zone)
@@ -180,7 +190,7 @@ export class Radio {
     // car behind the same way. Then where the lap was lost against the field.
     if (p.lap !== s.lap) {
       s.lap = p.lap;
-      if (left < 1) return;
+      if (left < 1 || p.lap < 2) return; // (crossing the line off the grid is not a lap)
       const g = { a: ahead && p.interval < 10 ? p.interval : null, b: behind && behind.finishedAt == null && behind.interval < 10 ? behind.interval : null, an: ahead?.id, bn: behind?.id };
       const o = s.gaps, da = o && o.an === g.an && g.a != null && o.a != null ? g.a - o.a : 0, db = o && o.bn === g.bn && g.b != null && o.b != null ? g.b - o.b : 0;
       s.gaps = g;

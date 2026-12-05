@@ -457,14 +457,15 @@ test('the engineer only speaks with information, live, and every phrase has a re
   const grid = [{ name: 'Elias Varga', short: 'VAR', team: 'A' }, { isPlayer: true, team: 'B' }, { name: 'Kenji Arakawa', short: 'ARA', team: 'C' }];
   const r = new Race(T, { mode: 'race', laps: 5, pits: 'off', grid });
   radio.reset(r); runLights(r);
+  const rnd = Math.random; Math.random = () => 0; // (he has more than one way of saying most things: take the first)
   const p = r.player, [a, , b] = r.entries, tick = (n = 1) => { for (let i = 0; i < n; i++) radio.update(r, p, 1 / 60, true); };
   r.order = [a, p, b]; p.pos = 2; p.interval = 3.0; b.interval = 2.5; r.drsEnabled = true;
   r.time = r.raceStart + 30; p.lap = 1; tick();
-  assert.equal(said.length, 0); // lap one: nothing
+  assert.equal(said.length, 0); // nothing to report yet
   p.lap = 2; tick();
   assert.equal(said.at(-1), 'P2. Gap to Varga ahead, 3.0. Arakawa behind, 2.5.');
   r.time += 80; p.interval = 2.6; b.interval = 2.0; a.body.compound = 'H'; a.penalty = 3; p.lap = 3; tick();
-  assert.equal(said.at(-1), "Three laps to go. Gap to Varga ahead, 2.6. You're catching him by 0.4. He has a time penalty. Stay close. Arakawa behind, 2.0. He's closing by 0.5.");
+  assert.equal(said.at(-1), "Three laps to go. Gap to Varga ahead, 2.6. You're catching him by 0.4. He's got a time penalty. Just stay with him. Arakawa behind, 2.0. He's closing by 0.5.");
   r.time += 5; b.interval = 0.8; b.drsAvail = true; tick();
   assert.equal(said.length, 2); // he spoke a moment ago: not said, and not saved up for later
   r.time += 10; tick();
@@ -472,12 +473,13 @@ test('the engineer only speaks with information, live, and every phrase has a re
   r.time += 30; a.pit = { serviced: false }; tick();
   assert.equal(said.at(-1), 'Varga has pitted.'); a.pit = null;
   r.events.push({ t: r.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); tick();
-  assert.equal(said.at(-1), 'Three second penalty. Track limits.');
+  assert.equal(said.at(-1), "That's a three second penalty for track limits.");
   let n = said.length; r.time += 20; r.events.push({ t: r.time, type: 'radio', text: 'DRS ENABLED' }); tick();
   assert.equal(said.length, n); // DRS being switched on for the field is not news: only having it is
   p.drsAvail = true; tick(); assert.equal(said.at(-1), 'You have DRS.');
   n = said.length; r.events.push({ t: r.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); radio.update(r, p, 1 / 60, false);
   assert.equal(said.length, n); // silent in replays and rewinds
+  Math.random = rnd;
 });
 
 test('the corner coach calls early braking, over-slowing and slow exits as they happen, without nagging', async () => {
@@ -489,6 +491,7 @@ test('the corner coach calls early braking, over-slowing and slow exits as they 
   const lap = (n, brakeAt, vmin) => { let out = null; for (let i = 150; i < 300; i++) out = c.feed(i, i < brakeAt ? 80 : v[i] * vmin / 40, i >= brakeAt && i < 240 ? 1 : 0, n, true) || out; return out; };
   assert.equal(lap(1, 196, 40), null); assert.equal(lap(2, 196, 40), null); // on the limit: nothing to say
   assert.equal(lap(3, 180, 40), 'brake_early');                             // 20 idx (100 m) early
+  assert.deepEqual({ turn: c.detail.turn, last: c.detail.last, later: c.detail.later }, { turn: 1, last: true, later: 70 }); // which corner, and how much later he can brake
   assert.equal(lap(4, 180, 40), null);                                      // just told
   assert.equal(lap(5, 180, 40), 'brake_early');
   assert.equal(lap(8, 196, 30), 'over_slow');
@@ -537,4 +540,26 @@ test('safety car: a car stops, the field queues without overtaking, a flashback 
   for (let k = 0; k < 60 * 11 && !p.penalty; k++) { r.place(p, ahead.s + 12, ahead.d, ahead.body.speed()); r.safetyCar(1 / 60); r.time += 1 / 60; }
   assert.equal(p.penalty, 5);
   assert.ok(r.events.some((e) => /^OVERTOOK UNDER SAFETY CAR/.test(e.text)));
+});
+
+test('damage: a hard hit breaks the front wing, a very hard one ends the race, and a wreck by the road brings out the safety car', () => {
+  const grid = [{ isPlayer: true, team: 'Test', name: 'Me' }];
+  for (let k = 0; k < 5; k++) grid.push({ name: `Rival ${k}`, short: `R${k}`, team: `T${k}`, skill: 0.92, aggression: 0.4, consistency: 0.99 });
+  const r = new Race(T, { mode: 'race', laps: 6, pits: 'required', grid, damage: 'on', safetyCar: 'on' });
+  r.scPlan = null; // (no incident of the race's own making in this test)
+  const p = r.player; p.launchPending = false;
+  runLights(r);
+  for (let k = 0; k < 60 * 13; k++) r.update(1 / 60, { ...idle, throttle: 0.5 });
+  r.hit(p, 3); assert.equal(p.dmg, 0);                       // a brush with the wall is nothing
+  r.hit(p, 9); assert.ok(p.dmg > 0.15 && !p.dnf);            // a proper hit: the wing
+  assert.ok(r.events.some((e) => e.text === 'FRONT WING DAMAGE'));
+  const rival = r.entries[3]; r.hit(rival, 20);
+  assert.ok(rival.dnf && rival.crashed && r.events.some((e) => /RIVAL 2 HAS CRASHED/.test(e.text)));
+  for (let k = 0; k < 60 * 7 && !r.scOut; k++) r.update(1 / 60, { ...idle, throttle: 0.3 });
+  assert.ok(r.scOut, 'the safety car is called for the wreck');
+  assert.equal(r.order.at(-1), rival);
+  r.hit(p, 25);
+  assert.ok(p.dnf && r.events.some((e) => e.text === 'CRASHED · OUT OF THE RACE'));
+  const off = new Race(T, { mode: 'race', laps: 6, grid }); runLights(off); off.time += 20; off.hit(off.player, 30);
+  assert.ok(!off.player.dnf && off.player.dmg === 0, 'with damage off nothing breaks');
 });

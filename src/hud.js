@@ -184,7 +184,7 @@ export class HUD {
           const g = e.gap > 0 ? e.gap : (race.order[0].dist - e.dist) / Math.max(15, e.body.speed());
           gap = lapsDown >= 1 ? `+${lapsDown} LAP` : `+${g.toFixed(1)}`;
         }
-        const pit = e.driveThroughDue && !e.dsq ? '<em class="pen">DT</em>' : e.pit ? '<em class="pit">PIT</em>' : e.body.drsOpen ? '<em class="d">DRS</em>' : e.penalty ? `<em class="pen">+${e.penalty}s</em>` : '';
+        const pit = e.driveThroughDue && !e.dsq ? '<em class="pen">DT</em>' : e.dmg > 0.15 && !e.dnf ? '<em class="pen">DMG</em>' : e.pit ? '<em class="pit">PIT</em>' : e.body.drsOpen ? '<em class="d">DRS</em>' : e.penalty ? `<em class="pen">+${e.penalty}s</em>` : '';
         const ty = `<span class="ty" style="border-color:${COMPOUNDS[e.body.compound].color}">${e.body.compound}</span>`;
         html += `<div class="row${e.isPlayer ? ' me' : e.friend ? ' fr' : ''}"><span class="p">${e.pos}</span><span class="c" style="background:${e.color}"></span><span class="n">${e.short}</span>${race.mixed ? '<small>' + (e.classId === 'hybrid' ? 'HYB' : CLASSES[e.classId]) + '</small>' : ''}${pit}${ty}<span class="g">${gap}</span></div>`;
       }

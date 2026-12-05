@@ -9,70 +9,83 @@
 // yellow flags and the safety car, and where time is going in the corners. No praise, no commentary.
 import { TEAMS } from './teams.js';
 
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty'];
+const num = (n) => (n < 20 ? WORDS[n] : TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + WORDS[n % 10] : ''));
+export const MAX_TURN = 24;
 // lines with nothing to fill in: id -> the ways of saying it
 export const FIXED = {
-  have_drs: ['You have DRS.'],
-  catch_by: ["You're catching him by"],
-  close_by: ["He's closing by"],
-  away: ["He's pulling away."],
-  pen_ahead: ['He has a time penalty. Stay close.'],
-  laps_10: ['Ten laps to go.'],
-  laps_5: ['Five laps to go.'],
-  laps_3: ['Three laps to go.'],
-  laps_2: ['Two laps to go.'],
-  tyres_half: ['Tyre wear fifty percent.'],
-  t_S: ["He's on softs."],
-  t_M: ["He's on mediums."],
-  t_H: ["He's on hards."],
-  must_stop: ['He still has to stop.'],
-  brake_early: ['Braking too early there. Brake later.', "You're early on the brakes into that one."],
-  slow_exit: ['Slow exit there. Get on the power earlier.', 'Slow on that exit. Earlier on the power.'],
-  over_slow: ["You're over-slowing there. Carry more speed in.", 'Too slow at the apex there. Less brake.'],
-  tyres_low: ['Tyres are nearly gone.'],
-  box_tyres: ['Box this lap. Tyres are gone. Box, box.'],
-  box_last: ['Box, box. We have to stop this lap.'],
-  window: ['Pit window is open.'],
-  early: ['Too early to stop. Stay out.'],
-  no_stop: ['No stop made. Twenty seconds at the flag.'],
-  out: ["You're out in"],
-  missed: ['Missed the entry. Stay out. Box next lap.'],
-  rain_soon: ['Rain in a few minutes.'],
-  rain_easing: ['Rain is easing. Track will dry.'],
-  rain_box: ['Rain. Box for wets. Box, box.'],
-  dry_box: ['Ready for slicks. Box, box.'],
-  tl_1: ['Track limits. One strike.'],
-  tl_2: ['Track limits. Two strikes.'],
-  tl_3: ['Track limits. Three strikes. Next one is a penalty.'],
-  tl_pen: ['Three second penalty. Track limits.'],
-  lap_deleted: ['Lap deleted. Track limits.'],
-  jump: ['Jump start. Drive-through. Serve it within three laps.'],
-  dsq: ['We are disqualified. Bring the car back.'],
-  pen_carry: ['Remember the penalty. You need the gap behind.'],
-  last_lap: ['Last lap.'],
-  purple_1: ['Fastest of anyone in sector one.'],
-  purple_2: ['Fastest of anyone in sector two.'],
-  purple_3: ['Fastest of anyone in sector three.'],
-  lose_1: ['You lose most in sector one.'],
-  lose_2: ['You lose most in sector two.'],
-  lose_3: ['You lose most in sector three.'],
-  fastest: ['That is the fastest lap.'],
+  have_drs: ['You have DRS.', 'DRS available. Go get him.'],
+  catch_by: ["You're catching him by", "You're quicker than him by"],
+  close_by: ["He's closing by", "He's gaining"],
+  away: ["He's pulling away.", "He's getting away from you."],
+  pen_ahead: ["He's got a time penalty. Just stay with him.", 'He has a penalty. Stay within range.'],
+  laps_10: ['Ten laps to go.', 'Ten to go.'],
+  laps_5: ['Five laps to go.', 'Five to go.'],
+  laps_3: ['Three laps to go.', 'Three to go.'],
+  laps_2: ['Two laps to go.', 'Two to go.'],
+  tyres_half: ['Tyres are about half gone.', "You've used half the tyre."],
+  t_S: ["He's on softs.", "He's on the soft tyre."],
+  t_M: ["He's on mediums.", "He's on the medium tyre."],
+  t_H: ["He's on hards.", "He's on the hard tyre."],
+  must_stop: ['He still has to stop.', "He hasn't stopped yet."],
+  tyres_low: ['Tyres are nearly finished.', "These tyres don't have long left."],
+  box_tyres: ['Box this lap. Tyres are done. Box, box.', 'Box, box. These tyres are finished.'],
+  box_last: ['Box, box. We have to stop this lap.', 'Box this lap. This is the last chance.'],
+  window: ['Pit window is open.', "We're in the pit window now."],
+  early: ['Too early to stop. Stay out.', "Stay out, stay out. Tyres aren't ready."],
+  no_stop: ["We didn't stop. That's twenty seconds at the flag."],
+  out: ["You're out in", "You'll come out"],
+  missed: ['You missed the entry. Stay out. Box next lap.'],
+  rain_soon: ['Rain coming in a few minutes.', "We're expecting rain in a few minutes."],
+  rain_easing: ['Rain is easing off. Track will dry.', "The rain's easing. It'll start to dry."],
+  rain_box: ["It's raining. Box for wets. Box, box.", 'Box, box. Wets going on.'],
+  dry_box: ["Track's ready for slicks. Box, box.", 'Box, box. Slicks going on.'],
+  tl_1: ["Track limits. That's your first warning.", "Careful with track limits. That's one."],
+  tl_2: ["Track limits again. That's two.", 'Second warning for track limits. Keep it clean.'],
+  tl_3: ["That's three for track limits. One more and it's a penalty.", 'Third strike. No more track limits or we get a penalty.'],
+  tl_pen: ["That's a three second penalty for track limits.", "We've got three seconds for track limits."],
+  lap_deleted: ["That lap's deleted. Track limits.", "Track limits. That lap won't count."],
+  jump: ["Jump start. We've got a drive-through. Serve it within three laps."],
+  dsq: ["We've been disqualified. Bring the car back."],
+  pen_carry: ['Remember the penalty. You need a gap to the car behind.', "Don't forget the penalty. Build a gap behind."],
+  last_lap: ['Last lap.', 'This is the last lap.'],
+  purple_1: ['Fastest of anyone in sector one.', "That's purple in sector one."],
+  purple_2: ['Fastest of anyone in sector two.', "That's purple in sector two."],
+  purple_3: ['Fastest of anyone in sector three.', "That's purple in sector three."],
+  lose_1: ["You're losing most in sector one.", 'Sector one is where the time is.'],
+  lose_2: ["You're losing most in sector two.", 'Sector two is where the time is.'],
+  lose_3: ["You're losing most in sector three.", 'Sector three is where the time is.'],
+  fastest: ["That's the fastest lap.", 'Fastest lap of the race.'],
   pb_1: ['Personal best sector one.'],
   pb_2: ['Personal best sector two.'],
   pb_3: ['Personal best sector three.'],
-  win: ['P one! You won the race! Brilliant drive.'],
-  p2: ['P two. Podium. Great job.'],
+  win: ["P one! You've won it! Brilliant drive."],
+  p2: ["P two. That's a podium. Great job."],
   p3: ['P three. Podium. Well done.'],
   flag: ['Chequered flag.'],
-  yellow: ['Yellow flag ahead.'],
-  sc_out: ['Safety car, safety car. No overtaking.'],
+  yellow: ['Yellow flag ahead.', 'Yellows ahead. Careful.'],
+  sc_out: ['Safety car, safety car. No overtaking.', 'Safety car is out. Hold position.'],
   sc_box: ['Safety car, safety car. Box now. Box, box.'],
-  sc_in: ['Safety car in this lap.'],
-  green: ['Green, green. Go.'],
+  sc_in: ['Safety car in this lap.', "Safety car's coming in this lap. Get ready."],
+  green: ['Green, green. Go.', 'Green flag. Go, go.'],
   sc_give: ['You overtook under the safety car. Give it back.'],
   sc_stay: ['Stay behind the safety car.'],
   sc_pen: ['Five second penalty. Overtaking under the safety car.'],
-  lost: ['You lost'],
+  dmg_box: ["You've got front wing damage. Box this lap for a new nose.", "Front wing's damaged. Box, box."],
+  dmg_stay: ["You've got front wing damage. You'll have to manage it.", "Front wing's damaged. It'll understeer. Look after it."],
+  out_me: ["Are you okay? That's the end of our race."],
+  // driving: said after the corner's name ("Turn four." / "Last corner."), then how much
+  brake_early: ["You're braking too early. You've got more than that.", 'You can go deeper on the brakes there.', "You're leaving time on the brakes."],
+  over_slow: ["You're taking too much speed off.", "You're over-slowing it. Let the car roll.", 'Too slow at the apex.'],
+  slow_exit: ["You're late on the power.", 'Poor exit. Get on the throttle earlier.', "You're losing it on exit. Earlier on the power."],
+  too_hot: ["You're going in too hot.", 'Too much speed in. Bring it down a notch.', "You're overdriving the entry."],
+  lost: ['That cost you', 'You dropped'],
+  last_corner: ['Last corner.'],
 };
+for (let n = 1; n <= MAX_TURN; n++) FIXED[`turn_${n}`] = [`Turn ${num(n)}.`];
+for (let m = 10; m <= 60; m += 10) { FIXED[`later_${m}`] = [`Try ${num(m)} metres later.`, `Brake ${num(m)} metres later.`]; if (m <= 40) FIXED[`earlier_${m}`] = [`Brake ${num(m)} metres earlier.`, `Try ${num(m)} metres earlier on the brakes.`]; }
+for (let k = 5; k <= 30; k += 5) FIXED[`kmh_${k}`] = [`You can carry ${num(k)} k more.`, `There's ${num(k)} k more in the middle of the corner.`];
 
 // lines about another driver: {n} is his name; the second text is used when we have no recording
 // of the name (a friend online)
@@ -82,16 +95,13 @@ export const NAMED = {
   def: ['{n} behind has DRS.', 'Car behind has DRS.'],
   quicker: ['{n} is quicker there,', 'The fastest car is quicker there,'],
   pitted: ['{n} has pitted.', 'He has pitted.'],
-  stopped: ['{n} has stopped on track.', 'A car has stopped on track.'],
+  crashed: ['{n} has crashed.', 'A car has crashed.'],
 };
 
 // drivers we have recordings for: timing code -> [name on screen, name as the voice should read it]
 const READ = { SJO: 'Shurberg', IBA: 'Ee-barra', MAR: 'Marketty', MEH: 'Mayta', LEM: 'Luh-mair', WHI: 'Wittaker', FAB: 'Fabruh', VAR: 'Vargah' };
 export const DRIVERS = Object.fromEntries(TEAMS.flatMap((t) => t.drivers.map(([name, code]) => { const last = name.split(' ').pop(); return [code, [last, READ[code] || last]]; })));
 
-const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
-const TENS = ['', '', 'twenty', 'thirty', 'forty'];
-const num = (n) => (n < 20 ? WORDS[n] : TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + WORDS[n % 10] : ''));
 export const MAX_POS = 22, MAX_SEC = 40;
 
 // a clip is { id, text }: the file assets/radio/<id>.mp3 and what the on-screen callout shows

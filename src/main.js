@@ -461,7 +461,7 @@ function readSettings() {
     diff: +$('diff').value, team: +$('team').value, grid: $('grid').value, gridPosition: +$('gridPosition').value, weatherPool: weatherChoices(), weather: $('weather').value, tyres: cfg.get('tyres'), time: cfg.get('time'), trackTimes: cfg.get('trackTimes'),
     tc: on('tc'), abs: on('abs'), steerAssist: on('stability'), steerSpeed: cfg.get('steerSpeed') / 100, brakeAssist: on('brakeAssist'), manual: cfg.get('gearbox') === 'manual', line: on('line'),
     driver: driverProfile(), car: { custom, color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
-    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), safetyCar: cfg.get('safetycar'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
+    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), safetyCar: cfg.get('safetycar'), damage: cfg.get('damage'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
   };
 }
 
@@ -731,7 +731,7 @@ function startSession(s) {
       race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', trackLimits: s.limits });
       race.quali = { board: s.qualiBoard, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits, safetyCar: s.safetyCar,
+      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage,
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
     player = race.player;
@@ -744,7 +744,7 @@ function startSession(s) {
     pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)) });
     buildDrsMarkers(world.root, T);
     flagFx = buildFlagPanels(world.root, T);
-    if (race.scPlan) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#0d5c4a', color2: '#d6ff3d' }));
+    if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#0d5c4a', color2: '#d6ff3d' }));
     world.startWeather({ wet: weather !== 'dry', wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
     applyWorldQuality();
     lineOn = s.line;
@@ -1303,10 +1303,12 @@ function liveFrame(dt, hit, handsOff = false) {
   radio.voice = cfg.get('radio') !== 'off';
   radio.update(race, player, dt, !replay && !rewind && !paused && !podium);
   timeTrial(dt);
+  if (player.finishedAt == null) resultsShown = 0; // (a flashback out of a crash)
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
     resultsShown += dt;
-    if (player.dsq) {
-      if (!dsqResults) { dsqResults = true; audio.silence(); hud.show(false); showResults(); }
+    if (player.dsq || player.dnf) {
+      // (a crash: a few seconds to take it in, or to use a flashback)
+      if (!dsqResults && (player.dsq || resultsShown > 5)) { dsqResults = true; audio.silence(); hud.show(false); showResults(); }
     } else {
       const top = race.order.filter((e) => !e.dsq && !e.dnf).slice(0, 3);
       if (resultsShown > 2.5 && (top.every((e) => e.finishedAt != null) || resultsShown > 14)) startPodium(top);
@@ -1340,7 +1342,7 @@ function updateProbe(dt, mayDraw) {
 // Rewind about ten seconds: the buffered snapshots are played backwards quickly, then the race
 // carries on from there as if the last ten seconds had not happened.
 function startRewind() {
-  if (rewind || podium || !race.racing || player.finishedAt != null || race.quali?.done) return;
+  if (rewind || podium || !race.racing || (player.finishedAt != null && !player.dnf) || dsqResults || race.quali?.done) return;
   if (snaps.length < 8) { hud.toast('FLASHBACK: NOTHING TO REWIND YET', 'warn'); return; }
   let to = 0;
   for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i].t <= race.time - 10) { to = i; break; }
@@ -1592,6 +1594,7 @@ if (AUTO.get('host')) {
     if (q.get('limits')) s.limits = q.get('limits');
     if (q.get('sc')) { const [l, f] = q.get('sc').split(','); s.safetyCar = { lap: +l || 2, frac: +f || 0.3 }; } // ?sc=2,0.4: a safety car on that lap, that far round it
     if (q.get('pits')) s.pits = q.get('pits');
+    if (q.get('damage')) s.damage = q.get('damage');
     s.grid = q.get('grid') || 'mid'; // test shortcut: straight to the race unless ?grid=quali
     if (q.get('show')) { const [ang, r, h, fov, ty] = q.get('show').split(',').map(Number); showroom = { ang, r, h, fov: fov || 38, ty: ty || 0.45 }; }
     setTimeout(() => {

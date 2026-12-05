@@ -209,7 +209,10 @@ export class AIDriver {
   control(dt) {
     const R = this.race, T = R.T, e = this.e, body = e.body, N = T.N;
     // on the grid: foot on the brake, wheels straight, until the lights go out
-    if ((!R.racing && e.finishedAt == null) || e.dnf) return { throttle: 0, brake: 1, steer: 0, hold: true, ers: false, drs: false };
+    if (!R.racing && e.finishedAt == null) return { throttle: 0, brake: 1, steer: 0, hold: true, ers: false, drs: false };
+    if (e.dnf) return { throttle: 0, brake: 1, steer: 0, ers: false, drs: false };
+    // lost it: off the road toward the barrier, wheels locked
+    if (e.losing != null) { const t = R.time - e.losing; return { throttle: t < 0.5 ? 1 : 0, brake: t < 0.5 ? 0 : 1, steer: t < 0.9 ? e.loseSide : -e.loseSide * 0.4, ers: false, drs: false }; }
     // tyres: a worn or harder set has less grip, so use the speed profile for the grip we have
     // (in the rain everyone leaves a margin: kerbs and paint are treacherous and the profile cannot see them)
     const gNow = body.gripMul * tyreGrip(body.tyreWear) * (R.wet ? 0.965 : 1);
@@ -241,8 +244,6 @@ export class AIDriver {
         if (!this.boxed) lat += (P.side * (T.width / 2 - 1.8) - lat) * sm01((r - (P.e0 - 340)) / 230);
       }
     }
-    // broken down: coast to the edge of the road, away from the racing line, and park there
-    if (e.retired) lat = e.retireSide * (T.width / 2 - 1.4 + 2.4 * sm01((30 - v) / 20));
     const cx = T.x[j0] * (1 - f) + T.x[j1] * f, cy = T.y[j0] * (1 - f) + T.y[j1] * f;
     const px = cx + T.nx[j0] * lat, py = cy + T.ny[j0] * lat;
     const c = Math.cos(body.psi), s = Math.sin(body.psi);
@@ -273,6 +274,7 @@ export class AIDriver {
     const kap = Math.abs(T.rl.kappa[(e.idx + look) % N]);
     // dirty air: less downforce when following closely -> carry less speed in corners
     if (e.dirty > 0.05 && kap > 1 / 500) vt *= 1 - 0.075 * e.dirty;
+    if (e.dmg > 0 && kap > 1 / 800) vt *= 1 - 0.09 * e.dmg; // a broken wing
     vt *= this.form;
     // first lap in the rain, in the pack: nobody can see and nobody can stop, so everyone is careful
     if (R.wet && e.lap <= 1 && this.ahead && this.aheadGap < 40 && kap > 1 / 400) vt *= 0.95;
@@ -315,7 +317,6 @@ export class AIDriver {
       else vt *= q || c.phase === 'lead' || c.phase === 'inlap' ? 0.95 : 0.8; // (a held pace until it is out; then catch the queue)
       if (q) { const d = q.gap - (11 + 0.2 * v); vt = Math.min(vt, Math.max(0, q.v + Math.sign(d) * Math.sqrt(8 * Math.abs(d)) * 0.8)); }
     }
-    if (e.retired) vt = Math.max(0, v - 1.8);
     if (pitR !== null) vt = Math.min(vt, Math.sqrt(60 * 60 + 2 * 24 * Math.max(0, P.e0 - pitR)));
     if (!R.racing) vt = 0;
 
@@ -338,7 +339,6 @@ export class AIDriver {
     if (this.stuckT > 3.5) { R.recover(e); this.stuckT = 0; this.u = laneOf(T, e.d, e.idx); this.uTarget = this.u; }
 
     const drs = e.drsAvail && R.inDrsZone(e.idx);
-    if (e.retired) return { throttle: 0, brake, steer, ers: false, drs: false };
     return { throttle, brake, steer, ers: this.useErs && !R.scOut, drs };
   }
 }
