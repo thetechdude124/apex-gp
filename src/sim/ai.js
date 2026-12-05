@@ -103,7 +103,7 @@ export class AIDriver {
     let behind = null, behindGap = 1e9, ahead = null, aheadGap = 1e9;
     const P = T.pit;
     for (const o of R.entries) {
-      if (o === e || o.dsq || o.ghost > 0) continue;
+      if (o === e || o.dsq || o.gone || o.ghost > 0) continue;
       if (o.pit && o.pit.r < P.x0) continue; // in the pit lane, behind the wall
       let ds = o.s - e.s;
       if (ds > T.length / 2) ds -= T.length;
@@ -128,7 +128,8 @@ export class AIDriver {
       if (behind.body.speed() > v - 1 && Math.random() < 0.25 + this.aggr * 0.6) this.defendUsed = corner.idx;
       else this.defendUsed = -corner.idx - 2; // decided not to
     }
-    const defending = !this.blue && corner && this.defendUsed === corner.idx && corner.dist > v * 0.9;
+    const sc = R.scOut;
+    const defending = !sc && !this.blue && corner && this.defendUsed === corner.idx && corner.dist > v * 0.9;
 
     const fut = [0, 15, 35, 60, Math.max(90, v * 2.2)].map((m) => (e.idx + Math.round(m / T.ds)) % N);
     const myLatNow = e.d;
@@ -140,7 +141,7 @@ export class AIDriver {
     let ti = 0;
     for (let q = 0; q < 120; q += 8) { const j = (e.idx + q) % N; ti += (T.ds * 8 * (1 - T.kappa[j] * laneLat(T, 0, j))) / Math.max(5, this.vAt(0, j)); }
     for (const u of LANES) {
-      let cost = Math.abs(u) * 1.0 + Math.abs(u - this.u) * 0.8;
+      let cost = Math.abs(u) * (sc ? 6 : 1.0) + Math.abs(u - this.u) * 0.8; // (single file behind the safety car)
       // time cost of the lane over the next stretch
       let tl = 0;
       for (let q = 0; q < 120; q += 8) { const j = (e.idx + q) % N; tl += (T.ds * 8 * (1 - T.kappa[j] * laneLat(T, u, j))) / Math.max(5, this.vAt(u, j)); }
@@ -168,7 +169,7 @@ export class AIDriver {
             const j = (e.idx + Math.round(n.ds / T.ds)) % N;
             const behindThem = Math.abs(laneLat(T, u, j) - this.otherLat(o, j)) < 2.3;
             const onStraight = !corner || corner.dist > 220;
-            if (behindThem && onStraight && n.ds > 9) cost -= 1.3 * this.craft;   // take the tow
+            if (behindThem && onStraight && n.ds > 9 && !sc) cost -= 1.3 * this.craft;   // take the tow
             else if (behindThem && n.ds < 35) cost += 0.6;                          // dirty air in corners
           }
         } else if (n.ds < -6.5 && n.ds > -14) {
@@ -181,7 +182,7 @@ export class AIDriver {
         if (minSep > leastBadSep) { leastBadSep = minSep; leastBad = u; }
         continue;
       }
-      if (corner && ahead && aheadGap < 50 && v - ahead.body.speed() > -2) {
+      if (!sc && corner && ahead && aheadGap < 50 && v - ahead.body.speed() > -2) {
         cost -= Math.max(0, u * corner.side) * (1.5 + 2 * this.aggr) * (corner.dist < 250 ? 1 : 0.5);
       }
       if (defending) cost -= Math.max(0, u * corner.side) * 6;
@@ -209,6 +210,9 @@ export class AIDriver {
     const R = this.race, T = R.T, e = this.e, body = e.body, N = T.N;
     // on the grid: foot on the brake, wheels straight, until the lights go out
     if (!R.racing && e.finishedAt == null) return { throttle: 0, brake: 1, steer: 0, hold: true, ers: false, drs: false };
+    if (e.dnf) return { throttle: 0, brake: 1, steer: 0, ers: false, drs: false };
+    // lost it: off the road toward the barrier, wheels locked
+    if (e.losing != null) { const t = R.time - e.losing; return { throttle: t < 0.5 ? 1 : 0, brake: t < 0.5 ? 0 : 1, steer: t < 0.9 ? e.loseSide : -e.loseSide * 0.4, ers: false, drs: false }; }
     // tyres: a worn or harder set has less grip, so use the speed profile for the grip we have
     // (in the rain everyone leaves a margin: kerbs and paint are treacherous and the profile cannot see them)
     const gNow = body.gripMul * tyreGrip(body.tyreWear) * (R.wet ? 0.965 : 1);
@@ -270,6 +274,7 @@ export class AIDriver {
     const kap = Math.abs(T.rl.kappa[(e.idx + look) % N]);
     // dirty air: less downforce when following closely -> carry less speed in corners
     if (e.dirty > 0.05 && kap > 1 / 500) vt *= 1 - 0.075 * e.dirty;
+    if (e.dmg > 0 && kap > 1 / 800) vt *= 1 - 0.09 * e.dmg; // a broken wing
     vt *= this.form;
     // first lap in the rain, in the pack: nobody can see and nobody can stop, so everyone is careful
     if (R.wet && e.lap <= 1 && this.ahead && this.aheadGap < 40 && kap > 1 / 400) vt *= 0.95;
@@ -303,6 +308,15 @@ export class AIDriver {
         }
       }
     }
+    // Safety car: no overtaking. Close up on whatever is ahead on the road and sit behind it; until
+    // then a reduced pace. When it has gone in, the leader holds its pace up to the last stretch
+    // before the line, then goes.
+    if (R.scOut && e.finishedAt == null && !e.retired) {
+      const c = R.sc, q = R.queueAhead(e);
+      if (!q && c.phase === 'restart') { const r = P.rel(e.s); if (!(r > -140 && r < 300)) vt = Math.min(vt, R.scPace(e.idx)); }
+      else vt *= q || c.phase === 'lead' || c.phase === 'inlap' ? 0.95 : 0.8; // (a held pace until it is out; then catch the queue)
+      if (q) { const d = q.gap - (11 + 0.2 * v); vt = Math.min(vt, Math.max(0, q.v + Math.sign(d) * Math.sqrt(8 * Math.abs(d)) * 0.8)); }
+    }
     if (pitR !== null) vt = Math.min(vt, Math.sqrt(60 * 60 + 2 * 24 * Math.max(0, P.e0 - pitR)));
     if (!R.racing) vt = 0;
 
@@ -321,10 +335,10 @@ export class AIDriver {
     const hd = Math.atan2(T.ty[e.idx], T.tx[e.idx]);
     let herr = body.psi - hd;
     herr = Math.atan2(Math.sin(herr), Math.cos(herr));
-    if (R.racing && (v < 3 || Math.abs(herr) > 1.6)) this.stuckT += dt; else this.stuckT = Math.max(0, this.stuckT - dt * 2);
+    if (R.racing && !e.retired && (v < 3 || Math.abs(herr) > 1.6)) this.stuckT += dt; else this.stuckT = Math.max(0, this.stuckT - dt * 2);
     if (this.stuckT > 3.5) { R.recover(e); this.stuckT = 0; this.u = laneOf(T, e.d, e.idx); this.uTarget = this.u; }
 
     const drs = e.drsAvail && R.inDrsZone(e.idx);
-    return { throttle, brake, steer, ers: this.useErs, drs };
+    return { throttle, brake, steer, ers: this.useErs && !R.scOut, drs };
   }
 }

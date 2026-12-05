@@ -7,8 +7,10 @@ import { AIDriver, laneOf } from './ai.js';
 
 export const SUBSTEP = 1 / 240;
 const CAR_R = 0.95;
+const HIT_WING = 7, HIT_OUT = 17; // m/s into a wall or closing on a car: the front wing breaks; the car is wrecked
 const CIRCLES = [1.75, 0.2, -1.6];
 const IDLE = { throttle: 0, brake: 0, steer: 0 };
+const WRECK = { throttle: 0, brake: 1, steer: 0, ers: false, drs: false };
 
 const sm01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -58,6 +60,19 @@ export class Race {
     this.events = []; // {t, type, text}
     this.drsEnabled = this.mode === 'trial'; // time trial: DRS every lap; race: from lap 2
     this.acc = 0;
+    // flags and the safety car (see safetyCar): local yellows wherever a car is stopped on the road,
+    // and, in some races, a car that breaks down and brings the safety car out
+    this.sc = null; this.hazards = []; this.greenUntil = 0; this.drsLap = 2; this.scPlan = null;
+    const scOpt = opts.safetyCar ?? D.safetyCar ?? 'off';
+    const solo = this.mode === 'race' && !opts.clock && !opts.grid.some((g) => g.remote);
+    // damage: a hard hit on a wall or another car breaks the front wing (less grip until it is changed
+    // in the pits); a very hard one puts the car out of the race where it stops
+    this.damage = solo && (opts.damage ?? D.damage ?? 'off') === 'on';
+    this.scOn = solo && !!scOpt && scOpt !== 'off'; // a wreck beside the road brings the safety car out
+    if (solo && opts.grid.length >= 4) {
+      if (scOpt && typeof scOpt === 'object') this.scPlan = { lap: scOpt.lap, frac: scOpt.frac ?? 0.3 };
+      else if (scOpt === 'on' && this.laps >= 5 && Math.random() < 0.6) this.scPlan = { lap: 2 + Math.floor(Math.random() * (this.laps - 4)), frac: 0.1 + Math.random() * 0.8 };
+    }
     const boxOf = new Map();
 
     const n = opts.grid.length;
@@ -83,7 +98,7 @@ export class Race {
         assists: g.assists ?? { tc: true, abs: true },
         lapTrace: null, bestTrace: null, retired: false, overtakes: 0,
         pit: null, pitReq: false, pitCompound: null, stops: 0, used: new Set([body.compound]), stintLap: 0,
-        drsNote: null, classPos: 1,
+        drsNote: null, classPos: 1, dmg: 0,
         launchPending: !!g.isPlayer && this.mode === 'race', launchHeld: false, reaction: null,
         driveThroughDue: 0, dsq: false,
       };
@@ -221,6 +236,8 @@ export class Race {
       return;
     }
     if (e.pitReq || left < 2) return;
+    if (e.dmg > 0.35 && this.pitRule !== 'off') { e.pitReq = true; return; }
+    if (this.sc && this.sc.phase !== 'yellow' && this.scStop(e)) { e.pitReq = true; return; }
     let go = false;
     if (this.pitRule === 'required' && e.stops === 0) {
       go = e.lap >= e.plan.lap || (w > 0.8 && left > 2);
@@ -355,6 +372,7 @@ export class Race {
     let dur = 2.15 + Math.random() * 0.7;
     if (Math.random() < 0.07) dur += 1.2 + Math.random() * 2;     // slow stop
     if (!e.pitReq) dur += 2.5;                                     // crew was not expecting the car
+    if (e.dmg > 0.15) dur += 5;                                    // a new nose goes on
     // Before a driver's pit window opens the new set is not ready: the stop still counts, but it
     // is slow. (Stopping on lap 1 into clear air while the field queues later is not a free win.)
     if (stop && e.stops === 0 && e.lap < e.plan.window[0] && !this.wrongTyres(e)) { dur += 3.5; if (e.isPlayer) this.events.push({ t: this.time, type: 'warn', text: 'EARLY STOP: TYRES NOT READY, SLOW STOP' }); }
@@ -415,7 +433,7 @@ export class Race {
           const c = p.to;
           b.compound = c; b.tyreWear = 0; b.warm = 0; // new tyres are cold: see warmGrip
           b.gripMul = COMPOUNDS[c].mu * warmGrip(0);
-          e.used.add(c); e.stops++; e.stintLap = 0; e.pitReq = false; e.tyreChanged = true;
+          e.used.add(c); e.stops++; e.stintLap = 0; e.pitReq = false; e.tyreChanged = true; e.dmg = 0;
           e.lastStop = p.stopT;
           p.serviced = true; p.phase = 'out';
           if (e.isPlayer) this.events.push({ t: this.time, type: 'go', text: `STOP ${p.stopT.toFixed(1)}s · ${COMPOUNDS[c].name.toUpperCase()}S ON` });
@@ -543,7 +561,7 @@ export class Race {
     for (const e of this.entries) {
       let slip = 0, dirty = 0;
       for (const o of this.entries) {
-        if (o === e || o.dsq) continue;
+        if (o === e || o.dsq || o.gone) continue;
         let ds = o.s - e.s;
         if (ds < -T.length / 2) ds += T.length;
         if (ds > T.length / 2) ds -= T.length;
@@ -558,6 +576,177 @@ export class Race {
     }
     // positions
     this.updatePositions();
+    if (this.mode === 'race') this.safetyCar(dt);
+  }
+
+  // ------------------------------------------------------------------ flags and the safety car
+  // Local yellows: this.hazards lists where a car is stopped or crawling on the road; the trackside
+  // light panels read them through flagAt.
+  // Safety car: a car breaks down and parks at the edge of the road (yellow), then the safety car
+  // is called. Nobody may overtake. It waits at the end of the pit lane for the leader, comes out
+  // in front of him and leads the field round while the rest catch the queue; the stopped car is
+  // cleared; then it turns its lights out, comes in at the end of that lap, and the race is on
+  // again when the leader reaches the line. DRS comes back a lap later. this.sc holds all of it
+  // (plain values, so a flashback restores it): phase 'yellow' | 'deploy' | 'join' | 'lead' |
+  // 'inlap' | 'restart', and the car's pose (X, Y, h, psi, v, vis, lights) for whoever draws it.
+  flagAt(i) {
+    if (this.sc && this.sc.phase !== 'yellow') return 'sc';
+    const N = this.T.N, ds = this.T.ds;
+    let f = this.time < this.greenUntil ? 'green' : null;
+    for (const h of this.hazards) {
+      const a = ((h - i + N) % N) * ds; // metres from here on to the hazard
+      if (a < 400) return 'yellow';
+      if (N * ds - a < 250) f = 'green'; // just past it: clear
+    }
+    return f;
+  }
+  get scOut() { return !!this.sc && this.sc.phase !== 'yellow'; }
+  scPace(i) { return Math.min(60, 0.66 * this.profileFor(1.0).I.v[i]); }
+  // the car (or the safety car) directly ahead on the road, however far across: { gap, v } or null
+  queueAhead(e) {
+    const L = this.T.length, c = this.sc;
+    let gap = 150, v = 0, hit = false;
+    const see = (s, ov) => { const d = (((s - e.s) % L) + L) % L; if (d > 0.5 && d < gap) { gap = d; v = ov; hit = true; } };
+    if (c.onTrack) see(c.s, c.v);
+    for (const o of this.entries) {
+      if (o === e || o.gone || o.dsq || o.pit || o.retired) continue;
+      const ov = o.body.speed();
+      if (ov > 6) see(o.s, ov); // (a car that has stopped is driven round)
+    }
+    return hit ? { gap, v } : null;
+  }
+  // should this car take its stop now, while the field is slow?
+  scStop(e) {
+    if (this.pitRule === 'off' || e.pit || e.pitReq || e.finishedAt != null || e.retired || this.laps - e.lap + 1 < 2) return false;
+    if (!((this.pitRule === 'required' && e.stops === 0 && e.lap >= e.plan.window[0]) || e.body.tyreWear > 0.45)) return false;
+    return !this.entries.some((o) => o !== e && o.box === e.box && (o.pitReq || o.pit)); // (no stacking)
+  }
+  safetyCar(dt) {
+    const T = this.T, P = T.pit, L = T.length, w2 = T.width / 2;
+    const say = (text, type = 'warn', more) => { if (this.player) this.events.push({ t: this.time, type, text, ...more }); };
+    this.hazards.length = 0;
+    if (this.state !== 'racing' || this.time - this.raceStart < 12) return;
+    for (const e of this.entries) {
+      if (e.gone || e.dsq || e.pit || (e.finishedAt != null && !e.retired)) continue;
+      if ((e.retired || e.body.speed() < 9) && Math.abs(e.d) < w2 + 6 && !(P.zone[e.idx] && e.d * P.side > w2)) this.hazards.push(e.idx);
+    }
+    const lead = this.order.find((e) => !e.pit && e.finishedAt == null && !e.retired && !e.dsq);
+    // the breakdown
+    const plan = this.scPlan;
+    if (plan && !this.sc && lead && this.order[0].finishedAt == null && (lead.lap > plan.lap || (lead.lap === plan.lap && lead.s / L > plan.frac))) {
+      const pl = this.player;
+      const far = (e) => { const d = Math.abs(e.s - pl.s); return Math.min(d, L - d) > 150; };
+      const c = this.entries.filter((e) => e.ai && !e.isPlayer && !e.pit && !e.pitReq && e.finishedAt == null && !P.zone[e.idx] && Math.abs(P.rel(e.s)) > 500 && (!pl || far(e)));
+      if (lead.lap > plan.lap + 1 || this.laps - lead.lap < 2) this.scPlan = null; // too late in the race now
+      else if (c.length) {
+        // one of them loses the car: it goes off toward the nearer barrier, and whatever it hits ends its race
+        const e = c[Math.floor(Math.random() * c.length)];
+        e.losing = this.time; e.loseSide = Math.sign(e.d) || 1;
+        this.scPlan = null;
+      }
+    }
+    // wrecks: a car out of the race where it stopped. Beside the road it brings the safety car out
+    // (or, without one, the marshals clear it under yellows in a while)
+    for (const e of this.entries) {
+      if (e.losing != null && !e.dnf && this.time - e.losing > 5 && e.body.speed() < 6) this.crash(e);
+      if (!e.dnf || !e.retired || e.gone) continue;
+      if (!e.scCalled && !this.sc && this.scOn && lead && this.laps - lead.lap >= 1 && Math.abs(e.d) < w2 + 9) {
+        e.scCalled = true;
+        this.sc = { phase: 'yellow', t: 0, car: e.id, vis: false, onTrack: false, lights: true, X: 0, Y: 0, h: 0, psi: 0, v: 0, s: 0, d: 0, r: P.x0, dist: 0, led: 0, rt: 0, off: 0, r0: 0, pitting: false, rel: {}, owe: {} };
+      } else if (!this.scOut && this.time - e.wreckT > 22 && !e.isPlayer) e.gone = true;
+    }
+    const c = this.sc;
+    if (!c) return;
+    c.t += dt;
+    if (c.phase === 'yellow') {
+      if (c.t < 5) return;
+      c.phase = 'deploy'; c.vis = true; c.t = 0;
+      this.drsEnabled = false;
+      for (const e of this.entries) { e.drsAvail = false; e.body.drsOpen = false; if (e.ai && (!e.isPlayer || e.autopilot) && this.scStop(e)) e.pitReq = true; }
+      say('SAFETY CAR DEPLOYED · NO OVERTAKING');
+    }
+    if (!lead) { this.green(null); return; }
+    const a = this._pa || (this._pa = {}), b = this._pb || (this._pb = {});
+    const pose = (A, B) => { c.X = A.x; c.Y = A.y; c.h = A.h; c.psi = Math.atan2(B.y - A.y, B.x - A.x); };
+    const ahead = (s) => (((s - lead.s) % L) + L) % L; // metres from the leader on to s
+    if (c.phase === 'deploy' || c.phase === 'join') {
+      // waiting at the end of the pit lane; out as the leader comes by, to join the road ahead of him
+      if (c.phase === 'deploy') {
+        const tt = (P.x1 - 80 - P.rel(lead.s)) / Math.max(20, lead.body.speed());
+        if (tt < 5.9 && tt > 4.9) { c.phase = 'join'; c.onTrack = true; }
+      } else {
+        c.v = Math.min(48, c.v + 8 * dt); c.r += c.v * dt;
+        if (c.r >= P.x1) { c.phase = 'lead'; c.d = P.side * P.lat(c.r); }
+      }
+      c.s = ((c.r % L) + L) % L;
+      pose(P.lanePos(c.r, 0, a), P.lanePos(c.r + 1, 0, b));
+    } else if (c.phase === 'lead' || c.phase === 'inlap') {
+      const i = Math.floor(c.s / T.ds) % T.N, gl = ahead(c.s);
+      let tv = this.scPace(i);
+      if (gl > 45 && gl < L / 2) tv *= Math.max(0.35, 1 - (gl - 45) / 150); // (it does not leave the leader behind)
+      if (gl < 45) c.led += dt;
+      c.v += Math.max(-6 * dt, Math.min(5 * dt, tv - c.v));
+      c.s = (c.s + c.v * dt) % L; c.dist += c.v * dt;
+      c.d += (T.rl.alpha[i] - c.d) * Math.min(1, dt * 0.7);
+      pose(P.pos(c.s, c.d, a), P.pos(c.s + 1, c.d, b));
+      const toEntry = (((P.e0 - c.s) % L) + L) % L;
+      if (c.phase === 'lead' && c.led > 20 && toEntry > 300) {
+        // the field has closed up (or has had long enough to): in at the end of this lap
+        const bunched = this.entries.every((e) => { if (e.pit) return e.finishedAt != null; if (e.gone || e.dsq || e.retired || e.finishedAt != null) return true; const q = this.queueAhead(e); return q && q.gap < 40; });
+        if (bunched || c.dist > 1.5 * L) { c.phase = 'inlap'; c.lights = false; this.clearWrecks(); say('SAFETY CAR IN THIS LAP', 'radio'); }
+      } else if (c.phase === 'inlap' && toEntry > L - 30) {
+        c.phase = 'restart'; c.onTrack = false; c.pitting = true; c.r = P.rel(c.s); c.r0 = c.r; c.off = c.d * P.side - P.lat(c.r);
+      }
+    }
+    if (c.phase === 'restart') {
+      if (c.pitting) {
+        c.v = Math.max(P.speed, c.v - 9 * dt); c.r += c.v * dt;
+        const off = c.off * (1 - sm01((c.r - c.r0) / 60));
+        pose(P.lanePos(c.r, off, a), P.lanePos(c.r + 1, off, b));
+        if (c.r > P.nose0 + 80) { c.pitting = false; c.vis = false; }
+      }
+      c.rt += dt;
+      const r = P.rel(lead.s);
+      if ((r >= 0 && r < 300) || c.rt > 45) { this.green(lead); return; }
+    }
+    // the driver may not overtake (a few seconds are allowed to give a place back)
+    const p = this.player;
+    if (!p || p.remote || p.autopilot || p.finishedAt != null || p.pit || c.t < 3) { c.rel = {}; return; }
+    const watch = (key, s, moving, what) => {
+      if (!moving) { delete c.rel[key]; delete c.owe[key]; return; }
+      let d = s - p.s; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
+      const was = c.rel[key]; c.rel[key] = d;
+      if (c.owe[key] != null) {
+        if (d > 0) delete c.owe[key];
+        else if (this.time - c.owe[key] > 9) { delete c.owe[key]; p.penalty += 5; say('+5s PENALTY: OVERTOOK UNDER SAFETY CAR', 'pen'); }
+      } else if (was != null && was > 0 && was < 60 && d < -1) { c.owe[key] = this.time; say(what); }
+    };
+    if (c.onTrack) watch('sc', c.s, true, 'STAY BEHIND THE SAFETY CAR: DROP BACK');
+    for (const o of this.entries) if (o !== p) watch(o.id, o.s, !o.pit && !o.gone && !o.dsq && !o.retired && o.body.speed() > 8 && !(o.pitReq && P.zone[o.idx]), 'OVERTOOK UNDER SAFETY CAR: GIVE THE PLACE BACK');
+  }
+  clearWrecks() { for (const e of this.entries) if (e.dnf && e.retired && !e.isPlayer) e.gone = true; }
+  // A car takes a hit of v m/s (into a wall, or the closing speed against another car).
+  hit(e, v) {
+    if (!this.racing || e.dnf || e.finishedAt != null || e.remote) return;
+    if (e.losing != null && v > 3) { this.crash(e); return; }
+    if (!this.damage || e.ghost > 0) return;
+    if (v < HIT_WING || this.time - this.raceStart < 4) return;
+    if (v >= HIT_OUT) { this.crash(e); return; }
+    const was = e.dmg;
+    e.dmg = Math.min(1, e.dmg + 0.25 + 0.55 * (v - HIT_WING) / (HIT_OUT - HIT_WING));
+    if (e.dmg >= 1) { this.crash(e); return; }
+    if (e.isPlayer && was < 0.15) this.events.push({ t: this.time, type: 'warn', text: 'FRONT WING DAMAGE' });
+  }
+  crash(e) {
+    if (e.dnf) return;
+    e.retired = true; e.crashed = true; e.dnf = true; e.finishedAt = 1e9; e.finLaps = e.lap - 1; e.wreckT = this.time; e.dmg = 1;
+    e.pitReq = false; e.drsAvail = false; e.body.drsOpen = false;
+    this.events.push({ t: this.time, type: 'warn', text: e.isPlayer ? 'CRASHED · OUT OF THE RACE' : `YELLOW FLAG · ${e.name.toUpperCase()} HAS CRASHED`, car: e.id });
+  }
+  green(lead) {
+    this.clearWrecks();
+    this.sc = null; this.greenUntil = this.time + 10; this.drsLap = (lead?.lap ?? 0) + 1;
+    if (lead && this.player) this.events.push({ t: this.time, type: 'go', text: 'GREEN FLAG' });
   }
 
   substep(dt, playerInput) {
@@ -568,7 +757,7 @@ export class Race {
     for (const e of this.entries) {
       if (e.ghost > 0) e.ghost -= dt;
       const b = e.body;
-      if (e.dsq) continue;
+      if (e.dsq || e.gone) continue;
       if (e.remote) { this.remoteStep(e, dt); continue; }
       // scripted phase: the pit lane
       if (e.pit) {
@@ -592,6 +781,7 @@ export class Race {
       } else {
         inp = e.ai.control(dt);
       }
+      if (e.dnf) inp = WRECK;
       e.input = inp;
       // DRS state
       const inZone = this.inDrsZone(e.idx);
@@ -614,7 +804,7 @@ export class Race {
         front: e.surfF, rear: e.surfR,
         grade: e.grade * Math.cos(herr),
         camber: (e.camber || 0) * Math.cos(herr),
-        slip: e.slip, dirty: e.dirty,
+        slip: e.slip, dirty: e.dirty + 1.7 * e.dmg, // (a broken wing: up to a third of the downforce gone)
         tc: e.assists.tc, abs: e.assists.abs, esc: !!e.assists.esc,
       });
       // tyre wear: a set lasts COMPOUNDS.life x the race distance; sliding and lock-ups cost extra
@@ -684,6 +874,7 @@ export class Race {
           b.r *= 0.5;
           b.r += -side * vn * 0.05 * Math.sign(b.vx);
           e.impact = Math.max(e.impact, vn);
+          this.hit(e, vn);
         }
         b.vx = wx * c + wy * s; b.vy = -wx * s + wy * c;
         e.d -= side * pen;
@@ -696,10 +887,10 @@ export class Race {
     const L = this.T.length;
     for (let i = 0; i < es.length; i++) {
       const A = es[i];
-      if (A.dsq || A.ghost > 0 || A.pit) continue;
+      if (A.dsq || A.gone || A.ghost > 0 || A.pit) continue;
       for (let j = i + 1; j < es.length; j++) {
         const B = es[j];
-        if (B.dsq || B.ghost > 0 || B.pit) continue;
+        if (B.dsq || B.gone || B.ghost > 0 || B.pit) continue;
         let ds = Math.abs(A.s - B.s);
         if (ds > L / 2) ds = L - ds;
         if (ds > 7) continue;
@@ -732,6 +923,7 @@ export class Race {
             b.vx = bvx * cb + bvy * sb; b.vy = -bvx * sb + bvy * cb;
             const imp = -vrel;
             A.impact = Math.max(A.impact, imp); B.impact = Math.max(B.impact, imp);
+            this.hit(A, imp * 0.75); this.hit(B, imp * 0.75);
             if (imp > 4) A.contact = B.contact = this.time;
           }
         }
@@ -773,7 +965,7 @@ export class Race {
         if (e.lap > this.laps || this.leaderFinished) this.finish(e, tCross);
         else if (e.driveThroughDue && e.lap > e.driveThroughDue && !e.pit?.driveThrough) this.disqualify(e, tCross);
       }
-      if (this.mode === 'race' && this.racing && e.lap === 2 && !this.drsEnabled) {
+      if (this.mode === 'race' && this.racing && e.lap >= this.drsLap && !this.drsEnabled && !this.scOut) {
         this.drsEnabled = true;
         if (this.player?.body.p.drsCd) this.events.push({ t: this.time, type: 'radio', text: 'DRS ENABLED' });
       }
@@ -962,6 +1154,7 @@ export class Race {
     const es = this.entries.slice();
     es.sort((a, b) => {
       if (a.dsq !== b.dsq) return a.dsq ? 1 : -1;
+      if (!!a.dnf !== !!b.dnf) return a.dnf ? 1 : -1; // (stopped out on the circuit)
       // classified on laps completed, then on time including penalties
       if (a.finishedAt != null && b.finishedAt != null) return (b.finLaps ?? 0) - (a.finLaps ?? 0) || a.finishedAt - b.finishedAt;
       if (a.finishedAt != null) return -1;

@@ -130,6 +130,11 @@
   #pedals i { position: absolute; left: 0; right: 0; bottom: 0; }
   #thr { background: #00e676; } #brk { background: #ff1744; }
   #toast { position: absolute; left: 50%; top: max(27%, 236px); transform: translateX(-50%) scale(0.9); opacity: 0; padding: 12px 26px; background: var(--bg); border-left: 5px solid var(--red); font-weight: 900; font-style: italic; font-size: 22px; letter-spacing: 1px; transition: all .2s; }
+  #flag { display: none; position: absolute; left: 50%; top: 140px; transform: translateX(-50%); padding: 7px 20px 7px 16px; background: #ffd21a; color: #0a0a0a; font-weight: 900; font-style: italic; font-size: 19px; letter-spacing: 1.5px; white-space: nowrap; box-shadow: 0 3px 14px rgba(0,0,0,.45); }
+  #flag span { margin-left: 12px; font-size: 12px; font-style: normal; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; opacity: .75; }
+  #flag.sc, #flag.yellow { animation: flagp 1s steps(2, jump-none) infinite; }
+  #flag.green { background: #10e060; }
+  @keyframes flagp { from { background: #ffd21a; } to { background: #f0a800; } }
   #toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
   #toast.warn { border-color: #ffd400; } #toast.go { border-color: #00e676; font-size: 34px; } #toast.finish { border-color: #fff; }
   #startlights { position: absolute; left: 50%; top: max(13%, 138px); transform: translateX(-50%); display: none; gap: 14px; padding: 14px 18px; }
@@ -137,6 +142,15 @@
   #pos small { display: block; font-size: 11px; color: #b9cddd; }
   #startlights div { width: 52px; height: 52px; border-radius: 50%; background: #1b0606; border: 4px solid #0a0a0a; box-shadow: inset 0 0 10px #000; }
   #startlights div.on { background: radial-gradient(circle at 40% 35%, #ff8a80, #ff1100 45%, #a00000); box-shadow: 0 0 30px #ff1100, 0 0 60px rgba(255,17,0,0.5); }
+  #radio { position: absolute; right: 18px; top: 372px; width: 300px; background: var(--bg); border-left: 5px solid var(--team, #35b6ff); border-radius: 4px; padding: 9px 13px 11px; opacity: 0; transform: translateX(14px); transition: opacity .18s, transform .18s; }
+  #radio.show { opacity: 1; transform: none; }
+  #radio .rh { display: flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: 800; letter-spacing: 1.6px; color: #9aa0aa; text-transform: uppercase; }
+  #radio .rh b { color: #fff; background: var(--team, #35b6ff); padding: 2px 6px; border-radius: 2px; font-style: italic; }
+  #radio .wave { margin-left: auto; display: flex; align-items: center; gap: 2px; height: 14px; }
+  #radio .wave i { width: 3px; height: 100%; background: #fff; border-radius: 1px; transform-origin: center; animation: radiowave .5s ease-in-out infinite alternate; }
+  #radio .wave i:nth-child(2) { animation-delay: -.31s; } #radio .wave i:nth-child(3) { animation-delay: -.12s; } #radio .wave i:nth-child(4) { animation-delay: -.4s; } #radio .wave i:nth-child(5) { animation-delay: -.22s; }
+  @keyframes radiowave { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+  #radioTxt { margin-top: 7px; font-size: 15px; line-height: 1.32; font-weight: 700; font-style: italic; color: #fff; }
   #toast.radio { border-color: #35b6ff; font-size: 19px; } #toast.pen { border-color: #ff3b30; }
   #camhint { position: absolute; left: 18px; bottom: 16px; color: rgba(255,255,255,0.45); font-size: 12px; }
   /* big DRS indicator, centre bottom */
@@ -316,17 +330,17 @@
       <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
       <label>Difficulty: <span id="diffv">Easy</span><input type="range" id="diff" min="0" max="110" value="30"></label>
       <label>Time of day<select id="time"><option value="">Track default</option><option value="day">Clear day</option><option value="sunset">Golden hour</option><option value="overcast">Overcast</option><option value="night">Night · headlights on</option></select></label>
+      <label>Weather<select id="weather"><option value="dry" selected>Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option><option value="random">Random</option></select></label>
+      <fieldset class="full" id="weatherPool" hidden><legend>Include in random weather</legend>
+        <label><input type="checkbox" value="dry" checked>Dry</label>
+        <label><input type="checkbox" value="changing" checked>Changeable</label>
+        <label><input type="checkbox" value="wet" checked>Rain all race</label>
+      </fieldset>
+      <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
+      <label class="hidden" id="positionField">Starting position<select id="gridPosition"></select></label>
       <button id="go">START ▸</button>
-      <details class="full" id="more"><summary>More race options<small>weather · grid · downforce · graphics · driver name</small></summary>
+      <details class="full" id="more"><summary>More race options<small>grid classes · downforce · graphics · driver name</small></summary>
         <div class="moregrid">
-        <label>Weather<select id="weather"><option value="random" selected>Random</option><option value="dry">Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option></select></label>
-          <fieldset class="full" id="weatherPool"><legend>Include in random weather</legend>
-            <label><input type="checkbox" value="dry" checked>Dry</label>
-            <label><input type="checkbox" value="changing" checked>Changeable</label>
-            <label><input type="checkbox" value="wet" checked>Rain all race</label>
-          </fieldset>
-          <label>Qualifying position<select id="grid"><option value="random">Random</option><option value="custom">Custom</option></select></label>
-          <label class="hidden" id="positionField">Starting position<select id="gridPosition"></select></label>
           <label>Grid classes<select id="fieldType"><option value="single">My class only</option><option value="mixed">Multi-class</option></select></label>
           <label>Downforce<select id="downforce"><option value="low">Low · straight-line speed</option><option value="balanced">Medium · balanced</option><option value="high">High · cornering grip</option></select></label>
           <label>Graphics<select id="quality"><option value="low">Low · smoothest on slower computers</option><option value="med">Medium</option><option value="high">Ultra · best looking</option></select></label>
@@ -342,6 +356,7 @@
 <div id="loading" class="hidden"><div id="loadtxt">BUILDING CIRCUIT</div><div class="bar"><i></i></div></div>
 
 <div id="hud">
+  <div id="radio" aria-live="polite"><div class="rh"><b>RADIO</b><span>Race engineer</span><span class="wave"><i></i><i></i><i></i><i></i><i></i></span></div><div id="radioTxt"></div></div>
   <div id="tl">
     <div id="posbox"><div id="pos" class="panel"></div><div id="lap" class="panel"></div><div id="wx" class="panel"></div></div>
     <div id="tower" class="panel"></div>
@@ -369,6 +384,7 @@
   <div id="banner" class="panel"><b id="bannerb"></b><span id="banners"></span></div>
   <div id="startlights" class="panel"><span id="launchHint"></span><div></div><div></div><div></div><div></div><div></div></div>
   <div id="tags"></div>
+  <div id="flag"></div>
   <div id="toast"></div>
   <div id="camhint">C: camera · L: racing line · H: how to play · ESC: pause</div>
 </div>

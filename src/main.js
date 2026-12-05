@@ -11,6 +11,7 @@ import { COMPOUNDS, tyreGrip } from './sim/physics.js';
 import { buildWorld } from './render/world.js';
 import { buildPitLane, buildDrsMarkers, wheelSwap, jackLift, STAGGER } from './render/pitlane.js';
 import { buildPodium } from './render/podium.js';
+import { buildFlagPanels, buildSafetyCar } from './render/flags.js';
 import { Mirror } from './render/mirror.js';
 import { Tutorial } from './tutorial.js';
 import { prefs } from './prefs.js';
@@ -22,6 +23,7 @@ import { buildCar, setCompound } from './render/carmodel.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
 import { Audio } from './audio.js';
+import { Radio } from './radio.js';
 import { HUD, fmtTime } from './hud.js';
 import { TEAMS } from './teams.js';
 import { InputFilter } from './inputfilter.js';
@@ -275,10 +277,11 @@ function readInput(dt, v) {
 
 // ---------------------------------------------------------------- state
 const audio = new Audio();
+const radio = new Radio(audio, (text) => { const el = $('radio'); if (text) $('radioTxt').textContent = `“${text}”`; el.classList.toggle('show', !!text); });
 const hud = new HUD();
 const effects = new Effects(scene);
 const trackCache = new Map();
-let world = null, race = null, cars = [], player = null, ghost = null, headlights = null;
+let world = null, race = null, cars = [], player = null, ghost = null, headlights = null, flagFx = null, scCar = null;
 let paused = false, running = false, lookBack = false;
 let camMode = 0;
 const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
@@ -402,9 +405,10 @@ function setupMenu() {
   modeSeg.querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
   for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'quality', 'time']) {
     const el = $(id);
-    // (the weather choice is deliberately not remembered: every visit starts on Random; and a
+    // (the weather choice is deliberately not remembered: every visit starts on Dry; and a
     // remembered lap count from the short-lived 10-lap default is dropped once)
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
+    if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
     if (id !== 'weather') el.value = cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
     el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); });
@@ -457,7 +461,7 @@ function readSettings() {
     diff: +$('diff').value, team: +$('team').value, grid: $('grid').value, gridPosition: +$('gridPosition').value, weatherPool: weatherChoices(), weather: $('weather').value, tyres: cfg.get('tyres'), time: cfg.get('time'), trackTimes: cfg.get('trackTimes'),
     tc: on('tc'), abs: on('abs'), steerAssist: on('stability'), steerSpeed: cfg.get('steerSpeed') / 100, brakeAssist: on('brakeAssist'), manual: cfg.get('gearbox') === 'manual', line: on('line'),
     driver: driverProfile(), car: { custom, color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
-    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
+    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), safetyCar: cfg.get('safetycar'), damage: cfg.get('damage'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
   };
 }
 
@@ -485,7 +489,7 @@ function toMenu() {
   $('results').style.display = 'none';
   $('podium').style.display = 'none';
   $('replaybar').style.display = 'none'; $('rewind').style.display = 'none';
-  replay = null; rewind = null;
+  replay = null; rewind = null; radio.reset(null);
   $('time').value = cfg.get('time');
   $('quality').value = cfg.get('quality'); // (it can also be changed in Options during a race)
   $('menu').classList.remove('hidden');
@@ -709,6 +713,7 @@ function startSession(s) {
     disposeWorldFx();
     if (headlights) { headlights.dispose(); headlights = null; }
     if (world) world.dispose();
+    flagFx?.dispose(); flagFx = null; scCar?.dispose(); scCar = null;
     for (const c of cars) { scene.remove(c.mesh); c.mesh.userData.dispose?.(); }
     if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
     effects.clear();
@@ -726,10 +731,11 @@ function startSession(s) {
       race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', trackLimits: s.limits });
       race.quali = { board: s.qualiBoard, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits,
+      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage,
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
     player = race.player;
+    $('radio').style.setProperty('--team', player.color || '#35b6ff');
     const prof = race.profileFor(1.0).I.v;
     lineGrip = 1; drsWas = '';
     const baseTime = resolveSessionTime(T.def, { time: s.time, trackTimes: s.trackTimes, weather });
@@ -737,6 +743,8 @@ function startSession(s) {
     world = buildWorld(scene, renderer, T, { time: sessionTime, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide() });
     pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)) });
     buildDrsMarkers(world.root, T);
+    flagFx = buildFlagPanels(world.root, T);
+    if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#0d5c4a', color2: '#d6ff3d' }));
     world.startWeather({ wet: weather !== 'dry', wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
     applyWorldQuality();
     lineOn = s.line;
@@ -756,7 +764,7 @@ function startSession(s) {
     for (const c of cars) if (c.e.friend) { c.tag = document.createElement('i'); c.tag.textContent = c.e.name; c.tag.style.borderColor = c.e.color; c.tag.style.display = 'none'; $('tags').appendChild(c.tag); }
     setupPlayerCar();
     recorder = new Recorder(race.entries.length);
-    snaps = []; snapT = 0; rewind = null; replay = null;
+    snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
     hud.mapMode = view.map;
     if (s.mode === 'trial') {
       trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle);
@@ -884,7 +892,7 @@ function syncCars(dt) {
   for (const c of cars) {
     const { e, mesh } = c;
     const b = e.body;
-    if (e.dsq && !replay) { mesh.visible = false; continue; }
+    if ((e.dsq || e.gone) && !replay) { mesh.visible = false; continue; }
     if (c.parked && !replay) { // parc ferme in front of the podium
       mesh.position.copy(c.parked.pos); mesh.rotation.set(0, c.parked.rotY, 0); mesh.visible = true;
       mesh.userData.driver.visible = false;
@@ -1172,11 +1180,11 @@ function updateAudio() {
   player.impact = 0;
   for (const c of cars) if (!c.e.isPlayer) c.e.impact = 0;
   // nearest rivals
-  const nearest = cars.filter((c) => !c.e.isPlayer && !c.e.dsq).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d).slice(0, 3);
+  const nearest = cars.filter((c) => !c.e.isPlayer && !c.e.dsq && !c.e.dnf).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d).slice(0, 3);
   // each rival keeps the engine slot it was given for as long as it stays among the nearest: slots are
   // not reshuffled every time two of them swap places (a slot that changes car has to rebuild its voice)
   const near = [null, null, null];
-  const ranked = cars.filter((c) => !c.e.isPlayer && !c.e.dsq).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d);
+  const ranked = cars.filter((c) => !c.e.isPlayer && !c.e.dsq && !c.e.dnf).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d);
   // (a car keeps its slot until it has dropped to sixth nearest or is well out of earshot: two cars trading fourth place do not trade engines)
   for (let k = 0; k < 3; k++) { const i = ranked.findIndex((n) => n.c === rivalSlot[k]); if (i >= 0 && i < 5 && ranked[i].d < 160) { near[k] = ranked[i]; const j = nearest.findIndex((n) => n.c === rivalSlot[k]); if (j >= 0) nearest.splice(j, 1); } }
   for (let k = 0; k < 3; k++) { if (!near[k]) { while (nearest.length && near.some((n) => n && n.c === nearest[0].c)) nearest.shift(); if (nearest.length) near[k] = nearest.shift(); } rivalSlot[k] = near[k]?.c || null; }
@@ -1280,7 +1288,7 @@ function liveFrame(dt, hit, handsOff = false) {
   }
   world.setLights(race.lightsOn, race.state !== 'lights');
   if (race.state === 'racing' && world.lightsOn) { world.lightsOn = 0; audio.beep(1320, 0.3, 0.25); }
-  syncCars(dt);
+  syncCars(dt); flagFx?.update(race, performance.now() / 1000); scCar?.update(race, dt, performance.now() / 1000);
   drawMfd();
   world.line.mesh.visible = lineOn && !player.pit && !podium;
   if (world.line.mesh.visible) world.line.update(player.idx, player.body.speed());
@@ -1292,11 +1300,15 @@ function liveFrame(dt, hit, handsOff = false) {
   followSun();
   hud.boost = boosting;
   hud.update(race, player, dt);
+  radio.voice = cfg.get('radio') !== 'off';
+  radio.update(race, player, dt, !replay && !rewind && !paused && !podium);
   timeTrial(dt);
+  if (player.finishedAt == null) resultsShown = 0; // (a flashback out of a crash)
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
     resultsShown += dt;
-    if (player.dsq) {
-      if (!dsqResults) { dsqResults = true; audio.silence(); hud.show(false); showResults(); }
+    if (player.dsq || player.dnf) {
+      // (a crash: a few seconds to take it in, or to use a flashback)
+      if (!dsqResults && (player.dsq || resultsShown > 5)) { dsqResults = true; audio.silence(); hud.show(false); showResults(); }
     } else {
       const top = race.order.filter((e) => !e.dsq && !e.dnf).slice(0, 3);
       if (resultsShown > 2.5 && (top.every((e) => e.finishedAt != null) || resultsShown > 14)) startPodium(top);
@@ -1330,7 +1342,7 @@ function updateProbe(dt, mayDraw) {
 // Rewind about ten seconds: the buffered snapshots are played backwards quickly, then the race
 // carries on from there as if the last ten seconds had not happened.
 function startRewind() {
-  if (rewind || podium || !race.racing || player.finishedAt != null || race.quali?.done) return;
+  if (rewind || podium || !race.racing || (player.finishedAt != null && !player.dnf) || dsqResults || race.quali?.done) return;
   if (snaps.length < 8) { hud.toast('FLASHBACK: NOTHING TO REWIND YET', 'warn'); return; }
   let to = 0;
   for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i].t <= race.time - 10) { to = i; break; }
@@ -1344,7 +1356,7 @@ function rewindFrame(dt) {
   rewind.acc += (dt * 12) / 0.2; // snapshots are 0.2 s apart: run back at about 12x
   while (rewind.acc >= 1 && rewind.i > rewind.to) { rewind.acc -= 1; rewind.i--; }
   restoreSnapshot(race, snaps[rewind.i]);
-  syncCars(dt);
+  syncCars(dt); flagFx?.update(race, performance.now() / 1000); scCar?.update(race, dt, performance.now() / 1000);
   updateCamera(dt);
   followSun();
   if (rewind.i > rewind.to) return;
@@ -1354,7 +1366,7 @@ function rewindFrame(dt) {
   rewind = null; holdT = 0.7; snapT = 0;
   $('rewind').style.display = 'none';
   inputFilter.wheel = 0; inputFilter.throttle = inputFilter.brake = 0;
-  hud.lastEvt = race.events.length;
+  hud.lastEvt = race.events.length; radio.reset(race);
   lastGear = player.body.gear; drsWas = ''; lineGrip = -1;
   for (const c of cars) setCompound(c.mesh, (COMPOUNDS[c.e.body.compound] || COMPOUNDS.M).color);
   trialRec = []; trialRec.lapStart = player.lapStart; trialRec.partial = true; // this lap's ghost recording is no longer complete
@@ -1416,7 +1428,7 @@ function replayFrame(dt) {
   recorder.apply(race, r.t, step);
   player = race.entries[r.focus];
   for (const c of cars) if (c.shown !== c.e.replayCompound) { c.shown = c.e.replayCompound; setCompound(c.mesh, (COMPOUNDS[c.shown] || COMPOUNDS.M).color); }
-  syncCars(step);
+  syncCars(step); if (scCar) scCar.mesh.visible = false; // (the replay does not record the safety car)
   if (snapSoon) { snapSoon = false; snapCamera(); }
   emitEffects(step);
   world.weather?.update(step, camera, cars);
@@ -1580,7 +1592,9 @@ if (AUTO.get('host')) {
     s.wx = q.get('wx') || (q.get('wet') === '1' ? 'wet' : 'dry'); // test shortcut sessions are dry unless asked (?wx=raining|drying|wet)
     if (q.get('diff')) s.rotation = +q.get('diff');
     if (q.get('limits')) s.limits = q.get('limits');
+    if (q.get('sc')) { const [l, f] = q.get('sc').split(','); s.safetyCar = { lap: +l || 2, frac: +f || 0.3 }; } // ?sc=2,0.4: a safety car on that lap, that far round it
     if (q.get('pits')) s.pits = q.get('pits');
+    if (q.get('damage')) s.damage = q.get('damage');
     s.grid = q.get('grid') || 'mid'; // test shortcut: straight to the race unless ?grid=quali
     if (q.get('show')) { const [ang, r, h, fov, ty] = q.get('show').split(',').map(Number); showroom = { ang, r, h, fov: fov || 38, ty: ty || 0.45 }; }
     setTimeout(() => {
@@ -1634,5 +1648,5 @@ if (FXQ.get('bench')) {
     window.__benchDone = true;
   }, 200);
 }
-window.__apex = { get race() { return race; }, net, get cars() { return cars; }, renderer, scene, camera, audio, cfg,
+window.__apex = { get race() { return race; }, net, get cars() { return cars; }, renderer, scene, camera, audio, radio, cfg,
   autopilot() { player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); } }; // test hook
