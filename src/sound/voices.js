@@ -80,11 +80,11 @@ const F1 = [
     rpmScale: 1.44, cyl: V8_FLAT,
     // Voiced against an on-board recording of a 2010 2.4 V8 (spectrum balance, how much of the sound
     // is pure tone, how much the level flutters): a clean pulse train at these revs is a whine. What
-    // makes it an engine is the rasp on every pulse, the two banks heard unequally, cylinders that
-    // differ, and a level that never sits still.
-    pulse: { width: 0.17, ms: 0.12, rise: 0.07, decay: 8, jitter: 0.28, noise: 0.2 },
-    h: { rasp: 3.4, raspHz: [250, 2600], flutter: 0.5, drift: 0.8, body: 7 },
-    ex: { pipeMs: [1.5, 1.56], pipeLp: 5200, refl: 0.62, bal: [0.825, 0.175], cross: 0.03, lp: [3890, 7780, 5560], drive: 3.6, dry: 0.5, hiss: 0.08, hissHz: 3600, gain: 0.6,
+    // makes it an engine is the rasp on every pulse and the two banks heard unequally. (The recording
+    // also flutters a lot in level; copying that with random flutter sounded choppy, so it is kept low.)
+    pulse: { width: 0.17, ms: 0.12, rise: 0.07, decay: 8, jitter: 0.08, noise: 0.2 },
+    h: { rasp: 2.4, raspHz: [600, 4000], flutter: 0.06, drift: 0.35, body: 4 },
+    ex: { pipeMs: [1.5, 1.56], pipeLp: 5200, refl: 0.62, bal: [0.75, 0.25], cross: 0.03, lp: [3890, 7780, 5560], drive: 3.6, dry: 0.5, hiss: 0.08, hissHz: 3600, gain: 0.76,
       formants: [[500, 2.8, 1.6], [1000, 3.2, 1.0], [2200, 4, 0.444], [4000, 4.8, 0.311]] },
     intake: { hz: 880, q: 3, gain: 0.9, hiss: 0.25, dry: 0.3 },
     mech: { gain: 0.5, hz: 4200 },

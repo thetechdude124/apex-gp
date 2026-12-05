@@ -76,7 +76,7 @@ export class Radio {
     this.loaded = true;
     const ids = allClips().map((c) => c.id); let k = 0;
     const next = () => { if (k < ids.length) this.bytes(ids[k++]).then(next); };
-    for (let n = 0; n < 6; n++) next();
+    for (let n = 0; n < 3; n++) next(); // (a few at a time: they are small, and the game is loading other things)
   }
 
   // A message is live or it is nothing: there is no queue. If he is already talking, an ordinary
@@ -117,11 +117,13 @@ export class Radio {
     if (n < this.seen) this.seen = n;
     const talk = live && this.on && p && !p.autopilot;
     for (; this.seen < n; this.seen++) {
-      const r = talk && onEvent(race.events[this.seen], race, p);
+      const ev = race.events[this.seen];
+      const r = talk && !(p.dnf && !/^CRASHED/.test(ev.text)) && onEvent(ev, race, p); // (out of the race: he asks if you are all right, and that is all)
       if (r) this.say(r[0], r[1]);
     }
     if (!talk || !race.racing || p.finishedAt != null || p.dsq) return;
     const s = this.st;
+    // a message that is not urgent waits its turn: if he spoke a moment ago, it is simply not said
     const tell = (segs, urgent) => { if (!urgent && race.time - s.last < QUIET) return false; if (!this.say(segs, urgent)) return false; s.last = race.time; return true; };
 
     // where time is going in the corners (qualifying and time trial too)
@@ -157,32 +159,30 @@ export class Radio {
     if (race.scOut) { s.lap = p.lap; s.gaps = null; s.pos = p.pos; this.coach.cur = null; return; } // behind the safety car there is nothing to add
     const T = race.time - race.raceStart, k = race.order.indexOf(p), ahead = race.order[k - 1], behind = race.order[k + 1];
     const left = race.laps - p.lap + 1, drs = race.drsEnabled && p.body.p.drsCd > 0;
-    // a message that is not urgent waits its turn: if he spoke a moment ago, it is simply not said
-    const line = (segs, urgent) => { if (!urgent && race.time - s.last < QUIET) return false; if (!this.say(segs, urgent)) return false; s.last = race.time; return true; };
 
     // in and out of the pits: where you have come out, and the gap to the car in front
     if (p.pit) { s.wasPit = true; return; }
     if (s.wasPit) { s.wasPit = false; s.outT = 2.5; s.wear = 0; s.gaps = null; s.outLap = p.lap; s.lap = p.lap; s.pos = p.pos; } // (the pit exit call stands in for this lap's update)
-    if (s.outT > 0 && (s.outT -= dt) <= 0) line(() => { const a = race.order[race.order.indexOf(p) - 1]; return a && p.interval < 6 ? [F('out'), P(p.pos), N('ahead', a), G(p.interval)] : [F('out'), P(p.pos)]; }, true) ;
+    if (s.outT > 0 && (s.outT -= dt) <= 0) tell(() => { const a = race.order[race.order.indexOf(p) - 1]; return a && p.interval < 6 ? [F('out'), P(p.pos), N('ahead', a), G(p.interval)] : [F('out'), P(p.pos)]; }, true) ;
     if (s.outT > 0 || T < 15) return; // (the run to the first corner sorts itself out without him)
 
     // attacked: the car behind has DRS on you (or, where there is no DRS, is right on you)
     if (behind && behind.finishedAt == null && !behind.pit && (drs ? behind.drsAvail : p.lap >= 2 && behind.interval > 0 && behind.interval < 0.5) && (s.def !== behind.id || race.time - s.defT > 120)) {
-      if (line(drs ? [N('def', behind)] : [N('behind', behind), G(behind.interval)])) { s.def = behind.id; s.defT = race.time; }
+      if (tell(drs ? [N('def', behind)] : [N('behind', behind), G(behind.interval)])) { s.def = behind.id; s.defT = race.time; }
     }
     // attacking: you have DRS on the car ahead (said when you get it on a new car, not every zone)
     if (drs && p.drsAvail && ahead && !ahead.pit && (s.drsOn !== ahead.id || race.time - s.drsT > 120)) {
-      if (line([F('have_drs')])) { s.drsOn = ahead.id; s.drsT = race.time; }
+      if (tell([F('have_drs')])) { s.drsOn = ahead.id; s.drsT = race.time; }
     }
     // a car you are racing has pitted
-    for (const e of [s.na, s.nb]) if (e && e.pit && s.pitted !== e.id && e.finishedAt == null && line([N('pitted', e)])) s.pitted = e.id;
+    for (const e of [s.na, s.nb]) if (e && e.pit && s.pitted !== e.id && e.finishedAt == null && tell([N('pitted', e)])) s.pitted = e.id;
     s.na = ahead && !ahead.pit && p.interval < 4 ? ahead : null; s.nb = behind && !behind.pit && behind.interval < 4 ? behind : null;
 
     // tyres, once a stint at each stage
     const wear = p.body.tyreWear;
     if (race.pitRule !== 'off' && left > 1) {
-      if (wear > 0.8 && s.wear < 2) { if (line([F('tyres_low')])) s.wear = 2; }
-      else if (wear > 0.5 && s.wear < 1 && line([F('tyres_half')])) s.wear = 1;
+      if (wear > 0.8 && s.wear < 2) { if (tell([F('tyres_low')])) s.wear = 2; }
+      else if (wear > 0.5 && s.wear < 1 && tell([F('tyres_half')])) s.wear = 1;
     }
 
     // Every lap, across the line, the update a driver gets on a real radio: laps to go, position if
@@ -223,7 +223,7 @@ export class Radio {
           if (worst && worst.d < 3 && key !== s.lose) { s.lose = key; say.push(F(`lose_${worst.q + 1}`), N('quicker', worst.e), G(worst.d)); }
         }
       }
-      if (say.length) line(say, true); // (the lap update is the one message that waits for him to finish, briefly)
+      if (say.length) tell(say, true); // (the lap update is the one message that waits for him to finish, briefly)
     }
   }
 }

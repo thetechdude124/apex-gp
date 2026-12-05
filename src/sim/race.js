@@ -652,7 +652,7 @@ export class Race {
       if (!e.dnf || !e.retired || e.gone) continue;
       if (!e.scCalled && !this.sc && this.scOn && lead && this.laps - lead.lap >= 1 && Math.abs(e.d) < w2 + 9) {
         e.scCalled = true;
-        this.sc = { phase: 'yellow', t: 0, car: e.id, vis: false, onTrack: false, lights: true, X: 0, Y: 0, h: 0, psi: 0, v: 0, s: 0, d: 0, r: P.x0, dist: 0, led: 0, rt: 0, off: 0, r0: 0, pitting: false, rel: {}, owe: {} };
+        this.sc = { phase: 'yellow', t: 0, vis: false, onTrack: false, lights: true, X: 0, Y: 0, h: 0, psi: 0, v: 0, s: 0, d: 0, r: P.x0, dist: 0, led: 0, rt: 0, off: 0, r0: 0, pitting: false, rel: {}, owe: {} };
       } else if (!this.scOut && this.time - e.wreckT > 22 && !e.isPlayer) e.gone = true;
     }
     const c = this.sc;
@@ -727,6 +727,7 @@ export class Race {
   clearWrecks() { for (const e of this.entries) if (e.dnf && e.retired && !e.isPlayer) e.gone = true; }
   // A car takes a hit of v m/s (into a wall, or the closing speed against another car).
   hit(e, v) {
+    e.hitFx = Math.max(e.hitFx || 0, v); // (for whoever draws the sparks and the wreckage)
     if (!this.racing || e.dnf || e.finishedAt != null || e.remote) return;
     if (e.losing != null && v > 3) { this.crash(e); return; }
     if (!this.damage || e.ghost > 0) return;
@@ -741,6 +742,8 @@ export class Race {
     if (e.dnf) return;
     e.retired = true; e.crashed = true; e.dnf = true; e.finishedAt = 1e9; e.finLaps = e.lap - 1; e.wreckT = this.time; e.dmg = 1;
     e.pitReq = false; e.drsAvail = false; e.body.drsOpen = false;
+    e.hitFx = Math.max(e.hitFx || 0, 16);
+    e.body.r += (Math.random() < 0.5 ? -1 : 1) * Math.min(3.5, 0.4 + e.body.speed() * 0.04); // a corner gone: it comes round
     this.events.push({ t: this.time, type: 'warn', text: e.isPlayer ? 'CRASHED · OUT OF THE RACE' : `YELLOW FLAG · ${e.name.toUpperCase()} HAS CRASHED`, car: e.id });
   }
   green(lead) {
@@ -868,11 +871,16 @@ export class Race {
         let wx = b.vx * c - b.vy * s, wy = b.vx * s + b.vy * c;
         const vn = wx * nx + wy * ny;
         if (vn > 0) {
-          wx -= 1.3 * vn * nx; wy -= 1.3 * vn * ny;
-          const fr = Math.max(0.5, 1 - 0.06 * vn);
-          wx *= fr; wy *= fr;
-          b.r *= 0.5;
-          b.r += -side * vn * 0.05 * Math.sign(b.vx);
+          // The barrier takes nearly all of the speed into it and gives little back; sliding along it
+          // scrubs speed in proportion to how hard the car is pressed on; and because the car hits
+          // with its nose or its tail, not its middle, the blow turns it (nose-in: round and along
+          // the wall; tail-in: the other way), harder the harder the hit.
+          const tx = -ny, ty = nx, vt = wx * tx + wy * ty;
+          const jn = (1 + (vn > 6 ? 0.12 : 0.3)) * vn, jt = Math.sign(vt) * Math.min(Math.abs(vt), 0.42 * jn);
+          wx -= jn * nx + jt * tx; wy -= jn * ny + jt * ty;
+          const lever = (c * nx + s * ny) > 0 ? b.p.a + 0.9 : -(b.p.b + 0.7); // which end met the wall
+          const tq = (lever * c) * -(jn * ny + jt * ty) - (lever * s) * -(jn * nx + jt * tx);
+          b.r = b.r * 0.6 + Math.max(-5, Math.min(5, tq * (b.p.mass / b.p.Iz) * 0.45));
           e.impact = Math.max(e.impact, vn);
           this.hit(e, vn);
         }
@@ -915,10 +923,18 @@ export class Race {
           if (vrel < 0) {
             const raxn = rax * ny - ray * nx, rbxn = rbx * ny - rby * nx;
             const ma = a.p.mass, mb = b.p.mass, ia = a.p.Iz * 1.6, ib = b.p.Iz * 1.6;
-            const J = (-(1 + 0.15) * vrel) / (1 / ma + 1 / mb + (raxn * raxn) / ia + (rbxn * rbxn) / ib);
+            const J = (-(1 + 0.08) * vrel) / (1 / ma + 1 / mb + (raxn * raxn) / ia + (rbxn * rbxn) / ib);
             avx -= (J * nx) / ma; avy -= (J * ny) / ma;
             bvx += (J * nx) / mb; bvy += (J * ny) / mb;
             a.r -= (raxn * J) / ia; b.r += (rbxn * J) / ib;
+            // bodywork and tyres grip where they touch: a car hit off-centre is turned by it, and two
+            // cars leaning on each other drag each other's speed together
+            const tx = -ny, ty = nx, raxt = rax * ty - ray * tx, rbxt = rbx * ty - rby * tx;
+            const vt = (vbx - vax) * tx + (vby - vay) * ty;
+            const Jt = Math.max(-0.3 * J, Math.min(0.3 * J, -vt / (1 / ma + 1 / mb + (raxt * raxt) / ia + (rbxt * rbxt) / ib)));
+            avx -= (Jt * tx) / ma; avy -= (Jt * ty) / ma;
+            bvx += (Jt * tx) / mb; bvy += (Jt * ty) / mb;
+            a.r -= (raxt * Jt) / ia; b.r += (rbxt * Jt) / ib;
             a.vx = avx * ca + avy * sa; a.vy = -avx * sa + avy * ca;
             b.vx = bvx * cb + bvy * sb; b.vy = -bvx * sb + bvy * cb;
             const imp = -vrel;

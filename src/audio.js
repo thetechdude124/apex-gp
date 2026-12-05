@@ -271,6 +271,17 @@ export class Audio {
   setWind(v) { if (this.ctx) { this.wind.g.gain.setTargetAtTime(Math.min(0.25, (v / 90) ** 2 * 0.25) * (this.player.rig ? 0.2 : 1), this.ctx.currentTime, 0.1); } }
   setGravel(a) { if (this.ctx) this.gravel.g.gain.setTargetAtTime(a * 0.5, this.ctx.currentTime, 0.05); }
   // short dry noise burst (impacts, wheel guns)
+  // a hard impact: the bang, the crunch of bodywork, and the low thud of the car stopping
+  crash(level = 0.6) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    for (const [hz, q, dur, g0] of [[2400, 0.7, 0.35, 0.9], [700, 0.8, 0.5, 1.1], [140, 0.9, 0.6, 1.4]]) {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = q;
+      const g = ctx.createGain(); g.gain.setValueAtTime(level * g0, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(f).connect(g).connect(this.master); src.start(t, Math.random()); src.stop(t + dur + 0.05);
+    }
+  }
   crack(level = 0.4) {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;

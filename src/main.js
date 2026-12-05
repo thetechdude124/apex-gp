@@ -941,6 +941,12 @@ function syncCars(dt) {
       if (!c.haloMat) c.haloMat = ud.halo.material;
       c.haloMode = haloMode; ud.halo.visible = haloMode !== 'hidden'; ud.halo.material = haloMode === 'faded' ? fadedHalo : c.haloMat;
     }
+    if (!!e.crashed !== !!c.wrecked) { // a wreck has lost a front corner (and gets it back if a flashback undoes the crash)
+      c.wrecked = !!e.crashed; const pick = (front) => { const k = ud.wheels.map((w, i) => (w.front === front ? i : -1)).filter((i) => i >= 0); return k[Math.floor(Math.random() * k.length)]; };
+      c.lost = c.wrecked ? [pick(true), Math.random() < 0.4 ? pick(false) : -1] : [];
+      ud.wheels.forEach((w, k) => { (w.steer || w.spin).visible = !c.lost.includes(k); });
+    }
+    if (c.wrecked) { mesh.rotation.x += 0.035; mesh.rotation.z -= 0.02; }
     mesh.visible = !(e.ghost > 0 && Math.floor(performance.now() / 100) % 2 === 0) && !(podium && e.pit);
     pitAnim(c);
   }
@@ -988,9 +994,14 @@ function emitEffects(dt) {
     const { e, mesh } = c;
     const b = e.body;
     const v = b.speed();
-    if (v < 3) continue;
     const dCam = mesh.position.distanceTo(camera.position);
-    if (dCam > 220) continue;
+    const hv = e.hitFx || 0; e.hitFx = 0;
+    if (dCam > 320) continue;
+    // contact: sparks, and bodywork from a hard hit; a wreck goes on smoking for a while
+    if (hv > 2.5) effects.impact(_v.copy(mesh.position), _w.set(b.vx * Math.cos(b.psi) - b.vy * Math.sin(b.psi), 0, -(b.vx * Math.sin(b.psi) + b.vy * Math.cos(b.psi))), hv, e.color, mesh.position.y + 0.01);
+    if (e.crashed && !e.gone && race.time - e.wreckT < 30 && Math.random() < dt * 14) effects.wreckSmoke(mesh.position);
+    if (e.dmg > 0.15 && !e.dnf && v > 25 && Math.random() < dt * 40 * e.dmg) effects.spark(_v.set(2.6, 0.04, (Math.random() - 0.5) * 1.2).applyQuaternion(mesh.quaternion).add(mesh.position), _w.set(b.vx * Math.cos(b.psi), 0, -b.vx * Math.sin(b.psi)), mesh.position.y + 0.02); // the broken wing drags
+    if (v < 3 || dCam > 220) continue;
     const vel = _w.set(b.vx * Math.cos(b.psi) - b.vy * Math.sin(b.psi), 0, -(b.vx * Math.sin(b.psi) + b.vy * Math.cos(b.psi)));
     const at = (lx, lz) => _v.set(lx, 0.05, lz).applyQuaternion(mesh.quaternion).add(mesh.position);
     if (b.lockF || b.slideF > 0.85) { for (const s of [-1, 1]) effects.tyreSmoke(at(1.98, s * 0.8), vel, b.lockF ? 1 : b.slideF * 0.6); }
@@ -1176,7 +1187,7 @@ function updateAudio() {
   audio.setWind(b.speed());
   audio.setRain(race.rain > 0.02 ? race.rain * (0.6 + Math.min(0.4, b.speed() / 200)) : 0);
   audio.setGravel(player.surfR.drag > 0.1 && b.speed() > 3 ? Math.min(1, player.surfR.drag * 1.5) : 0);
-  if (player.impact > 2.5) { audio.thump(player.impact / 14); shake = 2; }
+  if (player.impact > 2.5) { audio.thump(player.impact / 14); shake = Math.max(2, Math.min(7, player.impact * 0.4)); if (player.impact > 7) audio.crash(Math.min(1, player.impact / 20)); }
   player.impact = 0;
   for (const c of cars) if (!c.e.isPlayer) c.e.impact = 0;
   // nearest rivals

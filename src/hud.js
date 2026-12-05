@@ -298,6 +298,11 @@ export class HUD {
         else { $('pitnowb').textContent = 'PIT EXIT'; $('pitnows').textContent = 'GET READY: YOU HAVE CONTROL AT THE END OF THE EXIT ROAD'; }
       } else pn.style.display = 'none';
     }
+    // damage: how much of the front wing is left
+    {
+      const d = player.dnf ? -1 : Math.round((player.dmg || 0) * 20);
+      if (d !== this.dmgWas) { this.dmgWas = d; const el = $('dmg'); el.style.display = d > 3 ? 'block' : 'none'; el.className = d > 10 ? 'bad' : ''; el.innerHTML = d > 3 ? `<b>FRONT WING DAMAGE</b><span>−${Math.round(d * 5 * 0.3)}% downforce${race.pitRule !== 'off' ? ' · pit for a new nose' : ''}</span>` : ''; }
+    }
     // flags: the safety car, a yellow ahead of you, green when the track is clear again
     {
       const c = race.sc, on = race.mode === 'race' && race.racing && player.finishedAt == null;

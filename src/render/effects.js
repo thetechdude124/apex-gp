@@ -73,6 +73,7 @@ class Pool {
   clear() { this.life.fill(0); this.alpha.fill(0); this.live = 0; this.points.visible = false; }
 }
 const _size = new THREE.Vector2();
+const WRECK_TINT = [0.22, 0.22, 0.24];
 
 // A lumpy cloud puff: alpha is the density, red a second, finer layer used to break up the shading.
 function puffTexture() {
@@ -138,6 +139,51 @@ void main(){
   gl_FragColor = vec4(color * vTint * light * (0.72 + 0.28 * t.r), a);
 }`;
 
+// Wreckage: pieces of bodywork thrown off in a crash. They fly, tumble, bounce and come to rest on
+// the road, and lie there until they are cleared.
+class Debris {
+  constructor(scene, n = 220) {
+    this.n = n; this.next = 0; this.live = 0;
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.25 }), n);
+    this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.visible = false;
+    this.p = Array.from({ length: n }, () => ({ on: false, rest: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, ax: 0, ay: 0, az: 0, sx: 0, sy: 0, sz: 0, g: 0, life: 0 }));
+    this.o = new THREE.Object3D(); this.c = new THREE.Color();
+    this.o.scale.setScalar(0); this.o.updateMatrix();
+    for (let i = 0; i < n; i++) { this.mesh.setMatrixAt(i, this.o.matrix); this.mesh.setColorAt(i, this.c.set(0x111111)); }
+    scene.add(this.mesh);
+  }
+  put(i) { const q = this.p[i], o = this.o; o.position.set(q.x, q.y, q.z); o.rotation.set(q.rx, q.ry, q.rz); o.scale.set(q.sx, q.sy, q.sz); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix); }
+  throw(x, y, z, vx, vy, vz, size, color, ground) {
+    const i = this.next, q = this.p[i]; this.next = (i + 1) % this.n;
+    if (!q.on) this.live++;
+    Object.assign(q, { on: true, rest: false, x, y, z, vx, vy, vz, g: ground, life: 60, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6,
+      ax: (Math.random() - 0.5) * 22, ay: (Math.random() - 0.5) * 22, az: (Math.random() - 0.5) * 22, sx: size * (0.5 + Math.random()), sy: 0.012 + size * 0.1 * Math.random(), sz: size * (0.25 + 0.6 * Math.random()) });
+    this.mesh.setColorAt(i, this.c.set(color)); this.mesh.instanceColor.needsUpdate = true; this.mesh.visible = true;
+    this.put(i);
+  }
+  update(dt) {
+    if (!this.live) return;
+    let moved = false;
+    for (let i = 0; i < this.n; i++) {
+      const q = this.p[i];
+      if (!q.on) continue;
+      if ((q.life -= dt) <= 0) { q.on = false; q.sx = q.sy = q.sz = 0; this.live--; this.put(i); moved = true; continue; }
+      if (q.rest) continue;
+      q.vy -= 9.8 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      q.rx += q.ax * dt; q.ry += q.ay * dt; q.rz += q.az * dt;
+      const floor = q.g + q.sy * 0.5 + 0.01;
+      if (q.y < floor) {
+        q.y = floor; q.vy = -q.vy * 0.32; q.vx *= 0.62; q.vz *= 0.62; q.ax *= 0.5; q.ay *= 0.5; q.az *= 0.5;
+        if (Math.abs(q.vy) < 0.6 && q.vx * q.vx + q.vz * q.vz < 0.4) { q.rest = true; q.rx = 0; q.rz = 0; } // lying flat
+      }
+      this.put(i); moved = true;
+    }
+    if (moved) this.mesh.instanceMatrix.needsUpdate = true;
+    if (!this.live) this.mesh.visible = false;
+  }
+  clear() { for (let i = 0; i < this.n; i++) { const q = this.p[i]; if (q.on) { q.on = false; q.sx = q.sy = q.sz = 0; this.put(i); } } this.live = 0; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.visible = false; }
+}
+
 export class Effects {
   constructor(scene) {
     const puff = puffTexture(), dot = dotTexture();
@@ -178,6 +224,7 @@ export class Effects {
     this.trails.visible = false; this.trails.renderOrder = 4;
     scene.add(this.sprayPool.points, this.smoke.points, this.sparks.points, this.trails);
     this.dustTint = [0.78, 0.7, 0.58];
+    this.wreckage = new Debris(scene);
   }
   setSmokeColor(c) { this.smokeMat.uniforms.color.value.set(c); }
   // how the puffs are lit: direction to the sun in VIEW space, the sun's and the sky's light (linear RGB)
@@ -210,7 +257,30 @@ export class Effects {
         0.18 + Math.random() * 0.3, 0.05 + Math.random() * 0.045, 0, null, floorY);
     }
   }
+  // A hit of v m/s at p (a car moving at vel): a shower of sparks, and from a hard one, bodywork.
+  impact(p, vel, v, color, floorY) {
+    const n = Math.min(40, Math.round(v * 2.5));
+    for (let k = 0; k < n; k++) {
+      this.sparks.emit(p.x + (Math.random() - 0.5) * 1.6, p.y + 0.1 + Math.random() * 0.4, p.z + (Math.random() - 0.5) * 1.6,
+        vel.x * 0.6 + (Math.random() - 0.5) * (6 + v), 1 + Math.random() * (2 + v * 0.3), vel.z * 0.6 + (Math.random() - 0.5) * (6 + v),
+        0.25 + Math.random() * 0.5, 0.05 + Math.random() * 0.05, 0, null, floorY);
+    }
+    if (v < 7) return;
+    const pieces = Math.min(26, Math.round(3 + (v - 7) * 1.6));
+    for (let k = 0; k < pieces; k++) {
+      const big = k < 3 && v > 14; // a wing element or two among the splinters
+      this.wreckage.throw(p.x + (Math.random() - 0.5) * 1.8, p.y + 0.2 + Math.random() * 0.5, p.z + (Math.random() - 0.5) * 1.8,
+        vel.x * (0.35 + Math.random() * 0.5) + (Math.random() - 0.5) * (4 + v * 0.6), 1.5 + Math.random() * (2 + v * 0.22), vel.z * (0.35 + Math.random() * 0.5) + (Math.random() - 0.5) * (4 + v * 0.6),
+        big ? 0.3 + Math.random() * 0.35 : 0.07 + Math.random() * 0.2, Math.random() < 0.45 ? color : 0x0b0b0d, floorY);
+    }
+    for (let k = 0; k < 6; k++) this.smoke.emit(p.x, p.y + 0.4, p.z, vel.x * 0.3 + (Math.random() - 0.5) * 5, 1 + Math.random() * 2, vel.z * 0.3 + (Math.random() - 0.5) * 5, 1.5 + Math.random(), 0.9, 2.4, this.dustTint);
+  }
+  // a wrecked car smokes where it lies
+  wreckSmoke(p) {
+    this.smoke.emit(p.x + (Math.random() - 0.5) * 0.5, p.y + 0.5, p.z + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.8, 1.4 + Math.random(), (Math.random() - 0.5) * 0.8, 2.6 + Math.random() * 1.5, 0.7, 1.6, WRECK_TINT);
+  }
   update(dt) {
+    this.wreckage.update(dt);
     this.smoke.update(dt, -0.3, 0.9, (t) => Math.min(1, (1 - t) * 6) * t * 0.55);
     this.sparks.update(dt, 9.8, 0.6, (t) => t);
     this.sprayPool.update(dt, 1.2, 1.5, (t) => Math.min(1, (1 - t) * 5) * t * 0.36);
@@ -229,5 +299,5 @@ export class Effects {
       ga.position.needsUpdate = true; ga.alpha.needsUpdate = true;
     }
   }
-  clear() { this.smoke.clear(); this.sparks.clear(); this.sprayPool.clear(); this.trails.visible = false; }
+  clear() { this.smoke.clear(); this.sparks.clear(); this.sprayPool.clear(); this.wreckage.clear(); this.trails.visible = false; }
 }
