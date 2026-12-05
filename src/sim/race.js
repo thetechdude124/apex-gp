@@ -7,7 +7,8 @@ import { AIDriver, laneOf } from './ai.js';
 
 export const SUBSTEP = 1 / 240;
 const CAR_R = 0.95;
-const HIT_WING = 7, HIT_OUT = 17; // m/s into a wall or closing on a car: the front wing breaks; the car is wrecked
+const HIT_WING = 5, HIT_OUT = 11.5; // m/s into a wall or closing on a car: the car is damaged; it is wrecked outright
+// (a car takes about three damaging hits, or one big one: e.dmg runs from 0, untouched, to 1, out of the race)
 const CIRCLES = [1.75, 0.2, -1.6];
 const IDLE = { throttle: 0, brake: 0, steer: 0 };
 const WRECK = { throttle: 0, brake: 1, steer: 0, ers: false, drs: false };
@@ -734,9 +735,9 @@ export class Race {
     if (v < HIT_WING || this.time - this.raceStart < 4) return;
     if (v >= HIT_OUT) { this.crash(e); return; }
     const was = e.dmg;
-    e.dmg = Math.min(1, e.dmg + 0.25 + 0.55 * (v - HIT_WING) / (HIT_OUT - HIT_WING));
+    e.dmg = Math.min(1, e.dmg + 0.22 + 0.6 * (v - HIT_WING) / (HIT_OUT - HIT_WING));
     if (e.dmg >= 1) { this.crash(e); return; }
-    if (e.isPlayer && was < 0.15) this.events.push({ t: this.time, type: 'warn', text: 'FRONT WING DAMAGE' });
+    if (e.isPlayer && (was < 0.15 || this.time - (e.dmgSaid ?? -99) > 20)) { e.dmgSaid = this.time; this.events.push({ t: this.time, type: 'warn', text: 'FRONT WING DAMAGE' }); }
   }
   crash(e) {
     if (e.dnf) return;
@@ -883,6 +884,7 @@ export class Race {
           b.r = b.r * 0.6 + Math.max(-5, Math.min(5, tq * (b.p.mass / b.p.Iz) * 0.45));
           e.impact = Math.max(e.impact, vn);
           this.hit(e, vn);
+          if (vn > 3 && vn > (e.wallFx?.v ?? 0)) e.wallFx = { v: vn, side, i: e.idx, wall }; // (for whoever marks the barrier)
         }
         b.vx = wx * c + wy * s; b.vy = -wx * s + wy * c;
         e.d -= side * pen;
@@ -939,7 +941,7 @@ export class Race {
             b.vx = bvx * cb + bvy * sb; b.vy = -bvx * sb + bvy * cb;
             const imp = -vrel;
             A.impact = Math.max(A.impact, imp); B.impact = Math.max(B.impact, imp);
-            this.hit(A, imp * 0.75); this.hit(B, imp * 0.75);
+            this.hit(A, imp * 0.9); this.hit(B, imp * 0.9);
             if (imp > 4) A.contact = B.contact = this.time;
           }
         }

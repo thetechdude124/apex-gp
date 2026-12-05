@@ -887,6 +887,18 @@ function cycleCamera() {
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 
+// broken bodywork that hangs from a damaged car's nose (shown piece by piece as the damage grows)
+const KIT_GEO = new THREE.BoxGeometry(1, 1, 1), KIT_CARBON = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.5, metalness: 0.2 });
+function damageKit(mesh, color) {
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.4 });
+  const front = new THREE.Box3().setFromObject(mesh).getSize(new THREE.Vector3()).x > 5 ? 2.72 : 2.25; // (open-wheel cars are longer in the nose)
+  //            size                 position (ahead, up, across)   tilt
+  return [[[0.42, 0.02, 0.3], [front, 0.07, 0.66], [0.5, 0.3, -0.4], 0], [[0.1, 0.015, 0.6], [front - 0.12, 0.05, 0.38], [0.2, 0.7, 0.12], 1],
+    [[0.4, 0.02, 0.28], [front - 0.05, 0.09, -0.62], [-0.45, -0.35, 0.5], 0], [[0.12, 0.015, 0.5], [front - 0.2, 0.04, -0.3], [0.1, -0.5, -0.2], 1],
+    [[0.5, 0.025, 0.22], [front - 0.45, 0.2, 0.05], [0.25, 0.15, 0.6], 1], [[0.3, 0.02, 0.2], [front - 0.3, 0.03, 0.1], [0, 1.1, 0.1], 0]].map(([sz, at, rot, k]) => {
+    const m = new THREE.Mesh(KIT_GEO, k ? paint : KIT_CARBON); m.scale.set(...sz); m.position.set(...at); m.rotation.set(...rot); m.castShadow = true; m.visible = false; mesh.add(m); return m;
+  });
+}
 function syncCars(dt) {
   const T = race.T;
   for (const c of cars) {
@@ -947,6 +959,9 @@ function syncCars(dt) {
       ud.wheels.forEach((w, k) => { (w.steer || w.spin).visible = !c.lost.includes(k); });
     }
     if (c.wrecked) { mesh.rotation.x += 0.035; mesh.rotation.z -= 0.02; }
+    // damage you can see: the front wing hangs off in pieces, more of them the worse it is
+    const lvl = e.dmg > 0.6 ? 3 : e.dmg > 0.35 ? 2 : e.dmg > 0.15 ? 1 : 0;
+    if (lvl !== (c.dmgLvl || 0)) { c.dmgLvl = lvl; if (lvl && !c.kit) c.kit = damageKit(mesh, e.color); c.kit?.forEach((m, k) => { m.visible = k < lvl * 2; }); }
     mesh.visible = !(e.ghost > 0 && Math.floor(performance.now() / 100) % 2 === 0) && !(podium && e.pit);
     pitAnim(c);
   }
@@ -996,10 +1011,14 @@ function emitEffects(dt) {
     const v = b.speed();
     const dCam = mesh.position.distanceTo(camera.position);
     const hv = e.hitFx || 0; e.hitFx = 0;
+    if (e.wallFx) { // the barrier keeps the mark: rubber, scrapes, the car's paint
+      const { v: wv, side, i, wall } = e.wallFx, d = side * (wall - 0.05); e.wallFx = null;
+      effects.wallHit(_v.set(T.x[i] + T.nx[i] * d, T.h[i] + 0.5, -(T.y[i] + T.ny[i] * d)), -side * T.nx[i], side * T.ny[i], wv, e.color);
+    }
     if (dCam > 320) continue;
     // contact: sparks, and bodywork from a hard hit; a wreck goes on smoking for a while
     if (hv > 2.5) effects.impact(_v.set(2.2, 0.1, 0).applyQuaternion(mesh.quaternion).add(mesh.position), _w.set(b.vx * Math.cos(b.psi) - b.vy * Math.sin(b.psi), 0, -(b.vx * Math.sin(b.psi) + b.vy * Math.cos(b.psi))), hv, e.color, mesh.position.y + 0.01);
-    if (e.crashed && !e.gone && race.time - e.wreckT < 30 && Math.random() < dt * 14) effects.wreckSmoke(mesh.position);
+    if (e.crashed && !e.gone && race.time - e.wreckT < 30 && Math.random() < dt * 6) effects.wreckSmoke(mesh.position);
     if (e.dmg > 0.15 && !e.dnf && v > 25 && Math.random() < dt * 40 * e.dmg) effects.spark(_v.set(2.6, 0.04, (Math.random() - 0.5) * 1.2).applyQuaternion(mesh.quaternion).add(mesh.position), _w.set(b.vx * Math.cos(b.psi), 0, -b.vx * Math.sin(b.psi)), mesh.position.y + 0.02); // the broken wing drags
     if (v < 3 || dCam > 220) continue;
     const vel = _w.set(b.vx * Math.cos(b.psi) - b.vy * Math.sin(b.psi), 0, -(b.vx * Math.sin(b.psi) + b.vy * Math.cos(b.psi)));

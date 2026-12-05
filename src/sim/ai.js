@@ -288,7 +288,7 @@ export class AIDriver {
     if (this.error > 0) { vt *= 1.32; this.error -= dt; }
     else if (R.damage && R.racing && !R.scOut && e.finishedAt == null && this.corner && this.corner.dist < v * 2.2 && v > 45 && R.time - R.raceStart > 12) {
       const risk = (1 - this.consistency + 0.012) * dt * (this.aheadGap < 15 ? 2 : 1) * (e.lap <= 1 ? 1.8 : 1) * (R.wet ? 2 : 1), x = Math.random();
-      if (x < risk * 0.011 && !e.isPlayer) { e.losing = R.time; e.loseSide = -this.corner.side || 1; }
+      if (x < risk * 0.006 && !e.isPlayer) { e.losing = R.time; e.loseSide = -this.corner.side || 1; }
       else if (x < risk * 0.1) this.error = 0.9 + Math.random() * 0.6;
     }
     if (this.mistake > 0) { vt *= 1.05; this.mistake -= dt; }

@@ -153,11 +153,12 @@ class Debris {
     scene.add(this.mesh);
   }
   put(i) { const q = this.p[i], o = this.o; o.position.set(q.x, q.y, q.z); o.rotation.set(q.rx, q.ry, q.rz); o.scale.set(q.sx, q.sy, q.sz); o.updateMatrix(); this.mesh.setMatrixAt(i, o.matrix); }
-  throw(x, y, z, vx, vy, vz, size, color, ground) {
+  throw(x, y, z, vx, vy, vz, size, color, ground, dims = null) {
     const i = this.next, q = this.p[i]; this.next = (i + 1) % this.n;
     if (!q.on) this.live++;
     Object.assign(q, { on: true, rest: false, x, y, z, vx, vy, vz, g: ground, life: 60, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6,
       ax: (Math.random() - 0.5) * 22, ay: (Math.random() - 0.5) * 22, az: (Math.random() - 0.5) * 22, sx: size * (0.5 + Math.random()), sy: 0.012 + size * 0.1 * Math.random(), sz: size * (0.25 + 0.6 * Math.random()) });
+    if (dims) { q.sx = dims[0]; q.sy = dims[1]; q.sz = dims[2]; }
     this.mesh.setColorAt(i, this.c.set(color)); this.mesh.instanceColor.needsUpdate = true; this.mesh.visible = true;
     this.put(i);
   }
@@ -182,6 +183,34 @@ class Debris {
     if (!this.live) this.mesh.visible = false;
   }
   clear() { for (let i = 0; i < this.n; i++) { const q = this.p[i]; if (q.on) { q.on = false; q.sx = q.sy = q.sz = 0; this.put(i); } } this.live = 0; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.visible = false; }
+}
+
+// What a car leaves on a barrier: black rubber and scrapes, and a smear of its own paint.
+let SCAR = null;
+function scarTextures() {
+  if (SCAR) return SCAR;
+  const mk = (draw) => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const streaks = (g, n, col, w) => { for (let k = 0; k < n; k++) { const y = 10 + Math.random() * 76, x = Math.random() * 120, len = 60 + Math.random() * 130; g.strokeStyle = col; g.globalAlpha = 0.25 + Math.random() * 0.6; g.lineWidth = w * (0.4 + Math.random()); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + len * 0.3, y + (Math.random() - 0.5) * 10, x + len * 0.7, y + (Math.random() - 0.5) * 10, x + len, y + (Math.random() - 0.5) * 14); g.stroke(); } };
+  SCAR = {
+    black: mk((g) => { const r = g.createRadialGradient(128, 52, 4, 128, 52, 110); r.addColorStop(0, 'rgba(8,8,8,0.85)'); r.addColorStop(0.5, 'rgba(10,10,10,0.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 96); streaks(g, 26, '#050505', 5); streaks(g, 16, '#c9cdd3', 2.2); }),
+    paint: mk((g) => { streaks(g, 16, '#ffffff', 8); }),
+  };
+  return SCAR;
+}
+class Scars {
+  constructor(scene, n = 28) {
+    const T = scarTextures(), geo = new THREE.PlaneGeometry(1, 1);
+    const mat = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    this.next = 0;
+    this.s = Array.from({ length: n }, () => { const g = new THREE.Group(), a = new THREE.Mesh(geo, mat(T.black)), b = new THREE.Mesh(geo, mat(T.paint)); b.position.z = 0.01; b.scale.set(0.9, 0.8, 1); g.add(a, b); g.visible = false; scene.add(g); return { g, b }; });
+  }
+  // pos: on the barrier's face; nx, nz: the way the face looks (toward the road); size by how hard the hit was
+  add(pos, nx, nz, v, color) {
+    const q = this.s[this.next]; this.next = (this.next + 1) % this.s.length;
+    q.g.position.copy(pos); q.g.rotation.y = Math.atan2(nx, nz); q.g.scale.set(Math.min(7, 1.5 + v * 0.3), Math.min(1.0, 0.55 + v * 0.03), 1);
+    q.b.material.color.set(color); q.g.visible = true;
+  }
+  clear() { for (const q of this.s) q.g.visible = false; }
 }
 
 export class Effects {
@@ -225,6 +254,7 @@ export class Effects {
     scene.add(this.sprayPool.points, this.smoke.points, this.sparks.points, this.trails);
     this.dustTint = [0.78, 0.7, 0.58];
     this.wreckage = new Debris(scene);
+    this.scars = new Scars(scene);
   }
   setSmokeColor(c) { this.smokeMat.uniforms.color.value.set(c); }
   // how the puffs are lit: direction to the sun in VIEW space, the sun's and the sky's light (linear RGB)
@@ -275,6 +305,18 @@ export class Effects {
     }
     for (let k = 0; k < 6; k++) this.smoke.emit(p.x, p.y + 0.4, p.z, vel.x * 0.3 + (Math.random() - 0.5) * 5, 1 + Math.random() * 2, vel.z * 0.3 + (Math.random() - 0.5) * 5, 1.5 + Math.random(), 0.9, 2.4, this.dustTint);
   }
+  // The barrier takes the hit too: a mark where the car met it, and from a hard one, pieces of the
+  // barrier itself knocked out onto the ground (pos: on its face; nx, nz: the way the face looks).
+  wallHit(pos, nx, nz, v, color) {
+    this.scars.add(pos, nx, nz, v, color);
+    if (v < 8) return;
+    const n = Math.min(9, Math.round((v - 6) * 0.7));
+    for (let k = 0; k < n; k++) {
+      const a = (Math.random() - 0.5) * 2.4, sp = 2 + Math.random() * (2 + v * 0.25);
+      this.wreckage.throw(pos.x + nz * a + nx * 0.3, pos.y + Math.random() * 0.4, pos.z - nx * a + nz * 0.3, nx * sp + nz * a * 1.5, 1.5 + Math.random() * 3, nz * sp - nx * a * 1.5,
+        0, k % 3 === 2 ? 0xc9302c : k % 3 === 1 ? 0xe8e8e8 : 0x0a0a0b, pos.y - 0.5, [0.62, 0.24, 0.62]);
+    }
+  }
   // a wrecked car smokes where it lies
   wreckSmoke(p) {
     this.smoke.emit(p.x + (Math.random() - 0.5) * 0.5, p.y + 0.5, p.z + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.8, 1.4 + Math.random(), (Math.random() - 0.5) * 0.8, 2.6 + Math.random() * 1.5, 0.7, 1.6, WRECK_TINT);
@@ -299,5 +341,5 @@ export class Effects {
       ga.position.needsUpdate = true; ga.alpha.needsUpdate = true;
     }
   }
-  clear() { this.smoke.clear(); this.sparks.clear(); this.sprayPool.clear(); this.wreckage.clear(); this.trails.visible = false; }
+  clear() { this.smoke.clear(); this.sparks.clear(); this.sprayPool.clear(); this.wreckage.clear(); this.scars.clear(); this.trails.visible = false; }
 }
