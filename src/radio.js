@@ -18,8 +18,15 @@ const QUIET = 12; // seconds he leaves between messages that are not urgent
 const BASE = new URL('../assets/radio/', import.meta.url);
 
 // what he says when the race raises one of its banners (null: nothing)
-function onEvent(text, race, p) {
-  let m;
+function onEvent(ev, race, p) {
+  const text = ev.text; let m;
+  if (/^YELLOW FLAG ·/.test(text)) return [[N('stopped', race.entries[ev.car])], 1];
+  if (/^SAFETY CAR DEPLOYED/.test(text)) return [[F(race.scStop(p) ? 'sc_box' : 'sc_out')], 2];
+  if (/^SAFETY CAR IN THIS LAP/.test(text)) return [[F('sc_in')], 2];
+  if (/^GREEN FLAG/.test(text)) return [[F('green')], 2];
+  if (/^OVERTOOK UNDER SAFETY CAR/.test(text)) return [[F('sc_give')], 1];
+  if (/^STAY BEHIND THE SAFETY CAR/.test(text)) return [[F('sc_stay')], 1];
+  if (/PENALTY: OVERTOOK UNDER/.test(text)) return [[F('sc_pen')], 1];
   if ((m = text.match(/TRACK LIMITS WARNING (\d)/))) return [[F(`tl_${Math.min(3, +m[1])}`)], 1];
   if (/PENALTY: TRACK LIMITS/.test(text)) return [[F('tl_pen')], 1];
   if (/^LAP INVALIDATED/.test(text)) return [[F('lap_deleted')], 0];
@@ -108,7 +115,7 @@ export class Radio {
     if (n < this.seen) this.seen = n;
     const talk = live && this.on && p && !p.autopilot;
     for (; this.seen < n; this.seen++) {
-      const r = talk && onEvent(race.events[this.seen].text, race, p);
+      const r = talk && onEvent(race.events[this.seen], race, p);
       if (r) this.say(r[0], r[1]);
     }
     if (!talk || !race.racing || p.finishedAt != null || p.dsq) return;
@@ -120,9 +127,9 @@ export class Radio {
     if (p.pit) this.coach.cur = null;
     else {
       const near = race.order?.[race.order.indexOf(p) - 1];
-      const clean = race.wetness < 0.2 && Math.abs(p.d) < race.T.width / 2 + 1 && !(near && p.interval > 0 && p.interval < 0.5) && p.body.tyreWear < 0.8;
-      const verdict = this.coach.feed(p.idx, p.body.speed(), p.input?.brake ?? 0, p.lap, clean);
-      if (verdict) tell([F(verdict)]);
+      const clean = race.wetness < 0.2 && !race.scOut && Math.abs(p.d) < race.T.width / 2 + 1 && !(near && p.interval > 0 && p.interval < 0.5) && p.body.tyreWear < 0.8;
+      const verdict = this.coach.feed(p.idx, p.body.speed(), p.input?.brake ?? 0, p.lap, clean, race.time);
+      if (verdict) tell(this.coach.lost >= 0.25 && this.coach.lost < 3 ? [F(verdict), F('lost'), G(this.coach.lost)] : [F(verdict)]);
     }
 
     // a sector just finished: fastest of anyone, or (alone on track) your own best
@@ -133,6 +140,11 @@ export class Radio {
       else if (t != null && !others.length && p.bestSectors[done] === t && p.lap >= 3) tell([F(`pb_${done + 1}`)]);
     }
     if (race.mode !== 'race' || !race.order) return;
+    // a yellow flag ahead (a car stopped or crawling on the road), once each time
+    const yel = !race.scOut && race.flagAt(p.idx) === 'yellow' && p.body.speed() > 20;
+    if (yel && !s.yel && !race.sc) tell([F('yellow')], true);
+    s.yel = yel;
+    if (race.scOut) { s.lap = p.lap; s.gaps = null; s.pos = p.pos; this.coach.cur = null; return; } // behind the safety car there is nothing to add
     const T = race.time - race.raceStart, k = race.order.indexOf(p), ahead = race.order[k - 1], behind = race.order[k + 1];
     const left = race.laps - p.lap + 1, drs = race.drsEnabled && p.body.p.drsCd > 0;
     // a message that is not urgent waits its turn: if he spoke a moment ago, it is simply not said

@@ -130,6 +130,11 @@
   #pedals i { position: absolute; left: 0; right: 0; bottom: 0; }
   #thr { background: #00e676; } #brk { background: #ff1744; }
   #toast { position: absolute; left: 50%; top: max(27%, 236px); transform: translateX(-50%) scale(0.9); opacity: 0; padding: 12px 26px; background: var(--bg); border-left: 5px solid var(--red); font-weight: 900; font-style: italic; font-size: 22px; letter-spacing: 1px; transition: all .2s; }
+  #flag { display: none; position: absolute; left: 50%; top: 140px; transform: translateX(-50%); padding: 7px 20px 7px 16px; background: #ffd21a; color: #0a0a0a; font-weight: 900; font-style: italic; font-size: 19px; letter-spacing: 1.5px; white-space: nowrap; box-shadow: 0 3px 14px rgba(0,0,0,.45); }
+  #flag span { margin-left: 12px; font-size: 12px; font-style: normal; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; opacity: .75; }
+  #flag.sc, #flag.yellow { animation: flagp 1s steps(2, jump-none) infinite; }
+  #flag.green { background: #10e060; }
+  @keyframes flagp { from { background: #ffd21a; } to { background: #f0a800; } }
   #toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
   #toast.warn { border-color: #ffd400; } #toast.go { border-color: #00e676; font-size: 34px; } #toast.finish { border-color: #fff; }
   #startlights { position: absolute; left: 50%; top: max(13%, 138px); transform: translateX(-50%); display: none; gap: 14px; padding: 14px 18px; }
@@ -379,6 +384,7 @@
   <div id="banner" class="panel"><b id="bannerb"></b><span id="banners"></span></div>
   <div id="startlights" class="panel"><span id="launchHint"></span><div></div><div></div><div></div><div></div><div></div></div>
   <div id="tags"></div>
+  <div id="flag"></div>
   <div id="toast"></div>
   <div id="camhint">C: camera · L: racing line · H: how to play · ESC: pause</div>
 </div>

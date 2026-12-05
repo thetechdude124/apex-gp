@@ -83,6 +83,8 @@ class Engine extends AudioWorkletProcessor {
     // smoothed inputs
     this.rpm = v.rpmIdle || 1000; this.load = 0; this.cutS = 0; this.drv = 0; this.pop = 0; this.reg = 0;
     this.blownS = 0; this.nzLp = 0; this.pre1 = 0; this.pre2 = 0;
+    this.rz1 = 0; this.rz2 = 0; this.fz1 = 0; this.fz2 = 0;
+    this.raspHi = pole(v.h.raspHz?.[1] ?? 7000, sr); this.raspLo = pole(v.h.raspHz?.[0] ?? 900, sr); this.flutK = pole(v.h.flutterHz ?? 45, sr);
   }
 
   process(inputs, outputs, p) {
@@ -165,7 +167,7 @@ class Engine extends AudioWorkletProcessor {
       }
 
       // ---------------------------------------------------------------- exhaust
-      const pw = this.pw, g = ex.refl;
+      const pw = this.pw, g = ex.refl, in0s = b0, in1s = b1;
       {
         const d0 = this.pipe[0][(pw - this.pipeD[0]) & mask]; this.pipeLp[0] += (d0 - this.pipeLp[0]) * this.pipeK;
         const d1 = this.pipe[1][(pw - this.pipeD[1]) & mask]; this.pipeLp[1] += (d1 - this.pipeLp[1]) * this.pipeK;
@@ -187,6 +189,18 @@ class Engine extends AudioWorkletProcessor {
       if ((i & 31) === 0) this.exK = pole(Math.min(18000, ex.lp[0] + ex.lp[1] * load + (ex.lp[2] ?? 0) * rf), sr);
       this.exLp[0] += (e - this.exLp[0]) * this.exK; this.exLp[1] += (this.exLp[0] - this.exLp[1]) * this.exK;
       e = this.exLp[1];
+      // Rasp: the gas tears as it leaves the valve and runs down the pipe. Broadband, but only there
+      // while a pulse is passing, so it is heard as the edge on each firing and never as a steady
+      // hiss. Flutter: the whole flow breathes a little, a few dozen times a second.
+      if (v.h.rasp) {
+        const wn = this.rnd() * 2 - 1;
+        this.rz1 += (wn - this.rz1) * this.raspHi; this.rz2 += (this.rz1 - this.rz2) * this.raspLo;
+        e += (this.rz1 - this.rz2) * (in0s + in1s) * v.h.rasp * (0.25 + 0.75 * load);
+      }
+      if (v.h.flutter) {
+        this.fz1 += ((this.rnd() * 2 - 1) - this.fz1) * this.flutK; this.fz2 += (this.fz1 - this.fz2) * this.flutK;
+        e *= 1 + v.h.flutter * 40 * this.fz2 * (0.4 + 0.6 * load);
+      }
       // (the pulses all push one way: take the standing pressure out first, or the saturation
       // below flattens their tips, and the tips are where the brightness is)
       { const y = e - this.pre1 + 0.995 * this.pre2; this.pre1 = e; this.pre2 = y; e = y; }

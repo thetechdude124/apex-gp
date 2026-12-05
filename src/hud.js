@@ -176,6 +176,7 @@ export class HUD {
       for (const e of race.order) {
         let gap;
         if (e.dsq) gap = 'DSQ';
+        else if (e.dnf) gap = 'OUT';
         else if (e.pos === 1) gap = race.state === 'finished' ? 'WINNER' : 'LEADER';
         else if (e.finishedAt != null && !e.dnf && race.order[0].finishedAt != null) gap = (race.order[0].finLaps ?? 0) > (e.finLaps ?? 0) ? `+${race.order[0].finLaps - e.finLaps} LAP` : fmtTime(e.finishedAt - race.order[0].finishedAt, true);
         else {
@@ -220,10 +221,11 @@ export class HUD {
       if (race.pitRule !== 'off' || player.driveThroughDue) { c.strokeStyle = pitOn ? '#35b6ff' : 'rgba(255,255,255,0.5)'; c.lineWidth = 2.5; c.stroke(this.pitPath); }
       c.fillStyle = '#fff'; c.fillRect(this.mx(T.x[0]) - 4, this.my(T.y[0]) - 4, 8, 8);
       for (const e of race.entries) {
-        if (e === player || e.dsq) continue;
+        if (e === player || e.dsq || e.gone) continue;
         c.fillStyle = e.color; c.strokeStyle = '#000'; c.lineWidth = 1.5;
         c.beginPath(); c.arc(this.mx(e.body.X), this.my(e.body.Y), 5, 0, 6.3); c.fill(); c.stroke();
       }
+      if (race.sc?.vis) { c.fillStyle = Math.floor(performance.now() / 300) % 2 ? '#ffb300' : '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(this.mx(race.sc.X), this.my(race.sc.Y), 6.5, 0, 6.3); c.fill(); c.stroke(); }
       // you: a big arrow pointing the way you are heading
       const px = this.mx(b.X), py = this.my(b.Y);
       c.save(); c.translate(px, py); c.rotate(-b.psi);
@@ -244,7 +246,7 @@ export class HUD {
       c.strokeStyle = drsOn ? '#00e676' : 'rgba(0,200,100,0.85)'; c.lineWidth = 17; c.stroke(this.wDrs);
       if (race.pitRule !== 'off' || player.driveThroughDue) { c.strokeStyle = pitOn ? '#35b6ff' : 'rgba(180,190,200,0.75)'; c.lineWidth = 6; c.stroke(this.wPit); }
       for (const e of race.entries) {
-        if (e === player || e.dsq) continue;
+        if (e === player || e.dsq || e.gone) continue;
         c.fillStyle = e.color; c.strokeStyle = '#000'; c.lineWidth = 2.5;
         c.beginPath(); c.arc(e.body.X, e.body.Y, 14, 0, 6.3); c.fill(); c.stroke();
       }
@@ -295,6 +297,12 @@ export class HUD {
         else if (p.r < T.pit.lim1) { $('pitnowb').textContent = 'PIT LIMITER · 80 KM/H'; $('pitnows').textContent = p.serviced && p.stop ? 'HEADING FOR THE PIT EXIT' : 'THE CAR DRIVES ITSELF IN THE PIT LANE'; }
         else { $('pitnowb').textContent = 'PIT EXIT'; $('pitnows').textContent = 'GET READY: YOU HAVE CONTROL AT THE END OF THE EXIT ROAD'; }
       } else pn.style.display = 'none';
+    }
+    // flags: the safety car, a yellow ahead of you, green when the track is clear again
+    {
+      const c = race.sc, on = race.mode === 'race' && race.racing && player.finishedAt == null;
+      const fl = !on ? '' : race.scOut ? (c.phase === 'inlap' || c.phase === 'restart' ? 'sc|SAFETY CAR IN THIS LAP|No overtaking before the line' : 'sc|SAFETY CAR|No overtaking') : race.flagAt(player.idx) === 'yellow' ? 'yellow|YELLOW FLAG|Car stopped ahead' : race.time < race.greenUntil ? 'green|GREEN FLAG|' : '';
+      if (fl !== this.flagWas) { this.flagWas = fl; const [k, t, sub] = fl.split('|'); const el = $('flag'); el.className = k || ''; el.style.display = fl ? 'block' : 'none'; el.innerHTML = fl ? `<b>${t}</b>${sub ? `<span>${sub}</span>` : ''}` : ''; }
     }
     // qualifying banner
     {

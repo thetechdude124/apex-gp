@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CarBody, SURF, DIFF_DEFAULT, computeProfile } from '../src/sim/physics.js';
 import { Race } from '../src/sim/race.js';
+import { AIDriver } from '../src/sim/ai.js';
 import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { carParams, VEHICLES, rivalVehicle, roomVehicle } from '../src/sim/vehicles.js';
@@ -493,4 +494,47 @@ test('the corner coach calls early braking, over-slowing and slow exits as they 
   assert.equal(lap(8, 196, 30), 'over_slow');
   const exit = (n, k) => { let out = null; for (let i = 150; i < 300; i++) out = c.feed(i, i < 196 ? 80 : i <= 246 ? v[i] : v[i] * k, i >= 196 && i < 240 ? 1 : 0, n, true) || out; return out; };
   assert.equal(exit(12, 0.95), null); assert.equal(exit(13, 0.88), 'slow_exit');
+});
+
+test('safety car: a car stops, the field queues without overtaking, a flashback restores it, and the race goes green at the line', () => {
+  const grid = [{ isPlayer: true, team: 'Test', name: 'Me' }];
+  for (let k = 0; k < 7; k++) grid.push({ name: `Rival ${k}`, short: `R${k}`, team: `T${k >> 1}`, skill: 0.9 + 0.01 * k, aggression: 0.5, consistency: 0.98 });
+  const r = new Race(T, { mode: 'race', laps: 6, pits: 'off', grid, safetyCar: { lap: 1, frac: 0.25 } });
+  const p = r.player;
+  p.ai = new AIDriver(p, r, { skill: 0.93, aggression: 0.5, consistency: 0.99 }); p.autopilot = true;
+  r.start();
+  const phases = [], L = T.length;
+  let passes = 0, prev = null, snap = null, n = 0, greenAt = null, wasFlag = null;
+  while (n++ < 60 * 600 && !(greenAt != null && r.time - greenAt > 3)) {
+    r.update(1 / 60, idle);
+    const c = r.sc;
+    if (c && phases.at(-1) !== c.phase) phases.push(c.phase);
+    if (c && c.phase === 'lead' && !snap && c.led > 5) { snap = takeSnapshot(r); wasFlag = { s: c.s, phase: c.phase }; }
+    if (c && c.phase !== 'yellow' && c.t > 3) {
+      const cur = {};
+      for (const e of r.entries) if (!e.pit && !e.gone && !e.retired && e.body.speed() > 8) cur[e.id] = e.s;
+      const w = (x) => { x = ((x % L) + L) % L; return x > L / 2 ? x - L : x; };
+      if (prev) for (const i in cur) for (const j in cur) if (i < j && prev[i] != null && prev[j] != null) { const d0 = w(prev[i] - prev[j]), d1 = w(cur[i] - cur[j]); if (Math.abs(d0) < 40 && Math.abs(d1) < 40 && d0 * d1 < 0 && Math.abs(d1) > 1) passes++; }
+      if (n % 30 === 0) prev = cur;
+    } else prev = null;
+    if (!c && phases.length && greenAt == null) greenAt = r.time;
+  }
+  assert.deepEqual(phases, ['yellow', 'deploy', 'join', 'lead', 'inlap', 'restart']);
+  assert.equal(passes, 0, 'nobody overtakes behind the safety car');
+  assert.ok(greenAt != null && r.time < r.raceStart + 420, 'the race goes green again');
+  const out = r.entries.filter((e) => e.dnf);
+  assert.equal(out.length, 1); assert.equal(out[0].pos, r.entries.length); assert.ok(out[0].gone && !out[0].isPlayer);
+  assert.equal(r.flagAt(0), 'green'); assert.equal(r.drsEnabled, false, 'DRS stays off until the lap after the restart');
+  assert.ok(r.events.some((e) => /^SAFETY CAR DEPLOYED/.test(e.text)) && r.events.some((e) => e.text === 'GREEN FLAG'));
+  // a flashback into the safety car period brings it back as it was
+  restoreSnapshot(r, snap);
+  assert.equal(r.sc.phase, wasFlag.phase); assert.equal(r.sc.s, wasFlag.s); assert.equal(r.flagAt(0), 'sc');
+  // the driver may not overtake: passing the car ahead and staying there costs five seconds
+  p.autopilot = false;
+  const ahead = r.entries.filter((e) => e !== p && !e.retired).sort((a, b) => (((a.s - p.s) % L + L) % L) - (((b.s - p.s) % L + L) % L))[0];
+  r.sc.rel[ahead.id] = 10; r.sc.t = 10;
+  r.place(p, ahead.s + 12, ahead.d, ahead.body.speed());
+  for (let k = 0; k < 60 * 11 && !p.penalty; k++) { r.place(p, ahead.s + 12, ahead.d, ahead.body.speed()); r.safetyCar(1 / 60); r.time += 1 / 60; }
+  assert.equal(p.penalty, 5);
+  assert.ok(r.events.some((e) => /^OVERTOOK UNDER SAFETY CAR/.test(e.text)));
 });

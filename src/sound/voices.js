@@ -13,6 +13,9 @@ import GT3R from './data/porsche-gt3r.js';
 //            harmonics (straight-cut teeth are rich in them); ripple: how deeply the engine's
 //            firing pulses cut into the whine
 //   turbo    whistle/rush: [Hz at rest, Hz at full boost]; held: boost kept up off throttle (MGU-H)
+//   h        rasp: broadband tearing on each exhaust pulse, raspHz its band; flutter: slow breathing
+//            of the level; drift: cycle-to-cycle wander of each cylinder; body: the low beat heard
+//            through the car
 //   rpmScale the engine turns this many times faster than the game's rev counter says
 
 const HOUSE = { spread: 1.0, width: 1.0, lp: 0.36, noise: 0.25, jitter: 1.0, h: { nzK: 0.05, drift: 0.3, body: 2.2, bodyHz: 240, turb: 0.1 } };
@@ -41,7 +44,7 @@ const F1_BOX = { teeth: [5, 6, 7, 8, 9, 10, 11, 12], finalTeeth: 19, harm: [1, 0
 const mk = (o) => {
   const v = { rpmScale: 1, overrun: POP_SOFT, mech: { gain: 0.5, hz: 3200 }, ...o };
   v.pulse = { ...v.pulse, width: v.pulse.width * HOUSE.width, jitter: v.pulse.jitter * HOUSE.jitter, noise: v.pulse.noise * HOUSE.noise, timeJitter: 0.03 };
-  v.h = HOUSE.h;
+  v.h = { ...HOUSE.h, ...o.h };
   // (pipe resonances are kept broad: a narrow one rings like a whistle each time a harmonic crosses it)
   v.ex = { ...v.ex, bal: v.ex.bal.map((b) => 0.5 + (b - 0.5) * 0.4), lp: v.ex.lp.map((x) => x * HOUSE.lp), formants: v.ex.formants.map(([f, q, g]) => [f, Math.min(q, 1.4 + 0.25 * q), f > 1200 ? g * 0.45 : g]) };
   if (v.elec) v.elec = { ...v.elec, gain: v.elec.gain * 0.2 };
@@ -75,9 +78,14 @@ const F1 = [
     overrun: POP_NONE }),
   mk({ id: 'v8', name: '2.4 V8, 18,000 rpm, blown diffuser (2011)', note: 'No turbo. A flat-plane V8 screaming to 18,000, and off throttle the four-cylinder blowing mode: the hard, hollow bark the 2011 cars made into slow corners.',
     rpmScale: 1.44, cyl: V8_FLAT,
-    pulse: { width: 0.17, ms: 0.12, rise: 0.07, decay: 8, jitter: 0.05, noise: 0.2 },
-    ex: { pipeMs: [1.5, 1.56], pipeLp: 5200, refl: 0.62, bal: [0.52, 0.48], cross: 0.15, lp: [2600, 5200, 3600], drive: 3.6, dry: 0.5, hiss: 0.08, hissHz: 3600, gain: 1.4,
-      formants: [[620, 3, 0.7], [1350, 4, 1.0], [2500, 5, 0.9], [4200, 5, 0.5]] },
+    // Voiced against an on-board recording of a 2010 2.4 V8 (spectrum balance, how much of the sound
+    // is pure tone, how much the level flutters): a clean pulse train at these revs is a whine. What
+    // makes it an engine is the rasp on every pulse, the two banks heard unequally, cylinders that
+    // differ, and a level that never sits still.
+    pulse: { width: 0.17, ms: 0.12, rise: 0.07, decay: 8, jitter: 0.28, noise: 0.2 },
+    h: { rasp: 3.4, raspHz: [250, 2600], flutter: 0.5, drift: 0.8, body: 7 },
+    ex: { pipeMs: [1.5, 1.56], pipeLp: 5200, refl: 0.62, bal: [0.825, 0.175], cross: 0.03, lp: [3890, 7780, 5560], drive: 3.6, dry: 0.5, hiss: 0.08, hissHz: 3600, gain: 0.6,
+      formants: [[500, 2.8, 1.6], [1000, 3.2, 1.0], [2200, 4, 0.444], [4000, 4.8, 0.311]] },
     intake: { hz: 880, q: 3, gain: 0.9, hiss: 0.25, dry: 0.3 },
     mech: { gain: 0.5, hz: 4200 },
     trans: { ...F1_BOX, gear: 0.34 },

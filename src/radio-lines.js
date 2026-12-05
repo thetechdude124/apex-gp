@@ -6,7 +6,7 @@
 //   "Gap to Varga ahead,"  "one point two."  "You're catching him."
 // He only speaks when he has something the driver can use: who is attacking and whether they have
 // DRS, a gap that is moving, what tyres the car in front is on, pit calls, penalties, the weather,
-// and where time is going on the brakes. No praise, no commentary.
+// yellow flags and the safety car, and where time is going in the corners. No praise, no commentary.
 import { TEAMS } from './teams.js';
 
 // lines with nothing to fill in: id -> the ways of saying it
@@ -26,7 +26,7 @@ export const FIXED = {
   t_H: ["He's on hards."],
   must_stop: ['He still has to stop.'],
   brake_early: ['Braking too early there. Brake later.', "You're early on the brakes into that one."],
-  slow_exit: ['Slow exit there. Get on the power earlier.', 'You lost time on that exit.'],
+  slow_exit: ['Slow exit there. Get on the power earlier.', 'Slow on that exit. Earlier on the power.'],
   over_slow: ["You're over-slowing there. Carry more speed in.", 'Too slow at the apex there. Less brake.'],
   tyres_low: ['Tyres are nearly gone.'],
   box_tyres: ['Box this lap. Tyres are gone. Box, box.'],
@@ -63,6 +63,15 @@ export const FIXED = {
   p2: ['P two. Podium. Great job.'],
   p3: ['P three. Podium. Well done.'],
   flag: ['Chequered flag.'],
+  yellow: ['Yellow flag ahead.'],
+  sc_out: ['Safety car, safety car. No overtaking.'],
+  sc_box: ['Safety car, safety car. Box now. Box, box.'],
+  sc_in: ['Safety car in this lap.'],
+  green: ['Green, green. Go.'],
+  sc_give: ['You overtook under the safety car. Give it back.'],
+  sc_stay: ['Stay behind the safety car.'],
+  sc_pen: ['Five second penalty. Overtaking under the safety car.'],
+  lost: ['You lost'],
 };
 
 // lines about another driver: {n} is his name; the second text is used when we have no recording
@@ -73,6 +82,7 @@ export const NAMED = {
   def: ['{n} behind has DRS.', 'Car behind has DRS.'],
   quicker: ['{n} is quicker there,', 'The fastest car is quicker there,'],
   pitted: ['{n} has pitted.', 'He has pitted.'],
+  stopped: ['{n} has stopped on track.', 'A car has stopped on track.'],
 };
 
 // drivers we have recordings for: timing code -> [name on screen, name as the voice should read it]

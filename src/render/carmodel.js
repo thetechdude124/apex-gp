@@ -155,6 +155,11 @@ function wheelGeometry() {
     grip: new THREE.CapsuleGeometry(0.02, 0.09, 4, 8),
     glove: new THREE.SphereGeometry(0.038, 10, 8),
     display: new THREE.PlaneGeometry(0.105, 0.055),
+    wheelPlate: wheelPlate(),
+    wheelButton: new THREE.CylinderGeometry(0.0085, 0.0095, 0.008, 12).rotateZ(Math.PI / 2),
+    wheelKnob: new THREE.CylinderGeometry(0.0115, 0.013, 0.016, 14).rotateZ(Math.PI / 2),
+    wheelPaddle: new THREE.BoxGeometry(0.006, 0.05, 0.085),
+    thumb: new THREE.CapsuleGeometry(0.013, 0.035, 3, 8),
     rainLight: new THREE.BoxGeometry(0.02, 0.07, 0.1),
     mirrorGlass: new THREE.PlaneGeometry(0.165, 0.062),
     tyreF: tyre(FRONT_W), tyreR: tyre(REAR_W),
@@ -714,6 +719,11 @@ function shared() {
     lip: new THREE.MeshStandardMaterial({ color: 0x70757d, roughness: 0.3, metalness: 0.9 }),
     glove: new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 0.8 }),
     wheelBody: new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.5, metalness: 0.4 }),
+    // the driver's own wheel, seen from the cockpit: these are lifted a little so the detail reads in the shade of the tub
+    wheelPlate: new THREE.MeshPhysicalMaterial({ color: 0x23252b, roughness: 0.42, metalness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.3, emissive: 0x0b0c0f }),
+    wheelGrip: new THREE.MeshStandardMaterial({ color: 0x34363c, roughness: 0.95, emissive: 0x08080a }),
+    wheelKnob: new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.35, metalness: 0.8, emissive: 0x101114 }),
+    wheelButtons: [0xe53935, 0xffd21a, 0x21c45a, 0x2f7bff, 0xf2f2f2, 0xff7a1a].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: c, emissiveIntensity: 0.35 })),
     screen: new THREE.MeshBasicMaterial({ map: screenTexture() }),
     // constant depth bias only: a slope-scaled offset pulls the shadow up over the bottom of the tyres at low camera angles
     blob: new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -3 }),
@@ -726,6 +736,35 @@ function shared() {
   return SHARED;
 }
 const ARM = new THREE.CylinderGeometry(0.043, 0.05, 1, 10).translate(0, 0.5, 0), ARM_UP = new THREE.Vector3(0, 1, 0);
+const FOREARM = new THREE.CylinderGeometry(0.034, 0.047, 1, 12).translate(0, 0.5, 0); // (tapers to the wrist)
+
+// The face of a modern racing wheel: a flat plate with a hand grip each side and the display in
+// the middle. Drawn in (across, up) and given its thickness along the column.
+function wheelPlate() {
+  const sh = new THREE.Shape(), P = [[0.088, 0.064], [0.128, 0.058], [0.15, 0.03], [0.152, -0.04], [0.136, -0.07], [0.108, -0.066], [0.094, -0.04], [0.06, -0.064]];
+  sh.moveTo(-P[0][0], P[0][1]);
+  for (const [x, y] of P) sh.lineTo(x, y);
+  for (const [x, y] of P.slice().reverse()) sh.lineTo(-x, y);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2, curveSegments: 4 });
+  return g.translate(0, 0, -0.011).rotateY(Math.PI / 2);
+}
+
+// sleeve of the race suit as the driver sees it: seams, a darker underside and the glove cuff at the wrist end
+let SLEEVE = null;
+function sleeveTexture() {
+  if (SLEEVE) return SLEEVE;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d');
+  const sh = g.createLinearGradient(0, 0, 64, 0);
+  sh.addColorStop(0, '#9a9a9a'); sh.addColorStop(0.3, '#ffffff'); sh.addColorStop(0.55, '#ffffff'); sh.addColorStop(1, '#8c8c8c');
+  g.fillStyle = sh; g.fillRect(0, 0, 64, 128);
+  g.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 6; y < 100; y += 13) g.fillRect(0, y, 64, 1.5);  // quilting
+  g.fillRect(31, 0, 1.5, 128);                                                                        // seam
+  g.fillStyle = '#f4f4f4'; g.fillRect(0, 14, 64, 5);                                                   // band
+  g.fillStyle = '#0c0c0e'; g.fillRect(0, 0, 64, 10);                                                   // glove cuff (the wrist is at the top of the texture)
+  SLEEVE = new THREE.CanvasTexture(c); SLEEVE.colorSpace = THREE.SRGBColorSpace;
+  return SLEEVE;
+}
 const CALIPER = new THREE.BoxGeometry(0.12, 0.07, 0.06);
 function sidewallMat(color) {
   const S = shared();
@@ -907,20 +946,35 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
   if (closed) sw.position.set(sport.eye[0] + 0.42, sport.eye[1] - 0.235, sport.eye[2]); else sw.position.set(0.74, 0.665, 0);
   const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
   const swSpin = new THREE.Group(); swTilt.add(swSpin);
-  const body = new THREE.Mesh(G.wheelBody, S.wheelBody); swSpin.add(body);
+  // the driver's own car has the wheel he looks at all race: plate, grips, buttons, rotaries, paddles
+  let gloveMat = S.glove;
+  if (rival) swSpin.add(new THREE.Mesh(G.wheelBody, S.wheelBody));
+  else {
+    swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
+    [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
+      for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
+    });
+    for (const z of [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
+    for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
+    gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color2 || team.color).multiplyScalar(0.5).lerp(new THREE.Color(0x202126), 0.6), roughness: 0.85, emissive: 0x050506 });
+    own.push(gloveMat);
+  }
   for (const s of [-1, 1]) {
-    const grip = new THREE.Mesh(G.grip, S.wheelBody); grip.position.set(0, -0.005, s * 0.135); swSpin.add(grip);
-    const glove = new THREE.Mesh(G.glove, S.glove); glove.scale.set(1.5, 1, 0.9); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove);
+    const grip = new THREE.Mesh(G.grip, rival ? S.wheelBody : S.wheelGrip); grip.position.set(0, -0.005, s * 0.135); if (!rival) grip.scale.set(1.15, 1.1, 1.15); swSpin.add(grip);
+    const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(...(rival ? [1.5, 1, 0.9] : [1.3, 0.95, 0.82])); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove);
+    if (!rival) { const th = new THREE.Mesh(G.thumb, gloveMat); th.scale.setScalar(0.8); th.position.set(-0.03, 0.03, s * 0.118); th.rotation.x = s * 0.9; swSpin.add(th); }
   }
   const scr = new THREE.Mesh(G.display, S.screen);
-  scr.rotation.y = -Math.PI / 2; scr.position.set(-0.019, 0.012, 0); swSpin.add(scr);
+  scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);
   group.add(sw);
   // Arms: shoulder to elbow to glove, re-posed as each frame is drawn so they follow the hands
   // round the wheel instead of being frozen to the body.
   if (suitMat) {
     const at = closed ? [sport.eye[0] - 0.1, sport.eye[1] - 0.31, sport.eye[2], 0.2] : [0.31, 0.665, 0, 0.15];
     for (const s of [-1, 1]) {
-      const upper = new THREE.Mesh(ARM, suitMat), fore = new THREE.Mesh(ARM, suitMat), joint = new THREE.Mesh(G.glove, suitMat);
+      let foreMat = suitMat;
+      if (!rival) { foreMat = suitMat.clone(); foreMat.map = sleeveTexture(); foreMat.color.copy(suitMat.color).multiplyScalar(1.25); own.push(foreMat); }
+      const upper = new THREE.Mesh(ARM, suitMat), fore = new THREE.Mesh(rival ? ARM : FOREARM, foreMat), joint = new THREE.Mesh(G.glove, suitMat);
       const shoulder = new THREE.Vector3(at[0], at[1], at[2] + s * at[3]), elbow = new THREE.Vector3(), hand = new THREE.Vector3();
       const inv = new THREE.Matrix4(), dir = new THREE.Vector3();
       const place = (mesh) => { mesh.updateMatrix(); mesh.matrixWorld.multiplyMatrices(mesh.parent.matrixWorld, mesh.matrix); };
