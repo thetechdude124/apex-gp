@@ -30,6 +30,10 @@ import { InputFilter } from './inputfilter.js';
 import { aiParams } from './sim/difficulty.js';
 import { Net, cleanProfile } from './net/session.js';
 import { Lobby } from './lobby.js';
+import { finalsBreak } from './finals-break.js';
+
+// A browser can still have the previous index.html cached when it loads this entry.
+await finalsBreak;
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

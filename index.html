@@ -413,14 +413,17 @@
 </div>
 
 <script type="module">
-  import('./src/main.js').then(() => {
+  try {
+    const { finalsBreak } = await import('./src/finals-break.js');
+    await finalsBreak;
+    await import('./src/main.js');
     document.getElementById('availability').hidden = true;
     document.getElementById('game').hidden = false;
-  }, (error) => {
+  } catch (error) {
     console.error(error);
     document.getElementById('hoursTitle').textContent = 'The game could not start';
     document.getElementById('hoursMessage').textContent = 'Reload the page to try again.';
-  });
+  }
 </script>
 </body>
 </html>
