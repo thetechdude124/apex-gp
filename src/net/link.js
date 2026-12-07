@@ -3,11 +3,14 @@
 //   reliable   (ordered JSON)             lobby, race start, timing data
 //   fast       (unordered, never resent)  car positions, 30 times a second
 // Browsers need a meeting point to find each other. That is the only thing a server is used for:
-// the public PeerJS broker passes the connection offer and answer between two browsers and then
-// drops out. No game data goes through it.
+// it passes the connection offer and answer between two browsers and then drops out. No game data
+// goes through it. Three public ones are used at once (the PeerJS broker and two public MQTT
+// brokers), because any one of them can be down or refusing connections for an hour at a time:
+// a room works as long as host and player can both reach the same one.
 // For tests there is a second transport that only reaches other tabs of the same browser
 // (BroadcastChannel, ?net=local): no network involved at all.
 const BROKER = 'wss://0.peerjs.com/peerjs?key=peerjs';
+const MQTT = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 // STUN servers tell a browser its public address so two players can connect directly.
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 // Two players who are both behind strict firewalls (many school and office networks) cannot
@@ -71,6 +74,175 @@ class Broker {
   close() { this.dead = true; clearInterval(this.beat); try { this.ws?.close(); } catch (e) { /* already closed */ } }
 }
 
+// ---- the same job over a public MQTT broker (a small MQTT 3.1.1 client: connect, subscribe to one
+// topic, publish). Anyone can listen on a public broker, so the topic names come from a hash of the
+// room code and every message is encrypted with a key made from the room code: an onlooker sees
+// neither the code nor the players' network addresses.
+const enc = new TextEncoder(), dec = new TextDecoder();
+const sha = (text) => crypto.subtle.digest('SHA-256', enc.encode(text));
+async function sealer(room) {
+  const key = await crypto.subtle.importKey('raw', await sha('agp1 key ' + room), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const tag = Array.from(new Uint8Array(await sha('agp1 topic ' + room)).slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+  return {
+    topic: (id) => `agp1/${tag}/${id === PREFIX + room ? 'host' : id.slice(PREFIX.length)}`,
+    async seal(obj) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj))));
+      const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+    },
+    async open(bytes) {
+      try { return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12)))); } catch (e) { return null; }
+    },
+  };
+}
+const mstr = (text) => { const b = enc.encode(text); return Uint8Array.from([b.length >> 8, b.length & 255, ...b]); };
+function mqttPacket(head, ...parts) {
+  const chunks = parts.map((x) => (x instanceof Uint8Array ? x : Uint8Array.from(x)));
+  const n = chunks.reduce((a, c) => a + c.length, 0), len = [];
+  let x = n; do { const d = x % 128; x = Math.floor(x / 128); len.push(x > 0 ? d | 128 : d); } while (x > 0);
+  const out = new Uint8Array(1 + len.length + n); out[0] = head; out.set(len, 1);
+  let o = 1 + len.length; for (const c of chunks) { out.set(c, o); o += c.length; }
+  return out;
+}
+// Same interface as Broker. `unique` (the host): fail with 'taken' if somebody already answers on
+// this room's topic. A player who gets no word back from the host within 5 s is told EXPIRE, as
+// the PeerJS broker does.
+class MqttBroker {
+  constructor(url, id, room, unique) {
+    this.id = id; this.on = {}; this.dead = false; this.heard = new Set(); this.asked = new Set(); this.timers = [];
+    this.buf = new Uint8Array(0); this.tx = Promise.resolve(); this.rx = Promise.resolve(); this.box = null;
+    this.ready = new Promise((ok, fail) => {
+      const token = rnd(10); let opened = false, ws;
+      const timer = setTimeout(() => fail(new Error('offline')), 12000);
+      const no = (why) => { clearTimeout(timer); fail(new Error(why)); };
+      try { ws = this.ws = new WebSocket(url, 'mqtt'); } catch (e) { no('offline'); return; }
+      ws.binaryType = 'arraybuffer';
+      const up = () => { opened = true; clearTimeout(timer); dbg('mqtt open', url); ok(); };
+      ws.onopen = async () => {
+        try { this.box = await sealer(room); } catch (e) { no('offline'); return; }
+        if (ws.readyState === 1) ws.send(mqttPacket(0x10, mstr('MQTT'), [4, 2, 0, 30], mstr('agp' + rnd(16))));
+      };
+      const message = async (bytes) => {
+        const m = await this.box.open(bytes); if (!m || this.dead) return;
+        dbg('mqtt >', m.type, m.src || '');
+        if (m.type === 'WHO') { if (opened && unique && m.src !== token) this._publish(id, { type: 'HERE', src: token }); }
+        else if (m.type === 'HERE') { if (!opened && m.src !== token) no('taken'); }
+        else if (opened && m.src) { this.heard.add(m.src); this.on[m.type]?.(m.src, m.payload); }
+      };
+      const packet = (head, body) => {
+        const type = head >> 4;
+        if (type === 2) { if (body[1] !== 0) no('offline'); else ws.send(mqttPacket(0x82, [0, 1], mstr(this.box.topic(id)), [0])); }
+        else if (type === 9) {
+          if (body[2] & 0x80) { no('offline'); return; }
+          this.beat = setInterval(() => { if (ws.readyState === 1) ws.send(Uint8Array.from([0xC0, 0])); }, 20000);
+          if (unique) { this._publish(id, { type: 'WHO', src: token }); this.timers.push(setTimeout(() => { if (!this.dead && ws.readyState === 1) up(); }, 900)); } else up();
+        } else if (type === 3) {
+          const tl = (body[0] << 8) | body[1], data = body.slice(2 + tl + ((head & 6) ? 2 : 0));
+          this.rx = this.rx.then(() => message(data)); // one at a time, in the order they arrived
+        }
+      };
+      ws.onmessage = (ev) => {
+        const add = new Uint8Array(ev.data), b = new Uint8Array(this.buf.length + add.length);
+        b.set(this.buf); b.set(add, this.buf.length);
+        let o = 0;
+        for (;;) {
+          let len = 0, mul = 1, i = o + 1, whole = false;
+          for (; i < b.length && i < o + 5; i++) { len += (b[i] & 127) * mul; mul *= 128; if (!(b[i] & 128)) { whole = true; i++; break; } }
+          if (!whole || b.length - i < len) break;
+          packet(b[o], b.subarray(i, i + len)); o = i + len;
+        }
+        this.buf = b.slice(o);
+      };
+      ws.onerror = () => no('offline');
+      ws.onclose = () => { clearInterval(this.beat); no('offline'); if (!this.dead) this.on.CLOSED?.(); };
+    });
+  }
+  _publish(dst, obj) {
+    this.tx = this.tx.then(async () => {
+      const data = await this.box.seal(obj);
+      if (this.ws?.readyState === 1) this.ws.send(mqttPacket(0x30, mstr(this.box.topic(dst)), data));
+    }).catch(() => {});
+  }
+  send(type, dst, payload) {
+    dbg('mqtt <', type, dst, this.ws?.readyState);
+    if (this.ws?.readyState !== 1 || !this.box) return;
+    this._publish(dst, { type, src: this.id, payload });
+    if (!this.heard.has(dst) && !this.asked.has(dst)) {
+      this.asked.add(dst);
+      this.timers.push(setTimeout(() => { if (!this.dead && !this.heard.has(dst)) this.on.EXPIRE?.(dst); }, 5000));
+    }
+  }
+  close() { this.dead = true; clearInterval(this.beat); for (const t of this.timers) clearTimeout(t); try { this.ws?.close(); } catch (e) { /* already closed */ } }
+}
+
+// Every meeting point at once, behind the same interface. A message goes out over the one the other
+// side was first heard on; until then over all that are open (and again over any that opens later).
+// The host keeps trying the ones that are down: one attempt at a time each, waiting longer after
+// each failure (3 s, 6 s … up to a minute), so an outage is never answered with a flood of attempts.
+class Meet {
+  constructor(id, room, host) {
+    this.id = id; this.on = {}; this.dead = false; this.host = host; this.route = new Map(); this.log = []; this.gone = new Map();
+    const makers = [() => new Broker(id), ...(globalThis.crypto?.subtle ? MQTT.map((url) => () => new MqttBroker(url, id, room, host)) : [])];
+    this.parts = makers.map((make) => ({ make, b: null, open: false, trying: false, wait: 3000, timer: null }));
+    this.ready = new Promise((ok, fail) => {
+      let left = this.parts.length, up = 0, taken = false, done = false, grace = false;
+      const settle = () => {
+        if (done) return;
+        if (taken) { done = true; this.close(); fail(new Error('taken')); }
+        else if (up && (left === 0 || grace || !host)) { done = true; ok(); }
+        else if (left === 0) { done = true; if (!host) this.close(); fail(new Error('offline')); }
+      };
+      for (const part of this.parts) {
+        this._start(part).then(() => {
+          up++; left--;
+          // the host waits a moment for the others, so that a room code in use on any of them is noticed
+          if (host && up === 1) this.graceT = setTimeout(() => { grace = true; settle(); }, 1500);
+          settle();
+        }, (e) => { left--; if (e.message === 'taken' && !done) taken = true; else this._retry(part); settle(); });
+      }
+    });
+  }
+  _start(part) {
+    const b = part.b = part.make(); part.trying = true;
+    const pass = (type) => (src, p) => { if (!this.route.has(src)) this.route.set(src, part); this.on[type]?.(src, p); };
+    const lost = (src) => {
+      const r = this.route.get(src);
+      if (r) { if (r === part) this.on.EXPIRE?.(src); return; }
+      if (!this.gone.has(src)) this.gone.set(src, new Set());
+      this.gone.get(src).add(part); this._expire(src);
+    };
+    b.on = { OFFER: pass('OFFER'), ANSWER: pass('ANSWER'), CANDIDATE: pass('CANDIDATE'), EXPIRE: lost, LEAVE: lost,
+      CLOSED: () => { if (part.b !== b || !part.open) return; part.open = false; part.b = null; for (const src of this.gone.keys()) this._expire(src); this._retry(part); } };
+    return b.ready.then(() => {
+      part.trying = false;
+      if (this.dead) { b.close(); return; }
+      part.open = true; part.wait = 3000;
+      for (const [type, dst, payload] of this.log) if (!this.route.has(dst)) b.send(type, dst, payload);
+    }, (e) => { part.trying = false; b.close(); if (part.b === b) part.b = null; for (const src of this.gone.keys()) this._expire(src); throw e; });
+  }
+  // nobody there: only once every meeting point that is open has said so and none is still connecting
+  _expire(src) {
+    if (this.dead || this.route.has(src)) return;
+    const said = this.gone.get(src);
+    if (said && this.parts.some((p) => p.open) && this.parts.every((p) => (p.open ? said.has(p) : !p.trying))) { this.gone.delete(src); this.on.EXPIRE?.(src); }
+  }
+  _retry(part) {
+    if (!this.host || this.dead || part.timer) return;
+    part.timer = setTimeout(() => {
+      part.timer = null;
+      if (this.dead) return;
+      this._start(part).catch(() => { part.wait = Math.min(part.wait * 2, 60000); this._retry(part); });
+    }, part.wait);
+  }
+  send(type, dst, payload) {
+    const r = this.route.get(dst);
+    if (r?.open) { r.b.send(type, dst, payload); return; }
+    if (!r) { this.log.push([type, dst, payload]); if (this.log.length > 60) this.log.shift(); }
+    for (const p of this.parts) if (p.open) p.b.send(type, dst, payload);
+  }
+  close() { this.dead = true; clearTimeout(this.graceT); for (const p of this.parts) { clearTimeout(p.timer); p.b?.close(); } }
+}
+
 class RtcLink extends Link {
   constructor(pc) {
     super();
@@ -111,7 +283,7 @@ const desc = (d) => ({ type: d.type, sdp: d.sdp });
 async function rtcHost(code, onlink) {
   let broker = null;
   for (let tries = 0; tries < 4 && !broker; tries++) {
-    const b = new Broker(PREFIX + code);
+    const b = new Meet(PREFIX + code, code, true);
     try { await b.ready; broker = b; } catch (e) { b.close(); if (e.message !== 'taken') throw e; code = newCode(); }
   }
   if (!broker) throw new Error('offline');
@@ -136,26 +308,8 @@ async function rtcHost(code, onlink) {
     const st = peers.get(src); if (!st || !p?.candidate) return;
     if (st.pending) st.pending.push(p.candidate); else st.pc.addIceCandidate(p.candidate).catch(() => {});
   };
-  // the meeting point dropping out does not hurt players who are already connected; reconnect so
-  // that late arrivals can still find the room
-  // (one attempt at a time, waiting longer after each failure: 3 s, 6 s … up to a minute. A failed
-  // attempt gets no handlers, so its own socket closing cannot start a second chain of retries.)
-  const handlers = broker.on;
-  let wait = 3000, retrying = false;
-  const again = () => {
-    if (api.closed || retrying) return;
-    retrying = true;
-    setTimeout(() => {
-      if (api.closed) return;
-      const b = new Broker(PREFIX + code);
-      b.ready.then(() => {
-        retrying = false;
-        if (api.closed) { b.close(); return; }
-        wait = 3000; b.on = handlers; broker = b;
-      }, () => { b.close(); retrying = false; wait = Math.min(wait * 2, 60000); again(); });
-    }, wait);
-  };
-  handlers.CLOSED = again;
+  // (a meeting point dropping out does not hurt players who are already connected; Meet reconnects
+  // so that late arrivals can still find the room)
   const api = { code, closed: false, close() { api.closed = true; broker.close(); } };
   return api;
 }
@@ -165,7 +319,7 @@ async function rtcJoin(code) {
   await relay();
   return new Promise((ok, fail) => {
     const me = PREFIX + rnd(12).toLowerCase(), host = PREFIX + code, connId = 'dc_' + rnd(10).toLowerCase();
-    const broker = new Broker(me);
+    const broker = new Meet(me, code, false);
     const pc = new RTCPeerConnection(iceConfig()), link = new RtcLink(pc);
     let done = false, pending = [];
     const end = (err) => { if (done) return; done = true; clearTimeout(timer); broker.close(); if (err) { try { pc.close(); } catch (e) { /* closed */ } fail(err); } else ok(link); };
@@ -173,7 +327,7 @@ async function rtcJoin(code) {
     link.onopen = () => end();
     link.onclose = () => end(new Error('blocked'));
     broker.on.ANSWER = async (src, p) => {
-      if (src !== host || !p?.sdp) return;
+      if (src !== host || !p?.sdp || pc.remoteDescription) return;
       try { await pc.setRemoteDescription(p.sdp); for (const c of pending) pc.addIceCandidate(c).catch(() => {}); pending = null; } catch (e) { end(new Error('blocked')); }
     };
     broker.on.CANDIDATE = (src, p) => { if (src !== host || !p?.candidate) return; if (pending) pending.push(p.candidate); else pc.addIceCandidate(p.candidate).catch(() => {}); };
