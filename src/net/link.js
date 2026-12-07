@@ -138,7 +138,24 @@ async function rtcHost(code, onlink) {
   };
   // the meeting point dropping out does not hurt players who are already connected; reconnect so
   // that late arrivals can still find the room
-  broker.on.CLOSED = () => { if (!api.closed) setTimeout(() => { if (api.closed) return; const b = new Broker(PREFIX + code); b.on = broker.on; b.ready.then(() => { broker = b; }, () => b.on.CLOSED?.()); }, 3000); };
+  // (one attempt at a time, waiting longer after each failure: 3 s, 6 s … up to a minute. A failed
+  // attempt gets no handlers, so its own socket closing cannot start a second chain of retries.)
+  const handlers = broker.on;
+  let wait = 3000, retrying = false;
+  const again = () => {
+    if (api.closed || retrying) return;
+    retrying = true;
+    setTimeout(() => {
+      if (api.closed) return;
+      const b = new Broker(PREFIX + code);
+      b.ready.then(() => {
+        retrying = false;
+        if (api.closed) { b.close(); return; }
+        wait = 3000; b.on = handlers; broker = b;
+      }, () => { b.close(); retrying = false; wait = Math.min(wait * 2, 60000); again(); });
+    }, wait);
+  };
+  handlers.CLOSED = again;
   const api = { code, closed: false, close() { api.closed = true; broker.close(); } };
   return api;
 }
