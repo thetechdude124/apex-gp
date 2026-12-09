@@ -1,8 +1,22 @@
+const sessionStartsAt = Date.parse('2026-12-08T20:26:00-05:00');
+const sessionEndsAt = Date.parse('2026-12-08T20:45:00-05:00');
 const reopensAt = Date.parse('2026-12-10T11:30:00-05:00');
 const reopening = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric',
   hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
 }).format(reopensAt);
+
+function closeSessionAfter(delay) {
+  const deadline = Date.now() + delay;
+  const reload = () => window.location.reload();
+  setTimeout(reload, delay);
+  // A sleeping device or a background tab may have suspended the timer.
+  function checkDeadline() {
+    if (Date.now() >= deadline) reload();
+  }
+  window.addEventListener('pageshow', checkDeadline);
+  document.addEventListener('visibilitychange', checkDeadline);
+}
 
 function waitToRecheck(delay) {
   return new Promise(resolve => {
@@ -33,12 +47,15 @@ async function waitForReopening() {
       const response = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(8000) });
       const now = Date.parse(response.headers.get('Date'));
       if (!response.ok || !Number.isFinite(now)) throw new Error('Site time unavailable');
-      if (now >= reopensAt) {
+      const inSession = now >= sessionStartsAt && now < sessionEndsAt;
+      if (inSession || now >= reopensAt) {
+        if (inSession) closeSessionAfter(sessionEndsAt - now);
         title.textContent = 'Loading…';
         message.textContent = '';
         return;
       }
-      delay = Math.min(reopensAt - now, 24 * 60 * 60 * 1000);
+      const nextOpening = now < sessionStartsAt ? sessionStartsAt : reopensAt;
+      delay = Math.min(nextOpening - now, 24 * 60 * 60 * 1000);
       message.textContent = `Racing reopens ${reopening}. Good luck on finals!`;
     } catch {
       message.textContent = `Racing reopens ${reopening}. Reconnect to check the time. This page retries automatically.`;
