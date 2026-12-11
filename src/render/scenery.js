@@ -119,8 +119,17 @@ function treeLines(T, ctx, kinds) {
   const step = Math.max(1, Math.round(5 / T.ds));
   if (sc === 'desert' || sc === 'sakhir') { // palm avenues along the straights
     const kind = kinds[0];
-    const spacing = sc === 'sakhir' ? 24 : 16;
+    const spacing = sc === 'sakhir' ? 34 : 16;
     for (let i = 0; i < N; i += Math.max(1, Math.round(spacing / T.ds))) {
+      if (sc === 'sakhir') {
+        const s = i * T.ds;
+        const landscaped =
+          s < 450 ||
+          s > T.length - 450 ||
+          (s > 2760 && s < 3080);
+
+        if (!landscaped) continue;
+      }
       let k = 0; for (let a = -10; a <= 10; a += 5) k += Math.abs(T.kappa[(i + a + N) % N]);
       if (k / 5 > 1 / 700) continue;
       for (const side of [1, -1]) { const d = side * ((side === 1 ? T.wallL[i] : T.wallR[i]) + (sc === 'sakhir' ? 11 : 7)); add(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, kind, 0.85 + R() * 0.3); }
@@ -250,6 +259,16 @@ export function upgradeScenery(root, T) {
   const bp = T.pit && T.pit.bypass;
   ctx.blocked = (x, y, z, pad = 3) => {
     if (fpBlocked(x, y, z, pad)) return true;
+
+    if (T.id === 'bahrain' && root.userData.sakhirMasts) {
+      const radius = pad + .95;
+
+      for (const [mx, mz] of root.userData.sakhirMasts) {
+        if ((x-mx)**2 + (z-mz)**2 < radius*radius) {
+          return true;
+        }
+      }
+    }
     if (bp) {
       const sy = -z, r2 = (bp.halfW + pad + 4.5) ** 2;
       for (let q = 0; q <= bp.M; q += 3) if ((x - bp.x[q]) ** 2 + (sy - bp.y[q]) ** 2 < r2) return true;

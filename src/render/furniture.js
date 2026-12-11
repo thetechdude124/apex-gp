@@ -168,7 +168,7 @@ export function buildFurniture(root, T, ctx) {
   const R = (() => { let s = 4711 + N; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
   const step = Math.max(1, Math.round(4 / T.ds));
   let hoardCool = 0, encl = 0;
-  for (let i = 0; i < N; i += step) {
+  if (T.id !== 'bahrain') for (let i = 0; i < N; i += step) {
     const curv = cornering(i), m = i * T.ds;
     hoardCool -= step * T.ds;
     if (curv < 1 / 900 && hoardCool <= 0 && R() < 0.5) {

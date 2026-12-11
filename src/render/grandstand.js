@@ -184,7 +184,7 @@ export function buildStand(mats, spec) {
     B.box(mats.paint, xr * 2 + 0.1, 0.14, 0.18, 0, yf + 0.2, zf - 0.4, { color: accent2 });
     B.box(mats.paint, xr * 2 + 0.1, 0.5, 0.16, 0, yb - 0.1, zb + 0.74, { color: accent2 });
     for (const sx of [-1, 1]) B.beam(mats.paint, [sx * xr, yb - 0.1, zb + 0.7], [sx * xr, yf - 0.1, zf - 0.35], 0.14, { color: accent2, t2: 0.5 });
-  } else {
+  } else if (!spec.customRoof) {
     // open stand: flag poles and lighting masts along the back
     const nP = Math.max(2, Math.round(len / 22));
     for (let k = 0; k <= nP; k++) {

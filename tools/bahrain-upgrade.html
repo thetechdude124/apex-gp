@@ -1,0 +1,1965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APEX GP — Bahrain Realism Upgrade</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080a0e;color:#eee;
+ font-family:Arial,Helvetica,sans-serif;
+ min-height:100vh;display:grid;place-items:center;
+ background:radial-gradient(ellipse at 15% 0%,#301016,#080a0e 60%)
+}
+main{
+ width:min(760px,94vw);margin:40px auto;
+ background:#11151d;border:1px solid #303541;
+ border-radius:18px;overflow:hidden;
+ box-shadow:0 30px 100px #0007
+}
+header{padding:36px;border-top:5px solid #ed1740}
+h1{font-size:38px;font-style:italic;margin:0;font-weight:1000}
+h1 b{color:#ed1740}
+h2{font-size:20px;margin-top:5px}
+p{color:#aab3c4;font-size:14px;line-height:1.65}
+section{padding:0 36px 32px}
+.badge{
+ display:inline-block;font-size:11px;font-weight:bold;
+ color:#ff7790;background:#33151f;
+ padding:7px 12px;border-radius:5px;letter-spacing:2px
+}
+button,a{
+ display:block;text-align:center;border:0;cursor:pointer;
+ background:#e10628;color:white;padding:18px;
+ border-radius:8px;font-weight:900;font-style:italic;
+ text-decoration:none;font-size:16px;width:100%;margin-top:12px
+}
+button:hover,a:hover{filter:brightness(1.18)}
+button:disabled{opacity:.5}
+#download{background:#008b57}
+#backup{background:#282e3b}
+pre{
+ background:#080b10;border:1px solid #272c38;
+ padding:16px;white-space:pre-wrap;
+ font:13px/1.7 monospace;color:#b2c2d8;min-height:100px;
+ border-radius:8px;overflow-wrap:anywhere
+}
+input{max-width:100%;margin-top:8px}
+[hidden]{display:none!important}
+details{margin:20px 0;color:#9eaabe;font-size:13px}
+summary{cursor:pointer}
+.stats{display:flex;gap:12px;margin-top:24px}
+.stats div{flex:1;background:#1a202b;padding:15px;border-radius:9px}
+.stats strong{display:block;font-size:23px}
+.stats small{color:#8993a8;font-size:10px;letter-spacing:1px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="badge">CIRCUIT REMASTER / 01</div>
+<h1>APEX <b>GRAND PRIX</b></h1>
+<h2>Bahrain International Circuit</h2>
+<p>
+Sakhir • Grand Prix layout • Day and floodlit night<br>
+Custom architecture, runoff, terrain, track geometry and lighting.
+</p>
+<div class="stats">
+<div><strong>5.412</strong><small>KILOMETRES</small></div>
+<div><strong>15</strong><small>CORNERS</small></div>
+<div><strong>3</strong><small>DRS ZONES</small></div>
+</div>
+</header>
+<section>
+<button id="build">BUILD BAHRAIN UPGRADE</button>
+<details>
+<summary>Use my local repository instead of GitHub</summary>
+<p>
+Select your local apex-gp folder if you have unpublished
+changes or GitHub downloads are unavailable.
+Files are processed locally and are not uploaded.
+</p>
+<input type="file" id="folder" webkitdirectory multiple>
+</details>
+<pre id="log">Ready to build. No files have been changed.</pre>
+<a id="download" hidden download="Apex-GP-Bahrain-Realism.zip">
+DOWNLOAD BAHRAIN UPGRADE (.ZIP)
+</a>
+<a id="backup" hidden download="Apex-GP-Bahrain-Original.zip">
+DOWNLOAD ORIGINAL FILES BACKUP
+</a>
+<p>
+Extract the upgrade ZIP into the root of your existing
+APEX GRAND PRIX repository.
+</p>
+</section>
+</main>
+
+<!-- Replacement Bahrain rendering module -->
+<script type="text/plain" id="venue">
+// APEX GRAND PRIX
+// Bahrain International Circuit — Sakhir venue overhaul.
+// Original procedural architecture and circuit dressing.
+// Coordinates: simulator (x,y,h) -> Three.js (x,h,-y).
+
+import * as THREE from 'three';
+import { Batch, lin } from './batch.js';
+import {
+  buildStand, getVenue, venueFlush
+} from './grandstand.js';
+import { trussZ } from './furniture.js';
+import { ribbon } from './ribbons.js';
+
+const PI = Math.PI;
+const TAU = PI * 2;
+const C = lin;
+
+const WHITE = C('#e7e6df');
+const IVORY = C('#d8d5cc');
+const STEEL = C('#a5abb2');
+const DARK = C('#32373f');
+const RED = C('#b71932');
+const STONE = C('#b8ae9e');
+const GLASS = C('#8299a8');
+
+function texture(w,h,draw){
+  const canvas=document.createElement('canvas');
+  canvas.width=w;
+  canvas.height=h;
+  draw(canvas.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(canvas);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=8;
+  return t;
+}
+
+function seeded(seed){
+  return ()=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  };
+}
+
+// Non-repeating decorative escape-area pavement atlas.
+// Each panel is used across a complete corner, not a small tile.
+export function bahrainRunoff(){
+  const map=texture(512,4096,(g,W,H)=>{
+    const random=seeded(9127);
+    const ph=H/4;
+
+    for(let panel=0;panel<4;panel++){
+      g.save();
+      g.translate(0,panel*ph);
+      g.beginPath();
+      g.rect(0,0,W,ph);
+      g.clip();
+
+      g.fillStyle='#777777';
+      g.fillRect(0,0,W,ph);
+
+      const palettes=[
+        ['#a52637','#d0c6af','#ae914f'],
+        ['#367881','#376c70','#c3c5af'],
+        ['#a83a40','#d6c9b5','#ae8850'],
+        ['#9d2833','#cac1ac','#b7995d']
+      ];
+
+      const [primary,light,gold]=palettes[panel];
+
+      // Broad painted artwork separated from the driving line
+      // by a substantial unpainted asphalt apron.
+      g.save();
+      g.beginPath();
+      g.moveTo(W*.43,ph*.08);
+      g.bezierCurveTo(
+        W*.26,ph*.32,W*.57,ph*.63,W*.34,ph*.94
+      );
+      g.lineTo(W,ph*.98);
+      g.lineTo(W,ph*.03);
+      g.closePath();
+      g.clip();
+
+      g.fillStyle=primary;
+      g.fillRect(0,0,W,ph);
+
+      for(let k=-2;k<8;k++){
+        const y=k*ph/5;
+        g.beginPath();
+        g.moveTo(W*.23,y);
+        g.bezierCurveTo(
+          W*.54,y+ph*.08,
+          W*.68,y-ph*.17,
+          W*1.1,y+ph*.03
+        );
+        g.lineWidth=panel===1?42:30;
+        g.strokeStyle=light;
+        g.stroke();
+
+        g.beginPath();
+        g.moveTo(W*.3,y+43);
+        g.bezierCurveTo(
+          W*.58,y+85,W*.75,y-95,W*1.1,y+64
+        );
+        g.lineWidth=8;
+        g.strokeStyle=gold;
+        g.stroke();
+      }
+      g.restore();
+
+      // Worn rubber arcs on the paved escape road.
+      for(let k=0;k<16;k++){
+        const x=12+random()*125;
+        g.strokeStyle='rgba(24,25,27,.095)';
+        g.lineWidth=1+random()*5;
+        g.beginPath();
+        g.moveTo(x,0);
+        g.bezierCurveTo(
+          x+random()*15,ph*.35,
+          x+random()*60,ph*.68,
+          x+random()*40,ph
+        );
+        g.stroke();
+      }
+
+      // Blend the decorative area back into ordinary asphalt.
+      for(const top of [true,false]){
+        const a=top?0:ph;
+        const b=top?ph*.16:ph*.84;
+        const fade=g.createLinearGradient(0,a,0,b);
+        fade.addColorStop(0,'#777777');
+        fade.addColorStop(1,'rgba(119,119,119,0)');
+        g.fillStyle=fade;
+        g.fillRect(0,Math.min(a,b),W,Math.abs(b-a));
+      }
+      g.restore();
+    }
+
+    // Aggregate and surface weathering.
+    const img=g.getImageData(0,0,W,H);
+    for(let n=0;n<img.data.length;n+=4){
+      const f=.89+random()*.18;
+      for(let k=0;k<3;k++){
+        img.data[n+k]=Math.min(255,img.data[n+k]*f);
+      }
+    }
+    g.putImageData(img,0,0);
+  });
+
+  map.flipY=false;
+  map.needsUpdate=true;
+
+  return new THREE.MeshStandardMaterial({
+    map,
+    roughness:.91,
+    metalness:0
+  });
+}
+
+// Matching FIA-style contrast paint at selected entries/exits.
+const BLUE_ZONES=[
+  [-1,696,752],
+  [1,1260,1340],
+  [1,1396,1485],
+  [1,1668,1720],
+  [-1,2595,2678],
+  [-1,3360,3475],
+  [1,3995,4080],
+  [1,4788,4840],
+  [1,4840,4935]
+];
+
+export function buildBahrainEdges(
+  root,T,side,runMat,stripedMat,gravelMat,vergeMat
+){
+  const w=T.width/2;
+  const wall=side===1?T.wallL:T.wallR;
+  const ro=side===1?T.runoffL:T.runoffR;
+  const kerb=side===1?T.kerbL:T.kerbR;
+
+  function add(options,material){
+    const geo=ribbon(T,options);
+    if(!geo.index.count){
+      geo.dispose();
+      return;
+    }
+    const mesh=new THREE.Mesh(geo,material);
+    mesh.receiveShadow=true;
+    root.add(mesh);
+    return geo;
+  }
+
+  // Continuous foundation under every type of kerb.
+  add({
+    d0:()=>side*(w+.08),
+    d1:()=>side*(w+1.46),
+    cols:2,uScale:1/7,vScale:7,
+    y:()=>-.009
+  },runMat);
+
+  // Plain tarmac before gravel traps.
+  add({
+    d0:()=>side*(w+1.4),
+    d1:i=>side*Math.min(wall[i]+.05,w+9.03),
+    cols:5,uScale:1/7,vScale:7,
+    mask:i=>ro[i]===1||ro[i]===2,
+    y:()=>-.017
+  },runMat);
+
+  add({
+    d0:()=>side*(w+9),
+    d1:i=>side*Math.max(w+9,wall[i]+.35),
+    cols:6,uScale:1/7,vScale:7,
+    mask:i=>(ro[i]===1||ro[i]===2)&&wall[i]>w+9,
+    y:()=>-.031
+  },gravelMat);
+
+  // Large individually mapped painted escape roads.
+  const cols=12;
+  const art=add({
+    d0:()=>side*(w+1.4),
+    d1:i=>side*(wall[i]+.22),
+    cols,
+    mask:i=>ro[i]===3,
+    y:()=>-.018
+  },stripedMat);
+
+  if(art){
+    const uv=art.getAttribute('uv');
+    let i=0;
+    while(i<T.N){
+      if(ro[i]!==3){i++;continue;}
+      const start=i;
+      while(i<T.N&&ro[i]===3)i++;
+      const end=i-1;
+      const m=(start+end)*.5*T.ds;
+
+      const panel=m<1000?0:
+        m<2350?2:
+        m<3000?1:
+        m<4200?2:3;
+
+      const a=Math.max(0,start-1);
+      const b=Math.min(T.N,end+1);
+
+      for(let row=a;row<=b;row++){
+        const v=(row-a)/Math.max(1,b-a);
+        for(let col=0;col<=cols;col++){
+          uv.setXY(
+            row*(cols+1)+col,
+            col/cols,
+            (panel+.004+v*.992)/4
+          );
+        }
+      }
+    }
+    uv.needsUpdate=true;
+  }
+
+  // Pale sand. A narrow landscaped strip is retained along
+  // the spectator side of the pit straight.
+  vergeMat.vertexColors=true;
+  vergeMat.needsUpdate=true;
+
+  add({
+    d0:()=>side*(w+1.4),
+    d1:i=>side*(wall[i]+.6),
+    cols:3,uScale:1/20,vScale:14,
+    mask:i=>!ro[i],
+    y:(i,t)=>-.047-t*.045,
+    color:i=>{
+      const s=i*T.ds;
+      const main=side===1&&(s<414||s>T.length-452);
+      return main?[.13,.46,.24]:[.84,.89,.91];
+    }
+  },vergeMat);
+
+  const blue=new THREE.MeshStandardMaterial({
+    color:0x429aca,
+    roughness:.72,
+    polygonOffset:true,
+    polygonOffsetFactor:-2,
+    polygonOffsetUnits:-2
+  });
+
+  add({
+    d0:()=>side*(w-.078),
+    d1:()=>side*(w+.135),
+    cols:2,
+    mask:i=>BLUE_ZONES.some(([s,a,b])=>
+      side===s&&i*T.ds>=a&&i*T.ds<=b
+    ),
+    y:(i,t)=>kerb[i]?.valueOf()
+      ?.022+.024*t:.013
+  },blue);
+
+  // Red islands beside the pit entry and exit.
+  if(side===-1){
+    const P=T.pit;
+    const red=new THREE.MeshStandardMaterial({
+      color:0xb5242e,
+      roughness:.78,
+      polygonOffset:true,
+      polygonOffsetFactor:-2
+    });
+
+    for(const [a,b] of [
+      [P.e0+63,P.nose0-4],
+      [P.nose1+3,P.x0+46]
+    ]){
+      add({
+        d0:()=>-(w+.48),
+        d1:i=>{
+          const r=P.rel(i*T.ds);
+          return -Math.max(w+.5,P.lat(r)-3.65);
+        },
+        cols:3,
+        mask:i=>{
+          const r=P.rel(i*T.ds);
+          return r>=a&&r<=b;
+        },
+        y:()=>.002
+      },red);
+    }
+  }
+}
+
+// Curved tensile fabric canopy, with independently formed bays.
+function canopy(B,M,fabric,len,depth,base,bays,style=0){
+  const bay=len/bays;
+  const front=-3.4;
+  const back=depth+1.7;
+  const STEPS=10;
+  const CROSS=7;
+
+  for(let k=0;k<bays;k++){
+    const x0=-len/2+k*bay;
+
+    function point(u,v){
+      const x=x0+u*bay;
+      const z=front+(back-front)*v;
+      const edge=Math.pow(Math.abs(u*2-1),2);
+      const middle=Math.sin(v*PI);
+      const tension=style===0
+        ? 1.05*(1-v)+edge*(1.05+3.1*v)-middle*1.12
+        : 3.7*Math.pow(Math.sin(PI*u)*Math.sin(PI*v),2)
+          +edge*.28;
+
+      return [x,base+tension,z];
+    }
+
+    for(let a=0;a<STEPS;a++){
+      for(let b=0;b<CROSS;b++){
+        const u=a/STEPS;
+        const v=b/CROSS;
+        const du=1/STEPS;
+        const dv=1/CROSS;
+
+        B.quad(
+          fabric,
+          point(u,v),point(u,v+dv),
+          point(u+du,v+dv),point(u+du,v),
+          {color:k%3===0?WHITE:IVORY}
+        );
+      }
+
+      const u=a/STEPS;
+      B.beam(
+        M.paint,point(u,0),point(u+1/STEPS,0),
+        .17,{color:WHITE}
+      );
+    }
+
+    if(style===0){
+      const tip=[x0,base+7.1,back];
+      B.tube(
+        M.steel,[x0,-1.5,back],tip,
+        .22,8,{color:WHITE,r1:.125}
+      );
+
+      for(const u of [0,.44,.88]){
+        B.tube(
+          M.steel,tip,point(u,.02),
+          .026,4,{color:STEEL}
+        );
+      }
+
+      B.beam(M.paint,[x0,base-1,back],
+        point(0,0),.23,{color:WHITE});
+
+      if(k===bays-1){
+        const x=x0+bay;
+        B.tube(M.steel,[x,-1,back],
+          [x,base+7.1,back],.22,8,
+          {color:WHITE,r1:.125});
+      }
+    }else{
+      const x=x0+bay*.5;
+      const z=(front+back)/2;
+
+      B.tube(
+        M.steel,[x,9.5,z],
+        [x,base+5.4,z],.12,7,
+        {color:WHITE,r1:.055}
+      );
+
+      for(const z2 of [front+.8,back-.8]){
+        B.tube(
+          M.steel,[x0,9.5,z2],
+          [x0,base+.35,z2],.09,6,
+          {color:WHITE}
+        );
+      }
+    }
+  }
+}
+
+function buildTower(root,T,M,fabric,night,heightAt,idx){
+  // Infield beyond the pit exit, towards the opening hairpin.
+  const p=T.pit.pos(395,-76,{});
+  const ground=heightAt(p.x,p.y).h;
+
+  const G=new THREE.Group();
+  G.name='Al Sakhir Tower';
+  G.position.set(p.x,ground-.25,-p.y);
+
+  const B=new Batch();
+
+  function drum(mat,r,y,h,color,rTop=r){
+    const geo=new THREE.CylinderGeometry(
+      rTop,r,h,56,1,false
+    );
+    geo.translate(0,y+h/2,0);
+    B.geo(mat,geo,null,color);
+    geo.dispose();
+  }
+
+  const polar=(r,a,h)=>[
+    Math.cos(a)*r,h,Math.sin(a)*r
+  ];
+
+  // Architectural plinth and ground-floor shade.
+  drum(M.conc,24,-6,6.35,STONE,23.5);
+  drum(M.paint,21,.35,.35,IVORY);
+  drum(M.conc,15.7,.7,4.1,STONE);
+  drum(M.paint,19.4,4.7,.45,WHITE,19.1);
+
+  // Seven upper circular hospitality levels.
+  for(let floor=0;floor<7;floor++){
+    const y=5.15+floor*4.45;
+    const r=14.1+floor*.075;
+
+    drum(M.paint,r+1.15,y,.36,WHITE);
+    drum(M.glass,r-.82,y+.36,3.7,GLASS);
+    drum(M.paint,r+.8,y+4.04,.32,IVORY);
+
+    for(let j=0;j<48;j++){
+      const a=j/48*TAU;
+      const b=(j+1)/48*TAU;
+
+      B.tube(
+        M.steel,
+        polar(r-.72,a,y+.3),
+        polar(r-.72,a,y+4.15),
+        .055,5,{color:STEEL}
+      );
+
+      // Individual louvre panels form an illuminated circular
+      // Bahrain-inspired ribbon rather than solid neon rings.
+      const wave=Math.sin(a*2.0-floor*.43);
+      const bright=wave>.58;
+
+      const color=night
+        ? bright?[1.42,1.28,1.11]:
+          [.82+.17*Math.cos(a*4),.026,.044]
+        : bright?WHITE:RED;
+
+      B.quad(
+        night?M.glow:M.paint,
+        polar(r+1.18,a,y+.43),
+        polar(r+1.18,a,y+1.42),
+        polar(r+1.18,b,y+1.42),
+        polar(r+1.18,b,y+.43),
+        {color}
+      );
+
+      B.beam(
+        M.steel,
+        polar(r+.9,a,y+1.53),
+        polar(r+.9,b,y+1.53),
+        .05,{color:WHITE}
+      );
+
+      if(night){
+        B.quad(
+          M.glow,
+          polar(r-.64,a,y+3.48),
+          polar(r-.64,a,y+3.78),
+          polar(r-.64,b,y+3.78),
+          polar(r-.64,b,y+3.48),
+          {color:[.88,.69,.44]}
+        );
+      }
+    }
+  }
+
+  const top=36.3;
+  drum(M.paint,16.5,top,.55,WHITE);
+
+  // Scalloped sail crown.
+  for(let k=0;k<16;k++){
+    const a0=k*TAU/16;
+    const a1=(k+1)*TAU/16;
+
+    function sail(u,v){
+      const a=a0+(a1-a0)*u;
+      const r=5.5+v*12.2;
+      const h=top+2.3+
+        4.5*(1-v)+
+        Math.pow(Math.abs(2*u-1),2)*2.0*v+
+        .45*Math.sin(PI*v);
+      return polar(r,a,h);
+    }
+
+    for(let u=0;u<6;u++){
+      for(let v=0;v<5;v++){
+        B.quad(
+          fabric,
+          sail(u/6,v/5),sail((u+1)/6,v/5),
+          sail((u+1)/6,(v+1)/5),sail(u/6,(v+1)/5),
+          {color:WHITE}
+        );
+      }
+    }
+
+    B.tube(M.steel,polar(14.8,a0,top),
+      sail(0,1),.105,6,{color:WHITE});
+
+    B.beam(M.paint,sail(0,0),
+      sail(0,1),.14,{color:IVORY});
+  }
+
+  drum(M.paint,5.65,top+5.8,1.2,WHITE);
+
+  B.tube(M.steel,[0,top+.5,0],[0,51,0],
+    .14,8,{color:STEEL,r1:.055});
+
+  B.flush(G,venueFlush(M));
+
+  // National flag with five white serrations.
+  const flagTex=texture(512,320,(g,W,H)=>{
+    g.fillStyle='#bd1531';
+    g.fillRect(0,0,W,H);
+    g.fillStyle='#f3f2eb';
+    g.beginPath();
+    g.moveTo(0,0);
+    g.lineTo(132,0);
+    for(let q=0;q<5;q++){
+      g.lineTo(202,(q+.5)*H/5);
+      g.lineTo(132,(q+1)*H/5);
+    }
+    g.lineTo(0,H);
+    g.closePath();
+    g.fill();
+  });
+
+  const fg=new THREE.PlaneGeometry(6.4,4,20,6);
+  const fp=fg.attributes.position;
+  for(let i=0;i<fp.count;i++){
+    const u=(fp.getX(i)+3.2)/6.4;
+    fp.setZ(i,Math.sin(u*8)*u*.65);
+    fp.setY(i,fp.getY(i)-u*u*.6);
+  }
+  fg.computeVertexNormals();
+
+  const flag=new THREE.Mesh(fg,
+    new THREE.MeshStandardMaterial({
+      map:flagTex,
+      side:THREE.DoubleSide,
+      roughness:.95
+    })
+  );
+  flag.position.set(3.2,48.8,0);
+  G.add(flag);
+
+  root.add(G);
+  return {x:p.x,y:p.y,r:32};
+}
+
+function buildLights(
+  root,T,M,night,heightAt,trackGeo,trackMat,bridges
+){
+  const batches=Array.from({length:8},()=>new Batch());
+  const halos=[];
+  const reserved=[];
+  const illumination=new Float32Array(T.N*2);
+  const matrix=new THREE.Matrix4();
+  const lightColor=[3.65,3.72,3.8];
+
+  const idx=m=>Math.round(
+    ((m%T.length+T.length)%T.length)/T.ds
+  )%T.N;
+
+  function clearOfTrack(x,y){
+    let best=Infinity;
+    let nearest=0;
+
+    for(let i=0;i<T.N;i++){
+      const d=(x-T.x[i])**2+(y-T.y[i])**2;
+      if(d<best){
+        best=d;
+        nearest=i;
+      }
+    }
+
+    const lateral=(x-T.x[nearest])*T.nx[nearest]
+      +(y-T.y[nearest])*T.ny[nearest];
+
+    const wall=lateral>0
+      ?T.wallL[nearest]:T.wallR[nearest];
+
+    return Math.sqrt(best)>wall+1.1;
+  }
+
+  // Sample the actual barrier length, so a hairpin's outer
+  // edge receives more posts than its inner edge.
+  for(const side of [1,-1]){
+    const wall=side===1?T.wallL:T.wallR;
+    const count=side===1?248:247;
+    const cum=new Float64Array(T.N+1);
+
+    const positions=Array.from({length:T.N},(_,i)=>{
+      let d=wall[i]+3.2;
+      const r=T.pit.rel(i*T.ds);
+      const rooftop=side===-1&&r>=-234&&r<=84;
+
+      if(rooftop)d=T.pit.garageD+4.6;
+
+      return {
+        x:T.x[i]+T.nx[i]*side*d,
+        y:T.y[i]+T.ny[i]*side*d,
+        rooftop
+      };
+    });
+
+    for(let i=0;i<T.N;i++){
+      const a=positions[i];
+      const b=positions[(i+1)%T.N];
+      cum[i+1]=cum[i]+Math.hypot(b.x-a.x,b.y-a.y);
+    }
+
+    let i=0;
+
+    for(let k=0;k<count;k++){
+      const target=(k+(side===1?.18:.66))
+        *cum[T.N]/count;
+
+      while(i<T.N-1&&cum[i+1]<target)i++;
+
+      const p=positions[i];
+      const m=i*T.ds;
+      const r=T.pit.rel(m);
+
+      if(bridges.some(b=>Math.abs(b-m)<5.5))continue;
+
+      if(side===-1&&r>=-273&&r<-234)continue;
+
+      if(!p.rooftop&&!clearOfTrack(p.x,p.y))continue;
+
+      if(reserved.some(a=>
+        (a[0]-p.x)**2+(a[1]+p.y)**2<7.5**2
+      ))continue;
+
+      const terrain=heightAt(p.x,p.y);
+      const base=p.rooftop
+        ?T.h[idx(-75.5)]+9.5
+        :terrain.h-.7;
+
+      const tall=Math.abs(T.kappa[i])>.006;
+      const nearGrid=Math.abs(r)<330;
+
+      const h=p.rooftop?13.6:
+        nearGrid?22.8:tall?20.2:17.6;
+
+      const yaw=Math.atan2(T.ty[i],T.tx[i])
+        +(side===1?0:PI);
+
+      matrix.makeRotationY(yaw);
+      matrix.setPosition(p.x,base,-p.y);
+
+      const B=batches[Math.min(
+        7,Math.floor(i/T.N*8)
+      )];
+
+      B.setFrame(matrix);
+
+      if(!p.rooftop){
+        B.box(M.conc,1.05,1.65,1.05,
+          0,.55,0,{color:STONE,skip:'b'});
+      }
+
+      B.tube(
+        M.steel,[0,0,0],[0,h,0],
+        .19,7,{color:STEEL,r1:.085}
+      );
+
+      B.beam(M.steel,[0,h-.6,0],
+        [0,h+.15,.68],.12,{color:STEEL});
+
+      const headWidth=tall?3.55:3.05;
+      const headHeight=1.22;
+
+      B.box(M.paint,headWidth,headHeight,.19,
+        0,h+.18,.68,
+        {color:DARK,rx:.55});
+
+      const cs=Math.cos(.55);
+      const sn=Math.sin(.55);
+
+      function panelPoint(x,y,z){
+        return [
+          x,h+.18+y*cs-z*sn,
+          .68+y*sn+z*cs
+        ];
+      }
+
+      for(let a=0;a<4;a++){
+        for(let b=0;b<2;b++){
+          const x=(a-1.5)*headWidth/4;
+          const y=(b-.5)*.56;
+          const hw=headWidth*.105;
+          const hh=.225;
+
+          B.quad(
+            night?M.glow:M.paint,
+            panelPoint(x-hw,y-hh,.115),
+            panelPoint(x+hw,y-hh,.115),
+            panelPoint(x+hw,y+hh,.115),
+            panelPoint(x-hw,y+hh,.115),
+            {color:night?lightColor:C('#dce1e3')}
+          );
+        }
+      }
+
+      if(night){
+        halos.push(
+          p.x+Math.sin(yaw)*1.06,
+          base+h+.15,
+          -p.y+Math.cos(yaw)*1.06
+        );
+
+        const range=Math.ceil(34/T.ds);
+
+        for(let q=-range;q<=range;q++){
+          const j=(i+q+T.N)%T.N;
+          const weight=Math.exp(
+            -(q*T.ds)**2/(2*10.8**2)
+          );
+          illumination[j*2+(side===1?0:1)]+=weight;
+        }
+      }
+
+      reserved.push([p.x,-p.y]);
+    }
+  }
+
+  for(const B of batches){
+    B.setFrame(null);
+    B.flush(root,mat=>({
+      cast:!night&&mat===M.steel,
+      receive:mat!==M.glow,
+      noAO:mat===M.glow
+    }));
+  }
+
+  root.userData.sakhirMasts=reserved;
+
+  // Baked light pools: no hundreds of dynamic spotlights.
+  if(night&&trackGeo&&trackMat){
+    const count=trackGeo.attributes.position.count;
+    const stride=count/(T.N+1);
+
+    if(Number.isInteger(stride)){
+      const values=new Float32Array(count*3);
+
+      for(let v=0;v<count;v++){
+        const row=Math.floor(v/stride)%T.N;
+        const u=(v%stride)/Math.max(1,stride-1);
+
+        const left=illumination[row*2];
+        const right=illumination[row*2+1];
+
+        const pool=left*(.33+.67*u)
+          +right*(1-.67*u);
+
+        const gain=.87+.28*Math.min(1.25,pool/1.5);
+
+        values[v*3]=gain;
+        values[v*3+1]=gain;
+        values[v*3+2]=gain*1.012;
+      }
+
+      trackGeo.setAttribute('color',
+        new THREE.BufferAttribute(values,3));
+
+      trackMat.vertexColors=true;
+      trackMat.needsUpdate=true;
+    }
+  }
+
+  if(!night||halos.length===0)return;
+
+  const halo=texture(128,128,(g,W,H)=>{
+    const grad=g.createRadialGradient(64,64,0,64,64,64);
+    grad.addColorStop(0,'rgba(255,255,255,1)');
+    grad.addColorStop(.09,'rgba(245,249,255,.68)');
+    grad.addColorStop(.25,'rgba(230,240,255,.19)');
+    grad.addColorStop(.56,'rgba(220,232,255,.044)');
+    grad.addColorStop(1,'rgba(220,230,255,0)');
+    g.fillStyle=grad;
+    g.fillRect(0,0,W,H);
+  });
+
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',
+    new THREE.Float32BufferAttribute(halos,3));
+
+  const glow=new THREE.Points(geo,
+    new THREE.PointsMaterial({
+      map:halo,
+      size:9.5,
+      color:0xf3f6ff,
+      opacity:.29,
+      sizeAttenuation:true,
+      transparent:true,
+      blending:THREE.AdditiveBlending,
+      depthWrite:false,
+      depthTest:true,
+      toneMapped:false
+    })
+  );
+
+  glow.name='Sakhir stadium light glare';
+  glow.userData.noAO=true;
+  glow.renderOrder=5;
+  root.add(glow);
+}
+
+export function buildBahrainLandmarks(root,T,options={}){
+  const {
+    heightAt,
+    night=false,
+    trackGeo,
+    trackMat,
+    sun,
+    hemi,
+    sky
+  }=options;
+
+  const M=getVenue(root).mats;
+  const clearZones=[];
+
+  const idx=m=>Math.round(
+    ((m%T.length+T.length)%T.length)/T.ds
+  )%T.N;
+
+  const fabric=new THREE.MeshStandardMaterial({
+    vertexColors:true,
+    side:THREE.DoubleSide,
+    roughness:.84,
+    metalness:0,
+    emissive:night?0xffe8cb:0x000000,
+    emissiveIntensity:night?.105:0
+  });
+
+  // A neutral illuminated racing surface and dark desert.
+  if(night){
+    if(sun){
+      sun.color.setRGB(1,.985,.955);
+      sun.intensity=1.94;
+    }
+
+    if(hemi){
+      hemi.color.setRGB(.91,.95,1);
+      hemi.intensity=1.14;
+    }
+
+    if(root.parent?.fog){
+      root.parent.fog.density=.00039;
+      root.parent.fog.color.setRGB(.016,.020,.032);
+    }
+
+    const u=sky?.material?.uniforms;
+    if(u?.uDisc)u.uDisc.value=0;
+    if(u?.uStars)u.uStars.value=.17;
+    if(u?.uGlow)u.uGlow.value=.025;
+
+    if(u?.uZen)u.uZen.value.setRGB(.002,.004,.012);
+    if(u?.uHor)u.uHor.value.setRGB(.032,.034,.044);
+  }
+
+  let seed=300;
+
+  function stand({
+    name,m,side,len,rows,distance,
+    y0=2.1,yaw=null,along=0,fill=.88
+  }){
+    const i=idx(m);
+    const angle=yaw??Math.atan2(T.ty[i],T.tx[i]);
+
+    const x=T.x[i]+T.nx[i]*side*distance+
+      Math.cos(angle)*along;
+
+    const y=T.y[i]+T.ny[i]*side*distance+
+      Math.sin(angle)*along;
+
+    const H=heightAt(x,y).h;
+    const base=Math.max(H,T.h[i]-.8);
+
+    const G=new THREE.Group();
+    G.name=name;
+    G.position.set(x,base,-y);
+    G.rotation.y=angle+(side===1?PI:0);
+
+    const rowD=.86;
+    const rowH=.47;
+    const depth=rows*rowD;
+
+    const S=buildStand(M,{
+      len,rows,rowD,rowH,y0,
+      covered:false,
+      customRoof:true,
+      foot:12,
+      accent:'#b41d31',
+      accent2:'#dadbd8',
+      seats:1,
+      seed:seed++,
+      fill
+    });
+
+    G.add(S);
+
+    const B=new Batch();
+    const roof=y0+rows*rowH+4.5;
+    const bays=Math.max(2,Math.round(len/33));
+
+    canopy(B,M,fabric,len+1.8,depth,roof,bays);
+
+    // Hospitality glazing below the main seating deck.
+    if(y0>3){
+      B.box(M.clad,len,.38,1.1,
+        0,y0-.2,-.65,{color:IVORY});
+
+      B.quad(
+        M.glass,
+        [len/2,.44,-.48],
+        [-len/2,.44,-.48],
+        [-len/2,y0-.48,-.48],
+        [len/2,y0-.48,-.48],
+        {uv:[0,0,len/8,1],color:GLASS}
+      );
+
+      for(let x=-len/2;x<=len/2;x+=5){
+        B.box(M.paint,.16,y0,.3,
+          x,y0/2,-.63,{color:WHITE});
+      }
+    }
+
+    if(night){
+      // Warm light beneath the canopy, not bright neon.
+      B.box(M.glow,len-.5,.09,.12,
+        0,roof-.22,-2.75,
+        {color:[1.15,1.08,.90]});
+    }
+
+    B.flush(G,venueFlush(M));
+
+    G.userData.apexStand={len};
+    root.add(G);
+
+    for(let a=-len/2;a<=len/2;a+=12){
+      const v=new THREE.Vector3(a,0,depth/2)
+        .applyQuaternion(G.quaternion)
+        .add(G.position);
+
+      clearZones.push({
+        x:v.x,y:-v.z,r:depth*.7+9
+      });
+    }
+  }
+
+  // Main grandstand: opposite the ten team garages.
+  stand({
+    name:'Main Grandstand',
+    m:-76,side:1,len:324,rows:25,
+    distance:25,y0:5.1,fill:.96
+  });
+
+  // First corner stand runs parallel with the braking zone.
+  stand({
+    name:'Turn 1 Grandstand',
+    m:468,side:1,len:180,rows:19,
+    distance:52,y0:2.6
+  });
+
+  // Three university seating sections outside T2/T3.
+  for(const a of [-77,0,77]){
+    stand({
+      name:'University Grandstand',
+      m:810,side:1,len:71,rows:16,
+      distance:65,yaw:-.065,along:a
+    });
+  }
+
+  stand({
+    name:'Beyon Grandstand',
+    m:2920,side:-1,len:157,rows:19,
+    distance:43,y0:3.7
+  });
+
+  // Two Victory sections overlooking the final approach.
+  for(const m of [4540,4660]){
+    stand({
+      name:'Victory Grandstand',
+      m,side:1,len:104,rows:16,
+      distance:m===4660?62:38
+    });
+  }
+
+  clearZones.push(
+    buildTower(root,T,M,fabric,night,heightAt,idx)
+  );
+
+  // A continuous sail canopy above the existing garage building.
+  {
+    const P=T.pit;
+    const mid=(P.boxes[0]+P.boxes.at(-1))/2;
+    const i=idx(mid);
+    const pos=P.pos(mid,-P.garageD,{});
+    const G=new THREE.Group();
+
+    G.name='Sakhir Pit Hospitality Roof';
+    G.position.set(pos.x,T.h[i],-pos.y);
+    G.rotation.y=Math.atan2(T.ty[i],T.tx[i]);
+
+    const B=new Batch();
+    const length=(P.boxes[1]-P.boxes[0])*P.boxes.length+19;
+
+    canopy(B,M,fabric,length,15,13.85,20,1);
+
+    B.box(M.paint,length,.22,.38,
+      0,13.68,-3.25,{color:WHITE});
+
+    if(night){
+      B.box(M.glow,length,.1,.18,
+        0,13.51,-3.24,
+        {color:[1.18,1.085,.91]});
+    }
+
+    B.flush(G,venueFlush(M));
+    root.add(G);
+  }
+
+  // Slim steel advertising gantries instead of heavy buildings.
+  const bridges=[345,1115,3060,4390];
+
+  const banner=texture(2048,192,(g,W,H)=>{
+    g.fillStyle='#a71932';
+    g.fillRect(0,0,W,H);
+
+    g.fillStyle='#e7e3dd';
+    g.fillRect(0,H-7,W,7);
+
+    g.fillStyle='#ffffff';
+    g.font='italic 900 90px Arial';
+    g.textAlign='center';
+    g.textBaseline='middle';
+    g.fillText('BAHRAIN',W*.24,H*.49);
+    g.fillText('BAHRAIN',W*.76,H*.49);
+
+    g.font='bold 33px Arial';
+    g.fillText('SAKHIR',W*.5,H*.48);
+  });
+
+  const face=new THREE.MeshStandardMaterial({
+    map:banner,
+    roughness:.67,
+    vertexColors:true,
+    emissive:0xffffff,
+    emissiveMap:banner,
+    emissiveIntensity:night?.35:0
+  });
+
+  for(const m of bridges){
+    const i=idx(m);
+    const left=T.wallL[i]+3.2;
+    const right=T.wallR[i]+3.2;
+
+    const G=new THREE.Group();
+    G.name='Bahrain overhead bridge';
+    G.position.set(T.x[i],T.h[i],-T.y[i]);
+    G.rotation.y=Math.atan2(T.ty[i],T.tx[i]);
+
+    const B=new Batch();
+
+    trussZ(B,M.steel,0,1.65,6.85,9.35,
+      -left,right,DARK,2.7,.105);
+
+    for(const z of [-left,right]){
+      B.box(M.conc,2.25,11.6,1.8,
+        0,3.65,z,{color:STONE});
+
+      const v=new THREE.Vector3(0,0,z)
+        .applyQuaternion(G.quaternion)
+        .add(G.position);
+
+      clearZones.push({x:v.x,y:-v.z,r:9});
+    }
+
+    B.quad(face,
+      [-.94,6.9,-left],
+      [-.94,6.9,right],
+      [-.94,9.36,right],
+      [-.94,9.36,-left]
+    );
+
+    B.quad(face,
+      [.94,6.9,right],
+      [.94,6.9,-left],
+      [.94,9.36,-left],
+      [.94,9.36,right]
+    );
+
+    B.box(M.paint,2,.14,left+right,
+      0,9.45,(right-left)/2,{color:WHITE});
+
+    B.flush(G,venueFlush(M));
+    root.add(G);
+  }
+
+  buildLights(
+    root,T,M,night,heightAt,
+    trackGeo,trackMat,bridges
+  );
+
+  return {clearZones};
+}
+</script>
+
+<script>
+'use strict';
+
+const $=id=>document.getElementById(id);
+const log=text=>{
+  $('log').textContent+=text+'\n';
+};
+
+const FILES=[
+  'src/render/bahrain_landmarks.js',
+  'src/render/world.js',
+  'src/render/scenery.js',
+  'src/render/grandstand.js',
+  'src/render/furniture.js',
+  'src/sim/track_bahrain.js'
+];
+
+const BASE=
+  'https://raw.githubusercontent.com/thetechdude124/apex-gp/22e19f46078c0b05a7ad1838932367b9c76832da/';
+
+async function readSources(){
+  const selected=Array.from($('folder').files);
+  const out={};
+
+  for(const path of FILES){
+    log('Reading '+path);
+
+    let text;
+
+    if(selected.length){
+      const f=selected.find(file=>
+        file.webkitRelativePath.endsWith('/'+path)||
+        file.webkitRelativePath===path
+      );
+
+      if(!f)throw Error('Missing local file: '+path);
+      text=await f.text();
+    }else{
+      const r=await fetch(BASE+path,{cache:'no-store'});
+      if(!r.ok)throw Error(
+        'GitHub could not provide '+path+
+        '. Select your local apex-gp folder instead.'
+      );
+      text=await r.text();
+    }
+
+    if(text.length<100||text.trim().startsWith('<!DOCTYPE')){
+      throw Error('Unexpected content: '+path);
+    }
+
+    out[path]=text.replace(/\r\n/g,'\n');
+  }
+  return out;
+}
+
+function replaceOne(text,oldValue,newValue){
+  const at=text.indexOf(oldValue);
+  if(at<0)throw Error(
+    'Repository version mismatch near: '+oldValue.slice(0,75)
+  );
+
+  return text.slice(0,at)+newValue+
+    text.slice(at+oldValue.length);
+}
+
+function replaceBlock(text,start,end,value){
+  const a=text.indexOf(start);
+  const b=text.indexOf(end,a+start.length);
+
+  if(a<0||b<0)throw Error(
+    'Could not locate source section: '+start
+  );
+
+  return text.slice(0,a)+value+'\n'+text.slice(b);
+}
+
+// Reproduce the source game's centreline smoothing when
+// calibrating the modified path to exactly 5,412 metres.
+function smoothedLength(path){
+  const x=[];
+  const y=[];
+
+  for(let k=0;k<path.length;k++){
+    const a=path[k];
+    const b=path[(k+1)%path.length];
+
+    const steps=Math.max(1,Math.round(
+      Math.hypot(b[0]-a[0],b[1]-a[1])
+    ));
+
+    for(let j=0;j<steps;j++){
+      x.push(a[0]+(b[0]-a[0])*j/steps);
+      y.push(a[1]+(b[1]-a[1])*j/steps);
+    }
+  }
+
+  function smooth(values){
+    const n=values.length;
+    let a=Float64Array.from(values);
+    let b=new Float64Array(n);
+
+    for(let pass=0;pass<180;pass++){
+      for(let i=0;i<n;i++){
+        b[i]=.5*a[i]+.25*(
+          a[(i+n-1)%n]+a[(i+1)%n]
+        );
+      }
+      [a,b]=[b,a];
+    }
+
+    return a;
+  }
+
+  const sx=smooth(x);
+  const sy=smooth(y);
+
+  let length=0;
+
+  for(let i=0;i<sx.length;i++){
+    const j=(i+1)%sx.length;
+    length+=Math.hypot(
+      sx[j]-sx[i],sy[j]-sy[i]
+    );
+  }
+
+  return length;
+}
+
+function patchTrack(source){
+  const marker='export const BAHRAIN_PATH = ';
+  const start=source.indexOf(marker);
+  const end=source.indexOf('];',start);
+
+  if(start<0||end<0)throw Error('Missing Bahrain centreline');
+
+  const raw=source.slice(start+marker.length,end+1);
+
+  const path=JSON.parse(raw.replace(/,\s*\]$/,']'));
+
+  if(path.length<75||path.length>160){
+    throw Error('Unexpected Bahrain path format');
+  }
+
+  // Remove the small lateral kinks along the pit straight.
+  const a=path[path.length-2];
+  const b=path[2];
+
+  function straightX(y){
+    return a[0]+(b[0]-a[0])*
+      ((y-a[1])/(b[1]-a[1]));
+  }
+
+  const origin=straightX(0);
+
+  for(const i of [path.length-1,0,1]){
+    path[i][0]=straightX(path[i][1]);
+  }
+
+  for(const p of path)p[0]-=origin;
+
+  for(let pass=0;pass<6;pass++){
+    const length=smoothedLength(path);
+    if(Math.abs(length-5412)<.002)break;
+
+    const scale=5412/length;
+    for(const p of path){
+      p[0]*=scale;
+      p[1]*=scale;
+    }
+  }
+
+  for(const p of path){
+    p[0]=+p[0].toFixed(6);
+    p[1]=+p[1].toFixed(6);
+  }
+
+  const length=smoothedLength(path);
+
+  if(Math.abs(length-5412)>.45){
+    throw Error('Circuit length calibration failed');
+  }
+
+  log('Calibrated lap length: '+length.toFixed(3)+' m');
+
+  source=source.slice(0,start)+marker+
+    '[\n'+path.map(p=>'  '+JSON.stringify(p)).join(',\n')+'\n];'+source.slice(end+2);
+
+  // Smoother crest and descent through Turns 9 and 10.
+  source=replaceBlock(
+    source,
+    '// Undulating Sakhir desert elevation profile',
+    '// Cross-slope',
+`// Bahrain elevation — continuous transitions through T9/T10.
+export const BAHRAIN_ELEV = [
+  [0,0],
+  [180,-0.25],
+  [360,-1.05],
+  [470,-1.60],
+  [570,-1.00],
+  [668,1.40],
+  [774,3.80],
+  [1020,9.60],
+  [1220,13.80],
+  [1366,15.40],
+  [1495,13.80],
+  [1634,11.40],
+  [1735,9.00],
+  [1862,6.20],
+  [2020,3.40],
+  [2112,2.60],
+  [2260,6.40],
+  [2350,11.00],
+  [2420,13.50],
+  [2460,12.90],
+  [2500,10.50],
+  [2540,7.25],
+  [2580,4.25],
+  [2620,3.10],
+  [2670,3.60],
+  [2740,4.90],
+  [3050,8.40],
+  [3298,11.20],
+  [3480,14.00],
+  [3678,16.80],
+  [3840,14.80],
+  [3968,12.20],
+  [4240,8.60],
+  [4560,3.80],
+  [4770,1.20],
+  [4842,.60],
+  [5050,.12],
+  [5200,.03],
+  [5320,0]
+].map(([m,h])=>[m/BAHRAIN_LENGTH,h]);`
+  );
+
+  // Reduce the oversized yellow anti-cut kerbs.
+  // Retain the T4 exit and T11 high-load kerb.
+  source=replaceOne(source,
+    '[-1, 542, 602, 3]',
+    '[-1, 542, 602, 1]'
+  ).replace('// Right tight hairpin apex + anti-cut yellow sausage', '// Right tight hairpin apex kerb');
+
+  source=replaceOne(source,
+    '[-1, 2092, 2145, 3]',
+    '[-1, 2092, 2145, 1]'
+  ).replace('// Right tight apex + anti-cut sausage', '// Right tight apex kerb');
+
+  source=replaceOne(source,
+    '[1, 2552, 2608, 3]',
+    '[1, 2552, 2608, 1]'
+  ).replace('// T10 tight downhill left apex + anti-cut yellow sausage', '// T10 tight downhill left apex kerb');
+
+  source=replaceOne(source,
+    '[-1, 4748, 4802, 3]',
+    '[-1, 4748, 4802, 1]'
+  ).replace('// T14 right apex + anti-cut yellow sausage', '// T14 right apex kerb');
+
+  // Tapered wall envelopes replace abrupt rectangular zones.
+  source=replaceBlock(
+    source,
+    '// Authentic Bahrain wide',
+    '// Authentic Bahrain International Circuit pit lane',
+`// Curved escape-area envelopes.
+// side, start, widest position, end, surface type, peak width.
+const BAHRAIN_ESCAPES = [
+  [ 1,405, 571, 655,3,54],
+  [-1,625, 708, 805,2,31],
+  [ 1,1190,1376,1545,2,52],
+  [-1,1555,1640,1710,2,29],
+  [ 1,1655,1744,1834,2,32],
+  [-1,1780,1885,1996,2,34],
+  [ 1,1960,2112,2250,3,46],
+  [-1,2390,2570,2740,3,48],
+  [-1,3150,3335,3520,2,39],
+  [ 1,3510,3685,3870,3,43],
+  [ 1,3860,3970,4160,2,40],
+  [ 1,4580,4780,4990,3,49]
+];
+
+export const BAHRAIN_RUNOFF = [];
+
+for(const [side,start,peak,end,style,width]
+  of BAHRAIN_ESCAPES){
+
+  for(let m=start;m<end;m+=6){
+    const mid=Math.min(end,m+3);
+    const u=mid<=peak
+      ?(mid-start)/(peak-start)
+      :(end-mid)/(end-peak);
+
+    const t=Math.max(0,Math.min(1,u));
+    const smooth=t*t*(3-2*t);
+    const d=12.2+(width-12.2)*smooth;
+
+    BAHRAIN_RUNOFF.push([
+      side,m,Math.min(end,m+6),
+      style,+d.toFixed(3)
+    ]);
+  }
+}`
+  );
+
+  return source;
+}
+
+function patchWorld(source){
+  source=replaceOne(
+    source,
+    "import { buildBahrainLandmarks }",
+    "import { buildBahrainLandmarks, bahrainRunoff, buildBahrainEdges }"
+  );
+
+  source=replaceOne(
+    source,
+    "hills: 14, kinds: ['palm'], count: 420",
+    "hills: 8, kinds: ['palm'], count: 105"
+  );
+
+  source=replaceOne(
+    source,
+    'terrain: [204, 174, 130]',
+    'terrain: [198, 177, 147]'
+  );
+
+  source=replaceOne(
+    source,
+    'const stripedMat = hasStriped ?',
+    "const stripedMat = T.id === 'bahrain' ? bahrainRunoff() : hasStriped ?"
+  );
+
+  source=replaceOne(
+    source,
+    'const kerbF = side === 1 ? T.kerbL : T.kerbR;',
+`if (T.id === 'bahrain') {
+      buildBahrainEdges(
+        root, T, side, runMat,
+        stripedMat, gravelMat, vergeMat
+      );
+      continue;
+    }
+    const kerbF = side === 1 ? T.kerbL : T.kerbR;`
+  );
+
+  source=replaceOne(
+    source,
+    'buildBahrainLandmarks(root, T, { heightAt, night: !!activeTime.night })',
+`buildBahrainLandmarks(root, T, {
+      heightAt, night: !!activeTime.night,
+      trackGeo, trackMat, sun, hemi, sky
+    })`
+  );
+
+  source=replaceOne(
+    source,
+    'if (sc.sandy) h += Math.sin(x * 0.01 + Math.sin(y * 0.007) * 2) * 4;',
+`if (sc.sandy) {
+      h += Math.sin(x * .01 + Math.sin(y * .007) * 2)
+        * (T.id === 'bahrain' ? 1.2 : 4);
+    }`
+  );
+
+  // Night illumination must not light the entire desert equally.
+  source=replaceOne(
+    source,
+    'const ttex = sc.sandy ? TX.sand()',
+`if (T.id === 'bahrain') {
+    for (let i = 0; i < tout.length; i++) {
+      const fade = THREE.MathUtils.smoothstep(tout[i], 8, 105);
+      const intensity = activeTime.night
+        ? .72 - .64 * fade
+        : .88;
+
+      tcol[i*3] *= intensity * .92;
+      tcol[i*3+1] *= intensity * .98;
+      tcol[i*3+2] *= intensity * 1.08;
+    }
+    tg.attributes.color.needsUpdate = true;
+  }
+
+  const ttex = sc.sandy ? TX.sand()`
+  );
+
+  source=replaceOne(
+    source,
+    'terrain.receiveShadow = true;',
+`if (T.id === 'bahrain') {
+    terrain.material.color.setRGB(
+      .92, .97, 1.04
+    );
+  }
+  terrain.receiveShadow = true;`
+  );
+
+  // Darken the distant ground frame under stadium lighting.
+  source=replaceOne(
+    source,
+    "fg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));",
+`if (T.id === 'bahrain' && activeTime.night) {
+      for (let q = 0; q < fc.length; q++) fc[q] *= .075;
+    }
+    fg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));`
+  );
+
+  return source;
+}
+
+function patchScenery(source){
+  source=replaceOne(
+    source,
+    'const spacing = sc === \'sakhir\' ? 24 : 16;',
+    'const spacing = sc === \'sakhir\' ? 34 : 16;'
+  );
+
+  source=replaceOne(
+    source,
+    'let k = 0; for (let a = -10; a <= 10; a += 5)',
+`if (sc === 'sakhir') {
+        const s = i * T.ds;
+        const landscaped =
+          s < 450 ||
+          s > T.length - 450 ||
+          (s > 2760 && s < 3080);
+
+        if (!landscaped) continue;
+      }
+      let k = 0; for (let a = -10; a <= 10; a += 5)`
+  );
+
+  source=replaceOne(
+    source,
+    'if (fpBlocked(x, y, z, pad)) return true;',
+`if (fpBlocked(x, y, z, pad)) return true;
+
+    if (T.id === 'bahrain' && root.userData.sakhirMasts) {
+      const radius = pad + .95;
+
+      for (const [mx, mz] of root.userData.sakhirMasts) {
+        if ((x-mx)**2 + (z-mz)**2 < radius*radius) {
+          return true;
+        }
+      }
+    }`
+  );
+
+  return source;
+}
+
+function patchGrandstand(source){
+  // Prevent the generic open-stand flagpoles from piercing
+  // the new tensile fabric roofs.
+  return replaceOne(
+    source,
+    '} else {\n    // open stand: flag poles',
+    '} else if (!spec.customRoof) {\n    // open stand: flag poles'
+  );
+}
+
+function patchFurniture(source){
+  // Keep marshal stations, working cameras and video screens.
+  // Remove the generic spectator banks and randomly scattered
+  // billboards from the Bahrain desert.
+  return replaceOne(
+    source,
+    'let hoardCool = 0, encl = 0;\n  for (let i = 0; i < N; i += step) {',
+`let hoardCool = 0, encl = 0;
+  if (T.id !== 'bahrain') for (let i = 0; i < N; i += step) {`
+  );
+}
+
+// Small standards-compatible ZIP writer.
+// Stored files: no external JavaScript libraries required.
+const crcTable=new Uint32Array(256);
+
+for(let i=0;i<256;i++){
+  let c=i;
+  for(let j=0;j<8;j++){
+    c=(c&1)?0xedb88320^(c>>>1):c>>>1;
+  }
+  crcTable[i]=c>>>0;
+}
+
+function crc32(bytes){
+  let c=0xffffffff;
+  for(const b of bytes){
+    c=crcTable[(c^b)&255]^(c>>>8);
+  }
+  return (c^0xffffffff)>>>0;
+}
+
+const u16=n=>[n&255,(n>>>8)&255];
+const u32=n=>[...u16(n),...u16(n>>>16)];
+
+function zip(files){
+  const encoder=new TextEncoder();
+  const parts=[];
+  const central=[];
+  let offset=0;
+
+  const now=new Date();
+
+  const dosDate=((now.getFullYear()-1980)<<9)|
+    ((now.getMonth()+1)<<5)|now.getDate();
+
+  const dosTime=(now.getHours()<<11)|
+    (now.getMinutes()<<5)|(now.getSeconds()>>1);
+
+  for(const [path,text] of Object.entries(files)){
+    const name=encoder.encode(path);
+    const data=encoder.encode(text);
+
+    const shared=[
+      ...u16(20),
+      ...u16(0x0800),
+      ...u16(0),
+      ...u16(dosTime),
+      ...u16(dosDate),
+      ...u32(crc32(data)),
+      ...u32(data.length),
+      ...u32(data.length),
+      ...u16(name.length),
+      ...u16(0)
+    ];
+
+    const local=new Uint8Array([
+      ...u32(0x04034b50),
+      ...shared,
+      ...name
+    ]);
+
+    const directory=new Uint8Array([
+      ...u32(0x02014b50),
+      ...u16(20),
+      ...shared,
+      ...u16(0),
+      ...u16(0),
+      ...u16(0),
+      ...u32(0),
+      ...u32(offset),
+      ...name
+    ]);
+
+    parts.push(local,data);
+    central.push(directory);
+    offset+=local.length+data.length;
+  }
+
+  const centralSize=central.reduce(
+    (sum,b)=>sum+b.length,0
+  );
+
+  const end=new Uint8Array([
+    ...u32(0x06054b50),
+    ...u16(0),
+    ...u16(0),
+    ...u16(central.length),
+    ...u16(central.length),
+    ...u32(centralSize),
+    ...u32(offset),
+    ...u16(0)
+  ]);
+
+  return new Blob(
+    [...parts,...central,end],
+    {type:'application/zip'}
+  );
+}
+
+function attachDownload(id,blob){
+  const a=$(id);
+  if(a.dataset.url)URL.revokeObjectURL(a.dataset.url);
+  const url=URL.createObjectURL(blob);
+  a.dataset.url=url;
+  a.href=url;
+  a.hidden=false;
+}
+
+$('build').onclick=async()=>{
+  $('log').textContent='';
+  $('build').disabled=true;
+  $('download').hidden=true;
+  $('backup').hidden=true;
+
+  try{
+    log('APEX GP / SAKHIR REALISM BUILD');
+    log('--------------------------------');
+
+    const original=await readSources();
+
+    if(original['src/render/world.js'].includes(
+      'buildBahrainEdges'
+    )){
+      throw Error(
+        'This source already contains the upgrade. '+
+        'Use the original repository files.'
+      );
+    }
+
+    const output={...original};
+
+    log('Rebuilding circuit geometry...');
+    output[FILES[5]]=patchTrack(original[FILES[5]]);
+
+    log('Installing custom venue and architecture...');
+
+    // Normalize two expressions for general JavaScript parsers.
+    output[FILES[0]]=$('venue').textContent.trim()
+      .replace(
+        "kerb[i]?.valueOf()\n      ?.022+.024*t:.013",
+        "kerb[i] ? .022 + .024*t : .013"
+      )
+      .replace(
+        "side===1?.18:.66",
+        "side===1 ? .18 : .66"
+      )
+      .replace(
+        "night?.105:0",
+        "night ? .105 : 0"
+      )
+      .replace(
+        "night?.35:0",
+        "night ? .35 : 0"
+      )
+      .replace(
+        "-(q*T.ds)**2/(2*10.8**2)",
+        "-((q*T.ds)**2)/(2*10.8**2)"
+      )+'\n';
+
+    log('Configuring desert environment and night lighting...');
+    output[FILES[1]]=patchWorld(original[FILES[1]]);
+
+    log('Reducing artificial vegetation...');
+    output[FILES[2]]=patchScenery(original[FILES[2]]);
+
+    log('Preparing tensile grandstands...');
+    output[FILES[3]]=patchGrandstand(original[FILES[3]]);
+
+    log('Removing generic trackside clutter...');
+    output[FILES[4]]=patchFurniture(original[FILES[4]]);
+
+    // Verify important exports are still present.
+    for(const key of [
+      'BAHRAIN_PATH',
+      'BAHRAIN_ELEV',
+      'BAHRAIN_CAMBER',
+      'BAHRAIN_KERBS',
+      'BAHRAIN_RUNOFF',
+      'BAHRAIN_PIT'
+    ]){
+      if(!output[FILES[5]].includes('export const '+key)){
+        throw Error('Missing simulator export: '+key);
+      }
+    }
+
+    for(const key of [
+      'buildBahrainLandmarks',
+      'buildBahrainEdges',
+      'bahrainRunoff'
+    ]){
+      if(!output[FILES[0]].includes('export function '+key)){
+        throw Error('Missing renderer export: '+key);
+      }
+    }
+
+    output['BAHRAIN-UPGRADE.txt']=
+`APEX GRAND PRIX — Bahrain realism upgrade
+
+INSTALL
+Extract this archive into your existing apex-gp folder.
+
+FILES
+${FILES.join('\n')}
+
+RUN LOCALLY
+python3 -m http.server 8000 --bind 127.0.0.1
+
+NIGHT TEST
+http://127.0.0.1:8000/?auto=bahrain&mode=trial&time=night&q=high
+
+DAY TEST
+http://127.0.0.1:8000/?auto=bahrain&mode=trial&time=day&q=high
+
+WET TEST
+http://127.0.0.1:8000/?auto=bahrain&mode=trial&time=night&wet=1
+
+SIMULATION TEST
+node --test tests/racing.test.mjs
+
+This is an original procedural visual interpretation.
+The existing centreline data attribution is retained.
+The generated code has not been runtime-tested by its author.
+`;
+
+    log('Creating ZIP archives...');
+
+    attachDownload('download',zip(output));
+    attachDownload('backup',zip(original));
+
+    log('--------------------------------');
+    log('ZIP generation complete.');
+    log('6 modified JavaScript files.');
+    log('Download the upgrade and backup below.');
+    log('Run the game and simulation tests after installation.');
+  }catch(error){
+    log('');
+    log('BUILD STOPPED: '+error.message);
+    log('');
+    log('No repository files have been modified.');
+    log('Try selecting your local apex-gp folder above.');
+    console.error(error);
+  }finally{
+    $('build').disabled=false;
+  }
+};
+</script>
+</body>
+</html>

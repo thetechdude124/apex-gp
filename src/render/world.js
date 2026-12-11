@@ -13,7 +13,7 @@ import { splitForCulling } from './batch.js';
 import { treeTexture, treeGeometry, crowdTexture } from './nature.js';
 import { buildSpaLandmarks } from './spa_landmarks.js';
 import { buildSpielbergLandmarks } from './spielberg_landmarks.js';
-import { buildBahrainLandmarks } from './bahrain_landmarks.js';
+import { buildBahrainLandmarks, bahrainRunoff, buildBahrainEdges } from './bahrain_landmarks.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -60,7 +60,7 @@ const SCENERY = {
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
   // Sakhir desert: golden Bahrain sand, low limestone dunes, oasis palms, no skyscrapers on the horizon
-  sakhir: { grass: [188, 160, 118], dry: 1.0, terrain: [204, 174, 130], hills: 14, kinds: ['palm'], count: 420, sea: false, sandy: true, town: false, fields: 0 },
+  sakhir: { grass: [188, 160, 118], dry: 1.0, terrain: [198, 177, 147], hills: 8, kinds: ['palm'], count: 105, sea: false, sandy: true, town: false, fields: 0 },
   // alpine meadows below wooded mountainsides; no town on the horizon
   alpine: { grass: [72, 104, 50], dry: 0.14, terrain: [64, 92, 46], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 7200, sea: false, town: false, fields: 0.45 },
   // dry inland hills with umbrella pines and a low town skyline
@@ -211,7 +211,7 @@ export function buildWorld(scene, renderer, T, opts) {
   const runMat = runoffSurface(asp);
   const hasStriped = T.runoffL.some((v) => v >= 2) || T.runoffR.some((v) => v >= 2);
   const [rc1, rc2] = T.def.runoffColors || ['#a81e24', '#c9a21b'];
-  const stripedMat = hasStriped ? new THREE.MeshStandardMaterial({ map: TX.spaRunoff(rc1, rc2), roughness: 0.88 }) : null;
+  const stripedMat = T.id === 'bahrain' ? bahrainRunoff() : hasStriped ? new THREE.MeshStandardMaterial({ map: TX.spaRunoff(rc1, rc2), roughness: 0.88 }) : null;
   const gv = TX.gravel();
   const gravelMat = gravelSurface(gv);
   const mg = sc.sandy ? TX.sand() : TX.mowedGrass(sc.grass, sc.dry);
@@ -219,6 +219,13 @@ export function buildWorld(scene, renderer, T, opts) {
   const blueMat = new THREE.MeshStandardMaterial({ color: 0x2a5d9c, roughness: 0.8 });
   const fiaBlueMat = hasStriped ? new THREE.MeshStandardMaterial({ color: 0x2898dc, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2 }) : null;
   for (const side of [1, -1]) {
+    if (T.id === 'bahrain') {
+      buildBahrainEdges(
+        root, T, side, runMat,
+        stripedMat, gravelMat, vergeMat
+      );
+      continue;
+    }
     const kerbF = side === 1 ? T.kerbL : T.kerbR;
     const ro = side === 1 ? T.runoffL : T.runoffR;
     const wall = side === 1 ? T.wallL : T.wallR;
@@ -297,7 +304,10 @@ export function buildWorld(scene, renderer, T, opts) {
     const rim = THREE.MathUtils.smoothstep(Math.min(x - X0, X1 - x, y - Y0, Y1 - y), 0, 320);
     h = (havg - 14) * (1 - rim) + h * rim;
     if (sc.sea) { const t = THREE.MathUtils.smoothstep(seaY - y, -100, 260); h = h * (1 - t) + (seaLevel - 10) * t; }
-    if (sc.sandy) h += Math.sin(x * 0.01 + Math.sin(y * 0.007) * 2) * 4;
+    if (sc.sandy) {
+      h += Math.sin(x * .01 + Math.sin(y * .007) * 2)
+        * (T.id === 'bahrain' ? 1.2 : 4);
+    }
     return h;
   };
   const tc = new THREE.Color(...sc.terrain.map((v) => v / 255));
@@ -353,8 +363,27 @@ export function buildWorld(scene, renderer, T, opts) {
   tg.computeVertexNormals();
   // vertex tints: fields, woodland floor, steep ground, beach (terraintint.js)
   tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
+  if (T.id === 'bahrain') {
+    for (let i = 0; i < tout.length; i++) {
+      const fade = THREE.MathUtils.smoothstep(tout[i], 8, 105);
+      const intensity = activeTime.night
+        ? .72 - .64 * fade
+        : .88;
+
+      tcol[i*3] *= intensity * .92;
+      tcol[i*3+1] *= intensity * .98;
+      tcol[i*3+2] *= intensity * 1.08;
+    }
+    tg.attributes.color.needsUpdate = true;
+  }
+
   const ttex = sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: 0, vertexColors: true, sandy: !!sc.sandy }));
+  if (T.id === 'bahrain') {
+    terrain.material.color.setRGB(
+      .92, .97, 1.04
+    );
+  }
   terrain.receiveShadow = true;
   root.add(splitForCulling(terrain, 7));
   {
@@ -378,6 +407,9 @@ export function buildWorld(scene, renderer, T, opts) {
     const fg = new THREE.BufferGeometry();
     fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
+    if (T.id === 'bahrain' && activeTime.night) {
+      for (let q = 0; q < fc.length; q++) fc[q] *= .075;
+    }
     fg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));
     fg.setAttribute('normal', new THREE.Float32BufferAttribute(fn, 3));
     fg.setIndex(fi);
@@ -484,7 +516,10 @@ export function buildWorld(scene, renderer, T, opts) {
     const lm = buildSpielbergLandmarks(root, T, { heightAt });
     treeClear.push(...lm.clearZones);
   } else if (T.id === 'bahrain') {
-    const lm = buildBahrainLandmarks(root, T, { heightAt, night: !!activeTime.night });
+    const lm = buildBahrainLandmarks(root, T, {
+      heightAt, night: !!activeTime.night,
+      trackGeo, trackMat, sun, hemi, sky
+    });
     treeClear.push(...lm.clearZones);
   }
 
