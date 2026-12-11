@@ -1,5 +1,7 @@
-// Bahrain International Circuit (Sakhir, Bahrain) GP centerline projected into local east/north metres
-// from bacinger/f1-circuits: https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson
+// Bahrain GP. Origin at the timing line, +y down the pit straight.
+// Reprojected from https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson
+// Local metric projection, aligned the two ends of the straight, rounded the
+// hairpin control polygons and scaled to 5,412 m after centreline smoothing.
 /*
 Copyright (c) 2019-2025 Tomislav Bacinger
 
@@ -21,298 +23,97 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-export const BAHRAIN_LENGTH = 5412;
+import { shapeRoad, finishRoad } from './bahrain_surface.js';
 
-export const BAHRAIN_PATH = [
-  [0,0],
-  [14.016093,338.817292],
-  [23.195369,560.712067],
-  [27.41546,570.662281],
-  [36.25565,572.232315],
-  [45.795856,569.66226],
-  [52.926009,564.402147],
-  [98.726995,518.011148],
-  [111.187263,513.321047],
-  [124.847557,514.321069],
-  [204.499271,540.151625],
-  [223.579682,542.27167],
-  [240.860054,541.151646],
-  [763.371299,439.989469],
-  [781.251684,434.729356],
-  [790.801889,424.789142],
-  [793.111939,412.038868],
-  [791.3019,399.968608],
-  [785.371772,386.328314],
-  [774.12153,372.578018],
-  [761.061249,361.51778],
-  [743.190865,347.767484],
-  [680.209509,300.926476],
-  [629.57842,248.275343],
-  [617.128152,236.095081],
-  [607.087936,218.764708],
-  [584.487449,167.563606],
-  [576.747283,156.503368],
-  [564.797025,148.6732],
-  [552.94677,142.303063],
-  [533.956362,140.183017],
-  [476.805132,149.683221],
-  [461.334799,149.123209],
-  [445.364455,145.993142],
-  [432.204172,139.172995],
-  [416.233828,124.412678],
-  [300.221331,-22.580486],
-  [288.971089,-32.640702],
-  [272.900743,-35.210758],
-  [262.860527,-27.390589],
-  [259.240449,-11.510248],
-  [259.840462,12.630272],
-  [287.771063,179.193856],
-  [303.841409,283.486101],
-  [306.251461,304.056544],
-  [303.241396,323.056953],
-  [299.121308,337.257258],
-  [290.781128,351.457564],
-  [243.170104,392.588449],
-  [236.639963,395.718516],
-  [229.50981,393.708473],
-  [225.389721,386.328314],
-  [208.119349,257.665545],
-  [203.399248,171.813698],
-  [195.059068,17.440375],
-  [189.12894,-143.863096],
-  [183.108811,-290.86626],
-  [185.518863,-315.006779],
-  [195.059068,-329.317087],
-  [209.919388,-337.147256],
-  [230.719836,-341.397347],
-  [252.110296,-339.827314],
-  [278.830871,-334.577201],
-  [306.251461,-321.386917],
-  [329.351958,-305.066565],
-  [351.952445,-281.926067],
-  [365.712741,-259.235579],
-  [391.22329,-192.83415],
-  [405.493597,-164.883549],
-  [419.153891,-148.563197],
-  [437.034276,-133.80288],
-  [458.424736,-120.612596],
-  [488.155376,-113.242437],
-  [520.796078,-112.682425],
-  [544.006578,-118.04254],
-  [574.937244,-132.802858],
-  [656.398997,-173.263729],
-  [673.079356,-185.453991],
-  [687.339663,-199.644297],
-  [694.469816,-212.844581],
-  [703.310006,-227.594898],
-  [703.310006,-240.785182],
-  [696.179853,-254.425476],
-  [681.919546,-268.175771],
-  [662.329124,-282.926089],
-  [45.195843,-628.573528],
-  [33.945601,-634.383653],
-  [16.065216,-634.943665],
-  [8.33505,-627.563506],
-  [-18.985538,-569.552258],
-  [-21.40559,-546.41176],
-  [-20.795577,-502.700819],
-  [-10.876216,-262.915658]
+const path = [
+  [0, 0], [0, 338.61], [0, 560.47], [4.53, 568.33], [13.1, 571.35],
+  [22.67, 569.03], [29.68, 565.4], [77.56, 521], [90.25, 516.84], [103.91, 518.41],
+  [182.76, 547.51], [201.83, 550.42], [219.21, 550.03], [747.66, 470.85], [765.82, 466.34],
+  [775.81, 456.81], [778.66, 444.19], [777.35, 432.06], [771.97, 418.21], [761.25, 404.01],
+  [748.61, 392.42], [731.24, 377.95], [669.99, 328.56], [621.38, 273.9], [609.39, 261.21],
+  [600.04, 243.49], [579.48, 191.45], [572.19, 180.08], [560.52, 171.77], [548.89, 164.92],
+  [529.93, 162], [472.19, 169.11], [456.69, 167.9], [440.8, 164.11], [427.88, 156.75],
+  [412.47, 141.36], [302.17, -10.22], [291.3, -20.73], [275.28, -23.96], [264.88, -16.58],
+  [260.58, -0.88], [260.19, 23.25], [281.29, 190.67], [293.09, 295.45], [294.65, 316.09],
+  [290.85, 334.93], [286.12, 348.93], [277.17, 362.75], [231.77, 398.43], [221.69, 402.06],
+  [213.63, 399.44], [209.29, 388.96], [198.12, 265.68], [196.94, 179.79], [194.98, 25.34],
+  [195.74, -135.92], [195.79, -282.9], [199.22, -306.91], [209.38, -320.79], [224.62, -327.98],
+  [245.66, -331.35], [267.06, -328.89], [293.65, -322.54], [320.62, -308.23], [343.12, -290.98],
+  [364.84, -266.93], [377.7, -243.71], [400.54, -176.36], [413.69, -147.87], [426.72, -131.01],
+  [444.05, -115.53], [464.97, -101.47], [494.5, -92.87], [527.23, -90.95], [550.72, -95.34],
+  [582.38, -108.78], [665.79, -145.77], [683.03, -157.24], [697.93, -170.81], [707.39, -183.4],
+  [715.12, -198.04], [715.66, -211.21], [709.07, -225.11], [695.33, -239.44], [676.29, -254.98],
+  [71.43, -625.76], [60.39, -632.02], [42.47, -633.32], [34.41, -626.29], [4.58, -569.52],
+  [1.21, -546.51], [0, -502.86], [0, -263.19],
 ];
 
-// Bahrain elevation — continuous transitions through T9/T10.
-export const BAHRAIN_ELEV = [
-  [0,0],
-  [180,-0.25],
-  [360,-1.05],
-  [470,-1.60],
-  [570,-1.00],
-  [668,1.40],
-  [774,3.80],
-  [1020,9.60],
-  [1220,13.80],
-  [1366,15.40],
-  [1495,13.80],
-  [1634,11.40],
-  [1735,9.00],
-  [1862,6.20],
-  [2020,3.40],
-  [2112,2.60],
-  [2260,6.40],
-  [2350,11.00],
-  [2420,13.50],
-  [2460,12.90],
-  [2500,10.50],
-  [2540,7.25],
-  [2580,4.25],
-  [2620,3.10],
-  [2670,3.60],
-  [2740,4.90],
-  [3050,8.40],
-  [3298,11.20],
-  [3480,14.00],
-  [3678,16.80],
-  [3840,14.80],
-  [3968,12.20],
-  [4240,8.60],
-  [4560,3.80],
-  [4770,1.20],
-  [4842,.60],
-  [5050,.12],
-  [5200,.03],
-  [5320,0]
-].map(([m,h])=>[m/BAHRAIN_LENGTH,h]);
-// Cross-slope / banking keyframes [lapFraction, degrees].
-// Positive = left edge higher (banks into right turns); negative = right edge higher (banks into left turns).
-export const BAHRAIN_CAMBER = [
-  [0, 0],
-  [510, 0],
-  [570, 1.6],     // T1 positive apex banking
-  [620, -1.0],    // T1 exit transition into T2
-  [672, -1.6],    // T2 sweeping left
-  [740, 0],
-  [1310, 0],
-  [1366, 1.8],    // T4 positive apex banking
-  [1435, -1.4],   // T4 off-camber exit (wide track-limits trap)
-  [1510, 0],
-  [1634, -1.6],   // T5 fast left
-  [1735, 1.8],    // T6 fast right
-  [1862, -1.6],   // T7 fast left
-  [1960, 0],
-  [2065, 0],
-  [2112, 1.5],    // T8 right hairpin
-  [2180, 0],
-  [2440, 0],
-  [2500, 1.1],    // T9 crest starts leaning off-camber into the drop
-  [2572, 2.5],    // T10 notorious downhill OFF-CAMBER left hairpin (left edge higher -> pushes car wide!)
-  [2640, 0],
-  [3230, 0],
-  [3310, -2.2],   // T11 fast sweeping left positive banking
-  [3450, -1.2],
-  [3550, 0],
-  [3678, 2.3],    // T12 high-speed right positive banking over crest
-  [3800, 0],
-  [3910, 0],
-  [3968, 1.7],    // T13 right positive banking
-  [4035, -1.2],   // T13 exit slight off-camber
-  [4120, 0],
-  [4710, 0],
-  [4770, 1.6],    // T14 right apex banking
-  [4850, 0.8],    // T15 launch onto main straight
-  [4950, 0],
-].map(([m, deg]) => [m / BAHRAIN_LENGTH, deg]);
+// Metres along the lap. Heights and crossfalls are modelled, not survey data.
+// Keep the garage slab level. Crest on the climb to 4, dip at the hairpin,
+// fall away under braking for 10, climb again through the long left at 11.
+const keys = rows => rows.map(([m, value]) => [m / 5412, value]);
+const elev = keys([
+  [0, 2.2], [105, 2.2], [278, 1.3], [465, 0], [565, 0.45], [655, 1.4],
+  [810, 3.8], [990, 8.3], [1230, 14.2], [1370, 15.6], [1490, 14.7],
+  [1630, 11.8], [1735, 10.4], [1855, 8.1], [2020, 4.25], [2115, 3.8],
+  [2250, 6.3], [2400, 11.9], [2460, 12.9], [2500, 11.4], [2540, 8.1],
+  [2580, 5.2], [2655, 4.05], [2850, 3.4], [3060, 3.85], [3220, 5.15],
+  [3300, 6.2], [3410, 9.8], [3580, 16.85], [3670, 18.1], [3770, 17.2],
+  [3920, 13.55], [4000, 12.75], [4250, 11.6], [4510, 7], [4700, 3.35],
+  [4780, 2.65], [4890, 2.2], [5050, 2.2], [5260, 2.2],
+]);
+const camber = keys([
+  [0, 0], [265, 0], [410, 0.55], [535, 1.75], [576, 2.25], [617, 0],
+  [663, -1.45], [713, 0.1], [785, 1.1], [900, 0.45], [1210, 0.45],
+  [1310, 1.4], [1380, 2.25], [1460, 0.9], [1560, -0.8], [1630, -1.35],
+  [1680, 0.4], [1730, 1.85], [1790, 0.1], [1860, -1.9], [1970, -0.35],
+  [2060, 0.85], [2110, 2.35], [2180, 1.2], [2300, 0.4], [2450, -0.9],
+  [2500, -0.5], [2540, 1.2], [2576, 2.05], [2630, 0.6], [2770, 0.3],
+  [3050, 0.35], [3210, -0.65], [3300, -2.3], [3420, -1.6], [3560, -0.55],
+  [3640, 1.55], [3690, 2.3], [3800, 1], [3950, 2], [4020, 1.25],
+  [4250, 0.35], [4600, 0.4], [4730, 1.8], [4780, 2.4], [4850, 1.2],
+  [4930, 0], [5040, 0], [5260, 0],
+]);
 
-// Hand-authored multi-type kerbs around all 15 corners of Bahrain International Circuit:
-// [side (+1 left, -1 right), startM, endM, type]
-//   1: Standard Bahrain Red/White sawtooth FIA kerb
-//   2: Tall double-stepped high-load kerb + dark green verge strip
-//   3: Aggressive apex/exit kerb + 3D raised yellow/amber anti-cut sausage kerb
-//   4: Wide fluted exit kerb + dark green astroturf strip
-//   5: Low-profile flush entry turn-in kerb
-export const BAHRAIN_KERBS = [
-  // T1 Michael Schumacher Turn (heavy braking right hairpin)
-  [1, 470, 545, 5],       // Left braking turn-in kerb
-  [-1, 542, 602, 1],      // Right tight hairpin apex kerb
-  [1, 588, 646, 4],       // Left exit kerb transitioning to T2
-
-  // T2 & T3 (fast left-right launch onto DRS straight #1)
-  [1, 648, 706, 2],       // T2 left stepped apex kerb
-  [-1, 695, 755, 4],      // T2 right exit kerb
-  [-1, 756, 820, 5],      // T3 right inside flush kink kerb
-  [1, 800, 865, 4],       // T3 left exit kerb
-
-  // T4 (uphill sweeping right overtaking zone)
-  [1, 1280, 1338, 5],     // Left uphill braking entry kerb
-  [-1, 1338, 1412, 1],    // Right sawtooth apex kerb
-  [1, 1396, 1485, 3],     // Left wide exit kerb + anti-cut sausage (track-limits deterrent!)
-
-  // T5, T6, T7 (high-speed desert S-curves)
-  [1, 1595, 1668, 2],     // T5 left high-load apex kerb
-  [-1, 1692, 1780, 2],    // T6 right high-load apex kerb
-  [1, 1825, 1905, 2],     // T7 left high-load apex kerb
-  [-1, 1890, 1965, 4],    // T7 right exit kerb
-
-  // T8 (tight right hairpin)
-  [1, 2045, 2092, 5],     // Left braking turn-in kerb
-  [-1, 2092, 2145, 1],    // Right tight apex kerb
-  [1, 2135, 2210, 4],     // Left exit kerb
-
-  // T9 & T10 (notorious downhill off-camber double-left)
-  [1, 2460, 2535, 5],     // T9 inside left flush entry kerb
-  [1, 2552, 2608, 1],     // T10 tight downhill left apex kerb
-  [-1, 2595, 2678, 4],    // T10 wide right exit kerb onto back DRS straight
-
-  // T11 (long fast uphill sweeping left)
-  [-1, 3230, 3278, 5],    // Right braking entry kerb
-  [1, 3278, 3385, 2],     // Left tall stepped apex kerb
-  [-1, 3360, 3475, 4],    // Right wide exit kerb + astroturf
-
-  // T12 (high-speed sweeping right over crest)
-  [-1, 3600, 3755, 2],    // Right high-load stepped apex kerb
-  [1, 3730, 3835, 4],     // Left wide exit kerb + astroturf
-
-  // T13 (medium-speed right onto back straight to T14)
-  [1, 3895, 3942, 5],     // Left entry turn-in kerb
-  [-1, 3942, 4010, 1],    // Right apex kerb
-  [1, 3995, 4080, 3],     // Left exit kerb + yellow sausage
-
-  // T14 & T15 (final heavy braking right-hander onto main straight)
-  [1, 4695, 4748, 5],     // Left braking entry kerb
-  [-1, 4748, 4802, 1],    // T14 right apex kerb
-  [-1, 4815, 4880, 1],    // T15 inside right kerb
-  [1, 4825, 4935, 4],     // Wide exit kerb onto main straight
+// Left, right. Each row follows a corner complex from braking to track-out.
+// 1 sawtooth, 2 double rise, 3 anti-cut, 4 ribbed exit, 5 flush approach.
+const L = 1, R = -1;
+const kerbZones = [
+  [L, 390, 542, 5], [R, 544, 598, 1], [L, 602, 636, 4],
+  [L, 638, 704, 2], [R, 702, 734, 4], [R, 736, 820, 1], [L, 798, 922, 4],
+  [L, 1190, 1334, 5], [R, 1330, 1414, 2], [L, 1398, 1432, 4],
+  [L, 1434, 1450, 3], [L, 1452, 1500, 4],
+  [L, 1520, 1570, 1], [R, 1560, 1612, 5], [L, 1608, 1664, 3],
+  [R, 1682, 1760, 2], [L, 1764, 1808, 4], [L, 1822, 1900, 1], [R, 1890, 1962, 4],
+  [L, 1994, 2084, 5], [R, 2080, 2144, 2], [L, 2148, 2230, 4],
+  [R, 2380, 2460, 5], [L, 2454, 2518, 1], [R, 2506, 2552, 5],
+  [L, 2554, 2600, 1], [R, 2600, 2706, 4],
+  [R, 3120, 3266, 5], [L, 3260, 3350, 2], [R, 3336, 3460, 4],
+  [L, 3540, 3612, 5], [R, 3614, 3732, 1], [L, 3716, 3830, 4],
+  [L, 3850, 3944, 5], [R, 3928, 4006, 2], [L, 4008, 4140, 4],
+  [L, 4590, 4746, 5], [R, 4734, 4800, 2], [L, 4796, 4888, 4],
+  [R, 4824, 4876, 1], [L, 4890, 4978, 5],
 ];
 
-// Curved escape-area envelopes.
-// side, start, widest position, end, surface type, peak width.
-const BAHRAIN_ESCAPES = [
-  [ 1,405, 571, 655,3,54],
-  [-1,625, 708, 805,2,31],
-  [ 1,1190,1376,1545,2,52],
-  [-1,1555,1640,1710,2,29],
-  [ 1,1655,1744,1834,2,32],
-  [-1,1780,1885,1996,2,34],
-  [ 1,1960,2112,2250,3,46],
-  [-1,2390,2570,2740,3,48],
-  [-1,3150,3335,3520,2,39],
-  [ 1,3510,3685,3870,3,43],
-  [ 1,3860,3970,4160,2,40],
-  [ 1,4580,4780,4990,3,49]
-];
-
-export const BAHRAIN_RUNOFF = [];
-
-for(const [side,start,peak,end,style,width]
-  of BAHRAIN_ESCAPES){
-
-  for(let m=start;m<end;m+=6){
-    const mid=Math.min(end,m+3);
-    const u=mid<=peak
-      ?(mid-start)/(peak-start)
-      :(end-mid)/(end-peak);
-
-    const t=Math.max(0,Math.min(1,u));
-    const smooth=t*t*(3-2*t);
-    const d=12.2+(width-12.2)*smooth;
-
-    BAHRAIN_RUNOFF.push([
-      side,m,Math.min(end,m+6),
-      style,+d.toFixed(3)
-    ]);
-  }
-}
-// Authentic Bahrain International Circuit pit lane (right / infield side of the 1,090 m main straight):
-//   - Pit entry peels off to the right shortly after Turn 15 exit (r = -445 m)
-//   - 390 m speed-limit zone (80 km/h) passing the 10 team garages opposite the Main Grandstand
-//   - Pit exit rejoins cleanly along the right side of the main straight (r = +285 m), well before Turn 1
-export const BAHRAIN_PIT = {
-  side: -1,
-  e0: -445,
-  e1: -330,
-  nose0: -315,
-  lim0: -275,
-  lim1: 115,
-  nose1: 138,
-  x0: 158,
-  x1: 285,
-  boxes: [-215, -184, -153, -122, -91, -60, -29, 2, 33, 64],
+export const bahrain = {
+  id: 'bahrain', name: 'Bahrain International Circuit', country: 'Sakhir, Bahrain',
+  blurb: '5.412 km across the Sakhir desert. Brake downhill through Turns 9 and 10, then climb back to the fast sweep over the crest at 12.',
+  path, width: 14, lineMargin: 1.7, smooth: 190, wallCurvCap: true,
+  elev, elevSmooth: 42, camber, kerbZones, shapeRoad, finishRoad,
+  pitSpec: {
+    side: R, e0: -478, e1: -350, nose0: -364, lim0: -314, lim1: 76,
+    nose1: 116, x0: 128, x1: 294,
+    boxes: Array.from({ length: 10 }, (_, i) => -245 + i * 30),
+  },
+  sectorMetres: [1480, 3810],
+  drsMetres: [
+    { detect: 4660, start: 5014, end: 454 },
+    { detect: 518, start: 796, end: 1248 },
+    { detect: 2564, start: 2624, end: 3184 },
+  ],
+  palms: [[110, 440], [950, 1140], [2730, 3120], [4950, 5300]],
+  scenery: 'sakhir', stands: [], floodlit: true, time: 'night',
+  timeOptions: [
+    { value: 'night', label: 'Night', detail: 'Floodlit', icon: '☽' },
+    { value: 'day', label: 'Day', detail: 'Desert sun', icon: '☀' },
+  ],
 };

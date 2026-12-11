@@ -7,10 +7,7 @@ import {
   SPIELBERG_PATH, SPIELBERG_ELEV, SPIELBERG_CAMBER, SPIELBERG_KERBS,
   SPIELBERG_RUNOFF, SPIELBERG_ARMCO, SPIELBERG_PIT,
 } from './track_spielberg.js';
-import {
-  BAHRAIN_PATH, BAHRAIN_ELEV, BAHRAIN_CAMBER, BAHRAIN_KERBS,
-  BAHRAIN_RUNOFF, BAHRAIN_PIT,
-} from './track_bahrain.js';
+import { bahrain } from './track_bahrain.js';
 
 export const TRACKS = [
   {
@@ -191,37 +188,5 @@ export const TRACKS = [
       { value: 'night', label: 'Night', detail: '24h endurance', icon: '☽' },
     ],
   },
-  {
-    id: 'bahrain',
-    name: 'Bahrain International Circuit',
-    country: 'Sakhir, Bahrain',
-    blurb: '5.412 km in the Sakhir desert. Race under the iconic stadium floodlights or desert sun across three DRS straights, heavy T1 and T4 stops, and the off-camber downhill Turn 10.',
-    width: 14,
-    wallBase: 12.2,
-    path: BAHRAIN_PATH,
-    smooth: 180,
-    elevSmooth: 140,
-    wallCurvCap: true,
-    pitSpec: BAHRAIN_PIT,
-    sectorMetres: [1480, 3810],
-    drsMetres: [
-      { detect: 4630, start: 5030, end: 460 },
-      { detect: 500, start: 810, end: 1280 },
-      { detect: 2430, start: 2650, end: 3220 },
-    ],
-    elev: BAHRAIN_ELEV,
-    camber: BAHRAIN_CAMBER,
-    kerbZones: BAHRAIN_KERBS,
-    runoffZones: BAHRAIN_RUNOFF,
-    kerbColors: ['#c8102e', '#f0f0ec'],
-    runoffColors: ['#c8102e', '#edeae4'],
-    stands: [], // authentic Sakhir grandstands, VIP Tower & floodlights built in bahrain_landmarks.js
-    scenery: 'sakhir',
-    floodlit: true,
-    time: 'night',
-    timeOptions: [
-      { value: 'night', label: 'Night', detail: 'Floodlit', icon: '☽' },
-      { value: 'day', label: 'Day', detail: 'Desert sun', icon: '☀' },
-    ],
-  },
+  bahrain,
 ];

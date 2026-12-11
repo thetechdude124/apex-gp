@@ -172,20 +172,26 @@ function fbm1(x, y) {
 }
 
 // ---------------------------------------------------------------- build
-// Floodlit night venues (e.g. Bahrain International Circuit): deep starry desert sky overhead,
-// warm-white stadium floodlight illumination across the circuit, and high overhead light rings
-// baked into the reflection probe so paint and tarmac catch sparkling stadium glare.
-const FLOODLIT_NIGHT = {
-  night: true, floodlit: true, stars: 1.2, disc: 3.4,
-  elev: 62, az: 145, sun: 2.4, sunCol: [1.0, 0.94, 0.85], hemi: 0.46, env: 0.88, exposure: 0.90,
-  zen: [0.0025, 0.0055, 0.016], hor: [0.042, 0.035, 0.032], glow: 0.24, gnd: [0.02, 0.018, 0.018],
-  cover: 0.14, soft: 0.09, cLit: [0.06, 0.064, 0.08], cShade: [0.01, 0.012, 0.02],
-  fog: [0.022, 0.020, 0.025], fogD: 0.00021, shadowR: 2.2,
-  tint: [0.38, 0.36, 0.32], cloud: [0.14, 0.09, 0.1, 0.13], mount: [0.014, 0.012, 0.016], mountLit: [0.042, 0.034, 0.028],
-};
+// Stadium illumination and suspended dust over the Sakhir plateau.
+function desertTime(time) {
+  if (time === TIMES.day) return {
+    ...time, elev: 43, az: 224, cover: 0.12, soft: 0.13, fogD: 0.00078,
+    fog: [0.69, 0.65, 0.58], hor: [0.82, 0.8, 0.74], zen: [0.065, 0.225, 0.49],
+    mount: [0.37, 0.32, 0.28], mountLit: [0.47, 0.41, 0.35],
+  };
+  if (!time.night) return time;
+  return {
+    ...time, floodlit: true, stars: time.stars * 0.32, disc: 1.1,
+    elev: 68, az: 158, sun: 2.32, sunCol: [0.96, 0.98, 1], hemi: 0.65, env: 0.8, exposure: 0.95,
+    zen: [0.001, 0.003, 0.01], hor: [0.055, 0.044, 0.055], glow: 0.12,
+    cover: time === TIMES.nightrain ? 0.85 : 0.1, soft: 0.18,
+    fog: [0.03, 0.026, 0.038], fogD: time === TIMES.nightrain ? 0.0015 : 0.00096,
+    shadowR: 3.2, tint: [0.4, 0.39, 0.38],
+  };
+}
 
 export function buildAtmosphere(scene, renderer, { time, sandy = false, floodlit = false }) {
-  const active = time.night && floodlit ? FLOODLIT_NIGHT : time;
+  const active = floodlit ? desertTime(time) : time;
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - active.elev), THREE.MathUtils.degToRad(active.az));
   const sky = skyDome(active, sunDir, active.disc ?? 26);
   scene.add(sky);
@@ -302,7 +308,7 @@ export function buildAtmosphere(scene, renderer, { time, sandy = false, floodlit
           let hgt = 70 + fbm1(ca * 2.2 + R.seed, sa * 2.2 + 9) * 560 + fbm1(ca * 8 + R.seed, sa * 8) * 150 * R.rough + fbm1(ca * 31, sa * 31 + R.seed) * 34 * R.rough;
           hgt *= R.h;
           if (sea) hgt *= THREE.MathUtils.smoothstep(sa, -0.55, 0.1); // open sea to the south
-          if (sandy) hgt *= 0.5;
+          if (sandy) hgt *= floodlit ? 0.19 : 0.5;
           heights.push(hgt);
         }
         const pos = [], col = [], idx = [];

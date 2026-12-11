@@ -5,6 +5,7 @@
 
 export const G = 9.81;
 export const RHO = 1.225;
+const MAX_RIDE_ACCEL = 1.65; // m/s² of load change from road relief
 
 export const CAR = {
   mass: 798,
@@ -79,6 +80,7 @@ export const SURF = {
   astroturf: { mu: 0.88, drag: 0.02, bump: 0.25, kerb: 0, h: -0.005 },
   runoff: { mu: 0.92, drag: 0, bump: 0, kerb: 0, h: -0.01 },
   grass: { mu: 0.62, drag: 0.15, bump: 0.35, kerb: 0, h: -0.03 },
+  sand: { mu: 0.58, drag: 0.28, bump: 0.48, kerb: 0, h: -0.02 },
   gravel: { mu: 0.56, drag: 0.6, bump: 0.8, kerb: 0, h: -0.03 },
 };
 // In the rain the road itself is covered by the wet tyre's mu; what gets relatively worse is
@@ -93,6 +95,7 @@ export const SURF_WET = {
   astroturf: { mu: 0.72, drag: 0.03, bump: 0.25, kerb: 0, h: -0.005 },
   runoff: { mu: 0.86, drag: 0, bump: 0, kerb: 0, h: -0.01 },
   grass: { mu: 0.5, drag: 0.16, bump: 0.35, kerb: 0, h: -0.03 },
+  sand: { mu: 0.51, drag: 0.32, bump: 0.5, kerb: 0, h: -0.02 },
   gravel: { mu: 0.5, drag: 0.62, bump: 0.8, kerb: 0, h: -0.03 },
 };
 
@@ -205,8 +208,11 @@ export class CarBody {
 
     // vertical loads
     const W = m * G;
-    let Fzf = (W * b) / L - (m * this.axS * p.h) / L + DF * bal;
-    let Fzr = (W * a) / L + (m * this.axS * p.h) / L + DF * (1 - bal);
+    // Normal acceleration over a crest or dip. Bound the short-wave response
+    // to represent suspension travel in this planar tyre model.
+    const normalLoad = W + m * clamp((env.verticalCurve || 0) * vx * vx, -MAX_RIDE_ACCEL, MAX_RIDE_ACCEL);
+    let Fzf = (normalLoad * b) / L - (m * this.axS * p.h) / L + DF * bal;
+    let Fzr = (normalLoad * a) / L + (m * this.axS * p.h) / L + DF * (1 - bal);
     Fzf = Math.max(300, Fzf); Fzr = Math.max(300, Fzr);
 
     // differential: open settings let the rear go light when you come off the power (lift-off
@@ -513,6 +519,13 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
   // A less committed driver is not slower everywhere: corners the car takes easily flat-out stay
   // flat for anyone. `ease` is 1 where the ideal car has lots of grip in hand, 0 where it is on
   // the limit, and the driver's commitment (usage) only bites where the corner is actually hard.
+  // Plan braking over crests with the same load limit as the car. Average
+  // the grade over several car lengths so a single seam cannot set the pace.
+  const normalG = (i, speed) => {
+    if (!T.verticalCurve) return G;
+    const curve = (T.grade[(i + 10) % N] - T.grade[(i + N - 10) % N]) / (20 * T.ds);
+    return G + clamp(curve * speed * speed, -MAX_RIDE_ACCEL, 0);
+  };
   const bankAt = (i) => (T.camber ? -G * Math.sin(T.camber[i]) * Math.sign(rl.kappa[i]) : 0);
   let ease = null;
   if (usage < 0.999) {
@@ -560,9 +573,10 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
     const j = (i0 - q + 4 * N) % N, i = (j - 1 + N) % N;
     const vj = v[j], mu = muAt(j);
     const lat = Math.max(0, vj * vj * Math.abs(rl.kappa[j]) - bankAt(j));
-    const ratio = Math.min(1, lat / (mu * (G + cdf * vj * vj)));
+    const load = normalG(j, vj) + cdf * vj * vj;
+    const ratio = Math.min(1, lat / (mu * load));
     const grip = Math.sqrt(1 - ratio * ratio);
-    const aB = Math.min(mu * (G + cdf * vj * vj) * grip, p.brakeForce / p.mass) * brakeScale + cdd * vj * vj + G * T.grade[j];
+    const aB = Math.min(mu * load * grip, p.brakeForce / p.mass) * brakeScale + cdd * vj * vj + G * T.grade[j];
     const vp = Math.sqrt(vj * vj + 2 * Math.max(2, aB) * rl.ds[i]);
     if (vp < v[i]) v[i] = vp;
   }

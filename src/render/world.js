@@ -13,7 +13,8 @@ import { splitForCulling } from './batch.js';
 import { treeTexture, treeGeometry, crowdTexture } from './nature.js';
 import { buildSpaLandmarks } from './spa_landmarks.js';
 import { buildSpielbergLandmarks } from './spielberg_landmarks.js';
-import { buildBahrainLandmarks, bahrainRunoff, buildBahrainEdges } from './bahrain_landmarks.js';
+import { buildRoadside } from './bahrain/road.js';
+import { buildVenue } from './bahrain/venue.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -59,8 +60,7 @@ const SCENERY = {
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
-  // Sakhir desert: golden Bahrain sand, low limestone dunes, oasis palms, no skyscrapers on the horizon
-  sakhir: { grass: [188, 160, 118], dry: 1.0, terrain: [198, 177, 147], hills: 8, kinds: ['palm'], count: 105, sea: false, sandy: true, town: false, fields: 0 },
+  sakhir: { grass: [192, 175, 152], dry: 1, terrain: [187, 175, 163], hills: 11, kinds: ['palm'], count: 64, sea: false, sandy: true, town: false, fields: 0 },
   // alpine meadows below wooded mountainsides; no town on the horizon
   alpine: { grass: [72, 104, 50], dry: 0.14, terrain: [64, 92, 46], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 7200, sea: false, town: false, fields: 0.45 },
   // dry inland hills with umbrella pines and a low town skyline
@@ -79,6 +79,9 @@ export function buildWorld(scene, renderer, T, opts) {
   scene.add(root);
   const w2 = T.width / 2, N = T.N;
   const nearest = nearestFn(T);
+  const sakhir = T.id === 'bahrain';
+  const edge = i => T.halfWidth?.[i] ?? w2;
+  const pavement = i => edge(i) + (sakhir ? 0 : 0.2);
 
   // ---------- sky, sun, environment (sky.js)
   const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
@@ -103,12 +106,12 @@ export function buildWorld(scene, renderer, T, opts) {
     }
   }
   const trackGeo = ribbon(T, {
-    d0: () => -w2 - 0.2, d1: () => w2 + 0.2, cols: 14, uScale: 1 / 7, vScale: 7,
+    d0: i => -pavement(i), d1: pavement, cols: sakhir ? 22 : 14, uScale: 1 / 7, vScale: 7,
     color: (i, t, d) => {
       const off = Math.abs(d - T.rl.alpha[i]);
       const sig = 1.2 + 0.45 * cornerK[i];
       const rub = Math.exp(-(off * off) / (2 * sig * sig)) * (0.5 + 0.3 * cornerK[i] + 0.4 * brakeK[i]);
-      const marb = clamp01((off - 2.7) / 1.8) * (0.12 + 0.88 * cornerK[i]) * (Math.abs(d) < w2 - 0.3 ? 1 : 0.5);
+      const marb = clamp01((off - 2.7) / 1.8) * (0.12 + 0.88 * cornerK[i]) * (Math.abs(d) < edge(i) - 0.3 ? 1 : 0.5);
       const tone = clamp01(0.5 + (fbm(i * 0.006 + 3, 0.7) - 0.5) * 1.5 + (fbm(i * 0.021 + 3, d * 0.09) - 0.5) * 0.5);
       return [Math.min(1, rub), marb, tone];
     },
@@ -121,132 +124,13 @@ export function buildWorld(scene, renderer, T, opts) {
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
+  if (sakhir) lineMat.polygonOffsetUnits = -2;
   for (const side of [1, -1]) {
-    const g = ribbon(T, { d0: () => side * (w2 - 0.3), d1: () => side * (w2 - 0.08), y: () => 0.01, vScale: 12 });
+    const g = ribbon(T, { d0: i => side * (edge(i) - (sakhir ? 0.2 : 0.3)), d1: i => side * (edge(i) - (sakhir ? 0 : 0.08)), y: () => 0.01, vScale: 12 });
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
-  // kerbs: supports standard kerbs plus multi-type 3D sculpted kerbs, tall stepped kerbs,
-  // chicane anti-cut sausage kerbs (baguettes), wide fluted exit kerbs and green astroturf strips.
-  const [kc1, kc2] = T.def.kerbColors || ['#b81a1f', '#dcdcd8'];
-  const kerbTex = TX.kerb(kc1, kc2, false);
-  const kerbRelief = new THREE.Vector2(0.7, 0.7);
-  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, normalMap: TX.kerbNormal(false), normalScale: kerbRelief, roughness: 0.6 });
-  const hasMultiKerb = T.kerbL.some((v) => v > 1) || T.kerbR.some((v) => v > 1);
-  const kerbStepMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.kerb(kc1, kc2, true), normalMap: TX.kerbNormal(true), normalScale: kerbRelief, roughness: 0.58 }) : null;
-  const sausageMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.sausageKerb(), roughness: 0.48 }) : null;
-  const astroMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.astroturf(), roughness: 0.92 }) : null;
-  for (const side of [1, -1]) {
-    const flags = side === 1 ? T.kerbL : T.kerbR;
-    const addKerb = (g, mat, cast = false) => {
-      if (!g.index.count) return;
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = cast; root.add(m);
-    };
-    if (!hasMultiKerb) {
-      // ramp kerb: rises away from the track to a rounded crest, then drops to the verge
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.4), cols: 6, vScale: 2.2, uRepeat: 1,
-        y: (i, t) => (t < 0.84 ? 0.012 + 0.07 * Math.sin((t / 0.84) * Math.PI * 0.5) : 0.082 - 0.1 * ((t - 0.84) / 0.16) ** 2),
-        mask: (i) => flags[i],
-      }), kerbMat, true);
-    } else {
-      // Type 1: standard sawtooth FIA apex kerb
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.4), cols: 4, vScale: 2.2, uRepeat: 1,
-        y: (i, t) => 0.015 + Math.sin(t * Math.PI) * 0.045 + t * 0.018 + (t > 0.15 && t < 0.85 ? 0.008 * Math.sin(i * 1.57) : 0),
-        mask: (i) => flags[i] === 1,
-      }), kerbMat, true);
-      // Type 2: tall double-stepped high-load kerb (Eau Rouge / Raidillon / Pouhon T11 / Blanchimont) + green verge
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.55), cols: 5, vScale: 2.0, uRepeat: 1,
-        y: (i, t) => {
-          const base = t <= 0.45 ? 0.018 + t * 0.12 : t <= 0.85 ? 0.072 + (t - 0.45) * 0.085 : 0.106 * (1 - (t - 0.85) / 0.15);
-          return base + (t > 0.15 && t < 0.85 ? 0.009 * Math.sin(i * 1.57) : 0);
-        },
-        mask: (i) => flags[i] === 2,
-      }), kerbStepMat, true);
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 1.52), d1: () => side * (w2 + 2.68), uScale: 1 / 2.2, vScale: 3.5,
-        y: () => -0.004,
-        mask: (i) => flags[i] === 2,
-      }), astroMat);
-      // Type 3: chicane apex kerb + 3D raised yellow/amber anti-cut sausage mound (baguette)
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.25), cols: 4, vScale: 1.9, uRepeat: 1,
-        y: (i, t) => 0.016 + Math.sin(t * Math.PI) * 0.048 + t * 0.015,
-        mask: (i) => flags[i] === 3,
-      }), kerbStepMat, true);
-      const sTaper = (i) => {
-        const p = flags[(i - 1 + N) % N] === 3, n = flags[(i + 1) % N] === 3;
-        if (!p || !n) return 0;
-        const p2 = flags[(i - 2 + N) % N] === 3, n2 = flags[(i + 2) % N] === 3;
-        return p2 && n2 ? 1 : 0.55;
-      };
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 1.32), d1: () => side * (w2 + 2.28), cols: 6, vScale: 2.6, uRepeat: 1,
-        y: (i, t) => 0.008 + Math.sin(t * Math.PI) * 0.165 * sTaper(i),
-        mask: (i) => flags[i] === 3,
-      }), sausageMat, true);
-      // Type 4: wide fluted exit kerb + dark-green astroturf strip
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 2.1), cols: 4, vScale: 2.4, uRepeat: 1,
-        y: (i, t) => 0.014 + Math.sin(t * Math.PI) * 0.032 + (t > 0.12 && t < 0.88 ? 0.006 * Math.sin(i * 1.57) : 0),
-        mask: (i) => flags[i] === 4,
-      }), kerbMat);
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 2.06), d1: () => side * (w2 + 3.65), uScale: 1 / 2.2, vScale: 3.5,
-        y: () => -0.004,
-        mask: (i) => flags[i] === 4,
-      }), astroMat);
-      // Type 5: low-profile flush entry turn-in kerb
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.12), cols: 3, vScale: 2.2, uRepeat: 1,
-        y: (i, t) => 0.01 + Math.sin(t * Math.PI) * 0.016,
-        mask: (i) => flags[i] === 5,
-      }), kerbMat);
-    }
-  }
-
-  // verges: asphalt strip, paved runoff (plain or striped), gravel traps, 2024 tight gravel strips, grass
-  const runMat = runoffSurface(asp);
-  const hasStriped = T.runoffL.some((v) => v >= 2) || T.runoffR.some((v) => v >= 2);
-  const [rc1, rc2] = T.def.runoffColors || ['#a81e24', '#c9a21b'];
-  const stripedMat = T.id === 'bahrain' ? bahrainRunoff() : hasStriped ? new THREE.MeshStandardMaterial({ map: TX.spaRunoff(rc1, rc2), roughness: 0.88 }) : null;
-  const gv = TX.gravel();
-  const gravelMat = gravelSurface(gv);
-  const mg = sc.sandy ? TX.sand() : TX.mowedGrass(sc.grass, sc.dry);
-  const vergeMat = grassSurface(mg, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: sc.sandy ? 0 : 0.085, verge: { edge: w2 + 1.4 }, sandy: !!sc.sandy });
-  const blueMat = new THREE.MeshStandardMaterial({ color: 0x2a5d9c, roughness: 0.8 });
-  const fiaBlueMat = hasStriped ? new THREE.MeshStandardMaterial({ color: 0x2898dc, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2 }) : null;
-  for (const side of [1, -1]) {
-    if (T.id === 'bahrain') {
-      buildBahrainEdges(
-        root, T, side, runMat,
-        stripedMat, gravelMat, vergeMat
-      );
-      continue;
-    }
-    const kerbF = side === 1 ? T.kerbL : T.kerbR;
-    const ro = side === 1 ? T.runoffL : T.runoffR;
-    const wall = side === 1 ? T.wallL : T.wallR;
-    const add = (g, mat) => { if (!g.index.count) return; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); };
-    add(ribbon(T, { d0: () => side * (w2 + 0.1), d1: () => side * (w2 + 1.4), mask: (i) => !kerbF[i], uScale: 1 / 7, vScale: 7, y: () => -0.005 }), runMat);
-    add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 1, uScale: 1 / 7, vScale: 7, y: () => -0.01 }), runMat);
-    add(ribbon(T, { d0: () => side * (w2 + 2.6), d1: () => side * (w2 + 3.2), mask: (i) => ro[i] === 1 && !hasMultiKerb, y: () => 0.0 }), blueMat);
-    if (hasStriped) {
-      // style 2: striped high-friction tarmac + gravel behind
-      add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 2, uScale: 1 / 8, vScale: 8, y: () => -0.01 }), stripedMat);
-      // style 3: wide striped paved escape runoff all the way to the barrier
-      add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * (wall[i] - 0.1), mask: (i) => ro[i] === 3, uScale: 1 / 8, vScale: 8, y: () => -0.01 }), stripedMat);
-      // style 4: 2024 Red Bull Ring FIA layout — crisp light-blue contrast line + 2.5 m immediate gravel strip behind kerb + striped tarmac + outer gravel
-      add(ribbon(T, { d0: () => side * (w2 - 0.56), d1: () => side * (w2 - 0.30), mask: (i) => ro[i] === 4, y: () => 0.011 }), fiaBlueMat);
-      add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i] - 0.1, w2 + 4.1), mask: (i) => ro[i] === 4, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.025 }), gravelMat);
-      add(ribbon(T, { d0: () => side * (w2 + 4.1), d1: (i) => side * Math.min(wall[i] - 0.1, w2 + 10.5), mask: (i) => ro[i] === 4 && wall[i] > w2 + 4.4, uScale: 1 / 8, vScale: 8, y: () => -0.012 }), stripedMat);
-      add(ribbon(T, { d0: () => side * (w2 + 10.5), d1: (i) => side * (wall[i] - 0.1), mask: (i) => ro[i] === 4 && wall[i] > w2 + 11.0, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.03 }), gravelMat);
-    }
-    add(ribbon(T, { d0: () => side * (w2 + 9), d1: (i) => side * (wall[i] - 0.1), mask: (i) => (ro[i] === 1 || ro[i] === 2) && wall[i] > w2 + 9.5, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.03 }), gravelMat);
-    add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * (wall[i] + 0.5), mask: (i) => !ro[i], uScale: 1 / 20, vScale: 14, y: (i, t) => -0.03 - t * 0.05 }), vergeMat);
-  }
+  const edges = sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
   const chk = TX.checker();
@@ -278,7 +162,7 @@ export function buildWorld(scene, renderer, T, opts) {
   root.add(Object.assign(new THREE.Mesh(mergeGeometries(gridGeos), gridMat), { receiveShadow: true }));
 
   // ---------- barriers, catch fences and tyre walls (barriers.js)
-  buildBarriers(root, T);
+  if (!sakhir) buildBarriers(root, T);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
 
   // ---------- terrain
@@ -304,10 +188,7 @@ export function buildWorld(scene, renderer, T, opts) {
     const rim = THREE.MathUtils.smoothstep(Math.min(x - X0, X1 - x, y - Y0, Y1 - y), 0, 320);
     h = (havg - 14) * (1 - rim) + h * rim;
     if (sc.sea) { const t = THREE.MathUtils.smoothstep(seaY - y, -100, 260); h = h * (1 - t) + (seaLevel - 10) * t; }
-    if (sc.sandy) {
-      h += Math.sin(x * .01 + Math.sin(y * .007) * 2)
-        * (T.id === 'bahrain' ? 1.2 : 4);
-    }
+    if (sc.sandy) h += (sakhir ? 1.6 : 4) * Math.sin(x * 0.01 + 2 * Math.sin(y * 0.007));
     return h;
   };
   const tc = new THREE.Color(...sc.terrain.map((v) => v / 255));
@@ -321,8 +202,11 @@ export function buildWorld(scene, renderer, T, opts) {
     // the road there: it can never poke through or z-fight with the track at a distance.
     const lat = (x - T.x[i]) * T.nx[i] + (y - T.y[i]) * T.ny[i];
     const wallHere = lat > 0 ? T.wallL[i] : T.wallR[i];
-    const drop = 3.0 - 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
-    const near = T.h[i] - drop;
+    // Ease the desert floor up behind the guardrail. Following the banking
+    // here keeps the coarse terrain grid from exposing the back of the wall.
+    const near = sakhir
+      ? T.h[i] + camberY(T, i, lat) - 1.6 + 1.21 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 7, wallHere + 1)
+      : T.h[i] - 3.0 + 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
     const t = THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
     let h = near * (1 - t) + far(x, y) * t;
     if (bp) {
@@ -347,6 +231,10 @@ export function buildWorld(scene, renderer, T, opts) {
     const r = heightAt(x, y);
     tpos[p * 3] = x; tpos[p * 3 + 1] = r.h; tpos[p * 3 + 2] = -y;
     tuv[p * 2] = x / 30; tuv[p * 2 + 1] = y / 30;
+    if (sakhir) {
+      tuv[p * 2] += 0.4 * Math.sin(y * 0.026 + x * 0.009);
+      tuv[p * 2 + 1] += 0.4 * Math.cos(x * 0.023 - y * 0.014);
+    }
     tout[p] = r.dist - r.wl;
     p++;
   }
@@ -363,27 +251,16 @@ export function buildWorld(scene, renderer, T, opts) {
   tg.computeVertexNormals();
   // vertex tints: fields, woodland floor, steep ground, beach (terraintint.js)
   tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
-  if (T.id === 'bahrain') {
+  if (sakhir) {
+    // Dusty limestone in daylight, falloff beyond the floodlit perimeter at night.
     for (let i = 0; i < tout.length; i++) {
-      const fade = THREE.MathUtils.smoothstep(tout[i], 8, 105);
-      const intensity = activeTime.night
-        ? .72 - .64 * fade
-        : .88;
-
-      tcol[i*3] *= intensity * .92;
-      tcol[i*3+1] *= intensity * .98;
-      tcol[i*3+2] *= intensity * 1.08;
+      const brightness = activeTime.night ? 0.04 + 0.47 * Math.exp(-Math.max(0, tout[i]) / 27)
+        : 0.61 + 0.3 * fbm(tpos[i * 3] * 0.009, tpos[i * 3 + 2] * 0.009);
+      tcol.set([brightness * 0.83, brightness * 0.98, brightness * 1.22], i * 3);
     }
-    tg.attributes.color.needsUpdate = true;
   }
-
   const ttex = sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: 0, vertexColors: true, sandy: !!sc.sandy }));
-  if (T.id === 'bahrain') {
-    terrain.material.color.setRGB(
-      .92, .97, 1.04
-    );
-  }
   terrain.receiveShadow = true;
   root.add(splitForCulling(terrain, 7));
   {
@@ -407,9 +284,7 @@ export function buildWorld(scene, renderer, T, opts) {
     const fg = new THREE.BufferGeometry();
     fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
-    if (T.id === 'bahrain' && activeTime.night) {
-      for (let q = 0; q < fc.length; q++) fc[q] *= .075;
-    }
+    if (sakhir && activeTime.night) fc.fill(0.03);
     fg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));
     fg.setAttribute('normal', new THREE.Float32BufferAttribute(fn, 3));
     fg.setIndex(fi);
@@ -515,12 +390,8 @@ export function buildWorld(scene, renderer, T, opts) {
   } else if (T.id === 'spielberg') {
     const lm = buildSpielbergLandmarks(root, T, { heightAt });
     treeClear.push(...lm.clearZones);
-  } else if (T.id === 'bahrain') {
-    const lm = buildBahrainLandmarks(root, T, {
-      heightAt, night: !!activeTime.night,
-      trackGeo, trackMat, sun, hemi, sky
-    });
-    treeClear.push(...lm.clearZones);
+  } else if (sakhir) {
+    treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night }));
   }
 
   // ---------- trees: painted cross-billboards (alpha-tested, cast real shadows)
@@ -605,7 +476,7 @@ export function buildWorld(scene, renderer, T, opts) {
   }
 
   // sponsor bridge over the second DRS straight (or mid-lap); Spa, Spielberg & Bahrain place their own landmarks
-  if (T.id !== 'spa' && T.id !== 'spielberg' && T.id !== 'bahrain') {
+  if (T.id !== 'spa' && T.id !== 'spielberg' && !sakhir) {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();
@@ -628,7 +499,7 @@ export function buildWorld(scene, renderer, T, opts) {
   }
 
   // braking marker boards (150 / 100 / 50) before the big stops
-  if (prof) {
+  if (prof && !sakhir) {
     const bmats = { 150: TX.boardNumber('150'), 100: TX.boardNumber('100'), 50: TX.boardNumber('50') };
     for (let i = 0; i < N; i++) {
       const a = prof[i], b = prof[(i + 1) % N], c = prof[(i - 1 + N) % N];
@@ -737,7 +608,7 @@ export function buildWorld(scene, renderer, T, opts) {
   return {
     root, sun, sky, gantry, line, envRT, hemi, night: !!activeTime.night, floodlit: !!activeTime.floodlit,
     // road-type materials, for weather.js to soak when it rains
-    surfaces: { track: trackMat, run: runMat, kerb: kerbMat, kerbStep: kerbStepMat, sausage: sausageMat, astroturf: astroMat, striped: stripedMat, line: lineMat, gravel: gravelMat, verge: vergeMat },
+    surfaces: { track: trackMat, line: lineMat, ...edges },
     weather: null,
     // call once everything else has been added under root (pit lane, markers): opts { wet, effects }
     startWeather(opts) { this.weather = buildWeather(scene, this, T, opts); return this.weather; },
@@ -760,3 +631,122 @@ export function buildWorld(scene, renderer, T, opts) {
   };
 }
 
+function standardEdges(root, T, sc, asp) {
+  const w2 = T.width / 2, N = T.N;
+  // kerbs: supports standard kerbs plus multi-type 3D sculpted kerbs, tall stepped kerbs,
+  // chicane anti-cut sausage kerbs (baguettes), wide fluted exit kerbs and green astroturf strips.
+  const [kc1, kc2] = T.def.kerbColors || ['#b81a1f', '#dcdcd8'];
+  const kerbTex = TX.kerb(kc1, kc2, false);
+  const kerbRelief = new THREE.Vector2(0.7, 0.7);
+  const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, normalMap: TX.kerbNormal(false), normalScale: kerbRelief, roughness: 0.6 });
+  const hasMultiKerb = T.kerbL.some((v) => v > 1) || T.kerbR.some((v) => v > 1);
+  const kerbStepMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.kerb(kc1, kc2, true), normalMap: TX.kerbNormal(true), normalScale: kerbRelief, roughness: 0.58 }) : null;
+  const sausageMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.sausageKerb(), roughness: 0.48 }) : null;
+  const astroMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.astroturf(), roughness: 0.92 }) : null;
+  for (const side of [1, -1]) {
+    const flags = side === 1 ? T.kerbL : T.kerbR;
+    const addKerb = (g, mat, cast = false) => {
+      if (!g.index.count) return;
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = cast; root.add(m);
+    };
+    if (!hasMultiKerb) {
+      // ramp kerb: rises away from the track to a rounded crest, then drops to the verge
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.4), cols: 6, vScale: 2.2, uRepeat: 1,
+        y: (i, t) => (t < 0.84 ? 0.012 + 0.07 * Math.sin((t / 0.84) * Math.PI * 0.5) : 0.082 - 0.1 * ((t - 0.84) / 0.16) ** 2),
+        mask: (i) => flags[i],
+      }), kerbMat, true);
+    } else {
+      // Type 1: standard sawtooth FIA apex kerb
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.4), cols: 4, vScale: 2.2, uRepeat: 1,
+        y: (i, t) => 0.015 + Math.sin(t * Math.PI) * 0.045 + t * 0.018 + (t > 0.15 && t < 0.85 ? 0.008 * Math.sin(i * 1.57) : 0),
+        mask: (i) => flags[i] === 1,
+      }), kerbMat, true);
+      // Type 2: tall double-stepped high-load kerb (Eau Rouge / Raidillon / Pouhon T11 / Blanchimont) + green verge
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.55), cols: 5, vScale: 2.0, uRepeat: 1,
+        y: (i, t) => {
+          const base = t <= 0.45 ? 0.018 + t * 0.12 : t <= 0.85 ? 0.072 + (t - 0.45) * 0.085 : 0.106 * (1 - (t - 0.85) / 0.15);
+          return base + (t > 0.15 && t < 0.85 ? 0.009 * Math.sin(i * 1.57) : 0);
+        },
+        mask: (i) => flags[i] === 2,
+      }), kerbStepMat, true);
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 + 1.52), d1: () => side * (w2 + 2.68), uScale: 1 / 2.2, vScale: 3.5,
+        y: () => -0.004,
+        mask: (i) => flags[i] === 2,
+      }), astroMat);
+      // Type 3: chicane apex kerb + 3D raised yellow/amber anti-cut sausage mound (baguette)
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.25), cols: 4, vScale: 1.9, uRepeat: 1,
+        y: (i, t) => 0.016 + Math.sin(t * Math.PI) * 0.048 + t * 0.015,
+        mask: (i) => flags[i] === 3,
+      }), kerbStepMat, true);
+      const sTaper = (i) => {
+        const p = flags[(i - 1 + N) % N] === 3, n = flags[(i + 1) % N] === 3;
+        if (!p || !n) return 0;
+        const p2 = flags[(i - 2 + N) % N] === 3, n2 = flags[(i + 2) % N] === 3;
+        return p2 && n2 ? 1 : 0.55;
+      };
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 + 1.32), d1: () => side * (w2 + 2.28), cols: 6, vScale: 2.6, uRepeat: 1,
+        y: (i, t) => 0.008 + Math.sin(t * Math.PI) * 0.165 * sTaper(i),
+        mask: (i) => flags[i] === 3,
+      }), sausageMat, true);
+      // Type 4: wide fluted exit kerb + dark-green astroturf strip
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 2.1), cols: 4, vScale: 2.4, uRepeat: 1,
+        y: (i, t) => 0.014 + Math.sin(t * Math.PI) * 0.032 + (t > 0.12 && t < 0.88 ? 0.006 * Math.sin(i * 1.57) : 0),
+        mask: (i) => flags[i] === 4,
+      }), kerbMat);
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 + 2.06), d1: () => side * (w2 + 3.65), uScale: 1 / 2.2, vScale: 3.5,
+        y: () => -0.004,
+        mask: (i) => flags[i] === 4,
+      }), astroMat);
+      // Type 5: low-profile flush entry turn-in kerb
+      addKerb(ribbon(T, {
+        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.12), cols: 3, vScale: 2.2, uRepeat: 1,
+        y: (i, t) => 0.01 + Math.sin(t * Math.PI) * 0.016,
+        mask: (i) => flags[i] === 5,
+      }), kerbMat);
+    }
+  }
+
+  // verges: asphalt strip, paved runoff (plain or striped), gravel traps, 2024 tight gravel strips, grass
+  const runMat = runoffSurface(asp);
+  const hasStriped = T.runoffL.some((v) => v >= 2) || T.runoffR.some((v) => v >= 2);
+  const [rc1, rc2] = T.def.runoffColors || ['#a81e24', '#c9a21b'];
+  const stripedMat = hasStriped ? new THREE.MeshStandardMaterial({ map: TX.spaRunoff(rc1, rc2), roughness: 0.88 }) : null;
+  const gv = TX.gravel();
+  const gravelMat = gravelSurface(gv);
+  const mg = sc.sandy ? TX.sand() : TX.mowedGrass(sc.grass, sc.dry);
+  const vergeMat = grassSurface(mg, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: sc.sandy ? 0 : 0.085, verge: { edge: w2 + 1.4 }, sandy: !!sc.sandy });
+  const blueMat = new THREE.MeshStandardMaterial({ color: 0x2a5d9c, roughness: 0.8 });
+  const fiaBlueMat = hasStriped ? new THREE.MeshStandardMaterial({ color: 0x2898dc, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2 }) : null;
+  for (const side of [1, -1]) {
+    const kerbF = side === 1 ? T.kerbL : T.kerbR;
+    const ro = side === 1 ? T.runoffL : T.runoffR;
+    const wall = side === 1 ? T.wallL : T.wallR;
+    const add = (g, mat) => { if (!g.index.count) return; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); };
+    add(ribbon(T, { d0: () => side * (w2 + 0.1), d1: () => side * (w2 + 1.4), mask: (i) => !kerbF[i], uScale: 1 / 7, vScale: 7, y: () => -0.005 }), runMat);
+    add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 1, uScale: 1 / 7, vScale: 7, y: () => -0.01 }), runMat);
+    add(ribbon(T, { d0: () => side * (w2 + 2.6), d1: () => side * (w2 + 3.2), mask: (i) => ro[i] === 1 && !hasMultiKerb, y: () => 0.0 }), blueMat);
+    if (hasStriped) {
+      // style 2: striped high-friction tarmac + gravel behind
+      add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 2, uScale: 1 / 8, vScale: 8, y: () => -0.01 }), stripedMat);
+      // style 3: wide striped paved escape runoff all the way to the barrier
+      add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * (wall[i] - 0.1), mask: (i) => ro[i] === 3, uScale: 1 / 8, vScale: 8, y: () => -0.01 }), stripedMat);
+      // style 4: 2024 Red Bull Ring FIA layout — crisp light-blue contrast line + 2.5 m immediate gravel strip behind kerb + striped tarmac + outer gravel
+      add(ribbon(T, { d0: () => side * (w2 - 0.56), d1: () => side * (w2 - 0.30), mask: (i) => ro[i] === 4, y: () => 0.011 }), fiaBlueMat);
+      add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i] - 0.1, w2 + 4.1), mask: (i) => ro[i] === 4, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.025 }), gravelMat);
+      add(ribbon(T, { d0: () => side * (w2 + 4.1), d1: (i) => side * Math.min(wall[i] - 0.1, w2 + 10.5), mask: (i) => ro[i] === 4 && wall[i] > w2 + 4.4, uScale: 1 / 8, vScale: 8, y: () => -0.012 }), stripedMat);
+      add(ribbon(T, { d0: () => side * (w2 + 10.5), d1: (i) => side * (wall[i] - 0.1), mask: (i) => ro[i] === 4 && wall[i] > w2 + 11.0, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.03 }), gravelMat);
+    }
+    add(ribbon(T, { d0: () => side * (w2 + 9), d1: (i) => side * (wall[i] - 0.1), mask: (i) => (ro[i] === 1 || ro[i] === 2) && wall[i] > w2 + 9.5, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.03 }), gravelMat);
+    add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * (wall[i] + 0.5), mask: (i) => !ro[i], uScale: 1 / 20, vScale: 14, y: (i, t) => -0.03 - t * 0.05 }), vergeMat);
+  }
+
+  return { run: runMat, kerb: kerbMat, kerbStep: kerbStepMat, sausage: sausageMat, astroturf: astroMat, striped: stripedMat, gravel: gravelMat, verge: vergeMat };
+}

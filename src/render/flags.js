@@ -29,7 +29,8 @@ export function buildFlagPanels(root, T) {
     let s = P && P.zone[i] && P.side === 1 ? -1 : 1;
     if (Math.abs(T.kappa[i]) > 1 / 300) s = -Math.sign(T.kappa[i]); // in a corner: on the outside, where the driver is looking
     if (P && P.zone[i] && s === P.side) continue;
-    const d = s * (Math.min(s === 1 ? T.wallL[i] : T.wallR[i], w2 + 8) - 0.8);
+    const wall = s === 1 ? T.wallL[i] : T.wallR[i];
+    const d = s * (T.edges ? wall - 0.65 : Math.min(wall, w2 + 8) - 0.8);
     const at = (h) => V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + h);
     const g = new THREE.Group();
     g.position.copy(at(0));

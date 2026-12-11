@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export function camberY(T, i, d) {
   const c = T.camber ? T.camber[i] : 0;
   if (!c) return 0;
-  const lim = T.width / 2 + 2.5;
+  const lim = (T.halfWidth?.[i] ?? T.width / 2) + 2.5;
   const dc = d < -lim ? -lim : d > lim ? lim : d;
   return dc * Math.sin(c);
 }

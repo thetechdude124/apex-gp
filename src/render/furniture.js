@@ -216,7 +216,7 @@ export function buildFurniture(root, T, ctx) {
   }
 
   // ---- floodlight masts along the pit straight (outside the circuit, clear of the stands;
-  // Bahrain and Spa place their own floodlight systems in bahrain_landmarks.js / spa_landmarks.js)
+  // Bahrain and Spa have dedicated lighting rigs)
   if (P && T.id !== 'bahrain' && T.id !== 'spa') for (let k = 0; k < 6; k++) {
     const i = idxAt(P.e0 + 40 + k * ((P.x1 - P.e0 - 80) / 5)), side = P.side;
     const B = place(i, side, wallAt(i, side) + 3.5);

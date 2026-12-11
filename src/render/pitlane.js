@@ -489,6 +489,17 @@ export function buildPitLane(root, T, opts = {}) {
 // and big letters painted on the asphalt where the zone starts.
 export function buildDrsMarkers(root, T) {
   const N = T.N, w2 = T.width / 2, P = T.pit;
+  if (T.id === 'bahrain') {
+    // Keep the escape roads clear. The physical DRS boards are at the
+    // activation points. The HUD handles detection and the end of the zone.
+    const drs = signTexture(['DRS'], '#faf9f4', '#121317');
+    for (const { start: i } of T.drs) {
+      const side = P.zone[i] ? -P.side : T.wallL[i] < T.wallR[i] ? 1 : -1;
+      const d = Math.min(T.edges[side].wall[i] - 1.3, T.halfWidth[i] + 5.5);
+      addSign(root, T, i, side * d, drs, 1.95, 1.05, 1.65);
+    }
+    return;
+  }
   const det = signTexture(['DRS', 'DETECTION'], '#f4f4f4', '#111111');
   const act = signTexture(['DRS'], '#0a8a3c', '#ffffff', 1);
   const end = signTexture(['DRS', 'END'], '#1b1d21', '#ffffff');

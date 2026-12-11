@@ -243,6 +243,7 @@ export function buildTrack(def) {
   const h0 = new Float64Array(N);
   for (let i = 0; i < N; i++) h0[i] = periodicCatmull(elev, i / N);
   T.h = smoothClosed(h0, def.elevSmooth ?? 200);
+  def.shapeRoad?.(T); // optional local width, surface relief and barrier profiles
   for (let i = 0; i < N; i++) {
     const a = (i - 1 + N) % N, b = (i + 1) % N;
     T.grade[i] = (T.h[b] - T.h[a]) / (2 * ds);
@@ -275,7 +276,7 @@ export function buildTrack(def) {
       if (k > 1e-4) T.wallL[i] = Math.min(T.wallL[i], 0.8 / k);
       if (k < -1e-4) T.wallR[i] = Math.min(T.wallR[i], 0.8 / -k);
     }
-  } else {
+  } else if (!T.edges) {
     const before = Math.round(30 / ds), after = Math.round(120 / ds);
     for (let i = 0; i < N; i++) {
       let kmax = 0, kmin = 0;
@@ -524,6 +525,8 @@ export function buildTrack(def) {
     T.pit = P;
   }
 
+  def.finishRoad?.(T);
+
   // sectors & DRS
   T.sectors = [0, Math.round(N / 3), Math.round((2 * N) / 3)];
   // DRS: auto-detect the long straights
@@ -571,6 +574,8 @@ export function buildTrack(def) {
 // Minimum-curvature racing line via multigrid Gauss-Seidel on lateral offsets.
 function computeRacingLine(T, lo, hi) {
   const { N } = T;
+  const extra = i => T.halfWidth ? T.halfWidth[i] - T.width / 2 : 0;
+  const limit = (i, v) => Math.max(lo < 0 ? lo - extra(i) : lo, Math.min(hi > 0 ? hi + extra(i) : hi, v));
   let alpha = null; // at previous stride
   const strides = [32, 16, 8, 4, 2];
   for (const st of strides) {
@@ -604,7 +609,7 @@ function computeRacingLine(T, lo, hi) {
         const A3x = (X[k] - 2 * X[e] + X[f]) - ak * nxk, A3y = (Y[k] - 2 * Y[e] + Y[f]) - ak * nyk;
         const dot = (A1x - 2 * A2x + A3x) * nxk + (A1y - 2 * A2y + A3y) * nyk;
         const na = ak + (-dot / 6 - ak) * 1.0;
-        const v = Math.max(lo, Math.min(hi, na));
+        const v = limit(idx[k], na);
         a[k] = v; X[k] = cx[k] + v * nxk; Y[k] = cy[k] + v * nyk;
       }
     }
@@ -619,7 +624,7 @@ function computeRacingLine(T, lo, hi) {
     full[i] = alpha[k0 % M] * (1 - t) + alpha[(k0 + 1) % M] * t;
   }
   const al = smoothClosed(full, 4);
-  for (let i = 0; i < N; i++) al[i] = Math.max(lo, Math.min(hi, al[i]));
+  for (let i = 0; i < N; i++) al[i] = limit(i, al[i]);
   const rx = new Float64Array(N), ry = new Float64Array(N);
   for (let i = 0; i < N; i++) { rx[i] = T.x[i] + al[i] * T.nx[i]; ry[i] = T.y[i] + al[i] * T.ny[i]; }
   const rds = new Float64Array(N), rk = new Float64Array(N);
