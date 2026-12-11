@@ -417,7 +417,7 @@ export class Race {
     let vmax = p.r < P.lim0 ? Math.sqrt(P.speed * P.speed + 2 * 45 * (P.lim0 - p.r)) : p.r < P.lim1 ? P.speed : 110;
     const posAt = (r, latVal, out) => (P.lanePos ? P.lanePos(r, latVal - P.lat(r), out) : P.pos(r, P.side * latVal, out));
     // on curved pit entries/exits (e.g. Red Bull Ring bypass & inside T1 exit), cap speed to realistic cornering grip
-    if ((P.bypass && p.r < P.e1) || (P.exitLaneD != null && p.r > P.lim1)) {
+    if (((P.bypass || P.exitPath) && p.r < P.e1) || (P.exitLaneD != null && p.r > P.lim1)) {
       const a0 = this._pc0 || (this._pc0 = {}), a1 = this._pc1 || (this._pc1 = {}), a2 = this._pc2 || (this._pc2 = {});
       for (const ahead of [0, 14, 28, 44]) {
         const rr = Math.min(P.x1, p.r + ahead);
@@ -787,7 +787,7 @@ export class Race {
         this.pitStep(e, dt);
         e.surfF = e.surfR = this.surf.track;
         this.updateTrackPos(e);
-        if (e.pit && P.bypass && e.pit.h != null) { e.h = e.pit.h; e.grade = e.pit.grade; e.camber = 0; }
+        if (e.pit && (P.bypass || P.exitPath) && e.pit.h != null) { e.h = e.pit.h; e.grade = e.pit.grade; e.camber = 0; }
         this.timing(e, pI, pS);
         continue;
       }
@@ -856,7 +856,7 @@ export class Race {
       // wide onto grass or gravel already costs time, so it is not penalised on top of that.
       if (e.limitCool > 0) e.limitCool -= dt;
       const pitSideApron = P && P.zone[e.idx] && e.d * P.side > 0; // heading for / leaving the pit lane
-      if (this.trackLimits === 'on' && Math.abs(e.d) - 1.0 > (T.halfWidth?.[e.idx] ?? w2) + 0.45 && this.racing && e.limitCool <= 0 && v > 15 && !pitSideApron) {
+      if (this.trackLimits === 'on' && Math.abs(e.d) - 1.0 > (T.limitAt?.(e.idx, e.d) ?? T.halfWidth?.[e.idx] ?? w2) + 0.45 && this.racing && e.limitCool <= 0 && v > 15 && !pitSideApron) {
         const k = T.kappa[e.idx];
         const cut = Math.abs(k) > 1 / 400 && Math.sign(k) === Math.sign(e.d); // on the inside of the corner
         const paved = e.surfF.drag === 0 && e.surfR.drag === 0;

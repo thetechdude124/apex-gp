@@ -1,0 +1,55 @@
+import * as T from 'three';
+import {canvas} from './kit.js';
+import {random} from './pavement.js';
+
+// Small canopy atlases made from clusters of short leafy shoots. Crossed
+// planes keep the silhouette detailed at track level without per-leaf meshes.
+export function trees(kit) {
+  const {place,rng,solid}=kit;
+  const bark=new T.CylinderGeometry(.37,1,1,5);
+  const plane=new T.PlaneGeometry(1,1);
+  const leaves=[0,1,2].map(index=>{
+    const rand=random(421+index);
+    const map=canvas(512,512,(ctx)=>{
+      for(let n=0;n<70;n++){
+        const angle=rand()*Math.PI*2;
+        const radius=rand()**.55;
+        const x=256+radius*195*Math.cos(angle), y=235+radius*134*Math.sin(angle);
+        ctx.strokeStyle='#574939';ctx.lineWidth=3+rand()*3;
+        ctx.beginPath();ctx.moveTo(256,504);ctx.bezierCurveTo(254,380,x,340,x,y);ctx.stroke();
+      }
+      const shoots=[];
+      for(let i=0;i<285;i++) {
+        const t=rand()*Math.PI*2,r=Math.sqrt(rand());
+        const f=1+.083*Math.cos(7*t+index)+.074*Math.cos(t*11);
+        const x=256+188*r*Math.cos(t)*f,y=241+r*156*Math.sin(t)*f+.0017*(x-256)**2;
+        shoots.push({x,y});
+      }
+      for(const {x,y} of shoots.sort((a,b)=>b.y-a.y)) {
+        const lit=(1-y/512)*.68+rand()*.31;
+        const scale=.56+rand()*.63;
+        for(let i=0;i<125;i++) {
+          const u=(rand()+rand()+rand()-1.5)*35*scale,v=(rand()+rand()-1)*30*scale;
+          const l=13+33*lit-v*.42+rand()*12;
+          ctx.fillStyle='hsl('+(70+rand()*27)+',33%,'+l+'%)';
+          ctx.beginPath();ctx.ellipse(x+u,y+v,scale*(1+rand()*7),scale*(2+rand()*3),rand()*2,0,Math.PI*2);ctx.fill();
+        }
+      }
+    });
+    return new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.36});
+  });
+  const id=new T.Quaternion();
+  return (x,y,z)=>{
+    const pine=rng()>.31, height=pine?7+rng()*10:4+rng()*5;
+    const radius=height*(pine?.28+rng()*.18:.39);
+    const color=new T.Color([0x859377,0xa6af83,0x7d906e,0xa4a582,0x87947f][Math.floor(rng()*5)]);
+    const width=radius*2.6,depth=height*(pine?.85:1.22);
+    place(bark,solid,[x,y+height*.39,z],id,[height*.023,height*.8,height*.023],0x554536);
+    const yaw=rng()*Math.PI;
+    const mat=leaves[Math.floor(rng()*3)];
+    for(let i=0;i<3;i++) {
+      const rotation=new T.Quaternion().setFromEuler(new T.Euler(0,yaw+i*Math.PI/3,0));
+      place(plane,mat,[x,y+height-depth*.4,z],rotation,[width,depth,1],color);
+    }
+  };
+}

@@ -1,3 +1,5 @@
+import { buildSpaRoad, valleySample } from './spa/road.js';
+import { buildBarcelona } from './barcelona/index.js';
 // Builds the 3D world for a track: surfaces, barriers, terrain, scenery, sky + lighting.
 // Sim (x, y, h) maps to three (x, h, -y).
 import * as THREE from 'three';
@@ -89,16 +91,133 @@ export function buildWorld(scene, renderer, T, opts) {
   const root = new THREE.Group();
   scene.add(root);
   const w2 = T.width / 2, N = T.N;
-  const nearest = nearestFn(T);
-  const sakhir = T.id === 'bahrain';
-  const edge = i => T.halfWidth?.[i] ?? w2;
-  const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
-
   // ---------- sky, sun, environment (sky.js)
   const light = time === TIMES.day && sc.day ? { ...time, ...sc.day } : time;
   const atmo = buildAtmosphere(scene, renderer, { time: light, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
   const activeTime = atmo.time || time;
   const { sun, hemi, sky, envRT } = atmo;
+
+  const prof = opts.profile;
+  const surfaces = T.id === 'montmelo' ? buildBarcelona(root, T)
+    : buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silverstone);
+
+  // start gantry with lights
+  const gantry = new THREE.Group();
+  {
+    const i = 0;
+    gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
+    gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
+    for (const s of [-1, 1]) {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
+      pil.position.set(0, 4.5, s * (w2 + 2.5)); pil.castShadow = true; gantry.add(pil);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, T.width + 6), metal);
+    beam.position.set(0, 8.4, 0); beam.castShadow = true; gantry.add(beam);
+    const lamps = [];
+    for (let k = 0; k < 5; k++) {
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.7), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.4 }));
+      pod.position.set(-0.6, 8.0, (k - 2) * 1.1); gantry.add(pod);
+      const mats = [];
+      for (const yy of [-0.25, 0.25]) {
+        const lm = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff0000, emissiveIntensity: 0 });
+        const l = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16), lm);
+        l.position.set(-0.86, 8.0 + yy, (k - 2) * 1.1);
+        l.rotation.y = -Math.PI / 2;
+        gantry.add(l); mats.push(lm);
+      }
+      lamps.push(mats);
+    }
+    gantry.userData.lamps = lamps;
+    root.add(gantry);
+  }
+
+  // ---------- dynamic racing line: 3D chevrons on the ideal line for the next ~350 m.
+  // Colour is live, like the big racing games: green = stay on it, yellow = lift,
+  // red = you are carrying too much speed for that point, brake.
+  const line = (() => {
+    const sh = new THREE.Shape();
+    [[0.55, 0], [-0.05, 0.62], [-0.42, 0.62], [0.18, 0], [-0.42, -0.62], [-0.05, -0.62]].forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+    const g = new THREE.ShapeGeometry(sh);
+    g.rotateX(-Math.PI / 2);
+    const COUNT = 88, STEP = Math.max(2, Math.round(4 / T.ds));
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.82, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6, side: THREE.DoubleSide });
+    const mesh = new THREE.InstancedMesh(g, mat, COUNT);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 2;
+    mesh.visible = false;
+    root.add(mesh);
+    let lp = opts.lineProfile || prof;
+    // where does the line actually constrain you? (braking zones and corners)
+    const zone = new Uint8Array(N);
+    if (lp) for (let i = 0; i < N; i++) {
+      const braking = lp[(i + 5) % N] < lp[i] - 0.25;
+      zone[i] = braking || Math.abs(T.rl.kappa[i]) > 1 / 420 ? 1 : 0;
+    }
+    const GREEN = new THREE.Color(0.05, 0.95, 0.25), YEL = new THREE.Color(1.0, 0.82, 0.05), RED = new THREE.Color(1.0, 0.1, 0.06);
+    const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), ee = new THREE.Euler(0, 0, 0, 'YZX'), pp = new THREE.Vector3(), ss = new THREE.Vector3(), cc = new THREE.Color();
+    return {
+      mesh,
+      setProfile(p) { lp = p; }, // e.g. when the tyres wear and the braking points move
+      update(idx, v) {
+        if (!mesh.visible || !lp) return;
+        const base = (Math.floor(idx / STEP) + 2) * STEP;
+        const react = Math.round((v * 0.3) / T.ds);
+        for (let k = 0; k < COUNT; k++) {
+          const j = (base + k * STEP) % N, j2 = (j + 1) % N;
+          pp.set(T.rl.x[j], T.h[j] + camberY(T, j, T.rl.alpha[j]) + 0.045, -T.rl.y[j]);
+          ee.set(T.camber ? T.camber[j] : 0, Math.atan2(T.rl.y[j2] - T.rl.y[j], T.rl.x[j2] - T.rl.x[j]), Math.atan(T.grade[j]));
+          const fade = k > COUNT - 16 ? (COUNT - k) / 16 : 1;
+          ss.set(0.95 * fade + 0.001, 1, 0.72 * fade + 0.001);
+          mm.compose(pp, qq.setFromEuler(ee), ss);
+          mesh.setMatrixAt(k, mm);
+          // judged a reaction-time ahead, against a human-paced braking profile: red means
+          // "be on the brakes by here", early enough to actually act on
+          const jr = (j + react) % N;
+          const over = v - lp[jr];
+          if (!(zone[j] || zone[jr]) || over < -7) cc.copy(GREEN);
+          else if (over < 0) cc.copy(GREEN).lerp(YEL, Math.min(1, (over + 7) / 4));
+          else cc.copy(YEL).lerp(RED, Math.min(1, over / 2.5));
+          mesh.setColorAt(k, cc);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      },
+    };
+  })();
+
+  return {
+    root, sun, sky, gantry, line, envRT, hemi, night: !!activeTime.night, floodlit: !!activeTime.floodlit,
+    // road-type materials, for weather.js to soak when it rains
+    surfaces,
+    weather: null,
+    // call once everything else has been added under root (pit lane, markers): opts { wet, effects }
+    startWeather(opts) { this.weather = buildWeather(scene, this, T, opts); return this.weather; },
+    setLights(n, out) {
+      gantry.userData.lamps.forEach((mats, k) => mats.forEach((m) => { m.emissiveIntensity = !out && k < n ? 6 : 0; }));
+    },
+    followSun(target) { atmo.followSun(target); },
+    dispose() {
+      scene.remove(root);
+      root.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+        for (const m of mats) {
+          for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap']) if (m[k]) m[k].dispose();
+          m.dispose();
+        }
+      });
+      atmo.dispose();
+    },
+  };
+}
+
+function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silverstone) {
+  const w2 = T.width / 2, N = T.N;
+  const nearest = nearestFn(T);
+  const sakhir = T.id === 'bahrain';
+  const edge = i => T.halfWidth?.[i] ?? w2;
+  const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
 
   // ---------- track surface (materials in surface.js)
   const asp = TX.asphalt();
@@ -125,7 +244,9 @@ export function buildWorld(scene, renderer, T, opts) {
       const rub = Math.exp(-(off * off) / (2 * sig * sig)) * (0.5 + 0.3 * cornerK[i] + 0.4 * brakeK[i]);
       const marb = clamp01((off - 2.7) / 1.8) * (0.12 + 0.88 * cornerK[i]) * (Math.abs(d) < edge(i) - 0.3 ? 1 : 0.5);
       const tone = clamp01(0.5 + (fbm(i * 0.006 + 3, 0.7) - 0.5) * 1.5 + (fbm(i * 0.021 + 3, d * 0.09) - 0.5) * 0.5);
-      return [Math.min(1, rub), marb, tone];
+      const s = (i * T.ds + 560) % T.length;
+      const repaired = T.spa && ((s > 755 && s < 905) || (s > 1482 && s < 1958) || (s > 5695 && s < 5808));
+      return [Math.min(1, rub), marb, repaired ? tone * .38 : tone];
     },
   });
   trackGeo.setAttribute('aWear', trackGeo.getAttribute('color'));
@@ -142,7 +263,8 @@ export function buildWorld(scene, renderer, T, opts) {
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
-  const edges = spielberg ? buildSpielbergRoad(root, T, asp, track, sc)
+  const edges = T.spa ? buildSpaRoad(root, T, asp, sc)
+    : spielberg ? buildSpielbergRoad(root, T, asp, track, sc)
     : silverstone ? buildSilverstoneRoad(root, T, asp, track, sc)
     : T.id === 'imola' ? buildImolaRoad(root, T, asp, track, sc)
     : sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
@@ -177,7 +299,7 @@ export function buildWorld(scene, renderer, T, opts) {
   root.add(Object.assign(new THREE.Mesh(mergeGeometries(gridGeos), gridMat), { receiveShadow: true }));
 
   // ---------- barriers, catch fences and tyre walls (barriers.js)
-  if (!T.edges) buildBarriers(root, T);
+  if (!T.edges || T.spa) buildBarriers(root, T);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
 
   // ---------- terrain
@@ -200,6 +322,10 @@ export function buildWorld(scene, renderer, T, opts) {
   const far = (x, y) => {
     const noise = fbm(x * 0.0025, y * 0.0025);
     let h = spielberg ? hills(x, y, noise) : havg + (noise - 0.45) * sc.hills * 2;
+    if (T.spa) {
+      const blend = THREE.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(y)), 1130, 1650);
+      h = (valleySample(x, -y) + (noise - .5) * 4) * (1 - blend) + h * blend;
+    }
     // the last stretch before the edge of the mesh settles to one level, so the rim never shows as a cliff
     const rim = THREE.MathUtils.smoothstep(Math.min(x - X0, X1 - x, y - Y0, Y1 - y), 0, 320);
     h = (havg - 14) * (1 - rim) + h * rim;
@@ -223,7 +349,8 @@ export function buildWorld(scene, renderer, T, opts) {
     const near = T.edges
       ? T.h[i] + camberY(T, i, lat) - 1.6 + 1.21 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 7, wallHere + 1)
       : T.h[i] - 3.0 + 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
-    const t = spielberg ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
+    const t = T.spa ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 3, wallHere + 54)
+      : spielberg ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
       : THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
     let h = near * (1 - t) + far(x, y) * t;
     if (sc.ground && nr.dist > wallHere + 5) h = sc.ground(T, x, y, h);
@@ -441,6 +568,7 @@ export function buildWorld(scene, renderer, T, opts) {
       if (!dense && r.dist > 500 && rnd() < 0.85) continue;
       if (sc.sea && r.h < seaLevel + 3) continue;
       if (spielberg ? !woodland(x, y) : fbm(x * 0.006 + 7, y * 0.006) < clumpMin) continue; // clumps and clearings
+      if (T.spa && Math.max(Math.abs(x), Math.abs(y)) < 1130 && rnd() > .1 + valleySample(x, -y, true)) continue;
       if (treeClear.length && clearBlocked(x, y)) continue;
       const kind = sc.kinds[Math.floor(rnd() * sc.kinds.length)];
       spots[kind].push([x, r.h - 0.25, -y, 0.7 + rnd() * 0.75, rnd() * Math.PI]);
@@ -465,39 +593,6 @@ export function buildWorld(scene, renderer, T, opts) {
       mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tt.map, alphaTest: 0.42 });
       root.add(mesh);
     }
-  }
-
-  // (the pit lane, garages and pit building are built in pitlane.js)
-
-  // start gantry with lights
-  const gantry = new THREE.Group();
-  {
-    const i = 0;
-    gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
-    gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
-    const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
-    for (const s of [-1, 1]) {
-      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
-      pil.position.set(0, 4.5, s * (w2 + 2.5)); pil.castShadow = true; gantry.add(pil);
-    }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, T.width + 6), metal);
-    beam.position.set(0, 8.4, 0); beam.castShadow = true; gantry.add(beam);
-    const lamps = [];
-    for (let k = 0; k < 5; k++) {
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.7), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.4 }));
-      pod.position.set(-0.6, 8.0, (k - 2) * 1.1); gantry.add(pod);
-      const mats = [];
-      for (const yy of [-0.25, 0.25]) {
-        const lm = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff0000, emissiveIntensity: 0 });
-        const l = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16), lm);
-        l.position.set(-0.86, 8.0 + yy, (k - 2) * 1.1);
-        l.rotation.y = -Math.PI / 2;
-        gantry.add(l); mats.push(lm);
-      }
-      lamps.push(mats);
-    }
-    gantry.userData.lamps = lamps;
-    root.add(gantry);
   }
 
   // sponsor bridge over the second DRS straight (or mid-lap); skip circuits with their own bridges
@@ -551,60 +646,6 @@ export function buildWorld(scene, renderer, T, opts) {
     }
   }
 
-  // ---------- dynamic racing line: 3D chevrons on the ideal line for the next ~350 m.
-  // Colour is live, like the big racing games: green = stay on it, yellow = lift,
-  // red = you are carrying too much speed for that point, brake.
-  const line = (() => {
-    const sh = new THREE.Shape();
-    [[0.55, 0], [-0.05, 0.62], [-0.42, 0.62], [0.18, 0], [-0.42, -0.62], [-0.05, -0.62]].forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
-    const g = new THREE.ShapeGeometry(sh);
-    g.rotateX(-Math.PI / 2);
-    const COUNT = 88, STEP = Math.max(2, Math.round(4 / T.ds));
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.82, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6, side: THREE.DoubleSide });
-    const mesh = new THREE.InstancedMesh(g, mat, COUNT);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 2;
-    mesh.visible = false;
-    root.add(mesh);
-    let lp = opts.lineProfile || prof;
-    // where does the line actually constrain you? (braking zones and corners)
-    const zone = new Uint8Array(N);
-    if (lp) for (let i = 0; i < N; i++) {
-      const braking = lp[(i + 5) % N] < lp[i] - 0.25;
-      zone[i] = braking || Math.abs(T.rl.kappa[i]) > 1 / 420 ? 1 : 0;
-    }
-    const GREEN = new THREE.Color(0.05, 0.95, 0.25), YEL = new THREE.Color(1.0, 0.82, 0.05), RED = new THREE.Color(1.0, 0.1, 0.06);
-    const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), ee = new THREE.Euler(0, 0, 0, 'YZX'), pp = new THREE.Vector3(), ss = new THREE.Vector3(), cc = new THREE.Color();
-    return {
-      mesh,
-      setProfile(p) { lp = p; }, // e.g. when the tyres wear and the braking points move
-      update(idx, v) {
-        if (!mesh.visible || !lp) return;
-        const base = (Math.floor(idx / STEP) + 2) * STEP;
-        const react = Math.round((v * 0.3) / T.ds);
-        for (let k = 0; k < COUNT; k++) {
-          const j = (base + k * STEP) % N, j2 = (j + 1) % N;
-          pp.set(T.rl.x[j], T.h[j] + camberY(T, j, T.rl.alpha[j]) + 0.045, -T.rl.y[j]);
-          ee.set(T.camber ? T.camber[j] : 0, Math.atan2(T.rl.y[j2] - T.rl.y[j], T.rl.x[j2] - T.rl.x[j]), Math.atan(T.grade[j]));
-          const fade = k > COUNT - 16 ? (COUNT - k) / 16 : 1;
-          ss.set(0.95 * fade + 0.001, 1, 0.72 * fade + 0.001);
-          mm.compose(pp, qq.setFromEuler(ee), ss);
-          mesh.setMatrixAt(k, mm);
-          // judged a reaction-time ahead, against a human-paced braking profile: red means
-          // "be on the brakes by here", early enough to actually act on
-          const jr = (j + react) % N;
-          const over = v - lp[jr];
-          if (!(zone[j] || zone[jr]) || over < -7) cc.copy(GREEN);
-          else if (over < 0) cc.copy(GREEN).lerp(YEL, Math.min(1, (over + 7) / 4));
-          else cc.copy(YEL).lerp(RED, Math.min(1, over / 2.5));
-          mesh.setColorAt(k, cc);
-        }
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      },
-    };
-  })();
-
   // distant skyline for the desert / coastal tracks
   if (T.def.scenery !== 'forest' && sc.town !== false) {
     const desertSky = T.def.scenery === 'desert';
@@ -630,30 +671,7 @@ export function buildWorld(scene, renderer, T, opts) {
   // ---------- distant ridges for depth (clouds are part of the sky dome)
   if (!silverstone) atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
 
-  return {
-    root, sun, sky, gantry, line, envRT, hemi, night: !!activeTime.night, floodlit: !!activeTime.floodlit,
-    // road-type materials, for weather.js to soak when it rains
-    surfaces: { track: trackMat, line: lineMat, ...edges },
-    weather: null,
-    // call once everything else has been added under root (pit lane, markers): opts { wet, effects }
-    startWeather(opts) { this.weather = buildWeather(scene, this, T, opts); return this.weather; },
-    setLights(n, out) {
-      gantry.userData.lamps.forEach((mats, k) => mats.forEach((m) => { m.emissiveIntensity = !out && k < n ? 6 : 0; }));
-    },
-    followSun(target) { atmo.followSun(target); },
-    dispose() {
-      scene.remove(root);
-      root.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-        const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-        for (const m of mats) {
-          for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap']) if (m[k]) m[k].dispose();
-          m.dispose();
-        }
-      });
-      atmo.dispose();
-    },
-  };
+  return { track: trackMat, line: lineMat, ...edges };
 }
 
 function standardEdges(root, T, sc, asp) {

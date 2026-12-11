@@ -151,8 +151,13 @@ export function wheelSwap(f) {
 }
 
 export function buildPitLane(root, T, opts = {}) {
-  const P = T.pit, N = T.N, w2 = T.width / 2, side = P.side, L = T.length;
   const teams = opts.teams || [];
+  if (T.id !== 'montmelo') buildPitStructures(root, T, teams);
+  return buildPitCrewAndGuide(root, T, teams);
+}
+
+function buildPitStructures(root, T, teams) {
+  const P = T.pit, N = T.N, w2 = T.width / 2, side = P.side, L = T.length;
   const wallArr = side === 1 ? T.wallL : T.wallR;
   const outer = (r) => { const fi = (((r % L) + L) % L) / T.ds, i = Math.floor(fi) % N, j = (i + 1) % N, f = fi - Math.floor(fi); return wallArr[i] + (wallArr[j] - wallArr[i]) * f; };
   const idxAt = (r) => Math.round((((r % L) + L) % L) / T.ds) % N;
@@ -169,10 +174,10 @@ export function buildPitLane(root, T, opts = {}) {
   const conc = TX.concrete(); conc.repeat.set(1, 1);
   const paddockMat = new THREE.MeshStandardMaterial({ map: conc, color: 0xb9bcc0, roughness: 0.95, ...po });
   const lim = (r) => Math.max(w2 + 1.6, Math.min(outer(r) - 0.25, P.garageD + 1.5));
-  const apronStart = P.bypass ? P.e1 - 16 : P.e0 - 60;
+  const apronStart = P.exitPath ? P.e0 + 32 : P.bypass ? P.e1 - 16 : P.e0 - 60;
   const paddockStart = P.bypass ? P.e1 + 4 : P.e0 + 20;
-  const paddockEnd = P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20;
-  add(strip(T, apronStart, P.x1 + 50, () => w2 + 1.4, lim, -0.012), laneMat);
+  const paddockEnd = P.exitPath ? P.nose1 - 2 : P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20;
+  add(strip(T, apronStart, P.exitPath ? P.nose1 : P.x1 + 50, () => w2 + 1.4, lim, -0.012), laneMat);
   if (paddockEnd > paddockStart + 10) add(strip(T, paddockStart, paddockEnd, lim, (r) => Math.max(lim(r), outer(r) - 0.25), -0.014, 2, 1 / 5), paddockMat);
   // peel-off apron at the bypass pit entry opening (blends smoothly from track edge into the bypass road)
   if (P.bypass && P.entryEnd != null) {
@@ -193,8 +198,8 @@ export function buildPitLane(root, T, opts = {}) {
   }
   if (P.exitLaneD != null) {
     // continuous solid white pit-exit blend line hugging Turn 1's inside + outer pit-exit edge line
-    ln(P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
-    ln(P.nose1, P.x1 - 18, (r) => P.lat(r) + 3.1, 0.18, white);
+    ln(P.exitPath ? P.x0 : P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
+    ln(P.exitPath ? P.x0 : P.nose1, P.x1 - 18, (r) => P.lat(r) + 3.1, 0.18, white);
   } else {
     ln(P.x0, P.x1 - 25, (r) => P.lat(r) + 3.3);                                                   // outside edge of the exit road
     ln(P.nose1, P.x1 + 40, w2 + 0.35, 0.14);                                                      // pit exit line
@@ -375,7 +380,10 @@ export function buildPitLane(root, T, opts = {}) {
     B.setFrame(null);
     B.flush(root, (mat) => (mat === lim80 || mat === go ? { cast: false } : venueFlush(mats)(mat)));
   }
+}
 
+function buildPitCrewAndGuide(root, T, teams) {
+  const P = T.pit, side = P.side, o = {};
   // ---------- guide chevrons into the pit entry (shown while a stop is requested)
   const guide = (() => {
     const sh = new THREE.Shape();
@@ -488,6 +496,7 @@ export function buildPitLane(root, T, opts = {}) {
 // DRS: boards at the detection and activation points, a line across the road at detection
 // and big letters painted on the asphalt where the zone starts.
 export function buildDrsMarkers(root, T) {
+  if (T.id === 'montmelo') return;
   const N = T.N, w2 = T.width / 2, P = T.pit;
   if (T.edges) {
     // Keep the escape roads clear. The physical DRS boards are at the

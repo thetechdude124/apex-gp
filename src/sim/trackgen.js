@@ -197,16 +197,26 @@ class SpatialHash {
 }
 
 export function buildTrack(def) {
-  const { pts } = traceLayout(def);
-  let xs = smoothClosed(pts.map((p) => p[0]), def.smooth ?? 120);
-  let ys = smoothClosed(pts.map((p) => p[1]), def.smooth ?? 120);
-  let { x, y, L } = resampleClosed(xs, ys, DS);
-  let N = x.length;
+  let x, y, L, N;
+  if (def.surveyPoint) {
+    // Keep the survey's stationing so physics, timing and scenery stay aligned.
+    L = def.surveyLength;
+    N = Math.round(L / DS);
+    x = new Float64Array(N);
+    y = new Float64Array(N);
+    for (let i = 0; i < N; i++) [x[i], y[i]] = def.surveyPoint(i * L / N);
+  } else {
+    const { pts } = traceLayout(def);
+    let xs = smoothClosed(pts.map((p) => p[0]), def.smooth ?? 120);
+    let ys = smoothClosed(pts.map((p) => p[1]), def.smooth ?? 120);
+    ({ x, y, L } = resampleClosed(xs, ys, DS));
+    N = x.length;
 
-  // rotate so index 0 is the start/finish line
-  const shift = Math.round((def.startOffset ?? 0) / DS);
-  const rot = (a) => { const o = new Float64Array(N); for (let i = 0; i < N; i++) o[i] = a[(i + shift) % N]; return o; };
-  x = rot(x); y = rot(y);
+    // rotate so index 0 is the start/finish line
+    const shift = Math.round((def.startOffset ?? 0) / DS);
+    const rot = (a) => { const o = new Float64Array(N); for (let i = 0; i < N; i++) o[i] = a[(i + shift) % N]; return o; };
+    x = rot(x); y = rot(y);
+  }
   const ds = L / N;
 
   const T = {

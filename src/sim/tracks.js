@@ -1,8 +1,9 @@
+import { barcelona } from './track_barcelona.js';
 // Circuits, defined as filleted polygons: [x, y, cornerRadius] in metres.
 // The racing surface is the smooth path that runs straight between vertices and arcs
 // around each vertex with the given radius. elev: [lap fraction, metres] keyframes.
 import { imola } from './track_imola.js';
-import { SPA_PATH, SPA_ELEV, SPA_CAMBER, SPA_KERBS, SPA_RUNOFF, SPA_ARMCO } from './track_spa.js';
+import { spa } from './track_spa.js';
 import { spielberg } from './track_spielberg.js';
 import { bahrain } from './track_bahrain.js';
 import { silverstone } from './track_silverstone.js';
@@ -62,81 +63,9 @@ export const TRACKS = [
     time: 'overcast',
   },
   spielberg,
-  {
-    // Layout follows the circuit at Montmelo, Catalonia, in its current form without the final
-    // chicane and with the reprofiled hairpin (fitted to a public centreline survey of the older
-    // layout, final sector redrawn; scaled 1.4% to the real 4.657 km lap).
-    id: 'montmelo',
-    name: 'Circuit de Montmeló',
-    country: 'Catalonia, Spain',
-    blurb: 'The complete test of a car. A one-kilometre straight, the endless fast right of Turn 3, a blind crest, and a final sector you take almost flat.',
-    width: 13,
-    startOffset: 400,
-    drsZones: 2,
-    drsMin: 360, // the back straight into the hairpin is a real DRS zone but only ~440 m long
-    poly: [
-      [181, 282, 114],    // T14: fast right onto the pit straight
-      [-459, -714, 39],   // T1: right
-      [-567, -671, 71],   // T2: left
-      [-698, -763, 94],   // T3: the long right-hander ...
-      [-806, -741, 108],
-      [-850, -623, 142],
-      [-820, -521, 224],  // ... opening out
-      [-641, -242, 54],   // T4: slow right
-      [-538, -356, 97],
-      [-746, -676, 39],   // T5: downhill left
-      [-450, -546, 214],  // T6: left kink
-      [-348, -391, 51],   // T7: uphill left
-      [-429, -323, 92],   // T8: right
-      [-538, -62, 107],   // T9: fast blind right over the crest
-      [88, 245, 43],      // T10: wide left hairpin
-      [-109, 273, 92],    // T11: left
-      [-227, 189, 55],    // T12: long right ...
-      [-277, 294, 55],
-      [-85, 450, 90],     // T13: right
-    ],
-    elev: [[0, 0], [0.09, -3], [0.18, -5], [0.25, 0], [0.31, 6], [0.38, 12], [0.455, 4], [0.5, 5], [0.55, 9], [0.62, 20], [0.69, 11], [0.75, 2], [0.82, 14], [0.87, 10], [0.94, 3]],
-    scenery: 'catalan',
-    time: 'day',
-  },
+  barcelona,
   imola,
-  {
-    id: 'spa',
-    name: 'Circuit de Spa-Francorchamps',
-    country: 'Stavelot, Belgium',
-    blurb: 'Seven kilometres in the Ardennes forest, by day or under 24-hour night skies. Plunge into Eau Rouge, climb blind up Raidillon, sweep through banked Pouhon and Blanchimont, and nail the Bus Stop chicane.',
-    width: 13.5,
-    wallBase: 12.2,
-    path: SPA_PATH,
-    smooth: 180,
-    elevSmooth: 140,
-    wallCurvCap: true,
-    pitSide: -1,
-    pitScale: 0.72,
-    sectorMetres: [2244, 5113],
-    drsMetres: [
-      { detect: 890, start: 1380, end: 2190 },
-      { detect: 6415, start: 6695, end: 175 },
-    ],
-    elev: SPA_ELEV,
-    camber: SPA_CAMBER,
-    kerbZones: SPA_KERBS,
-    runoffZones: SPA_RUNOFF,
-    armcoZones: SPA_ARMCO,
-    kerbColors: ['#c2151f', '#e8be17'],
-    stands: [
-      { m: 6970, side: 1, len: 220 },
-      { m: 218, side: 1, len: 115 },
-      { m: 6555, side: 1, len: 120 },
-    ],
-    scenery: 'ardennes',
-    time: 'day',
-    timeLabel: 'Spa',
-    timeOptions: [
-      { value: 'day', label: 'Day', detail: 'Ardennes sun', icon: '☀' },
-      { value: 'night', label: 'Night', detail: '24h endurance', icon: '☽' },
-    ],
-  },
+  spa,
   bahrain,
   silverstone,
 ];

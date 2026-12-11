@@ -77,7 +77,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
   const redAccent = new THREE.MeshStandardMaterial({ color: 0xc2151f, roughness: 0.55 });
 
   // Helper: place a raked covered grandstand anchored deep into sloped terrain
-  const addHillStand = ({ m, side, len, rows = 18, extraD = 8, yLift = 0, covered = true, tiltWithGrade = true }) => {
+  const addHillStand = ({ m, side, len, rows = 18, extraD = 8, yLift = 0, covered = true, tiltWithGrade = true, solar = false }) => {
     const i = idxAt(m);
     const wall = side === 1 ? T.wallL[i] : T.wallR[i];
     const base = wall + extraD;
@@ -92,6 +92,15 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     const rowD = 0.88, rowH = 0.54, y0 = 2.0, depth = rows * rowD, L = len / 2;
     // structured stand (terraces, crowd, truss roof) on a deep footing so a slope never undercuts it
     const st = buildStand(mats, { len, rows, rowD, rowH, y0, covered, foot: 13, accent: '#c2151f', accent2: '#e9e2c8', seats: standSeed % 2 ? 2 : 0, seed: 20 + standSeed++ });
+    if (solar) {
+      const B = new Batch(), count = Math.ceil(len / 2);
+      const rise = y0 + rows * rowH + 3.4 + .085 * (depth * .5 + .75);
+      for (let k = 0; k < count; k++) {
+        B.box(mats.glass, len / count - .08, .1, depth + 2, (k + .5) * len / count - L,
+          rise + .48, depth / 2, { color: lin('#263344'), rx: .085 });
+      }
+      B.flush(st, venueFlush(mats));
+    }
     if (night && covered) {
       // Warm Belgian red/gold canopy accent strip on the track-facing roof fascia at night
       const zb = depth + 0.75, zf = -2.4, yb = y0 + rows * rowH + 3.4, yf = yb + 0.085 * (zb - zf);
@@ -114,16 +123,22 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     }
   };
 
-  // 1. Iconic Raidillon / Eau Rouge Hillside Grandstand (Gold 3) overlooking the blind crest
-  addHillStand({ m: 1090, side: 1, len: 138, rows: 20, extraD: 7, yLift: 3.5, covered: true, tiltWithGrade: true });
+  // Belgian GP stand footprints, in survey metres from the Bus Stop approach.
+  for (const [a, b, side, rows, extraD, covered] of [
+    [441, 543, 1, 25, 9, true], [695, 779, 1, 20, 7, true],
+    [862, 948, 1, 17, 14, false], [972, 1080, 1, 13, 10, false],
+    [1328, 1443, 1, 22, 22, true], [2042, 2182, 1, 13, 9, false],
+    [2695, 2812, 1, 16, 9, false], [3406, 3450, 1, 14, 10, false],
+    [3802, 3926, 1, 16, 12, false], [4208, 4314, -1, 18, 11, false],
+    [4774, 4863, 1, 12, 8, false], [40, 143, 1, 20, 10, true],
+  ]) addHillStand({ m: (a + b) / 2 - 560, side, len: b - a, rows, extraD, covered });
+  addHillStand({ m: 1162, side: 1, len: 140, rows: 28, extraD: 12, yLift: 3.5, solar: true });
 
   // 2. Historic Endurance Pit Complex (stepped downhill from La Source toward Eau Rouge)
   {
-    const steps = 7, segLen = 36, depth = 13;
-    const startM = 372, stepM = 37;
+    const segLen = 36, depth = 13;
     const CL = lin('#d6d8db'), CD = lin('#9da2a9'), DK = lin('#14161a'), RD = lin('#b91824'), YL = lin('#f0c419'), WH = lin('#eceded'), SL = lin('#b4bac1');
-    for (let k = 0; k < steps; k++) {
-      const m = startM + k * stepM;
+    for (const [k, m] of [575, 613, 651, 689, 759, 794, 829, 864].entries()) {
       const i = idxAt(m);
       const off = -(T.wallR[i] + 5.5 + depth / 2);
       const wx = T.x[i] + T.nx[i] * off, wy = T.y[i] + T.ny[i] * off;
@@ -168,12 +183,37 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
       clearZones.push({ x: wx, y: wy, r: 24 });
     }
     // Opposite hillside grandstand (Gold 2) looking down over the Endurance straight toward Eau Rouge
-    addHillStand({ m: 515, side: 1, len: 148, rows: 14, extraD: 6.5, yLift: 1.8, covered: true, tiltWithGrade: true });
+    addHillStand({ m: 638, side: 1, len: 92, rows: 23, extraD: 10, yLift: 1.8, solar: true });
   }
 
-  // 3. Eau Rouge Stream Culvert & Bridge Parapets (at the compression trough ~898 m)
+  // Octagonal timing booth between the two runs of endurance garages.
   {
-    const i = idxAt(898);
+    const i = idxAt(1287 - 560), d = -21;
+    const base = V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] - .4);
+    const B = new Batch(), frost = lin('#e3e1d9'), iron = lin('#252b30');
+    const yaw = Math.atan2(T.ty[i], T.tx[i]);
+    B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(base));
+    B.box(mats.clad, 12, 10, 10, 0, 1, 0, { color: frost });
+    for (const dir of [-1, 1]) for (let k = 0; k < 16; k++) {
+      B.box(mats.steel, .34, .19, 2, dir * (6 + k * .33), 6 - k * .19, 3, { color: frost });
+    }
+    B.tube(mats.steel, [0, 10, 0], [0, 16, 0], .1, 6, { color: iron });
+    B.box(mats.clad, 8.2, .36, 8.2, 0, 9.83, 0, { color: frost });
+    for (let k = 0; k < 8; k++) {
+      B.setFrame(new THREE.Matrix4().makeRotationY(yaw + k * Math.PI / 4).setPosition(base));
+      for (const y of [6.25, 9.8]) B.box(mats.clad, 4.8, .5, 1.75, 0, y, 4.775, { color: frost });
+      B.box(mats.glass, 4.2, 3.1, .13, 0, 8, 5.05, { color: lin('#42515a') });
+      B.box(mats.steel, .17, 3.2, .2, -2.06, 8, 5.1, { color: iron });
+      B.tube(mats.steel, [-2.28, 11.2, 5.5], [2.28, 11.2, 5.5], .055, 5, { color: frost });
+      B.tube(mats.steel, [-2.28, 10, 5.5], [-2.28, 11.2, 5.5], .055, 5, { color: frost });
+    }
+    B.flush(root, venueFlush(mats));
+    clearZones.push({ x: base.x, y: -base.z, r: 14 });
+  }
+
+  // Eau Rouge culvert at the compression trough
+  {
+    const i = idxAt(940);
     const g = new THREE.Group();
     g.position.copy(V(T.x[i], T.y[i], T.h[i]));
     g.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
@@ -199,9 +239,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
   }
 
   // 4. Pouhon Hillside Amphitheatre & Les Combes Viewing Stand
-  addHillStand({ m: 3745, side: -1, len: 115, rows: 12, extraD: 7.5, yLift: 2.2, covered: false, tiltWithGrade: false });
   addHillStand({ m: 3925, side: -1, len: 105, rows: 12, extraD: 7.5, yLift: 2.2, covered: false, tiltWithGrade: false });
-  addHillStand({ m: 2290, side: 1, len: 96, rows: 12, extraD: 7.5, yLift: 1.5, covered: true, tiltWithGrade: false });
 
   // 5. Iconic Overhead Steel-Truss Track Bridges (Kemmel Straight & Blanchimont approach)
   const addBridge = (m, title, sub) => {
@@ -252,7 +290,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
   };
 
   addBridge(1345, 'SPA-FRANCORCHAMPS', 'KEMMEL STRAIGHT · ARDENNES');
-  addBridge(5610, 'APEX GRAND PRIX', 'BLANCHIMONT · BELGIUM');
+  addBridge(5834, 'APEX GRAND PRIX', 'BLANCHIMONT · BELGIUM');
 
   // 6. 24-Hour Endurance Floodlight Towers (Pit Straight, La Source, Eau Rouge / Raidillon & key braking zones)
   // Leaves the long forest straights (Kemmel, Pouhon drop, Blanchimont) dark under moonlight & headlights.
