@@ -22,6 +22,8 @@ Spa-Francorchamps follows the modern 7.004 km Belgian Grand Prix layout through 
 
 Bahrain International Circuit uses a [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson) scaled to the 5.412 km Sakhir Grand Prix layout. Choose **Day** or floodlit **Night**. The road widens under braking for Turn 1 and drops away through Turn 10. Each wheel follows the raised kerbs, and grip changes across the painted runoff, artificial turf, gravel and sand. The widths, banking, roughly 18 m of elevation change, bumps and trackside structures are hand-modelled estimates.
 
-Run locally with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository and open [the local game](http://localhost:8000/). Run the simulation checks with `node --test tests/racing.test.mjs` using Node 22.7 or newer.
+Silverstone Circuit follows the [2025 British Grand Prix](https://www.formula1.com/en/racing/2025/great-britain) layout over 5.891 km. The road climbs from Club to Maggots, then drops into the Vale braking zone after Stowe. The two DRS zones run along Wellington and Hangar straights. Each tyre follows the same kerb ribs and raised blocks visible from the cockpit. [Silverstone sources and modelling notes](src/render/silverstone/README.md)
+
+Run locally with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository and open [the local game](http://localhost:8000/). Run the simulation checks with `node --test tests/racing.test.mjs tests/silverstone.test.mjs` using Node 22.7 or newer.
 
 Built with three.js ([MIT license](vendor/three/LICENSE)).

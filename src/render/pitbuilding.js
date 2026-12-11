@@ -5,6 +5,7 @@
 // Building frame: x along the track, y up, +z toward the pit lane (the front).
 import * as THREE from 'three';
 import { Batch, lin } from './batch.js';
+import { buildWing } from './silverstone/wing.js';
 import { venueFlush, flagMesh, indoorMaterial } from './grandstand.js';
 import { addPerson } from './figures.js';
 import { canvasTex, cnv } from './scenery_textures.js';
@@ -142,8 +143,11 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
       B.box(mats.steel, bay * 0.36, 0.5, 0.08, x0 + dx, 9.95, 1.15, { color: STEEL_L });
     }
   }
-  // ---- race control tower at the pit-entry end
-  {
+  // Silverstone's Wing includes race control and follows the sloping garage apron.
+  if (T.id === 'silverstone') {
+    g.rotation.z = side * Math.atan(T.grade[ic]);
+    buildWing(B, mats);
+  } else {
     const tx = -(len / 2 + 20) * zf;
     B.box(mats.clad, 11, 20, 11, tx, 10, 0, { color: CLAD, skip: 'b' });
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { // a glazed stair slot up each face

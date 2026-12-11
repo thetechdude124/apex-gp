@@ -8,6 +8,7 @@ import {
   SPIELBERG_RUNOFF, SPIELBERG_ARMCO, SPIELBERG_PIT,
 } from './track_spielberg.js';
 import { bahrain } from './track_bahrain.js';
+import { silverstone } from './track_silverstone.js';
 
 export const TRACKS = [
   {
@@ -189,4 +190,5 @@ export const TRACKS = [
     ],
   },
   bahrain,
+  silverstone,
 ];

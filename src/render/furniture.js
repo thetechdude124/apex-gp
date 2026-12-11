@@ -168,7 +168,7 @@ export function buildFurniture(root, T, ctx) {
   const R = (() => { let s = 4711 + N; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
   const step = Math.max(1, Math.round(4 / T.ds));
   let hoardCool = 0, encl = 0;
-  if (T.id !== 'bahrain') for (let i = 0; i < N; i += step) {
+  if (!T.edges) for (let i = 0; i < N; i += step) {
     const curv = cornering(i), m = i * T.ds;
     hoardCool -= step * T.ds;
     if (curv < 1 / 900 && hoardCool <= 0 && R() < 0.5) {
@@ -216,8 +216,8 @@ export function buildFurniture(root, T, ctx) {
   }
 
   // ---- floodlight masts along the pit straight (outside the circuit, clear of the stands;
-  // Bahrain and Spa have dedicated lighting rigs)
-  if (P && T.id !== 'bahrain' && T.id !== 'spa') for (let k = 0; k < 6; k++) {
+  // skip circuits with dedicated lighting)
+  if (P && !T.edges && T.id !== 'spa') for (let k = 0; k < 6; k++) {
     const i = idxAt(P.e0 + 40 + k * ((P.x1 - P.e0 - 80) / 5)), side = P.side;
     const B = place(i, side, wallAt(i, side) + 3.5);
     if (!B) continue;
