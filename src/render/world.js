@@ -15,6 +15,8 @@ import { buildSpaLandmarks } from './spa_landmarks.js';
 import { buildSpielbergLandmarks } from './spielberg_landmarks.js';
 import { buildRoadside } from './bahrain/road.js';
 import { buildVenue } from './bahrain/venue.js';
+import { buildImolaRoad } from './imola/road.js';
+import { buildImolaVenue, imolaLandscape } from './imola/venue.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -57,6 +59,7 @@ function vnoise(x, y) {
 function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s += a * vnoise(x * f, y * f); a *= 0.5; f *= 2.03; } return s; }
 
 const SCENERY = {
+  imola: imolaLandscape,
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
@@ -81,10 +84,11 @@ export function buildWorld(scene, renderer, T, opts) {
   const nearest = nearestFn(T);
   const sakhir = T.id === 'bahrain';
   const edge = i => T.halfWidth?.[i] ?? w2;
-  const pavement = i => edge(i) + (sakhir ? 0 : 0.2);
+  const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
 
   // ---------- sky, sun, environment (sky.js)
-  const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
+  const light = time === TIMES.day && sc.day ? { ...time, ...sc.day } : time;
+  const atmo = buildAtmosphere(scene, renderer, { time: light, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
   const activeTime = atmo.time || time;
   const { sun, hemi, sky, envRT } = atmo;
 
@@ -106,7 +110,7 @@ export function buildWorld(scene, renderer, T, opts) {
     }
   }
   const trackGeo = ribbon(T, {
-    d0: i => -pavement(i), d1: pavement, cols: sakhir ? 22 : 14, uScale: 1 / 7, vScale: 7,
+    d0: i => -pavement(i), d1: pavement, cols: T.edges ? 22 : 14, uScale: 1 / 7, vScale: 7,
     color: (i, t, d) => {
       const off = Math.abs(d - T.rl.alpha[i]);
       const sig = 1.2 + 0.45 * cornerK[i];
@@ -124,13 +128,14 @@ export function buildWorld(scene, renderer, T, opts) {
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
-  if (sakhir) lineMat.polygonOffsetUnits = -2;
+  if (T.edges) lineMat.polygonOffsetUnits = -2;
   for (const side of [1, -1]) {
-    const g = ribbon(T, { d0: i => side * (edge(i) - (sakhir ? 0.2 : 0.3)), d1: i => side * (edge(i) - (sakhir ? 0 : 0.08)), y: () => 0.01, vScale: 12 });
+    const g = ribbon(T, { d0: i => side * (edge(i) - (T.edges ? 0.2 : 0.3)), d1: i => side * (edge(i) - (T.edges ? 0 : 0.08)), y: () => 0.01, vScale: 12 });
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
-  const edges = sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
+  const edges = T.id === 'imola' ? buildImolaRoad(root, T, asp, track, sc)
+    : sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
   const chk = TX.checker();
@@ -162,7 +167,7 @@ export function buildWorld(scene, renderer, T, opts) {
   root.add(Object.assign(new THREE.Mesh(mergeGeometries(gridGeos), gridMat), { receiveShadow: true }));
 
   // ---------- barriers, catch fences and tyre walls (barriers.js)
-  if (!sakhir) buildBarriers(root, T);
+  if (!T.edges) buildBarriers(root, T);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
 
   // ---------- terrain
@@ -202,13 +207,14 @@ export function buildWorld(scene, renderer, T, opts) {
     // the road there: it can never poke through or z-fight with the track at a distance.
     const lat = (x - T.x[i]) * T.nx[i] + (y - T.y[i]) * T.ny[i];
     const wallHere = lat > 0 ? T.wallL[i] : T.wallR[i];
-    // Ease the desert floor up behind the guardrail. Following the banking
+    // Ease the ground up behind the guardrail. Following the banking
     // here keeps the coarse terrain grid from exposing the back of the wall.
-    const near = sakhir
+    const near = T.edges
       ? T.h[i] + camberY(T, i, lat) - 1.6 + 1.21 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 7, wallHere + 1)
       : T.h[i] - 3.0 + 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
     const t = THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
     let h = near * (1 - t) + far(x, y) * t;
+    if (sc.ground && nr.dist > wallHere + 5) h = sc.ground(T, x, y, h);
     if (bp) {
       // Sink terrain cleanly below the independent pit-entry bypass road so grass never pokes through
       let bBest = 1e18, bIdx = -1;
@@ -390,6 +396,8 @@ export function buildWorld(scene, renderer, T, opts) {
   } else if (T.id === 'spielberg') {
     const lm = buildSpielbergLandmarks(root, T, { heightAt });
     treeClear.push(...lm.clearZones);
+  } else if (T.id === 'imola') {
+    treeClear.push(...buildImolaVenue(root, T, heightAt));
   } else if (sakhir) {
     treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night }));
   }
@@ -422,6 +430,7 @@ export function buildWorld(scene, renderer, T, opts) {
       spots[kind].push([x, r.h - 0.25, -y, 0.7 + rnd() * 0.75, rnd() * Math.PI]);
       placed++;
     }
+    sc.plant?.(T, spots, heightAt, clearBlocked);
     const e = new THREE.Euler();
     for (const kind of kinds) {
       const list = spots[kind];
@@ -475,8 +484,8 @@ export function buildWorld(scene, renderer, T, opts) {
     root.add(gantry);
   }
 
-  // sponsor bridge over the second DRS straight (or mid-lap); Spa, Spielberg & Bahrain place their own landmarks
-  if (T.id !== 'spa' && T.id !== 'spielberg' && !sakhir) {
+  // sponsor bridge over the second DRS straight (or mid-lap); skip venues with their own bridges
+  if (T.id !== 'spa' && T.id !== 'spielberg' && !T.edges) {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();
@@ -499,7 +508,7 @@ export function buildWorld(scene, renderer, T, opts) {
   }
 
   // braking marker boards (150 / 100 / 50) before the big stops
-  if (prof && !sakhir) {
+  if (prof && !T.edges) {
     const bmats = { 150: TX.boardNumber('150'), 100: TX.boardNumber('100'), 50: TX.boardNumber('50') };
     for (let i = 0; i < N; i++) {
       const a = prof[i], b = prof[(i + 1) % N], c = prof[(i - 1 + N) % N];

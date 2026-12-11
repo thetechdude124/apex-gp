@@ -277,6 +277,7 @@ export class AIDriver {
     if (e.dirty > 0.05 && kap > 1 / 500) vt *= 1 - 0.075 * e.dirty;
     if (e.dmg > 0 && kap > 1 / 800) vt *= 1 - 0.09 * e.dmg; // a broken wing
     vt *= this.form;
+    if (R.wet && T.wetPace) vt *= T.wetPace[e.idx];
     // first lap in the rain, in the pack: nobody can see and nobody can stop, so everyone is careful
     if (R.wet && e.lap <= 1 && this.ahead && this.aheadGap < 40 && kap > 1 / 400) vt *= 0.95;
     // attacking down the inside: brake that little bit later

@@ -143,7 +143,7 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
     }
   }
   // ---- race control tower at the pit-entry end
-  {
+  if (T.id !== 'imola') {
     const tx = -(len / 2 + 20) * zf;
     B.box(mats.clad, 11, 20, 11, tx, 10, 0, { color: CLAD, skip: 'b' });
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { // a glazed stair slot up each face
