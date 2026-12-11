@@ -1,5 +1,5 @@
 import { VEHICLES, carParams } from '../src/sim/vehicles.js';
-import { VOICES, CLOSED, PICK_KEY, readPicks, voiceFor } from '../src/sound/voices.js';
+import { VOICES, ORIGINALS, RANKINGS, REFERENCES, CLOSED, PICK_KEY, readPicks, voiceFor } from '../src/sound/voices.js';
 import { createRig, CAMS } from '../src/sound/rig.js';
 import { createDrive } from './drive.js';
 
@@ -16,12 +16,17 @@ const cars = {
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);
 const first = Object.hasOwn(cars, query.get('car')) ? query.get('car') : 'f1';
+// Links shared before round two already contain a numbered option.
+const legacyLink = query.has('opt') && !query.has('round');
+let round = legacyLink || query.get('round') === '1' ? 1 : 2;
+let selected = 0;
 const picks = readPicks();
 const reviewKey = 'apex-sound-review';
 let review;
 try { review = JSON.parse(localStorage.getItem(reviewKey)); } catch { /* optional */ }
 if (!review || typeof review !== 'object') review = {};
 review.notes ||= {};
+review.round2 ||= {};
 let carId, voice, rig, drive, params, ctx, volume, analyser;
 let cam = CAMS[Number(query.get('cam'))] || CAMS[0];
 let mode = [...$('modes').children].find(b => b.dataset.mode === query.get('mode'))?.dataset.mode || 'auto';
@@ -44,18 +49,41 @@ $('tabs').innerHTML = Object.entries(cars).map(([id, [name]]) =>
   `<button data-car="${id}"><img src="./cars/${id}.webp" alt="">${name}</button>`).join('');
 $('cams').innerHTML = cameras.map((name, i) => `<button data-cam="${i}">${name}</button>`).join('');
 
+function profiles() { return (round === 1 ? ORIGINALS : VOICES)[carId]; }
+function ranks() { return review.round2[carId] || [null, null]; }
+function rankingSummary() {
+  const short = { f1: 'f1', f2: 'f2', hybrid: 'pro', porsche: 'por', mclaren: 'mcl', ferrari: 'fer', aston: 'am' };
+  return Object.keys(cars).map(car => {
+    const keys = (review.round2[car] || []).map(id => VOICES[car].findIndex(v => v.id === id) + 1 || '–');
+    return short[car] + ': ' + (keys[1] && keys[1] !== '–' ? keys.join(', ') : keys[0] || '–');
+  }).join('\n');
+}
+
 function render() {
-  const ix = VOICES[carId].indexOf(voice), saved = picks[carId] === voice.id;
+  const ix = profiles().indexOf(voice), saved = picks[carId] === voice.id;
+  const ref = REFERENCES[carId].indexOf(voice);
   for (const btn of $('tabs').children) btn.setAttribute('aria-pressed', btn.dataset.car === carId);
+  for (const btn of $('rounds').children) btn.setAttribute('aria-pressed', +btn.dataset.round === round);
   for (const [i, btn] of [...$('list').children].entries()) {
-    const picked = VOICES[carId][i].id === picks[carId];
+    const option = profiles()[i], picked = option.id === picks[carId];
     btn.setAttribute('aria-pressed', ix === i);
     btn.classList.toggle('saved', picked);
     btn.title = picked ? 'Saved for this car in the game' : '';
+    const place = round === 2 ? ranks().indexOf(option.id) : REFERENCES[carId].indexOf(option);
+    btn.querySelector('[data-place]').textContent = ['1st', '2nd'][place] || '';
+  }
+  for (const [i, btn] of [...$('references').children].entries()) {
+    btn.setAttribute('aria-pressed', ref === i);
+    btn.classList.toggle('saved', REFERENCES[carId][i].id === picks[carId]);
+  }
+  $('rank').hidden = round === 1;
+  for (const btn of $('rank').children) {
+    btn.disabled = ix < 0;
+    btn.setAttribute('aria-pressed', ranks()[btn.dataset.rank] === voice.id);
   }
   $('pick').setAttribute('aria-pressed', saved);
   $('pick').querySelector('span').textContent = saved ? 'Saved in game · Clear' : 'Use in game';
-  $('pick').title = saved ? 'Restore the first profile for this car' : 'Save for races in this browser on this site';
+  $('pick').title = saved ? 'Restore the first pick from round 1' : 'Save for races in this browser on this site';
   icon($('pick'), saved ? 'check' : 'bookmark');
   $('cams').firstElementChild.textContent = CLOSED[carId] ? 'Roof cam' : 'T-cam';
   for (const btn of $('cams').children) btn.setAttribute('aria-pressed', CAMS[btn.dataset.cam] === cam);
@@ -64,13 +92,35 @@ function render() {
   $('pedals').hidden = mode !== 'manual' && mode !== 'rev';
   $('brake').hidden = mode === 'rev';
   $('spec').textContent = (carId === 'hybrid' ? voice.name + '  ·  ' : '') + cars[carId][1];
-  // Preserve subdirectory deployments and make a particular take easy to share.
+  // Preserve the active numbered profile while auditioning a reference.
   const url = new URL(location.href);
-  for (const [key, val] of Object.entries({ car: carId, opt: ix + 1, cam: CAMS.indexOf(cam), mode })) url.searchParams.set(key, val);
+  for (const [key, val] of Object.entries({ car: carId, round, opt: selected + 1, cam: CAMS.indexOf(cam), mode })) url.searchParams.set(key, val);
+  if (ix < 0) url.searchParams.set('ref', 'AB'[ref]);
+  else url.searchParams.delete('ref');
   history.replaceState(null, '', url);
 }
 
-function changeCar(id, option) {
+function showRound(next, option, reference) {
+  round = next;
+  const list = profiles();
+  const saved = list.indexOf(voiceFor(carId, picks));
+  selected = list[option] ? option : Math.max(0, saved);
+  $('list').innerHTML = list.map((v, i) => `
+    <button class="profile" data-opt="${i}">
+      <span class="key">${i + 1}</span><span><strong>${v.name}<span data-place></span></strong><small>${v.note}</small></span>
+      <svg aria-hidden="true"><use href="#bookmark"/></svg>
+    </button>`).join('');
+  $('references').hidden = round === 1;
+  $('references').innerHTML = REFERENCES[carId].map((v, i) => `
+    <button data-ref="${i}" title="Press ${'AB'[i]} again to return to the current round 2 sound">
+      <kbd>${'AB'[i]}</kbd><span><small>${i ? '2nd' : '1st'} · Round 1 #${RANKINGS[carId][i]}</small>${v.name}</span>
+    </button>`).join('');
+  voice = (round === 2 && REFERENCES[carId][reference]) || list[selected];
+  render();
+  if (playing) connectVoice();
+}
+
+function changeCar(id, option, reference) {
   carId = id;
   params = carParams(id);
   drive = createDrive(params, { hybrid: params.ersP > 0, drs: params.drsCd > 0, seamless: id === 'f1' });
@@ -80,21 +130,24 @@ function changeCar(id, option) {
   $('speed').value = params.rpmMax * .8;
   $('title').textContent = VEHICLES[id].name;
   $('car').src = './cars/' + id + '.webp';
-  $('list').innerHTML = VOICES[id].map((v, i) => `
-    <button class="profile" data-opt="${i}">
-      <span class="key">${i + 1}</span><span><strong>${v.name}</strong><small>${v.note}</small></span>
-      <svg aria-hidden="true"><use href="#bookmark"/></svg>
-    </button>`).join('');
-  voice = VOICES[id][option] || voiceFor(id, picks);
   reset();
+  showRound(round, option, reference);
+}
+
+function select(index) {
+  const next = profiles()[index];
+  if (!next || next === voice) return;
+  selected = index;
+  voice = next;
   render();
   if (playing) connectVoice();
 }
 
-function select(index) {
-  const next = VOICES[carId][index];
-  if (!next || next === voice) return;
-  voice = next;
+function compare(index) {
+  const original = REFERENCES[carId][index];
+  if (round !== 2 || !original) return;
+  if (voice === original) return select(selected);
+  voice = original;
   render();
   if (playing) connectVoice();
 }
@@ -210,6 +263,25 @@ $('tabs').onclick = e => {
   changeCar(btn.dataset.car);
   btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 };
+$('rounds').onclick = e => {
+  const next = +e.target.dataset.round;
+  if (next && next !== round) showRound(next);
+};
+$('references').onclick = e => {
+  const btn = e.target.closest('button');
+  if (btn) compare(+btn.dataset.ref);
+};
+$('rank').onclick = e => {
+  if (!e.target.hasAttribute('data-rank') || !profiles().includes(voice)) return;
+  const i = +e.target.dataset.rank;
+  const pair = ranks();
+  // Moving a sound to the other place swaps it with the previous occupant.
+  if (pair[1 - i] === voice.id) pair[1 - i] = pair[i];
+  pair[i] = pair[i] === voice.id ? null : voice.id;
+  review.round2[carId] = pair;
+  persist(reviewKey, review);
+  render();
+};
 $('list').onclick = e => { const btn = e.target.closest('button'); if (btn) select(+btn.dataset.opt); };
 $('cams').onclick = e => { if (e.target.dataset.cam) setCam(CAMS[e.target.dataset.cam]); };
 $('modes').onclick = e => { if (e.target.dataset.mode) setMode(e.target.dataset.mode); };
@@ -225,6 +297,7 @@ $('review').onclick = () => {
   $('noteFor').textContent = VEHICLES[carId].name + ' · ' + voice.name;
   $('notes').value = review.notes[carId]?.[voice.id] || '';
   $('who').value = review.name || '';
+  $('summary').textContent = 'Round 2\n' + rankingSummary();
   $('notebook').showModal();
 };
 $('notes').oninput = () => {
@@ -233,7 +306,7 @@ $('notes').oninput = () => {
 };
 $('who').oninput = () => { review.name = $('who').value; persist(reviewKey, review); };
 $('export').onclick = () => {
-  const data = { reviewer: review.name || '', date: new Date().toISOString(), picks, notes: review.notes };
+  const data = { reviewer: review.name || '', date: new Date().toISOString(), picks, notes: review.notes, round2: review.round2, rankings: rankingSummary() };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = 'apex-engine-review.json';
@@ -269,6 +342,7 @@ addEventListener('keydown', e => {
     if (!e.repeat) $('start').click();
   } else if (!e.repeat) {
     if (/^[1-4]$/.test(key)) select(+key - 1);
+    if (key === 'a' || key === 'b') compare(key === 'a' ? 0 : 1);
     if (key === 'c') setCam(CAMS[(CAMS.indexOf(cam) + 1) % CAMS.length]);
     if (key === 'm') $('mute').click();
   }
@@ -344,5 +418,5 @@ function frame(now) {
   display(s);
   drawScope();
 }
-changeCar(first, Number(query.get('opt')) - 1);
+changeCar(first, Number(query.get('opt')) - 1, ['A', 'B'].indexOf(query.get('ref')));
 requestAnimationFrame(frame);

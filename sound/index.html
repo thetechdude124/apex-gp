@@ -46,6 +46,7 @@
           <div><b id="kph">0</b> km/h</div>
         </div>
       </div>
+      <div id="references" aria-label="Previous picks"></div>
       <div id="transport">
         <button id="start" class="primary"><svg><use href="#play"/></svg><span>Start engine</span></button>
         <button id="restart" title="Restart from idle" aria-label="Restart from idle"><svg><use href="#rewind"/></svg></button>
@@ -55,9 +56,19 @@
       </div>
     </section>
     <section id="profiles">
-      <div class="heading"><h2>Sound profiles</h2><span>Keys 1–4</span></div>
+      <div class="heading"><h2>Sound profiles</h2>
+        <div class="group" id="rounds" aria-label="Listening round">
+          <button data-round="1">Round 1</button><button data-round="2">Round 2</button>
+        </div>
+      </div>
       <div id="list"></div>
-      <button id="pick"><svg><use href="#bookmark"/></svg><span>Use in game</span></button>
+      <div id="actions">
+        <div id="rank" class="group" aria-label="Rank current profile">
+          <button data-rank="0" title="Rank this sound first">1st</button>
+          <button data-rank="1" title="Rank this sound second">2nd</button>
+        </div>
+        <button id="pick"><svg><use href="#bookmark"/></svg><span>Use in game</span></button>
+      </div>
     </section>
   </div>
   <p id="error" role="alert" hidden></p>
@@ -90,7 +101,8 @@
     <p id="noteFor"></p>
     <textarea id="notes" aria-label="Notes for this sound" placeholder="What would you change about this sound?"></textarea>
     <input id="who" aria-label="Reviewer name" placeholder="Your name (optional)">
-    <p>Notes stay in this browser. Export to download your notes and choices for all seven cars.</p>
+    <p>Notes and rankings stay in this browser. Export to download them with your game choices.</p>
+    <pre id="summary"></pre>
     <button type="button" id="export">Export review</button><button class="primary">Done</button>
   </form>
 </dialog>

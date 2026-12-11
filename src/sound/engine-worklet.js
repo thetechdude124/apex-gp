@@ -67,6 +67,17 @@ class Engine extends AudioWorkletProcessor {
     this.shell = bandpass(ex.bodyHz * .58, 1.28);
     this.intake = bandpass(voice.intake.hz, 1.7);
     this.trumpet = bandpass(voice.intake.hz * 2.57, 2.4);
+    // Round two adds a shared inlet plenum. The reflected depression from
+    // one bank reaches the next open valve after a fixed travel time.
+    if (voice.intake.returnMs) {
+      const { returnMs, hz } = voice.intake;
+      this.runner = new Float32Array(Math.max(2, Math.round(returnMs * sampleRate / 1000)));
+      this.runnerHead = this.returnPressure = 0;
+      this.inletK = pole(1650);
+      this.plenum = bandpass(hz * .59, 1.12);
+      this.mount = bandpass(ex.bodyHz * 1.2, 1.45);
+      this.recovery = 0;
+    }
     this.valves = bandpass(voice.mech.hz, 1.2);
     this.knock = bandpass(voice.mech.hz * .34, 1.45);
     this.tick = 0;
@@ -146,6 +157,14 @@ class Engine extends AudioWorkletProcessor {
     const spoolTarget = tb ? Math.max(loadT * clamp((rf - .32) * 2.4), tb.held * rf) : 0;
     const releaseK = tb ? Math.exp(-1 / (sr * (tb.type === 'flutter' ? .24 : .12))) : 0;
     const [pipeL, pipeR] = this.pipes;
+    const response = this.v.response ?? 0;
+    // The pressure surge after a shift is short. Let it fall away even
+    // while the driver keeps the pedal down through the next gear.
+    if (this.runner) {
+      this.recovery = Math.max(this.recovery * Math.exp(-dt / .085),
+        this.cut - cutT, 2.4 * (loadT - this.load));
+    }
+    const surge = response * Math.min(1, this.recovery || 0);
     for (let i = 0; i < size; i++) {
       this.rpm += (rpmT - this.rpm) * this.rpmK;
       this.load += (loadT - this.load) * this.loadK;
@@ -158,7 +177,7 @@ class Engine extends AudioWorkletProcessor {
       const step = cycles / sr;
       this.phase += step;
       if (this.phase >= 1) this.phase--;
-      let left = 0, right = 0, induction = 0, force = 0;
+      let left = 0, right = 0, induction = 0, inletBalance = 0, force = 0;
       for (let j = 0; j < cyl.length; j++) {
         const c = this.cyl[j];
         let angle = this.phase - c.angle;
@@ -178,7 +197,9 @@ class Engine extends AudioWorkletProcessor {
         // and sharper valve closure give a different spectrum from the exhaust.
         if (angle > .45 && angle < .62) {
           const x = (angle - .45) / .17;
-          induction += x * x * (1 - x) * 6.75 * c.coupling;
+          const draw = x * x * (1 - x) * 6.75 * c.coupling;
+          induction += draw;
+          inletBalance += c.bank ? draw : -draw;
         }
       }
 
@@ -210,14 +231,32 @@ class Engine extends AudioWorkletProcessor {
       // its leading edge separately from the slower, muffled collector.
       this.front += (this.ex1 - this.front) * this.jetK;
       tail += .83 * Math.tanh((this.ex1 - this.front) * ex.rasp * load * (1.1 + 1.6 * rf));
-      this.dc += (tail - this.dc) * this.dcK;
       const impact = force * (1 + 1.45 * this.grain);
       const body = .76 * tick(this.block, impact) + .86 * tick(this.shell, impact);
       const vibration = tick(this.crankcase, this.grain * (1 + impact)) * (.12 + .65 * load);
+      const gulp = induction * (1 + 1.65 * this.grain + 2.4 * this.flow);
+      let inlet = gulp, resonance = 0;
+      if (this.runner) {
+        const h = this.runnerHead;
+        this.returnPressure += (this.runner[h] - this.returnPressure) * this.inletK;
+        // Flow through the open valve is turbulent. Use the same fluctuations
+        // as the current induction stroke so they stop as the throttle shuts.
+        const draw = gulp * (1 + 1.25 * this.grain) + .21 * inletBalance;
+        this.runner[h] = draw - (.54 - .26 * load) * this.returnPressure;
+        this.runnerHead = h + 1 === this.runner.length ? 0 : h + 1;
+        const amount = this.v.intake.fullness;
+        inlet = .82 * draw - amount * .4 * this.returnPressure;
+        resonance = tick(this.plenum, draw + .48 * this.returnPressure) * amount * .55;
+        // The driver hears some of the engine through the mounts. Emphasize
+        // the actual uneven bank impulses on pickup and under engine braking.
+        const kick = tick(this.mount, (left - right) * jet);
+        tail += kick * (surge * 2.6 + .54 * response * Math.max(0, -this.drive));
+        tail += response * (.13 * load + .22 * surge) * Math.tanh((left - right) * 3);
+      }
+      this.dc += (tail - this.dc) * this.dcK;
       const out = (tail - this.dc + ex.body * (body + vibration)) * (.35 + .15 * rf) * ex.gain;
       exhaust[i] = Math.tanh(out);
-      const gulp = induction * (1 + 1.65 * this.grain + 2.4 * this.flow);
-      const roar = tick(this.intake, gulp) + .69 * tick(this.trumpet, gulp);
+      const roar = tick(this.intake, inlet) + .69 * tick(this.trumpet, inlet) + resonance;
       airbox[i] = -Math.tanh(roar * 1.45) * (.09 + .91 * load) * (1 - .61 * this.cut) * this.v.intake.gain * .36;
       const valve = this.tick * this.rand();
       this.tick *= this.tickDecay;

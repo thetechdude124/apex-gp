@@ -4,7 +4,7 @@ A browser racing game with fictional teams and a mix of original and real-world 
 
 [Play Apex Grand Prix](https://thetechdude124.github.io/apex-gp/)
 
-[Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) lets you try four engine sounds for each car. Press **Start engine** and switch with **1–4**. Choose **Use in game** to save a sound for that car in this browser. [Local setup and listening controls](sound/README.md)
+[Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) has four new engine sounds per car in Round 2. Press **Start engine** and switch with **1–4**. Use **A** or **B** to compare the previous picks. Choose **Use in game** to save a sound for that car in this browser. [Local setup and listening controls](sound/README.md)
 
 In **Play with friends**, new rooms start with **Each driver chooses**. The host can switch **Car class rule** to **Lock to host’s class**. A GT3 lock still lets drivers choose different GT3 makes.
 

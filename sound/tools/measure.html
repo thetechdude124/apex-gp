@@ -8,13 +8,13 @@
 //   measure.html?car=porsche&opt=1&steady=7000,1,4            held rpm, throttle, gear: level of each engine order
 // Results are also left in window.__out. opt counts from 1 (the first candidate).
 import { carParams } from '../../src/sim/vehicles.js';
-import { VOICES, CLOSED } from '../../src/sound/voices.js';
+import { VOICES, ORIGINALS, CLOSED } from '../../src/sound/voices.js';
 import { createRig } from '../../src/sound/rig.js';
 import { createDrive } from '../drive.js';
 
 const Q = new URLSearchParams(location.search), car = Q.get('car') || 'porsche', opt = (+Q.get('opt') || 1) - 1, cam = Q.get('cam') || 'COCKPIT';
 const secs = +Q.get('secs') || 16, SR = 48000, steady = Q.get('steady')?.split(',').map(Number);
-const voice = VOICES[car][opt], p = carParams(car);
+const voice = (Q.get('round') === '1' ? ORIGINALS : VOICES)[car][opt], p = carParams(car);
 const ctx = new OfflineAudioContext(2, SR * (steady ? 2 : secs), SR);
 const rig = await createRig(ctx, { voice, car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[car] }, out: ctx.destination });
 rig.camera(cam);

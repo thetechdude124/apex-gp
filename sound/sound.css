@@ -154,3 +154,35 @@ dialog button.primary { float: right }
   #cams { display: grid; grid-template-columns: repeat(3,1fr) }
   .group button { font-size: 12px; height: 40px }
 }
+
+/* Keep both references within reach while the four new profiles are visible. */
+#references { display: flex; gap: 8px; padding: 14px 24px; background: #15161a; border-top: 1px solid var(--line) }
+#references button { flex: 1; background: #202126; padding: 9px 10px; justify-content: flex-start; border: 1px solid var(--line); text-align: left; font-size: 13px }
+#references button:hover { border-color: #62636a }
+#references button[aria-pressed=true] { background: #30221e; border-color: var(--accent); color: #ff986d }
+#references kbd { font: 700 13px var(--mono); padding: 6px 8px; border-radius: 5px; background: #131417; color: var(--accent) }
+#references small { display: block; color: var(--dim); font: 500 10px var(--mono); letter-spacing: .55px; text-transform: uppercase; margin-bottom: 3px }
+#references button.saved::after { content: '✓'; color: var(--accent); margin-left: auto }
+#rounds button { height: 27px; padding: 0 10px; font-size: 12px }
+#rounds [aria-pressed=true] { color: #ff986d }
+#actions { display: flex; gap: 12px }
+#rank button { min-width: 48px; height: 36px }
+#rank button[aria-pressed=true] { color: #121a17; background: #89e1b3 }
+#rank button:disabled { opacity: .42; cursor: default }
+#pick { flex: 1; font-size: 13px }
+.profile [data-place] { display: inline-block; margin-left: 8px; color: #89e1b3; font: 600 12px var(--mono) }
+#summary { color: #dddee2; line-height: 1.45; user-select: all }
+@media(max-width: 1040px) {
+  #references { padding: 10px; gap: 5px }
+  #references button { font-size: 12px; padding: 8px; gap: 7px }
+}
+@media(max-width: 560px) {
+  #references { padding: 8px }
+  #references button { font-size: 11px; padding: 6px; gap: 5px }
+  #references small { font-size: 9px; letter-spacing: 0 }
+  #references kbd { padding: 5px }
+  .heading h2 { font-size: 16px }
+  #rounds button { padding: 0 7px }
+  #actions { gap: 7px }
+  #rank button { min-width: 39px }
+}
