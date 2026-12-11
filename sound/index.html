@@ -1,130 +1,99 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Apex GP · Engine sound showroom</title>
-<style>
-  :root {
-    --bg: #0b0d10; --panel: #13161b; --panel2: #191d24; --line: #262b34; --text: #e9edf2; --dim: #98a2b0;
-    --accent: #ff5a1f; --ok: #37c98b; --warn: #f2b33d; --bad: #f0605d;
-    font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
-  body { display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
-  button, select, input, textarea { font: inherit; color: inherit; }
-  header { display: flex; align-items: center; gap: 22px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .wordmark { font-weight: 800; letter-spacing: 0.14em; font-size: 14px; white-space: nowrap; }
-  .wordmark b { color: var(--accent); }
-  .wordmark span { color: var(--dim); font-weight: 600; margin-left: 10px; letter-spacing: 0.08em; }
-  nav { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
-  nav button { background: none; border: 1px solid transparent; border-radius: 999px; padding: 7px 14px; cursor: pointer; color: var(--dim); font-size: 13px; font-weight: 600; white-space: nowrap; }
-  nav button:hover { color: var(--text); }
-  nav button[aria-selected="true"] { background: var(--panel2); border-color: var(--line); color: var(--text); }
-  nav button .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 7px; background: var(--line); vertical-align: 1px; }
-  nav button .dot.on { background: var(--ok); }
-  .tools { display: flex; gap: 8px; align-items: center; }
-  .tools input { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; width: 130px; font-size: 13px; }
-  .btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 13px; font-weight: 600; white-space: nowrap; }
-  .btn:hover { border-color: #3a4250; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #140700; }
-  .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-
-  main { display: grid; grid-template-columns: 330px minmax(0, 1fr) 320px; min-height: 0; }
-  #list { border-right: 1px solid var(--line); overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-  #brief { color: var(--dim); font-size: 12.5px; line-height: 1.45; margin: 0 2px 4px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; text-align: left; padding: 11px 13px 12px; display: block; width: 100%; position: relative; flex: none; }
-  .card:hover { border-color: #3a4250; }
-  .card[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .card .k { font-size: 11px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
-  .card .t { font-size: 14px; font-weight: 650; margin-top: 3px; line-height: 1.3; padding-right: 54px; }
-  .card .m { font-size: 12px; color: var(--dim); margin-top: 6px; line-height: 1.45; }
-  .card .star { position: absolute; top: 10px; right: 10px; background: var(--ok); color: #04150d; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; display: none; }
-  .card.picked .star { display: block; }
-
-  #stage { position: relative; display: grid; grid-template-rows: auto auto 1fr auto; gap: 16px; padding: 22px 26px; min-height: 480px; background: radial-gradient(120% 90% at 50% 20%, #1a1e25 0%, #0b0d10 70%); }
-  #now { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-  #now h1 { font-size: 20px; margin: 0; font-weight: 700; }
-  #now span { color: var(--dim); font-size: 13px; }
-  #dash { display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; }
-  #gear { font-size: 64px; font-weight: 800; line-height: 1; width: 62px; text-align: center; font-variant-numeric: tabular-nums; }
-  #revs { display: grid; gap: 8px; }
-  #revbar { height: 18px; border-radius: 6px; background: #0d0f13; border: 1px solid var(--line); overflow: hidden; }
-  #revfill { height: 100%; width: 0; background: linear-gradient(90deg, #37c98b 0%, #37c98b 60%, #f2b33d 82%, #f0605d 95%); transform-origin: left; }
-  #nums { display: flex; gap: 22px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
-  #nums b { color: var(--text); font-size: 17px; font-weight: 700; margin-right: 4px; }
-  #pedals { display: flex; gap: 8px; height: 74px; }
-  .pedal { width: 14px; border-radius: 5px; background: #0d0f13; border: 1px solid var(--line); position: relative; overflow: hidden; }
-  .pedal i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; display: block; }
-  #pT i { background: var(--ok); } #pB i { background: var(--bad); }
-  #scopeWrap { position: relative; min-height: 180px; border: 1px solid var(--line); border-radius: 14px; background: #0d0f13; overflow: hidden; }
-  #scope { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #scopeLabel { position: absolute; left: 12px; top: 9px; font-size: 11px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
-  #controls { display: grid; gap: 10px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .row .lab { width: 76px; font-size: 11px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
-  #vol { width: 140px; accent-color: var(--accent); }
-  #hint { color: var(--dim); font-size: 12px; }
-  #start { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(11, 13, 16, 0.86); z-index: 5; }
-  #start button { font-size: 17px; padding: 14px 26px; border-radius: 12px; }
-  #start[hidden] { display: none; }
-
-  #info { border-left: 1px solid var(--line); overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-  #info h2 { font-size: 16px; margin: 0; }
-  #info p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); }
-  #info textarea { width: 100%; min-height: 130px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 13px; resize: vertical; }
-  #info .sec { font-size: 11px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
-  #listen li { font-size: 12.5px; color: var(--dim); line-height: 1.5; margin-bottom: 4px; }
-  #listen { margin: 0; padding-left: 18px; }
-  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } #list, #info { border: 0; } }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101113">
+  <title>Engine Lab · Apex GP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath stroke='%23ff6933' stroke-width='4' d='M4 12v8M12 3v26M20 7v18M28 12v8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./sound.css">
 </head>
 <body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14M12 2v20M17 6v12m5-9v6"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4 20 12 6 20Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="5" d="M7 5v14M17 5v14"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="rewind" viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1.9 8"/></symbol>
+  <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/></symbol>
+  <symbol id="volume" viewBox="0 0 24 24"><use href="#speaker"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><use href="#speaker"/><path d="m16 10 5 5m-5 0 5-5"/></symbol>
+  <symbol id="bookmark" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4Z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="m4 15 12-12 5 5L9 20l-6 1ZM14 5l5 5"/></symbol>
+</svg>
 <header>
-  <div class="wordmark">APEX <b>GP</b><span>ENGINE SOUNDS</span></div>
-  <nav id="tabs"></nav>
-  <div class="tools">
-    <input id="who" placeholder="Your name" autocomplete="off">
-    <button class="btn" id="export">Export review</button>
+  <div class="wrap">
+    <div class="brand">APEX <b>GP</b></div>
+    <h1><svg><use href="#wave"/></svg>Engine Lab</h1>
+    <button id="review"><svg><use href="#edit"/></svg>Notes</button>
+    <a href="../"><svg><use href="#back"/></svg>Game</a>
   </div>
 </header>
-<main>
-  <aside id="list"></aside>
-  <section id="stage">
-    <div id="now"><h1 id="title"></h1><span id="sub"></span></div>
-    <div id="dash">
-      <div id="gear">N</div>
-      <div id="revs">
-        <div id="revbar"><div id="revfill"></div></div>
-        <div id="nums"><span><b id="rpm">0</b>rpm</span><span><b id="kph">0</b>km/h</span><span id="flags"></span></div>
+<main class="wrap">
+  <nav id="tabs" aria-label="Select car"></nav>
+  <div id="stage">
+    <section id="player" aria-label="Engine player">
+      <div id="studio">
+        <canvas id="scope" aria-label="Live frequency spectrum"></canvas>
+        <div id="status">Ready</div>
+        <h2 id="title"></h2>
+        <div id="spec"></div>
+        <div id="model"><img id="car" alt=""></div>
+        <div id="telemetry">
+          <div class="meter"><div><b id="rpm">0</b> RPM</div><div id="track"><i id="fill"></i></div></div>
+          <div><b id="gear">1</b> Gear</div>
+          <div><b id="kph">0</b> km/h</div>
+        </div>
       </div>
-      <div id="pedals"><div class="pedal" id="pT"><i></i></div><div class="pedal" id="pB"><i></i></div></div>
-    </div>
-    <div id="scopeWrap"><canvas id="scope"></canvas><div id="scopeLabel">Spectrum · 40 Hz to 12 kHz</div></div>
-    <div id="controls">
-      <div class="row"><span class="lab">Listen from</span><span id="cams" class="row"></span></div>
-      <div class="row"><span class="lab">Driving</span>
-        <button class="btn" data-mode="auto">Auto lap</button>
-        <button class="btn" data-mode="manual">You drive</button>
-        <button class="btn" data-mode="rev">Free rev (neutral)</button>
-        <button class="btn" id="restart">Standing start</button>
+      <div id="transport">
+        <button id="start" class="primary"><svg><use href="#play"/></svg><span>Start engine</span></button>
+        <button id="restart" title="Restart from idle" aria-label="Restart from idle"><svg><use href="#rewind"/></svg></button>
+        <button id="mute" title="Mute (M)" aria-label="Mute"><svg><use href="#volume"/></svg></button>
+        <input type="range" id="vol" min="0" max="100" value="55" aria-label="Volume">
+        <output id="volumeLabel" for="vol">55%</output>
       </div>
-      <div class="row"><span class="lab">Volume</span><input type="range" id="vol" min="0" max="1" step="0.01" value="0.7">
-        <span id="hint">Keys: 1 to 5 switch option · C camera · W or ↑ throttle · S or ↓ brake · M mute</span></div>
+    </section>
+    <section id="profiles">
+      <div class="heading"><h2>Sound profiles</h2><span>Keys 1–4</span></div>
+      <div id="list"></div>
+      <button id="pick"><svg><use href="#bookmark"/></svg><span>Use in game</span></button>
+    </section>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <section id="controls" aria-label="Listening controls">
+    <div><h3>Driving</h3>
+      <div class="group" id="modes">
+        <button data-mode="auto">Auto lap</button>
+        <button data-mode="hold">Hold RPM</button>
+        <button data-mode="manual">You drive</button>
+        <button data-mode="rev">Free rev</button>
+      </div>
     </div>
-    <div id="start"><button class="btn primary">Start engine</button></div>
+    <div><h3>Microphone</h3><div class="group" id="cams"></div></div>
+    <div id="dyno" hidden>
+      <label>RPM <input id="speed" type="range" step="50"><output for="speed"></output></label>
+      <label>Load <input id="load" type="range" value="100"><output for="load"></output></label>
+    </div>
+    <div id="pedals" class="group" hidden>
+      <button id="brake">Brake · S / ↓</button><button id="throttle">Throttle · W / ↑</button>
+    </div>
   </section>
-  <aside id="info">
-    <h2 id="optName"></h2>
-    <p id="optNote"></p>
-    <button class="btn primary" id="pick">Pick this one</button>
-    <div class="sec">Your notes on this option</div>
-    <textarea id="notes" placeholder="What is right, what is wrong: too thin, too much whine, pops too loud, wrong in cockpit..."></textarea>
-    <div class="sec">What to listen for</div>
-    <ul id="listen"></ul>
-  </aside>
+  <footer>
+    <span id="hint">Space to play or pause · W / S to drive · C to change microphone · M to mute</span>
+    <span>Engine sounds are synthesized live.</span>
+  </footer>
 </main>
+<dialog id="notebook" aria-labelledby="noteTitle">
+  <form method="dialog">
+    <h2 id="noteTitle">Listening notes</h2>
+    <p id="noteFor"></p>
+    <textarea id="notes" aria-label="Notes for this sound" placeholder="What would you change about this sound?"></textarea>
+    <input id="who" aria-label="Reviewer name" placeholder="Your name (optional)">
+    <p>Notes stay in this browser. Export to download your notes and choices for all seven cars.</p>
+    <button type="button" id="export">Export review</button><button class="primary">Done</button>
+  </form>
+</dialog>
 <script type="module" src="./sound.js"></script>
 </body>
 </html>

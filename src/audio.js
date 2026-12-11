@@ -1,7 +1,6 @@
 // Synthesised audio: an engine per car (player + nearest rivals), tyre squeal, wind, gear-shift
-// cracks, impacts. No samples. The engines themselves are the voices in src/sound/ (one rig per
-// car heard); the oscillator engines below only sound until those have loaded, or where the
-// browser has no AudioWorklet.
+// cracks, impacts. The game and the sound lab use the same voices. Browsers without
+// AudioWorklet get a simpler periodic waveform built from the same cylinder timings.
 import { createRig } from './sound/rig.js';
 import { voiceFor, CLOSED } from './sound/voices.js';
 import { carParams } from './sim/vehicles.js';
@@ -26,15 +25,6 @@ export class Audio {
     const d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = buf;
-    // Sum alternating three-cylinder banks. The bank pulse repeats at 1.5 times crank
-    // speed, with the strongest harmonics at the combined six-cylinder firing rate.
-    const harmonics = Float32Array.from([0, .22, 1, .12, .58, .09, .41, .06, .26, .04, .16, .03, .09]);
-    this.boxerWave = ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics);
-    // High-revving naturally aspirated flat-six race engine (the F2 car's voice): a hard-edged
-    // howl. The firing order and its multiples carry the note, and the half orders between them
-    // stay strong all the way up, which is what gives the rasp instead of a smooth whine.
-    const howl = Float32Array.from([0, .34, 1, .40, .84, .30, .66, .22, .50, .15, .36, .11, .26, .07, .17, .05, .11, .03, .07]);
-    this.howlWave = ctx.createPeriodicWave(new Float32Array(howl.length), howl);
     this.player = this.makeEngine(1.0);
     this.rivals = [this.makeEngine(0.5), this.makeEngine(0.5), this.makeEngine(0.5)];
     this.rigOut = ctx.createGain(); this.rigOut.gain.value = 1.0;
@@ -51,29 +41,8 @@ export class Audio {
     this.kerbLfo = ctx.createOscillator(); this.kerbLfo.type = 'square'; this.kerbLfo.frequency.value = 30;
     this.kerbDepth = ctx.createGain(); this.kerbDepth.gain.value = 0;
     this.kerbLfo.connect(this.kerbDepth).connect(this.kerb.g.gain); this.kerbLfo.start();
-    // turbo: an airy spool whoosh (filtered noise, nothing shrill) with a soft low whistle under it,
-    // and the blow-off sigh when the throttle closes
     this.spool = 0; this.lastThr = 0; this.popT = 0; this.blipUntil = 0;
     this.turboAir = this.makeNoise('bandpass', 900, 1.1);
-    this.whistle = ctx.createOscillator(); this.whistle.type = 'sine'; this.whistle.frequency.value = 900;
-    this.whistleG = ctx.createGain(); this.whistleG.gain.value = 0;
-    this.whistle.connect(this.whistleG).connect(this.master); this.whistle.start();
-    // blown diffuser: with the throttle shut the exhaust keeps firing under the floor, a rough
-    // stuttering drone that follows the revs
-    {
-      const g = (this.blownG = ctx.createGain()); g.gain.value = 0;
-      const sh = ctx.createWaveShaper(); const cv = new Float32Array(512);
-      for (let i = 0; i < 512; i++) { const x = (i / 511) * 2 - 1; cv[i] = Math.tanh(x * 5); }
-      sh.curve = cv;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.7;
-      this.blownF = bp;
-      this.blownOsc = [[0.5, 'sawtooth', 0.6], [0.25, 'square', 0.5], [0.752, 'sawtooth', 0.3]].map(([m, type, lv]) => { const o = ctx.createOscillator(); o.type = type; const og = ctx.createGain(); og.gain.value = lv; o.connect(og).connect(sh); o.start(); return { o, m }; });
-      const trem = ctx.createGain(); trem.gain.value = 0.55;
-      this.blownLfo = ctx.createOscillator(); this.blownLfo.type = 'sawtooth'; this.blownLfo.frequency.value = 31;
-      const depth = ctx.createGain(); depth.gain.value = 0.45;
-      this.blownLfo.connect(depth).connect(trem.gain); this.blownLfo.start();
-      sh.connect(bp).connect(trem).connect(g).connect(this.master);
-    }
     // floor scraping the road when the car bottoms out
     this.scrape = this.makeNoise('bandpass', 1500, 1.3);
     this.rain = this.makeNoise('highpass', 2400, 0.3);
@@ -91,29 +60,28 @@ export class Audio {
     const ctx = this.ctx;
     const out = ctx.createGain(); out.gain.value = 0;
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    const shaper = ctx.createWaveShaper();
-    const curve = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 2.6); }
-    shaper.curve = curve;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3;
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 60;
-    const mix = ctx.createGain(); mix.gain.value = 0.3;
-    const oscs = [];
-    const defs = [['sawtooth', 1, 0.5], ['square', 0.5, 0.35], ['sawtooth', 2, 0.22], ['triangle', 3, 0.12], ['sawtooth', 1.005, 0.3]];
-    for (const [type, mult, gain] of defs) {
-      const o = ctx.createOscillator(); o.type = type;
-      const g = ctx.createGain(); g.gain.value = gain;
-      o.connect(g).connect(mix); o.start();
-      oscs.push({ o, mult, type, g, gain });
-    }
-    // turbo whistle
-    const turbo = ctx.createOscillator(); turbo.type = 'sine';
-    const tg = ctx.createGain(); tg.gain.value = 0;
-    turbo.connect(tg).connect(out); turbo.start();
-    mix.connect(shaper).connect(lp).connect(hp);
-    if (pan) { hp.connect(pan).connect(out); } else hp.connect(out);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0;
+    const oscillator = ctx.createOscillator();
+    oscillator.connect(lp);
+    if (pan) lp.connect(pan).connect(out);
+    else lp.connect(out);
     out.connect(this.master);
-    return { out, oscs, lp, pan, level, turbo, tg, mix };
+    oscillator.start();
+    return { out, oscillator, lp, pan, level };
+  }
+  // Fourier series of one 720° cycle. The pressure of each bank and runner
+  // travel time are audible even in this fallback.
+  fallbackWave(voice, maxRpm) {
+    const re = new Float32Array(65), im = new Float32Array(65);
+    for (const [angle, bank, pressure, ms] of voice.cyl) {
+      const delay = angle / 720 + ms * .001 * maxRpm * .75 / 120;
+      for (let k = 1; k < re.length; k++) {
+        const a = voice.ex.bal[bank] * pressure / (1 + (k / voice.pulse.decay) ** 1.5);
+        re[k] += a * Math.cos(2 * Math.PI * k * delay);
+        im[k] += a * Math.sin(2 * Math.PI * k * delay);
+      }
+    }
+    return this.ctx.createPeriodicWave(re, im);
   }
   // The modelled voice for one engine slot. Built (and rebuilt when the slot is handed to a different
   // kind of car) in the background; returns it once it is ready.
@@ -130,7 +98,10 @@ export class Audio {
         const p = carParams(vehicle);
         createRig(this.ctx, { voice: voiceFor(vehicle), car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[vehicle] }, out: this.rigOut })
           .then((r) => { if (e.rigGen !== my) { r.sleep(); (idle[vehicle] ||= []).push(r); return; } e.rig = r; e.rigCam = ''; })
-          .catch(() => { this.noRigs = true; });
+          .catch(() => {
+            this.noRigs = true;
+            for (const slot of [this.player, ...this.rivals]) slot.rig?.mute();
+          });
       }
     }
     return e.rig;
@@ -142,7 +113,7 @@ export class Audio {
     const can = !!this.ctx.audioWorklet && !this.noRigs;
     const rig = can ? (gain > 0 ? this.rigFor(e, vehicle) : e.rig) : null;
     // (while a voice is still being built its slot stays quiet: the oscillator engine below is only for browsers that cannot run the new one)
-    if (can && !rig) { e.out.gain.setTargetAtTime(0, t, 0.03); e.tg.gain.setTargetAtTime(0, t, 0.03); return; }
+    if (can && !rig) { e.out.gain.setTargetAtTime(0, t, 0.03); return; }
     if (rig) {
       const mine = e === this.player, cam = mine ? this.camera : 'CHASE';
       if (e.rigCam !== cam) { rig.camera(cam); e.rigCam = cam; }
@@ -151,32 +122,20 @@ export class Audio {
       rig.set({ rpm, throttle, gear: gear >= 1 ? gear : 0, speed, drive: throttle > 0.05 ? throttle : speed > 2 ? -(0.3 + 0.45 * rf + 0.25 * brake) : 0,
         cut: mine && t < (this.cutUntil || 0), regen: x?.hybrid ? (brake > 0.1 ? Math.min(1, 0.4 + brake) : throttle < 0.05 && speed > 20 ? 0.3 : 0) : 0,
         drs: !!x?.drs, pitch: doppler, dist: x?.dist, pan: panv, gain: mine ? 1 : gain * e.level * 0.7 });
-      e.out.gain.setTargetAtTime(0, t, 0.03); e.tg.gain.setTargetAtTime(0, t, 0.03);
+      e.out.gain.setTargetAtTime(0, t, 0.03);
       return;
     }
-    const f = (rpm / 60) * 3 * doppler; // 6 cylinders, 4-stroke -> 3 firings/rev
-    // voice: the default V6 turbo, the Porsche's flat-six burble, or the F2 car's flat-six howl
-    const voice = vehicle === 'porsche' ? 'boxer' : vehicle === 'f2' ? 'howl' : 'v6', boxer = voice === 'boxer', howl = voice === 'howl';
-    if (e.voice !== voice) {
-      e.voice = voice;
-      for (const [i, v] of e.oscs.entries()) {
-        if (boxer && i === 0) v.o.setPeriodicWave(this.boxerWave);
-        else if (howl && (i === 0 || i === 4)) v.o.setPeriodicWave(this.howlWave);
-        else v.o.type = v.type;
-        // howl: the main voice plus a slightly detuned copy that beats against it
-        v.g.gain.setTargetAtTime(boxer ? (i === 0 ? 1.12 : 0) : howl ? (i === 0 ? 1.15 : i === 4 ? 0.5 : 0) : v.gain, t, 0.015);
-      }
-      e.lp.Q.value = boxer ? 0.8 : howl ? 1.5 : 3;
+    if (gain && e.fallbackCar !== vehicle) {
+      e.fallbackCar = vehicle;
+      e.voice = voiceFor(vehicle);
+      e.rpmMax = carParams(vehicle).rpmMax;
+      e.oscillator.setPeriodicWave(this.fallbackWave(e.voice, e.rpmMax));
     }
-    for (const { o, mult } of e.oscs) o.frequency.setTargetAtTime(f * mult * 0.5, t, 0.015);
-    if (e === this.player && t < this.blipUntil) throttle = Math.max(throttle, 0.95); // downshift blip
-    // the howl opens up with revs far more than the turbo engines do: muffled off throttle, bright and raw near the limiter
-    const cutoff = boxer ? 450 + throttle * 2350 + rpm * 0.21 : howl ? 380 + throttle * 1500 + rpm * (0.16 + 0.2 * throttle) : 500 + throttle * 3500 + rpm * 0.15;
-    e.lp.frequency.setTargetAtTime(cutoff, t, 0.03);
-    e.out.gain.setTargetAtTime(gain * e.level * (howl ? 0.3 + throttle * 0.8 : 0.35 + throttle * 0.65), t, 0.03);
-    // straight-cut gear whine on the howl voice instead of a turbo whistle: quiet, and well below the shrill range
-    e.turbo.frequency.setTargetAtTime(howl ? 260 + rpm * 0.115 : 700 + rpm * 0.08, t, 0.05);
-    e.tg.gain.setTargetAtTime(boxer ? 0 : howl ? gain * 0.004 * (0.4 + 0.6 * throttle) : gain * 0.006 * throttle, t, 0.05);
+    if (e === this.player && t < this.blipUntil) throttle = Math.max(throttle, .75);
+    const cut = e === this.player && t < this.cutUntil;
+    e.oscillator.frequency.setTargetAtTime(rpm * doppler / 120, t, .012);
+    e.lp.frequency.setTargetAtTime(610 + 3200 * throttle + rpm * .1, t, .025);
+    e.out.gain.setTargetAtTime(gain * e.level * (cut ? .06 : .21 + .7 * throttle), t, .008);
     if (e.pan) e.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, panv)), t, 0.05);
   }
   setSqueal(a) { if (this.ctx) this.squeal.g.gain.setTargetAtTime(a * 0.18, this.ctx.currentTime, 0.04); }
@@ -195,34 +154,20 @@ export class Audio {
   setTurbo(rpm, throttle, dt) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    if (this.player.rig || this.player.voice !== 'v6') { // the modelled voices carry their own turbo and overrun; naturally aspirated ones have none
-      this.spool = 0;
-      this.lastThr = throttle;
-      this.turboAir.g.gain.setTargetAtTime(0, t, 0.03);
-      this.whistleG.gain.setTargetAtTime(0, t, 0.03);
-      this.blownG.gain.setTargetAtTime(0, t, 0.03);
-      return;
-    }
-    const revs = Math.min(1, Math.max(0, (rpm - 5000) / 6500));
-    const want = throttle * revs;
-    this.spool += (want - this.spool) * Math.min(1, dt * (want > this.spool ? 2.2 : 4.5));
-    // spool: whoosh rises from ~800 Hz to ~2.2 kHz, whistle stays under 2 kHz
-    this.turboAir.f.frequency.setTargetAtTime(800 + this.spool * 1400, t, 0.06);
-    this.turboAir.g.gain.setTargetAtTime(this.spool * this.spool * 0.085, t, 0.06);
-    this.whistle.frequency.setTargetAtTime(950 + this.spool * 900, t, 0.08);
-    this.whistleG.gain.setTargetAtTime(this.spool * this.spool * 0.011, t, 0.08);
-    // blown diffuser drone: loudest with the throttle shut at high revs
-    const f = (rpm / 60) * 3;
-    for (const { o, m } of this.blownOsc) o.frequency.setTargetAtTime(f * m, t, 0.02);
-    this.blownF.frequency.setTargetAtTime(380 + revs * 520, t, 0.05);
-    this.blownLfo.frequency.setTargetAtTime(22 + revs * 22, t, 0.05);
-    const off = Math.max(0, 1 - throttle * 2.2);
-    this.blownG.gain.setTargetAtTime(off * off * revs * 0.34 * (this.muted ? 0 : 1), t, 0.04);
-    // blow-off: throttle snapped shut with the turbo spooled
-    if (this.lastThr > 0.7 && throttle < 0.25 && this.spool > 0.45) this.blowOff(this.spool);
-    // overrun burble while coasting at high revs: soft, low pops
+    const { voice, rpmMax } = this.player;
+    if (!this.noRigs && this.ctx.audioWorklet) return;
+    if (!voice) return;
+    const revs = Math.min(1, rpm / rpmMax);
+    const want = voice.turbo ? throttle * revs : 0;
+    this.spool += (want - this.spool) * Math.min(1, dt * (want > this.spool ? 3 : 4.5));
+    this.turboAir.f.frequency.setTargetAtTime(800 + this.spool * 1400, t, .06);
+    this.turboAir.g.gain.setTargetAtTime(this.spool ** 2 * .045, t, .06);
+    if (this.lastThr > .7 && throttle < .25 && this.spool > .45) this.blowOff(this.spool);
     this.popT -= dt;
-    if (throttle < 0.08 && rpm > 8800 && this.popT <= 0) { this.pop(0.05 + Math.random() * 0.05); this.popT = 0.09 + Math.random() * 0.22; }
+    if (throttle < .08 && revs > .72 && this.popT <= 0) {
+      this.pop(.07 * voice.overrun.level);
+      this.popT = .09 + Math.random() * .22;
+    }
     this.lastThr = throttle;
   }
   blowOff(level) {
@@ -248,7 +193,7 @@ export class Audio {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
     this.blipUntil = t + 0.12;
-    if (this.player.rig) { this.player.rig.shift(-1); return; }
+    if (!this.noRigs && this.player.rig) { this.player.rig.shift(-1); return; }
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 0.5;
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(level * 0.5, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
@@ -261,7 +206,8 @@ export class Audio {
   upshift(level = 0.12) {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    if (this.player.rig) { this.cutUntil = t + (this.player.rigCar === 'f1' ? 0.03 : 0.07); this.player.rig.shift(1); return; }
+    this.cutUntil = t + ((this.player.rigCar || this.player.fallbackCar) === 'f1' ? .03 : .07);
+    if (!this.noRigs && this.player.rig) { this.player.rig.shift(1); return; }
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.7;
     const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
@@ -353,7 +299,7 @@ export class Audio {
     const t = this.ctx.currentTime;
     for (const e of [this.player, ...this.rivals]) { e.out.gain.setTargetAtTime(0, t, 0.05); e.rig?.mute(); }
     this.setSqueal(0); this.setWind(0); this.setGravel(0); this.setScrub(0); this.setKerb(0);
-    this.turboAir.g.gain.setTargetAtTime(0, t, 0.05); this.whistleG.gain.setTargetAtTime(0, t, 0.05); this.blownG.gain.setTargetAtTime(0, t, 0.05);
+    this.turboAir.g.gain.setTargetAtTime(0, t, 0.05);
     this.setScrape(0); this.setRain(0); this.spool = 0;
   }
 }

@@ -5,7 +5,8 @@
 //   const s = d.step(dt, { throttle, brake });   // or d.auto(dt) for the scripted lap
 //   s: { rpm, throttle, gear, speed, drive, cut, regen, drs, brake }   and   d.onShift = (dir) => ...
 export function createDrive(p, { hybrid = false, drs = false, seamless = false } = {}) {
-  const st = { v: 0, gear: 1, rpm: p.rpmIdle, thr: 0, brake: 0, cutT: 0, blipT: 0, shiftT: 0, lim: 0, neutral: false };
+  const initial = { v: 0, gear: 1, rpm: p.rpmIdle, thr: 0, brake: 0, cutT: 0, blipT: 0, shiftT: 0, lim: 0, neutral: false };
+  const st = { ...initial };
   const top = p.gears.length, vTop = p.gears[top - 1];
   const cutLen = seamless ? 0.028 : 0.075;
   const api = { onShift: null, state: st, vTop };
@@ -13,7 +14,11 @@ export function createDrive(p, { hybrid = false, drs = false, seamless = false }
   const geared = (g) => (st.v / p.gears[g - 1]) * p.rpmMax;
 
   api.neutral = (on) => { st.neutral = on; if (!on) { st.gear = 1; while (st.gear < top && st.v > p.gears[st.gear - 1] * 0.9) st.gear++; } };
-  api.reset = () => { st.v = 0; st.gear = 1; st.rpm = p.rpmIdle; script.i = 0; script.t = 0; };
+  api.reset = () => {
+    Object.assign(st, initial, { neutral: st.neutral });
+    script.t = script.n = 0;
+    api.phase = script.phase = 'idle';
+  };
 
   api.step = (dt, inp) => {
     let thr = Math.max(0, Math.min(1, inp.throttle)), brake = Math.max(0, Math.min(1, inp.brake));
@@ -23,7 +28,7 @@ export function createDrive(p, { hybrid = false, drs = false, seamless = false }
       // free revving: the engine against its own inertia and friction
       const want = p.rpmIdle + thr * (p.rpmMax * 1.02 - p.rpmIdle);
       st.rpm += (want - st.rpm) * Math.min(1, dt * (want > st.rpm ? 5.5 : 2.6));
-      if (st.rpm >= p.rpmMax) { st.lim = 0.05; st.rpm = p.rpmMax * 0.985; }
+      if (st.rpm >= p.rpmMax) { st.lim = 0.04; st.rpm = p.rpmMax * 0.985; }
       st.lim -= dt; st.v *= 1 - Math.min(1, dt * 0.2); st.thr = thr;
       return { rpm: st.rpm, throttle: thr, gear: 0, speed: st.v, drive: 0, cut: st.lim > 0, regen: 0, drs: false, brake };
     }
@@ -37,7 +42,13 @@ export function createDrive(p, { hybrid = false, drs = false, seamless = false }
     }
     const g = st.gear;
     let rpmT = geared(g);
-    if (g === 1 && st.v < p.gears[0] * 0.5) rpmT = Math.max(rpmT, p.rpmIdle + thr * (p.rpmMax * 0.62 - p.rpmIdle)); // clutch slipping off the line
+    if (g === 1) {
+      // The clutch bites after the initial flare. Blend into wheel speed
+      // continuously so the launch doesn't sit on a fixed note.
+      const slip = Math.max(0, 1 - st.v / (p.gears[0] * .67));
+      const flare = p.rpmIdle + thr * (p.rpmMax * .69 - p.rpmIdle);
+      rpmT += slip * (flare - rpmT);
+    }
     rpmT = Math.max(p.rpmIdle, Math.min(p.rpmMax, rpmT));
     st.rpm += (rpmT - st.rpm) * Math.min(1, dt * 22);
     // limiter in top gear
@@ -61,13 +72,15 @@ export function createDrive(p, { hybrid = false, drs = false, seamless = false }
 
   // the scripted lap: a standing start, then straights and corners of different speeds
   const corners = [0.34, 0.6, 0.24, 0.46];
-  const script = { i: 0, t: 0, phase: 'go', n: 0 };
+  const script = { t: 0, phase: 'idle', n: 0 };
   api.auto = (dt) => {
     script.t += dt;
     const c = corners[script.n % corners.length] * vTop, t = script.t;
     let thr = 0, brake = 0;
     const next = (ph) => { script.phase = ph; script.t = 0; };
     switch (script.phase) {
+      case 'idle': if (t > 0.55) next('launch'); break;
+      case 'launch': thr = Math.min(1, t * 3.4); if (thr === 1) next('go'); break;
       case 'go': thr = 1; if (st.v > vTop * (script.n % 4 === 3 ? 0.97 : 0.8) || t > (script.n % 4 === 3 ? 16 : 9)) next('lift'); break;
       case 'lift': if (t > 0.35) next('brake'); break;
       case 'brake': brake = Math.min(1, t * 8); if (st.v <= c) next('coast'); break;

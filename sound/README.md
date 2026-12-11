@@ -1,42 +1,32 @@
-# Engine sound showroom
+# Apex GP Engine Lab
 
-A review page for the engine sounds. The synth itself lives in `src/sound/` and the game uses it too: the voice each car plays in the game is the `PICKS` table at the bottom of `src/sound/voices.js`. This folder is only the page for comparing options.
+Open [Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) or choose **Engine Lab** beside **How to play** in the game menu.
 
-## Open it
+For local listening, run `python3 tools/dev/serve.py 8123` from the repository root. Open [the local lab](http://127.0.0.1:8123/sound/) in a browser with AudioWorklet support. Use localhost or HTTPS so the browser can load the audio processor.
 
-From the repository root:
+## Compare sounds
 
-    python3 tools/dev/serve.py 8123
+1. Pick one of the seven cars and press **Start engine**. Auto lap starts at idle, launches, runs through the gears and brakes.
+2. Press **1–4** or select a profile to switch while the car keeps moving. **Hold RPM** lets you compare at a fixed speed and load. Try lifting the load slider after holding it at 100%.
+3. **You drive** uses W / ↑ and S / ↓ for the throttle and brake. **Free rev** puts the car in neutral. Touch controls appear in both modes.
+4. Press **C** to change the microphone, **M** to mute or **Space** to pause. Trackside follows a moving car through a fly-by. Restart returns Auto lap to the same standing start.
+5. **Use in game** saves one choice per car. Load the game in the same browser on the same site and port to hear your choices. A bookmarked profile is saved. Clear it to return to the first profile. Local choices and the hosted game have separate storage.
 
-Then open http://127.0.0.1:8123/sound/ and press **Start engine**. Use headphones or real speakers: laptop speakers cannot reproduce anything below about 200 Hz, which is where the V8s live.
+The address bar links to the current car, profile, microphone and mode. Sharing that link leaves the recipient’s game choices alone. **Notes** keeps comments per profile and can download a JSON review.
 
-## Review
+## What the profiles model
 
-Each car has a tab. The first card is what the game plays today; below it are three or four candidates.
+The sounds are original real-time syntheses. The F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All four use a turbo V6 with electric assist. The default is the first Red Bull-inspired profile.
 
-1. Pick a car, then switch between options with the number keys. The car keeps driving, so you hear the same moment of the lap in each.
-2. Change where you listen from with **C** or the buttons: T-cam (roof cam on the GT cars), cockpit, chase, far chase, trackside. Trackside is a fly-by, with Doppler.
-3. **Auto lap** drives a standing start, straights and braking zones. **You drive** gives you the throttle (W or up) and the brake (S or down). **Free rev** puts it in neutral.
-4. Press **Pick this one** on the best option for each car and write what is wrong with it in the notes box.
-5. Type your name and press **Export review**. Send the file back.
+The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
-## How the sounds are made
+The hybrid prototype offers four different engine layouts. Each GT3 retains its own layout across all four profiles. The game’s rev counter and the engine processor use the same crank speed.
 
-Nothing is a recording. `src/sound/engine-worklet.js` computes each engine sample by sample from its layout:
+## Development
 
-- every cylinder fires in its real order and throws a pressure pulse into its own bank's exhaust;
-- each bank's pipe rings at fixed frequencies set by its length, so the note sweeps through resonances as the revs climb;
-- a turbo, where the engine has one, smooths the pulses and adds its own whistle, rush of air and blow-off or flutter;
-- off the throttle the pipe pops and crackles, or (blown diffuser options) the engine keeps firing late with cylinders dropped;
-- the gearbox whine is the tooth-mesh frequency of the engaged gear plus the final drive, cut up by the engine's own firing pulses.
+- `src/sound/voices.js` defines the four profiles for each vehicle. The first is the default.
+- `src/sound/engine-worklet.js` generates the cylinder pulses, reflected waves in two exhaust pipes, intake, mechanical sounds, gearbox, electric motor and turbo. The game and lab both mix those channels through `src/sound/rig.js`.
+- `sound/drive.js` exercises the engines with the game’s gear ratios, power, mass and drag. No race physics changes are needed.
+- `sound/tools/renders.html` creates the static car art from the game models. Click a car to save its WebP into `sound/cars/`.
 
-Exhaust, intake, mechanical noise, transmission and turbo leave on separate channels. `src/sound/rig.js` mixes them differently for each camera (helmet, cabin, behind the car, trackside) and adds wind, wing and floor noise that follow speed and DRS.
-
-`src/sound/voices.js` holds the options: one block of numbers per voice. `drive.js` is the straight-line car used to exercise them, built from the game's own gear ratios, power and mass.
-
-## Measuring
-
-    http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=1&cam=COCKPIT&secs=20
-    http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=1&steady=7500,1,4
-
-The first draws a spectrogram of the scripted lap. The second holds revs, throttle and gear and reports the level of every engine order, which is how to check a voice against its firing order (a six should peak at the 3rd order, an eight at the 4th).
+Run `node --test tests/sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=f1&opt=1&cam=COCKPIT&secs=15) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=f2&opt=1&steady=7500,1,4). The option numbers match the keys on the listening page.

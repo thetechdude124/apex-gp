@@ -15,20 +15,20 @@ const WHEEL_R = 0.34;
 const MIX = {
   open: {
     // helmet, engine behind the driver's back, airbox directly overhead
-    'COCKPIT':   { g: [0.5, 0.95, 0.75, 0.9, 0.8, 1.0, 0.5, 0.9, 0.35], exLp: 1900, lp: 5200, boom: 3, wet: 0.03, windHz: 520 },
+    'COCKPIT':   { g: [0.5, 0.95, 0.75, 0.9, 0.8, 1.0, 0.5, 0.9, 0.35], exLp: 1900, lp: 5200, boom: 3, wet: 0.14, windHz: 520 },
     // camera on top of the airbox: intake roar and exhaust both clear, wind on the microphone
-    'TV POD':    { g: [0.85, 1.0, 0.35, 0.5, 1.0, 0.7, 0.9, 0.3, 0.2], exLp: 7000, lp: 13000, boom: 0, wet: 0.04, windHz: 1500 },
+    'TV POD':    { g: [0.85, 1.0, 0.35, 0.5, 1.0, 0.7, 0.9, 0.3, 0.2], exLp: 7000, lp: 13000, boom: 0, wet: 0.15, windHz: 1500 },
     // behind the car: you are in the exhaust
-    'CHASE':     { g: [1.0, 0.22, 0.08, 0.16, 0.5, 0.22, 0.35, 0.5, 0.5], exLp: 11000, lp: 15000, boom: 1, wet: 0.1, windHz: 900 },
+    'CHASE':     { g: [1.0, 0.22, 0.08, 0.16, 0.5, 0.22, 0.35, 0.5, 0.5], exLp: 11000, lp: 15000, boom: 1, wet: 0.18, windHz: 900 },
     'FAR CHASE': { g: [0.85, 0.15, 0.04, 0.1, 0.35, 0.15, 0.2, 0.35, 0.4], exLp: 7000, lp: 9000, boom: 1, wet: 0.2, windHz: 800 },
     'TRACKSIDE': { g: [1.0, 0.3, 0.05, 0.12, 0.45, 0.0, 0.45, 0.3, 0.5], exLp: 12000, lp: 14000, boom: 0, wet: 0.32, windHz: 800 },
   },
   closed: {
     // inside the shell: the gearbox is bolted to it, the exhaust is outside and behind
-    'COCKPIT':   { g: [0.5, 0.8, 0.85, 1.0, 0.7, 0.22, 0.1, 0.5, 0.55], exLp: 1500, lp: 6500, boom: 7, wet: 0.06, windHz: 380 },
+    'COCKPIT':   { g: [0.5, 0.8, 0.85, 1.0, 0.7, 0.22, 0.1, 0.5, 0.55], exLp: 1500, lp: 6500, boom: 7, wet: 0.2, windHz: 380 },
     // roof or bonnet camera
-    'TV POD':    { g: [0.75, 0.6, 0.3, 0.5, 0.8, 0.75, 0.7, 0.3, 0.3], exLp: 5500, lp: 12000, boom: 1, wet: 0.04, windHz: 1400 },
-    'CHASE':     { g: [1.0, 0.2, 0.06, 0.2, 0.5, 0.22, 0.4, 0.4, 0.5], exLp: 11000, lp: 15000, boom: 2, wet: 0.1, windHz: 900 },
+    'TV POD':    { g: [0.75, 0.6, 0.3, 0.5, 0.8, 0.75, 0.7, 0.3, 0.3], exLp: 5500, lp: 12000, boom: 1, wet: 0.15, windHz: 1400 },
+    'CHASE':     { g: [1.0, 0.2, 0.06, 0.2, 0.5, 0.22, 0.4, 0.4, 0.5], exLp: 11000, lp: 15000, boom: 2, wet: 0.18, windHz: 900 },
     'FAR CHASE': { g: [0.85, 0.14, 0.03, 0.12, 0.35, 0.15, 0.25, 0.3, 0.4], exLp: 7000, lp: 9000, boom: 2, wet: 0.2, windHz: 800 },
     'TRACKSIDE': { g: [1.0, 0.25, 0.04, 0.14, 0.45, 0.0, 0.45, 0.25, 0.5], exLp: 12000, lp: 14000, boom: 0, wet: 0.32, windHz: 800 },
   },
@@ -45,7 +45,8 @@ const MIX_MEASURED = {
 };
 export const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
 
-let noiseBuf = null, loaded = new WeakSet();
+let noiseBuf = null;
+const loaded = new WeakMap();
 function noise(ctx) {
   if (noiseBuf && noiseBuf.sampleRate === ctx.sampleRate) return noiseBuf;
   const b = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), d = b.getChannelData(0);
@@ -53,12 +54,27 @@ function noise(ctx) {
   return (noiseBuf = b);
 }
 
-export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
-  if (!loaded.has(ctx)) { await ctx.audioWorklet.addModule(workletUrl); await ctx.audioWorklet.addModule(new URL('./orders-worklet.js', workletUrl)); loaded.add(ctx); }
+export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
+  // A mixed grid can request four engines before the first module finishes.
+  const url = voice.measured ? new URL('./orders-worklet.js', workletUrl) : workletUrl;
+  if (!loaded.has(ctx)) loaded.set(ctx, new Map());
+  const modules = loaded.get(ctx);
+  if (!modules.has(String(url))) {
+    modules.set(String(url), ctx.audioWorklet.addModule(url).catch(err => {
+      modules.delete(String(url));
+      throw err;
+    }));
+  }
+  await modules.get(String(url));
   const TABLE = voice.measured ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
-  const node = new AudioWorkletNode(ctx, voice.measured ? 'apex-orders' : 'apex-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], processorOptions: { voice: v } });
+  // A mid-lap comparison starts at the running engine's speed and load.
+  const start = { rpm: initial ? initial.rpm * scale : v.rpmIdle, load: initial?.throttle ?? 0, pitch: initial?.pitch ?? 1 };
+  const node = new AudioWorkletNode(ctx, voice.measured ? 'apex-orders' : 'apex-engine', {
+    numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], parameterData: start,
+    processorOptions: { voice: v, seed: Math.floor(Math.random() * 2 ** 32), start },
+  });
   const P = (n) => node.parameters.get(n);
   const split = ctx.createChannelSplitter(5);
   node.connect(split);
@@ -81,23 +97,36 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
   const tyre = { f: F('bandpass', 420, 0.8), g: G(0) }; src(2.3).connect(tyre.f).connect(tyre.g).connect(bus);
   // what is between the car and the ear
   const allLp = F('lowpass', 14000, 0.5), pan = ctx.createStereoPanner();
-  const dry = G(1), wet = G(0);
+  const dry = G(0), wet = G(0);
   bus.connect(allLp).connect(pan);
   pan.connect(dry).connect(master);
   // a place around the car: walls, barriers, a grandstand
   {
-    const taps = [[0.031, 0.32], [0.067, 0.28], [0.113, 0.22], [0.181, 0.18]], mixIn = G(1), damp = F('lowpass', 2600, 0.5);
+    const taps = [[.013, .39, -.65], [.027, .33, .66], [.071, .24, -.48], [.127, .19, .56]];
+    const mixIn = G(1), damp = F('lowpass', 3100, 0.5);
     pan.connect(mixIn);
-    for (const [t, fb] of taps) { const d = ctx.createDelay(0.5); d.delayTime.value = t; const g = G(fb); mixIn.connect(d); d.connect(g).connect(damp); g.connect(d); }
+    for (const [t, fb, side] of taps) {
+      const d = ctx.createDelay(.2), reflect = ctx.createStereoPanner(), g = G(fb);
+      d.delayTime.value = t;
+      reflect.pan.value = side;
+      mixIn.connect(d).connect(g).connect(reflect).connect(damp);
+      g.connect(d);
+    }
     damp.connect(wet).connect(master);
   }
   master.connect(out);
-  master.gain.setTargetAtTime(1, ctx.currentTime, 0.04);
+  master.gain.setTargetAtTime(1, ctx.currentTime, initial ? 0.018 : 0.04);
 
   let mix = TABLE['TV POD'], cam = 'TV POD', gone = false, asleep = false;
   // (a parameter is only written when its value has moved: four cars times thirty parameters, sixty times a second, is otherwise a queue of thousands of events)
   const lastV = new Map();
-  const T = (param, val, tc = 0.03) => { const was = lastV.get(param); if (was !== undefined && Math.abs(val - was) <= 1e-4 * Math.max(1, Math.abs(val))) return; lastV.set(param, val); param.setTargetAtTime(val, ctx.currentTime, tc); };
+  const T = (param, val, tc = 0.03) => {
+    const was = lastV.get(param);
+    if (was !== undefined && Math.abs(val - was) <= 1e-4 * Math.max(1, Math.abs(val))) return;
+    lastV.set(param, val);
+    if (initial && was === undefined) param.setValueAtTime(val, ctx.currentTime);
+    else param.setTargetAtTime(val, ctx.currentTime, tc);
+  };
   const burst = (type, f0, f1, q, level, dur, attack = 0.004) => {
     const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noise(ctx);
     const f = F(type, f0, q); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -114,7 +143,7 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
     node, voice: v,
     camera(name) {
       cam = name; mix = TABLE[name] || mix;
-      T(exLp.frequency, mix.exLp, 0.05); T(allLp.frequency, mix.lp, 0.05); T(boom.gain, mix.boom, 0.05); T(wet.gain, mix.wet, 0.05);
+      T(exLp.frequency, mix.exLp, 0.05); T(allLp.frequency, mix.lp, 0.05); T(boom.gain, mix.boom, 0.05);
       for (let i = 0; i < 5; i++) T(ch[i].gain, mix.g[i], 0.05);
     },
     // s: { rpm, throttle, gear (0 = neutral), speed (m/s), drive (-1..1), cut, regen, drs, pitch, dist (m, trackside), pan }
@@ -134,9 +163,10 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
       T(floor.f.frequency, 90 + s.speed * 0.9, 0.1); T(floor.g.gain, q * 0.1 * g[7], 0.1);
       T(tyre.f.frequency, 300 + s.speed * 4, 0.1); T(tyre.g.gain, Math.min(1, s.speed / 60) * 0.012 * g[8], 0.1);
       // distance (trackside): quieter, duller, and somewhere to the left or right
-      const d = cam === 'TRACKSIDE' ? Math.max(6, s.dist ?? 12) : cam === 'FAR CHASE' ? 14 : 8;
-      T(wet.gain, mix.wet * (s.gain ?? 1), 0.05);
-      T(dry.gain, (cam === 'TRACKSIDE' ? Math.min(1.2, 14 / d) : 1) * (s.gain ?? 1), 0.03);
+      const d = cam === 'TRACKSIDE' ? Math.max(6, s.dist ?? 12) : 12;
+      const distanceGain = Math.min(1.2, 14 / d);
+      T(wet.gain, mix.wet * Math.min(1, Math.sqrt(distanceGain)) * (s.gain ?? 1), 0.05);
+      T(dry.gain, (cam === 'TRACKSIDE' ? distanceGain : 1) * (s.gain ?? 1), 0.03);
       if (cam === 'TRACKSIDE') T(allLp.frequency, Math.max(1800, 14000 / (1 + d / 90)), 0.05);
       T(pan.pan, Math.max(-0.9, Math.min(0.9, s.pan ?? 0)), 0.05);
     },
@@ -146,8 +176,8 @@ export async function createRig(ctx, { voice, car, out, workletUrl = new URL('./
     shift(dir) {
       if (gone) return;
       const k = mix.g[3], body = mix.g[2] + 0.2;
-      burst('bandpass', dir > 0 ? 2100 : 1700, 0, 1.4, 0.35 * k, 0.045, 0.002);
-      thud(dir > 0 ? 150 : 120, 55, 0.3 * body, 0.07);
+      burst('bandpass', dir > 0 ? 2100 : 1700, 0, 1.4, 0.25 * k, 0.045, 0.002);
+      thud(dir > 0 ? 150 : 120, 55, 0.21 * body, 0.07);
       if (dir < 0) burst('lowpass', 500, 220, 0.6, 0.22 * mix.g[0], 0.11, 0.008);
     },
     // parked: silent and not computing, but ready to be handed to another car at once
