@@ -908,20 +908,26 @@ function syncCars(dt) {
     const camber = (e.camber || 0) * Math.cos(herr);
     // ride height follows the surface the car is on: raised kerbs and anti-cut sausages lift the
     // chassis, verges fall away by a few centimetres, and the pit apron stays level with the track
-    const over = Math.abs(e.d) - T.width / 2 - 1.4;
+    const over = Math.abs(e.d) - (T.halfWidth?.[e.idx] ?? T.width / 2) - 1.4;
     const inPits = e.pit || e.replayPit || (T.pit.zone[e.idx] && e.d * T.pit.side > 0);
     const surfH = Math.max(0, ((e.surfF?.h || 0) + (e.surfR?.h || 0)) * 0.5);
     c.surfH = (c.surfH || 0) + (surfH - (c.surfH || 0)) * Math.min(1, dt * 28);
     const off = c.surfH > 0.002 ? c.surfH : over <= 0 ? 0 : inPits ? -0.012 : -0.012 - Math.min(0.06, over * 0.008);
     const onKerb = (e.surfF?.kerb || 0) > 0 || (e.surfR?.kerb || 0) > 0;
     const kBump = Math.max(e.surfF?.bump || 0, e.surfR?.bump || 0);
-    const kerbBump = onKerb && b.speed() > 5 ? Math.sin(e.s * 2.8) * 0.012 * Math.min(2.0, kBump) : 0; // kerb ridges, not noise
+    const kerbBump = !T.contactHeight && onKerb && b.speed() > 5 ? Math.sin(e.s * 2.8) * 0.012 * Math.min(2.0, kBump) : 0; // kerb ridges, not noise
     mesh.position.set(e.rX ?? b.X, (e.rH ?? e.h ?? 0) + off + kerbBump, -(e.rY ?? b.Y));
     mesh.rotation.order = 'YZX';
     mesh.rotation.y = e.rPsi ?? b.psi;
     // stiff race suspension: a few millimetres of dive and roll, plus track cross-slope banking
     mesh.rotation.z = Math.atan(grade) + clamp(b.axS * 0.00022, -0.011, 0.007);
     mesh.rotation.x = camber + clamp(b.ayS * 0.00038, -0.019, 0.019);
+    if (T.contactHeight) {
+      const roll = ((e.surfF?.roll || 0) + (e.surfR?.roll || 0)) * 0.5;
+      c.kerbRoll = (c.kerbRoll || 0) + (roll - (c.kerbRoll || 0)) * Math.min(1, dt * 24);
+      mesh.rotation.x += c.kerbRoll;
+      mesh.rotation.z += ((e.surfF?.h || 0) - (e.surfR?.h || 0)) / b.p.L;
+    }
     const ud = mesh.userData;
     for (const w of ud.wheels) {
       if (w.front) w.steer.rotation.y = b.delta;

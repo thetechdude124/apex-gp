@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CarBody, SURF, DIFF_DEFAULT, computeProfile } from '../src/sim/physics.js';
+import { CarBody, SURF, SURF_WET, DIFF_DEFAULT, computeProfile } from '../src/sim/physics.js';
 import { Race } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
 import { TRACKS } from '../src/sim/tracks.js';
@@ -428,6 +428,77 @@ test('Bahrain International Circuit preserves 5.412 km scale, desert elevation, 
   assert.equal(e.pit, null);
   assert.equal(e.stops, 1);
   assert.ok(e.s > 260 && e.s < 320, `pit exit rejoins cleanly on main straight, got ${e.s.toFixed(1)} m`);
+});
+
+test('Sakhir shoulders follow the varying track width, stay inside the barriers and use the correct dry and wet grip', () => {
+  const T = buildTrack(TRACKS.find(t => t.id === 'bahrain'));
+  const at = m => Math.round(m / T.ds);
+  assert.ok(T.halfWidth[at(520)] > 8.5 && T.halfWidth[at(2500)] === 7);
+  for (const side of [1, -1]) {
+    const { paved, gravel, wall, distance } = T.edges[side];
+    assert.equal(wall, side > 0 ? T.wallL : T.wallR);
+    for (let i = 0; i < T.N; i++) {
+      const w = T.halfWidth[i];
+      assert.ok(w < paved[i] && paved[i] <= gravel[i] && gravel[i] <= wall[i] + 1e-5);
+      assert.ok(side * T.rl.alpha[i] <= w - 1);
+      if (i > 0) assert.ok(distance[i] > distance[i - 1]);
+      // Forward motion along the barrier must never reverse on the inside of a hairpin.
+      const j = (i + 1) % T.N;
+      const dx = T.x[j] - T.x[i] + side * (wall[j] * T.nx[j] - wall[i] * T.nx[i]);
+      const dy = T.y[j] - T.y[i] + side * (wall[j] * T.ny[j] - wall[i] * T.ny[i]);
+      assert.ok(dx * T.tx[i] + dy * T.ty[i] > 0, `fold at ${i * T.ds} m`);
+    }
+  }
+  for (const weather of ['dry', 'wet']) {
+    const r = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }], weather });
+    const S = weather === 'wet' ? SURF_WET : SURF;
+    assert.equal(r.surfaceAt(at(520), 8.25), S.track);
+    assert.equal(r.surfaceAt(at(520), 9.4), S.kerbFlat);
+    assert.equal(r.surfaceAt(at(568), 48), S.runoff);
+    assert.equal(r.surfaceAt(at(1366), 48), S.runoff);
+    assert.equal(r.surfaceAt(at(1366), 58), S.gravel);
+    const i = at(1320), edge = T.edges[1].paved;
+    const boundary = (edge[i] + edge[i + 1]) / 2;
+    assert.equal(r.surfaceAt(i, boundary - 0.01, 0.5), S.runoff);
+    assert.equal(r.surfaceAt(i, boundary + 0.01, 0.5), S.gravel);
+    assert.equal(r.surfaceAt(at(1720), 19), S.gravel);
+    assert.equal(r.surfaceAt(at(1720), -13), S.sand);
+    assert.equal(r.surfaceAt(at(3400), -10), S.astroturf);
+    assert.equal(r.surfaceAt(0, -T.pit.laneD), S.runoff);
+  }
+});
+
+test('Sakhir relief loads the car through dips and resolves each wheel over the raised kerb teeth', () => {
+  const T = buildTrack(TRACKS.find(t => t.id === 'bahrain'));
+  const at = m => Math.round(m / T.ds);
+  assert.ok(T.verticalCurve[at(2482)] < 0 && T.verticalCurve[at(2576)] > 0);
+  const load = curve => {
+    const body = new CarBody();
+    body.setPose(0, 0, 0, 45);
+    body.step(1 / 120, idle, { front: SURF.track, rear: SURF.track, grade: 0, verticalCurve: curve });
+    return body.rideLoad;
+  };
+  assert.ok(load(T.verticalCurve[at(2482)]) < load(0));
+  assert.ok(load(T.verticalCurve[at(2576)]) > load(0));
+
+  const r = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }] });
+  const i = at(3330), w = T.halfWidth[i], e = r.player;
+  const heights = [];
+  for (let q = 0; q < 45; q++) {
+    e.frac = q / 45;
+    const left = r.axleSurface(e, 'bF', i, w + 0.4);
+    assert.ok(left.roll > 0 && left.kerb === 1);
+    heights.push(left.h);
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.01);
+  assert.ok(Math.min(...heights) > 0.03 && Math.max(...heights) < 0.06);
+  e.frac = 0.5;
+  const brush = r.axleSurface(e, 'bF', i, w - 0.77).bump;
+  assert.ok(brush > 0 && brush < 0.15);
+  assert.ok(r.axleSurface(e, 'bF', i, w + 0.4).bump > 1);
+  const start = at(3260);
+  assert.equal(r.axleSurface(e, 'bR', start, T.halfWidth[start], -1.6).kerb, 0);
+  assert.equal(r.axleSurface(e, 'bF', start, T.halfWidth[start], 1.6).kerb, 1);
 });
 
 test('changeable weather starts partway through a one-lap race or an open time trial', () => {

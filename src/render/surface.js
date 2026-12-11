@@ -129,18 +129,24 @@ export function grassSurface(map, { base, dry = 0.3, stripe = 0, stripeW = 2.6, 
 
 // ---------------------------------------------------------------- gravel trap
 // Pebbles with raked furrows running along the trap and broad tonal drift.
-export function gravelSurface(gv) {
+export function gravelSurface(gv, followEdge = false) {
   const mat = new THREE.MeshStandardMaterial({ map: gv.map, normalMap: gv.normal, roughness: 0.96, normalScale: new THREE.Vector2(0.9, 0.9) });
   const u = { uMacro: { value: macroNoise() } };
-  return patch(mat, 'gravel', (sh) => {
+  return patch(mat, 'gravel:' + followEdge, (sh) => {
     Object.assign(sh.uniforms, u);
+    if (followEdge) {
+      // Keep the stones in world space and sweep the furrows around the corner.
+      sh.vertexShader = 'attribute float aRake; varying float vRake;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vRake = aRake;');
+      sh.fragmentShader = 'varying float vRake;\n' + sh.fragmentShader;
+    }
     sh.fragmentShader = 'uniform sampler2D uMacro;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec2 apxGm = vMapUv * ${GRAVEL_TILE.toFixed(2)};
       float apxA = texture2D(uMacro, apxGm * 0.017).r, apxB = texture2D(uMacro, apxGm * 0.09 + 0.4).r;
       vec3 apxCo = texture2D(map, vMapUv * 0.23 + 0.41).rgb;
       diffuseColor.rgb *= (0.7 + 0.3 * apxCo.g / 0.4) * (0.8 + 0.4 * (apxA * 0.6 + apxB * 0.4));
       // rake lines: ridges catch the light, troughs hold shadow
-      float apxPh = apxGm.x * 14.0 + sin(apxGm.y * 0.06) * 2.5;
+      float apxPh = ${followEdge ? 'vRake' : 'apxGm.x'} * 14.0 + sin(apxGm.y * 0.06) * 2.5;
       float apxFur = sin(apxPh) * (1.0 - smoothstep(0.7, 2.2, fwidth(apxPh)));
       diffuseColor.rgb *= 1.0 + 0.13 * apxFur;`);
   });

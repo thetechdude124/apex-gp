@@ -291,7 +291,7 @@ export class Race {
     const T = this.T, b = e.body;
     const pr = project(T, b.X, b.Y, e.idx);
     const cam = pr.camber || 0;
-    const lim = T.width / 2 + 2.5;
+    const lim = (T.halfWidth?.[pr.i] ?? T.width / 2) + 2.5;
     const dc = Math.max(-lim, Math.min(lim, pr.d));
     e.prevIdx = e.idx;
     e.idx = pr.i; e.frac = pr.f; e.s = pr.s; e.d = pr.d;
@@ -301,19 +301,41 @@ export class Race {
     return pr;
   }
 
-  axleSurface(e, key, i, d) {
-    const a = this.surfaceAt(i, d + 0.8), b = this.surfaceAt(i, d - 0.8);
-    if (a === b) return a;
+  axleSurface(e, key, i, d, along = 0) {
+    const T = this.T;
+    let fraction = 0;
+    if (T.contactHeight) {
+      // Resolve each axle at its own station, so the front hits a tooth first.
+      const station = (i + e.frac + along / T.ds + T.N) % T.N;
+      i = Math.floor(station);
+      fraction = station - i;
+    }
+    const a = this.surfaceAt(i, d + 0.8, fraction), b = this.surfaceAt(i, d - 0.8, fraction);
+    const raised = T.contactHeight && (a.kerb || b.kerb);
+    if (a === b && !raised) return a;
     const o = e[key] || (e[key] = { mu: 1, drag: 0, bump: 0, kerb: 0, h: 0 });
     o.mu = (a.mu + b.mu) / 2; o.drag = (a.drag + b.drag) / 2;
-    o.bump = Math.max(a.bump, b.bump); o.kerb = Math.max(a.kerb || 0, b.kerb || 0);
-    o.h = ((a.h || 0) + (b.h || 0)) / 2;
+    o.kerb = Math.max(a.kerb || 0, b.kerb || 0);
+    if (raised) {
+      const l = T.contactHeight(T, i, fraction, d + 0.8), r = T.contactHeight(T, i, fraction, d - 0.8);
+      o.h = (l + r) / 2;
+      o.roll = (l - r) / 1.6;
+      // A tyre just brushing the ramp should barely disturb the car. Scale
+      // vibration and lateral kick by how far up the moulding each tyre rides.
+      o.bump = Math.max(a.kerb ? a.bump * Math.min(1.2, l / a.h) : a.bump,
+                        b.kerb ? b.bump * Math.min(1.2, r / b.h) : b.bump);
+    } else {
+      o.bump = Math.max(a.bump, b.bump);
+      o.h = ((a.h || 0) + (b.h || 0)) / 2;
+      o.roll = 0;
+    }
     return o;
   }
 
-  surfaceAt(i, d) {
+  surfaceAt(i, d, fraction = 0) {
     const T = this.T, w2 = T.width / 2, ad = Math.abs(d), left = d > 0;
     const S = this.surf;
+    if (T.surfaceAt) return T.surfaceAt(T, S, i, d, fraction);
     if (ad <= w2) return S.track;
     const kerb = left ? T.kerbL[i] : T.kerbR[i];
     if (kerb === 1 && ad <= w2 + 1.4) return S.kerb;
@@ -797,8 +819,8 @@ export class Race {
       const dF = e.d + b.p.a * sh, dR = e.d - b.p.b * sh;
       // each axle's grip is the average of its left and right wheel: dropping two wheels on the
       // grass costs grip on both axles evenly (catchable), instead of one whole axle letting go
-      e.surfF = this.axleSurface(e, 'bF', e.idx, dF);
-      e.surfR = this.axleSurface(e, 'bR', e.idx, dR);
+      e.surfF = this.axleSurface(e, 'bF', e.idx, dF, b.p.a * Math.cos(herr));
+      e.surfR = this.axleSurface(e, 'bR', e.idx, dR, -b.p.b * Math.cos(herr));
       // tyre state the car and everything that reads body.gripMul sees: compound x warm-up
       const vNow = b.speed();
       if (b.warm < 1) b.warm = Math.min(1, b.warm + (vNow * dt) / (WARM.dist * (this.wet ? 1.3 : 1)));
@@ -806,6 +828,7 @@ export class Race {
       b.step(dt, inp, {
         front: e.surfF, rear: e.surfR,
         grade: e.grade * Math.cos(herr),
+        verticalCurve: T.verticalCurve?.[e.idx],
         camber: (e.camber || 0) * Math.cos(herr),
         slip: e.slip, dirty: e.dirty + 1.7 * e.dmg, // (a broken wing: up to a third of the downforce gone)
         tc: e.assists.tc, abs: e.assists.abs, esc: !!e.assists.esc,
@@ -837,7 +860,7 @@ export class Race {
       // wide onto grass or gravel already costs time, so it is not penalised on top of that.
       if (e.limitCool > 0) e.limitCool -= dt;
       const pitSideApron = P && P.zone[e.idx] && e.d * P.side > 0; // heading for / leaving the pit lane
-      if (this.trackLimits === 'on' && Math.abs(e.d) - 1.0 > w2 + 0.45 && this.racing && e.limitCool <= 0 && v > 15 && !pitSideApron) {
+      if (this.trackLimits === 'on' && Math.abs(e.d) - 1.0 > (T.halfWidth?.[e.idx] ?? w2) + 0.45 && this.racing && e.limitCool <= 0 && v > 15 && !pitSideApron) {
         const k = T.kappa[e.idx];
         const cut = Math.abs(k) > 1 / 400 && Math.sign(k) === Math.sign(e.d); // on the inside of the corner
         const paved = e.surfF.drag === 0 && e.surfR.drag === 0;
