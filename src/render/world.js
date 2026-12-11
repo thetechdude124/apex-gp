@@ -12,7 +12,9 @@ import { tintTerrain } from './terraintint.js';
 import { splitForCulling } from './batch.js';
 import { treeTexture, treeGeometry, crowdTexture } from './nature.js';
 import { buildSpaLandmarks } from './spa_landmarks.js';
-import { buildSpielbergLandmarks } from './spielberg_landmarks.js';
+import { buildSpielbergRoad } from './spielberg/road.js';
+import { buildSpielbergVenue } from './spielberg/venue.js';
+import { hills, cutTerrain, woodland, afternoon } from './spielberg/landscape.js';
 import { buildRoadside } from './bahrain/road.js';
 import { buildVenue } from './bahrain/venue.js';
 import * as DT from './detail.js';
@@ -62,7 +64,7 @@ const SCENERY = {
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
   sakhir: { grass: [192, 175, 152], dry: 1, terrain: [187, 175, 163], hills: 11, kinds: ['palm'], count: 64, sea: false, sandy: true, town: false, fields: 0 },
   // alpine meadows below wooded mountainsides; no town on the horizon
-  alpine: { grass: [72, 104, 50], dry: 0.14, terrain: [64, 92, 46], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 7200, sea: false, town: false, fields: 0.45 },
+  alpine: { grass: [81, 102, 58], dry: 0.22, terrain: [65, 84, 51], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 17500, sea: false, town: false, fields: 0.45 },
   // dry inland hills with umbrella pines and a low town skyline
   catalan: { grass: [104, 110, 60], dry: 0.8, terrain: [118, 112, 70], hills: 34, kinds: ['umbrella', 'oak', 'cypress', 'umbrella'], count: 3000, sea: false, fields: 0.8 },
   // lush Belgian Ardennes: towering dark spruces, pines, European beeches and deep wooded valleys
@@ -74,14 +76,17 @@ export { TIMES };
 
 export function buildWorld(scene, renderer, T, opts) {
   const sc = SCENERY[T.def.scenery] || SCENERY.med;
-  const time = TIMES[opts.time || T.def.time] || TIMES.day;
+  const spielberg = T.id === 'spielberg';
+  const preset = TIMES[opts.time || T.def.time] || TIMES.day;
+  const time = spielberg && preset === TIMES.day ? afternoon(preset) : preset;
   const root = new THREE.Group();
   scene.add(root);
   const w2 = T.width / 2, N = T.N;
   const nearest = nearestFn(T);
   const sakhir = T.id === 'bahrain';
+  const bespoke = sakhir || spielberg;
   const edge = i => T.halfWidth?.[i] ?? w2;
-  const pavement = i => edge(i) + (sakhir ? 0 : 0.2);
+  const pavement = i => edge(i) + (bespoke ? 0 : 0.2);
 
   // ---------- sky, sun, environment (sky.js)
   const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
@@ -106,7 +111,7 @@ export function buildWorld(scene, renderer, T, opts) {
     }
   }
   const trackGeo = ribbon(T, {
-    d0: i => -pavement(i), d1: pavement, cols: sakhir ? 22 : 14, uScale: 1 / 7, vScale: 7,
+    d0: i => -pavement(i), d1: pavement, cols: bespoke ? 22 : 14, uScale: 1 / 7, vScale: 7,
     color: (i, t, d) => {
       const off = Math.abs(d - T.rl.alpha[i]);
       const sig = 1.2 + 0.45 * cornerK[i];
@@ -124,13 +129,14 @@ export function buildWorld(scene, renderer, T, opts) {
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
-  if (sakhir) lineMat.polygonOffsetUnits = -2;
+  if (bespoke) lineMat.polygonOffsetUnits = -2;
   for (const side of [1, -1]) {
-    const g = ribbon(T, { d0: i => side * (edge(i) - (sakhir ? 0.2 : 0.3)), d1: i => side * (edge(i) - (sakhir ? 0 : 0.08)), y: () => 0.01, vScale: 12 });
+    const g = ribbon(T, { d0: i => side * (edge(i) - (bespoke ? 0.2 : 0.3)), d1: i => side * (edge(i) - (bespoke ? 0 : 0.08)), y: () => 0.01, vScale: 12 });
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
-  const edges = sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
+  const edges = spielberg ? buildSpielbergRoad(root, T, asp, track, sc)
+    : sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
   const chk = TX.checker();
@@ -162,7 +168,7 @@ export function buildWorld(scene, renderer, T, opts) {
   root.add(Object.assign(new THREE.Mesh(mergeGeometries(gridGeos), gridMat), { receiveShadow: true }));
 
   // ---------- barriers, catch fences and tyre walls (barriers.js)
-  if (!sakhir) buildBarriers(root, T);
+  if (!bespoke) buildBarriers(root, T);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
 
   // ---------- terrain
@@ -183,7 +189,8 @@ export function buildWorld(scene, renderer, T, opts) {
   for (let i = 0; i < N; i++) minH = Math.min(minH, T.h[i]);
   const seaLevel = minH - 7;
   const far = (x, y) => {
-    let h = havg + (fbm(x * 0.0025, y * 0.0025) - 0.45) * sc.hills * 2;
+    const noise = fbm(x * 0.0025, y * 0.0025);
+    let h = spielberg ? hills(x, y, noise) : havg + (noise - 0.45) * sc.hills * 2;
     // the last stretch before the edge of the mesh settles to one level, so the rim never shows as a cliff
     const rim = THREE.MathUtils.smoothstep(Math.min(x - X0, X1 - x, y - Y0, Y1 - y), 0, 320);
     h = (havg - 14) * (1 - rim) + h * rim;
@@ -207,7 +214,8 @@ export function buildWorld(scene, renderer, T, opts) {
     const near = sakhir
       ? T.h[i] + camberY(T, i, lat) - 1.6 + 1.21 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 7, wallHere + 1)
       : T.h[i] - 3.0 + 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
-    const t = THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
+    const t = spielberg ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
+      : THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
     let h = near * (1 - t) + far(x, y) * t;
     if (bp) {
       // Sink terrain cleanly below the independent pit-entry bypass road so grass never pokes through
@@ -238,6 +246,7 @@ export function buildWorld(scene, renderer, T, opts) {
     tout[p] = r.dist - r.wl;
     p++;
   }
+  if (spielberg) cutTerrain(T, tpos, nxv + 1, spacing);
   const tidx = [];
   for (let yv = 0; yv < nyv; yv++) for (let xv = 0; xv < nxv; xv++) {
     const a = yv * (nxv + 1) + xv, b = a + 1, c = a + nxv + 1, d = c + 1;
@@ -387,9 +396,9 @@ export function buildWorld(scene, renderer, T, opts) {
   if (T.id === 'spa') {
     const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night: !!activeTime.night });
     treeClear.push(...lm.clearZones);
-  } else if (T.id === 'spielberg') {
-    const lm = buildSpielbergLandmarks(root, T, { heightAt });
-    treeClear.push(...lm.clearZones);
+  } else if (spielberg) {
+    root.userData.woodland = woodland;
+    buildSpielbergVenue(root, T, heightAt);
   } else if (sakhir) {
     treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night }));
   }
@@ -416,7 +425,7 @@ export function buildWorld(scene, renderer, T, opts) {
       if (r.dist < r.wl + edgePad) continue;
       if (!dense && r.dist > 500 && rnd() < 0.85) continue;
       if (sc.sea && r.h < seaLevel + 3) continue;
-      if (fbm(x * 0.006 + 7, y * 0.006) < clumpMin) continue; // clumps and clearings
+      if (spielberg ? !woodland(x, y) : fbm(x * 0.006 + 7, y * 0.006) < clumpMin) continue; // clumps and clearings
       if (treeClear.length && clearBlocked(x, y)) continue;
       const kind = sc.kinds[Math.floor(rnd() * sc.kinds.length)];
       spots[kind].push([x, r.h - 0.25, -y, 0.7 + rnd() * 0.75, rnd() * Math.PI]);
@@ -499,7 +508,7 @@ export function buildWorld(scene, renderer, T, opts) {
   }
 
   // braking marker boards (150 / 100 / 50) before the big stops
-  if (prof && !sakhir) {
+  if (prof && !bespoke) {
     const bmats = { 150: TX.boardNumber('150'), 100: TX.boardNumber('100'), 50: TX.boardNumber('50') };
     for (let i = 0; i < N; i++) {
       const a = prof[i], b = prof[(i + 1) % N], c = prof[(i - 1 + N) % N];
@@ -714,7 +723,7 @@ function standardEdges(root, T, sc, asp) {
     }
   }
 
-  // verges: asphalt strip, paved runoff (plain or striped), gravel traps, 2024 tight gravel strips, grass
+  // verges: asphalt strip, paved runoff (plain or striped), gravel traps, grass
   const runMat = runoffSurface(asp);
   const hasStriped = T.runoffL.some((v) => v >= 2) || T.runoffR.some((v) => v >= 2);
   const [rc1, rc2] = T.def.runoffColors || ['#a81e24', '#c9a21b'];
@@ -724,7 +733,6 @@ function standardEdges(root, T, sc, asp) {
   const mg = sc.sandy ? TX.sand() : TX.mowedGrass(sc.grass, sc.dry);
   const vergeMat = grassSurface(mg, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: sc.sandy ? 0 : 0.085, verge: { edge: w2 + 1.4 }, sandy: !!sc.sandy });
   const blueMat = new THREE.MeshStandardMaterial({ color: 0x2a5d9c, roughness: 0.8 });
-  const fiaBlueMat = hasStriped ? new THREE.MeshStandardMaterial({ color: 0x2898dc, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2 }) : null;
   for (const side of [1, -1]) {
     const kerbF = side === 1 ? T.kerbL : T.kerbR;
     const ro = side === 1 ? T.runoffL : T.runoffR;
@@ -738,11 +746,6 @@ function standardEdges(root, T, sc, asp) {
       add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 2, uScale: 1 / 8, vScale: 8, y: () => -0.01 }), stripedMat);
       // style 3: wide striped paved escape runoff all the way to the barrier
       add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * (wall[i] - 0.1), mask: (i) => ro[i] === 3, uScale: 1 / 8, vScale: 8, y: () => -0.01 }), stripedMat);
-      // style 4: 2024 Red Bull Ring FIA layout — crisp light-blue contrast line + 2.5 m immediate gravel strip behind kerb + striped tarmac + outer gravel
-      add(ribbon(T, { d0: () => side * (w2 - 0.56), d1: () => side * (w2 - 0.30), mask: (i) => ro[i] === 4, y: () => 0.011 }), fiaBlueMat);
-      add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i] - 0.1, w2 + 4.1), mask: (i) => ro[i] === 4, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.025 }), gravelMat);
-      add(ribbon(T, { d0: () => side * (w2 + 4.1), d1: (i) => side * Math.min(wall[i] - 0.1, w2 + 10.5), mask: (i) => ro[i] === 4 && wall[i] > w2 + 4.4, uScale: 1 / 8, vScale: 8, y: () => -0.012 }), stripedMat);
-      add(ribbon(T, { d0: () => side * (w2 + 10.5), d1: (i) => side * (wall[i] - 0.1), mask: (i) => ro[i] === 4 && wall[i] > w2 + 11.0, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.03 }), gravelMat);
     }
     add(ribbon(T, { d0: () => side * (w2 + 9), d1: (i) => side * (wall[i] - 0.1), mask: (i) => (ro[i] === 1 || ro[i] === 2) && wall[i] > w2 + 9.5, uScale: 1 / GRAVEL_TILE, vScale: GRAVEL_TILE, y: () => -0.03 }), gravelMat);
     add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * (wall[i] + 0.5), mask: (i) => !ro[i], uScale: 1 / 20, vScale: 14, y: (i, t) => -0.03 - t * 0.05 }), vergeMat);

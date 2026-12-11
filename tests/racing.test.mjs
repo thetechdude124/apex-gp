@@ -327,11 +327,11 @@ test('Red Bull Ring Spielberg preserves 4.318 km scale, ~65 m Styrian elevation,
   assert.equal(rbr.drs.length, 3);
   assert.ok(rbr.drs[0].start > rbr.drs[0].end, 'Main straight DRS wraps over Start/Finish');
   assert.ok(rbr.drs[1].start < rbr.drs[1].end && rbr.drs[2].start < rbr.drs[2].end);
-  assert.ok(Math.abs(rbr.sectors[1] * rbr.ds - 1360) < 4);
-  assert.ok(Math.abs(rbr.sectors[2] * rbr.ds - 3015) < 4);
-  // all five kerb types + 2024 gravel-strip runoff present and physically active
+  assert.ok(Math.abs(rbr.sectors[1] * rbr.ds - (1268 - 170)) < 4);
+  assert.ok(Math.abs(rbr.sectors[2] * rbr.ds - (2906 - 60)) < 4);
+  // all six kerb types + 2024 gravel-strip runoff present and physically active
   const kTypes = new Set([...rbr.kerbL, ...rbr.kerbR]);
-  for (const t of [1, 2, 3, 4, 5]) assert.ok(kTypes.has(t), `missing kerb type ${t}`);
+  for (const t of [1, 2, 3, 4, 5, 6]) assert.ok(kTypes.has(t), `missing kerb type ${t}`);
   const r = new Race(rbr, { mode: 'race', laps: 5, pits: 'on', grid: [{ isPlayer: true, vehicle: 'f1', team: 'Apex' }] });
   const w2 = rbr.width / 2;
   assert.equal(r.surfaceAt(Math.round(375 / rbr.ds), w2 + 1.8), SURF.sausage); // T1 exit yellow baguette

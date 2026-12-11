@@ -542,7 +542,7 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
     // smooth so commitment changes gradually along the lap
     for (let pass = 0; pass < 12; pass++) { let prev = ease[N - 1]; for (let i = 0; i < N; i++) { const c = ease[i]; ease[i] = (prev + c + ease[(i + 1) % N]) / 3; prev = c; } }
   }
-  const muAt = (i) => p.mu * gripMul * (ease ? usage + (1 - usage) * ease[i] : usage);
+  const muAt = (i) => p.mu * gripMul * (T.profileGrip?.[i] ?? 1) * (ease ? usage + (1 - usage) * ease[i] : usage);
   const vlat = new Float64Array(N);
   for (let i = 0; i < N; i++) {
     const k = Math.abs(rl.kappa[i]);

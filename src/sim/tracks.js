@@ -3,10 +3,7 @@
 // around each vertex with the given radius. elev: [lap fraction, metres] keyframes.
 import { IMOLA_PATH } from './track_imola.js';
 import { SPA_PATH, SPA_ELEV, SPA_CAMBER, SPA_KERBS, SPA_RUNOFF, SPA_ARMCO } from './track_spa.js';
-import {
-  SPIELBERG_PATH, SPIELBERG_ELEV, SPIELBERG_CAMBER, SPIELBERG_KERBS,
-  SPIELBERG_RUNOFF, SPIELBERG_ARMCO, SPIELBERG_PIT,
-} from './track_spielberg.js';
+import { spielberg } from './track_spielberg.js';
 import { bahrain } from './track_bahrain.js';
 
 export const TRACKS = [
@@ -63,35 +60,7 @@ export const TRACKS = [
     scenery: 'forest',
     time: 'overcast',
   },
-  {
-    id: 'spielberg',
-    name: 'Red Bull Ring · Spielberg',
-    country: 'Spielberg, Styria, Austria',
-    blurb: '4.318 km in the Styrian Alps. Three uphill DRS straights into heavy stops, aggressive yellow sausages, 2024 gravel strips at T9–T10, and the iconic pit bypass inside Turn 10.',
-    width: 13,
-    wallBase: 12.0,
-    path: SPIELBERG_PATH,
-    smooth: 200,
-    elevSmooth: 170,
-    wallCurvCap: true,
-    pitSpec: SPIELBERG_PIT,
-    sectorMetres: [1360, 3015],
-    drsMetres: [
-      { detect: 3745, start: 4000, end: 250 },
-      { detect: 170, start: 460, end: 1165 },
-      { detect: 1225, start: 1410, end: 1955 },
-    ],
-    elev: SPIELBERG_ELEV,
-    camber: SPIELBERG_CAMBER,
-    kerbZones: SPIELBERG_KERBS,
-    runoffZones: SPIELBERG_RUNOFF,
-    armcoZones: SPIELBERG_ARMCO,
-    kerbColors: ['#cc141d', '#ecece8'],
-    runoffColors: ['#c41620', '#e6e7e3'],
-    stands: [], // authentic Spielberg grandstands & Voestalpine Wing built in spielberg_landmarks.js
-    scenery: 'alpine',
-    time: 'day',
-  },
+  spielberg,
   {
     // Layout follows the circuit at Montmelo, Catalonia, in its current form without the final
     // chicane and with the reprofiled hairpin (fitted to a public centreline survey of the older

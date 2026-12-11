@@ -1,5 +1,7 @@
-// Red Bull Ring (Spielberg, Styria, Austria) GP centerline projected into local east/north metres
-// from bacinger/f1-circuits: https://github.com/bacinger/f1-circuits/blob/master/circuits/at-1969.geojson
+// 2024 Austrian GP. Local east, north metres from the game's grid line.
+// Refit the mapped line against the 2022 basemap.at orthophoto, including
+// the unchicaned climb, and scale after the 1 m smoothing pass.
+// https://github.com/bacinger/f1-circuits/blob/master/circuits/at-1969.geojson
 /*
 Copyright (c) 2019-2025 Tomislav Bacinger
 
@@ -21,241 +23,105 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-export const SPIELBERG_LENGTH = 4318;
+import { shapeRoad, finishRoad } from './spielberg_surface.js';
 
-export const SPIELBERG_PATH = [
-  [0, 0], [-87.04, -23.05], [-302.66, -81.55], [-317.52, -82.67],
-  [-327.43, -73.72], [-344.12, -41.5], [-396.94, 29.65], [-454.26, 110.86],
-  [-499.3, 182.57], [-540.38, 253.28], [-607.6, 399.38], [-626.13, 438.31],
-  [-654.55, 484.18], [-698.3, 537.54], [-770.94, 610.26], [-838.16, 677.27],
-  [-842.2, 686.22], [-841.74, 695.73], [-834.05, 700.42], [-816.44, 703.56],
-  [-761.41, 709.93], [-706.38, 712.06], [-649.52, 711.5], [-595.41, 706.24],
-  [-532.68, 696.17], [-341, 659.26], [-253.5, 647.73], [-64.48, 639.79],
-  [-49.08, 634.53], [-39.63, 624.02], [-36.05, 612.38], [-36.97, 600.19],
-  [-41.92, 588.66], [-60.82, 561.7], [-75.76, 543.8], [-103.27, 519.53],
-  [-133.46, 503.2], [-170.04, 491.11], [-209.75, 484.74], [-251.21, 487.42],
-  [-412.26, 513.26], [-433.91, 510.58], [-451.51, 504.31], [-466.83, 493.69],
-  [-480.4, 479.48], [-488.93, 462.59], [-493.51, 444.13], [-494.35, 427.24],
-  [-491.68, 408.78], [-486.72, 395.13], [-408.68, 259.09], [-395.57, 244.77],
-  [-374.84, 231.68], [-350.9, 226.31], [-327.89, 228.44], [-303.57, 238.51],
-  [-288.63, 250.59], [-273.32, 269.61], [-258.91, 288.07], [-243.51, 303.84],
-  [-225.07, 316.48], [-203.42, 329.24], [-173.17, 340.31], [-141.61, 347.14],
-  [108.3, 352.39], [300.52, 357.09], [320.8, 356.64], [340.62, 349.71],
-  [356.93, 337.63], [369.96, 321.29], [379.87, 299.7], [419.12, 167.81],
-  [421.41, 155.72], [419.12, 146.77], [414.62, 139.84], [399.3, 127.76],
-  [379.03, 115.67], [352.81, 102.47], [323.09, 89.83], [287.87, 78.2],
+const path = [
+  [0, 0], [-157.81, -42.27], [-288.63, -77.35], [-309.45, -81.51], [-327.37, -71.56],
+  [-338.02, -53.1], [-350.1, -35.68], [-362.7, -18.63], [-375.14, -1.46], [-387.46, 15.81],
+  [-399.69, 33.15], [-411.85, 50.52], [-423.98, 67.93], [-436.03, 85.38], [-447.96, 102.91],
+  [-459.74, 120.55], [-471.35, 138.3], [-482.78, 156.17], [-494, 174.17], [-505.01, 192.3],
+  [-515.77, 210.59], [-526.2, 229.05], [-536.24, 247.73], [-545.85, 266.64], [-555.07, 285.74],
+  [-564, 304.99], [-572.7, 324.33], [-581.28, 343.73], [-589.83, 363.14], [-598.45, 382.52],
+  [-607.23, 401.82], [-616.3, 421], [-625.87, 439.93], [-636.2, 458.46], [-647.44, 476.46],
+  [-659.62, 493.83], [-672.71, 510.52], [-686.49, 526.66], [-700.76, 542.37], [-715.38, 557.75],
+  [-730.25, 572.86], [-745.33, 587.78], [-760.51, 602.59], [-775.75, 617.36], [-790.95, 632.16],
+  [-806.05, 647.05], [-820.98, 662.12], [-835.65, 677.43], [-843.01, 688.88], [-841.37, 697.87],
+  [-833.2, 703.6], [-797.22, 709.32], [-764.13, 711.94], [-730.97, 713.18], [-697.78, 713.41],
+  [-664.59, 712.91], [-631.43, 711.45], [-598.35, 708.64], [-565.48, 704.13], [-532.82, 698.19],
+  [-500.28, 691.6], [-467.75, 684.96], [-435.21, 678.42], [-402.64, 672.07], [-370.02, 666],
+  [-337.31, 660.31], [-304.51, 655.17], [-271.6, 650.91], [-238.57, 647.81], [-205.44, 645.69],
+  [-172.26, 644.24], [-139.06, 643.12], [-105.89, 642.03], [-72.77, 640.64], [-58.87, 639],
+  [-48.24, 634.1], [-40.07, 625.92], [-35.98, 615.29], [-36.79, 603.84], [-41.7, 592.4],
+  [-61.32, 563.78], [-75.09, 547.68], [-90.32, 532.98], [-106.94, 519.78], [-124.85, 508.42],
+  [-144.01, 499.48], [-164.15, 492.83], [-184.81, 487.74], [-205.76, 484.69], [-226.88, 484.67],
+  [-248.02, 486.85], [-269.04, 489.81], [-289.96, 493.11], [-310.83, 496.55], [-331.7, 499.91],
+  [-352.6, 503.14], [-373.51, 506.43], [-394.43, 510.02], [-415.41, 512.99], [-436.47, 511.11],
+  [-456.09, 503.2], [-472.83, 490.23], [-485.38, 473.23], [-493.27, 453.53], [-495.99, 432.59],
+  [-492.73, 411.67], [-484.51, 392.17], [-474.49, 373.48], [-463.88, 355.15], [-453.14, 336.91],
+  [-442.74, 318.5], [-432.67, 299.9], [-422.37, 281.4], [-411.28, 263.3], [-398.28, 246.56],
+  [-380.73, 234.73], [-360.4, 228.61], [-339.23, 227.89], [-318.54, 232.5], [-299.88, 242.48],
+  [-284.35, 256.89], [-271.23, 273.54], [-258.06, 290.12], [-242.88, 304.9], [-225.74, 317.34],
+  [-207.24, 327.71], [-187.88, 336.33], [-167.7, 342.76], [-146.89, 346.81], [-125.81, 348.76],
+  [-104.63, 349.47], [-83.43, 349.89], [-62.24, 350.3], [-41.06, 350.71], [-19.88, 351.12],
+  [1.29, 351.53], [22.46, 351.94], [43.62, 352.35], [64.78, 352.77], [85.94, 353.18],
+  [107.09, 353.61], [128.25, 354.03], [149.41, 354.47], [170.57, 354.9], [191.73, 355.35],
+  [212.9, 355.81], [234.07, 356.27], [255.25, 356.75], [276.44, 357.23], [297.63, 357.73],
+  [320.52, 356.91], [338.51, 351.19], [356.5, 339.74], [369.58, 321.75], [378.58, 302.13],
+  [417.83, 170.48], [420.28, 158.22], [418.64, 147.59], [412.92, 139.41], [398.2, 127.96],
+  [376.94, 114.88], [349.96, 100.98], [321.34, 88.72], [285.36, 76.45], [242.85, 65],
+  [120.2, 32.22],
 ];
 
-// Surveyed Copernicus DEM elevation profile [metres along 4318 m lap, metres ASL].
-// Spans ~65 m vertically from the pit straight (678 m ASL) up the steep ~10–12% climb
-// past Turn 1 (Niki Lauda Kurve) and Turn 2 to the summit at Turn 3 (Remus Hairpin, 746 m ASL),
-// plunging downhill into Turn 4 (Schlossgold), through the flowing Turn 6/7 valley (692 m),
-// cresting before Turn 9 (Jochen Rindt, 708 m), and dropping through Turn 10 back to the line.
-export const SPIELBERG_ELEV = [
-  [0, 678.0],     // Start / Finish line (lowest valley floor)
-  [90, 679.2],    // Main straight begins climbing past pit boxes
-  [200, 684.5],   // Steep uphill drag toward Turn 1
-  [295, 691.5],   // T1 Niki Lauda Kurve braking climb
-  [330, 694.8],   // T1 apex
-  [375, 697.8],   // T1 uphill exit
-  [470, 699.2],   // Pit exit merge & uphill chute
-  [650, 701.8],   // Mid uphill straight past Red Bull Tribüne
-  [840, 705.2],   // Approaching Turn 2 kink
-  [940, 710.5],   // T2 Münzer Kurve left kink begins steepening
-  [1040, 720.5],  // Steep ~11.5% climb after T2
-  [1155, 733.0],  // Peak uphill gradient approaching T3 braking
-  [1245, 742.5],  // T3 Remus Hairpin braking crest
-  [1278, 743.8],  // T3 Remus apex (highest point on circuit, ~65 m above S/F)
-  [1355, 742.8],  // T3 exit onto Schönberg Straight
-  [1520, 740.0],  // Upper Schönberg Straight
-  [1700, 734.5],  // Mid Schönberg Straight dropping away
-  [1870, 725.5],  // Steep downhill braking approach to T4
-  [2055, 716.8],  // T4 Schlossgold entry
-  [2115, 713.5],  // T4 exit plunge
-  [2220, 708.5],  // T5 sweeping right trough
-  [2345, 713.2],  // Gentle rise toward T6
-  [2525, 714.0],  // T6 Rauch entry crest
-  [2615, 712.2],  // T6 Rauch mid-corner
-  [2695, 706.5],  // T6 exit downhill drop
-  [2845, 694.8],  // T7 Würth entry drop
-  [2930, 692.2],  // T7 Würth valley trough
-  [3015, 696.0],  // Climbing out of T7 into T8
-  [3095, 701.0],  // T8 right bend rise
-  [3190, 698.8],  // Dip onto back straight
-  [3425, 706.8],  // Crest before T9 Rindt approach
-  [3610, 704.2],  // T9 Jochen Rindt entry
-  [3715, 698.8],  // T9 exit / pit entry split
-  [3865, 686.5],  // T10 Red Bull Mobile downhill apex
-  [3985, 683.2],  // T10 exit toward pit straight
-  [4130, 679.6],  // Settling onto the main straight
-].map(([m, h]) => [m / SPIELBERG_LENGTH, h - 678.0]);
+// Crossfall in degrees. Positive slopes up to the driver's left. Drainage
+// reverses under braking for Rauch and on the descent to the last left.
+const camber = [
+  [0, 0], [155, 0], [232, 0.55], [291, 0.9], [326, 1.8], [365, 0.7],
+  [430, -0.35], [550, 0.45], [725, 0.95], [872, 0.45], [988, -0.9],
+  [1070, -0.55], [1165, 0.6], [1230, 1.1], [1268, 2.15], [1304, 1.25],
+  [1390, 0.55], [1570, 0.9], [1760, -0.55], [1930, -0.7], [2010, 0.3],
+  [2050, 1.5], [2084, 2.45], [2160, 1.8], [2240, 1.15], [2340, 0.95],
+  [2460, 0.3], [2530, -1.05], [2610, -2.35], [2680, -1.45], [2750, 0.5],
+  [2815, 0.65], [2885, -1.8], [2940, -1.9], [3000, -0.2], [3075, 1.75],
+  [3150, 1.25], [3260, 0.35], [3430, -0.5], [3560, -0.5], [3630, 1.25],
+  [3670, 1.85], [3725, 0], [3790, 0], [3840, 0.85], [3870, 2.1],
+  [3920, 1.55], [3990, 0.25], [4050, 0], [4140, 0], [4260, 0],
+].map(([s, deg]) => [s / 4318, deg]);
 
-// Cross-slope / banking keyframes [lapFraction, degrees].
-// Positive = left edge higher (banks into right turns); negative = right edge higher (banks into left turns).
-export const SPIELBERG_CAMBER = [
-  [0, 0],
-  [260, 0],
-  [318, 1.8],     // T1 Niki Lauda positive banking on entry/apex
-  [368, -1.5],    // T1 classic off-camber uphill exit (pushes cars wide to the yellow sausages)
-  [440, 0],
-  [900, 0],
-  [975, -1.2],    // T2 uphill left kink subtle positive bank
-  [1070, 0],
-  [1210, 0],
-  [1268, 2.5],    // T3 Remus uphill hairpin banked right
-  [1330, -1.1],   // T3 crest exit slightly off-camber
-  [1400, 0],
-  [2005, 0],
-  [2080, 2.3],    // T4 Schlossgold positive apex banking
-  [2155, -1.4],   // T4 downhill off-camber exit
-  [2250, 1.3],    // T5 fast right sweep
-  [2365, 0],
-  [2485, 0],
-  [2595, -2.7],   // T6 Rauch fast left strong positive banking
-  [2710, -1.4],
-  [2795, 0],
-  [2905, -2.5],   // T7 Würth long sweeping left banked in valley
-  [3005, 0],
-  [3085, 1.5],    // T8 fast right bend
-  [3195, 0],
-  [3570, 0],
-  [3648, 2.2],    // T9 Jochen Rindt fast right banking on entry/apex
-  [3735, -1.8],   // T9 off-camber downhill exit (notorious track-limits pinch)
-  [3805, 0],
-  [3868, 2.0],    // T10 Red Bull Mobile positive apex banking
-  [3945, -1.4],   // T10 downhill off-camber launch onto main straight
-  [4035, 0],
-].map(([m, deg]) => [m / SPIELBERG_LENGTH, deg]);
-
-// Hand-authored multi-type kerbs around all 10 corners of the Red Bull Ring:
-// [side (+1 left, -1 right), startM, endM, type]
-//   1: Standard Austrian Red/White sawtooth FIA kerb
-//   2: Tall double-stepped high-load kerb + emerald green synthetic astroturf strip
-//   3: Aggressive apex/exit kerb + 3D raised yellow/amber anti-cut sausage kerb ("baguette")
-//   4: Wide fluted exit kerb + emerald green astroturf verge strip
-//   5: Low-profile flush entry turn-in kerb
-export const SPIELBERG_KERBS = [
-  // T1 Niki Lauda Kurve (uphill right-hander)
-  [1, 240, 298, 5],       // Left braking turn-in flat kerb
-  [-1, 298, 344, 1],      // Right apex red/white kerb (meets pit exit white line cleanly)
-  [1, 342, 424, 3],       // Outside exit kerb + iconic Red Bull Ring yellow sausage kerbs!
-  [1, 424, 458, 4],       // Exit kerb tail + green astroturf
-
-  // T2 Münzer Kurve (flat-out uphill left kink)
-  [1, 912, 1055, 5],      // Inside left flush kerb
-  [-1, 1035, 1125, 4],    // Outside right exit kerb + astroturf
-
-  // T3 Remus Hairpin (highest point, tight uphill right)
-  [1, 1178, 1236, 5],     // Left braking turn-in kerb
-  [-1, 1238, 1296, 3],    // Right hairpin apex + raised yellow anti-cut sausage
-  [1, 1290, 1388, 4],     // Wide uphill crest exit kerb + green astroturf
-
-  // T4 Schlossgold Kurve (steep downhill braking right)
-  [1, 1978, 2042, 5],     // Left downhill braking turn-in kerb
-  [-1, 2040, 2134, 3],    // Right apex + yellow anti-cut sausage kerb
-  [1, 2118, 2236, 4],     // Wide downhill exit kerb + green astroturf
-
-  // T5 (fast downhill right sweep)
-  [-1, 2224, 2338, 1],    // Right inside sawtooth kerb
-  [1, 2318, 2394, 4],     // Left exit kerb + astroturf
-
-  // T6 Rauch (high-speed sweeping left)
-  [-1, 2466, 2518, 5],    // Right entry kerb
-  [1, 2518, 2688, 2],     // Left tall double-stepped high-load apex kerb + green verge
-  [-1, 2662, 2784, 1],    // Right exit red/white kerb backed directly by tight 2024 gravel strip!
-
-  // T7 Würth Kurve (long sweeping left in valley)
-  [-1, 2796, 2844, 5],    // Right entry kerb
-  [1, 2844, 2986, 2],     // Left tall stepped apex kerb + green verge
-  [-1, 2962, 3042, 4],    // Right exit kerb + green astroturf
-
-  // T8 (fast right kink onto back straight)
-  [-1, 3032, 3148, 3],    // Right inside apex + yellow anti-cut sausage
-  [1, 3130, 3236, 4],     // Left wide exit kerb + green astroturf
-
-  // T9 Jochen Rindt Kurve (high-speed downhill right; pit entry peels off immediately after exit)
-  [1, 3542, 3604, 5],     // Left turn-in kerb
-  [-1, 3604, 3706, 3],    // Right apex + yellow anti-cut sausage (ends cleanly before pit entry split at 3730 m)
-  [1, 3680, 3792, 1],     // Left exit red/white kerb backed directly by 2024 FIA 2.5 m gravel strip!
-
-  // T10 Red Bull Mobile (final downhill right onto Start/Finish straight)
-  [1, 3796, 3844, 5],     // Left turn-in kerb
-  [-1, 3844, 3922, 3],    // Right apex + yellow anti-cut sausage
-  [1, 3894, 4022, 1],     // Left exit red/white kerb backed directly by 2024 FIA 2.5 m gravel strip!
+// 1 raised inside, 2 stepped inside, 3 yellow deterrent, 4 broad exit,
+// 5 low entry, 6 narrow chevron shoulder with the new strip of gravel.
+const L = 1, R = -1;
+const kerbZones = [
+  [L, 174, 290, 5], [R, 296, 342, 1], [L, 336, 438, 3], // Niki Lauda
+  [R, 784, 914, 5], [L, 938, 1030, 1], [R, 1030, 1108, 4],
+  [L, 1106, 1242, 5], [R, 1246, 1294, 2], [L, 1284, 1400, 3], // Remus
+  [L, 1918, 2040, 5], [R, 2040, 2116, 2], [L, 2112, 2240, 4],
+  [R, 2228, 2340, 1], [L, 2260, 2398, 4],
+  [R, 2416, 2536, 5], [L, 2546, 2674, 2], [R, 2660, 2796, 4],
+  [R, 2802, 2866, 5], [L, 2860, 2980, 1], [R, 2968, 3020, 4],
+  [R, 3024, 3146, 1], [L, 3122, 3250, 4],
+  [L, 3460, 3616, 5], [R, 3628, 3704, 1], [L, 3696, 3814, 6], // Rindt
+  [L, 3820, 3844, 5], [R, 3844, 3902, 2], [L, 3892, 4020, 6],
 ];
 
-// Authentic per-corner runoff & barrier zones: [side (+1 left, -1 right), startM, endM, style, wallDist]
-//   style 1: asphalt apron + gravel trap
-//   style 2: Austrian Red-White-Red painted high-friction tarmac + deep gravel trap
-//   style 3: wide Austrian Red-White-Red paved escape runoff (full painted tarmac to barrier)
-//   style 4: 2024 Red Bull Ring FIA layout — light-blue track-limit contrast line + 2.5 m immediate gravel
-//            deterrent strip directly behind the exit kerb + Austrian Red-White-Red tarmac + outer gravel
-export const SPIELBERG_RUNOFF = [
-  // T1 Niki Lauda Kurve: huge iconic Austrian Red-White-Red paved escape runoff
-  [1, 265, 460, 3, 32],
-  // T3 Remus Hairpin: deep uphill braking Red-White-Red runoff + gravel trap
-  [1, 1190, 1390, 2, 34],
-  // T4 Schlossgold: massive downhill braking Red-White-Red runoff + gravel trap
-  [1, 1995, 2245, 2, 35],
-  // T6 Rauch: 2024 tight gravel deterrent strip right behind exit kerb + Red-White-Red + gravel
-  [-1, 2535, 2790, 4, 32],
-  // T7 Würth: wide sweeping gravel trap
-  [-1, 2850, 3045, 1, 30],
-  // T8 exit: Austrian Red-White-Red runoff + gravel
-  [1, 3045, 3240, 2, 26],
-  // T9 Jochen Rindt: 2024 FIA 2.5 m gravel strip immediately behind exit kerb + blue contrast line + RWR runoff
-  [1, 3600, 3800, 4, 31],
-  // T10 Red Bull Mobile: 2024 FIA 2.5 m gravel strip immediately behind exit kerb + blue contrast line + RWR runoff
-  [1, 3840, 4040, 4, 30],
-];
-
-// Galvanized Armco guardrail stretches along the Styrian alpine uphill/downhill power corridors
-export const SPIELBERG_ARMCO = [
-  [1, 480, 1170],
-  [-1, 485, 1210],
-  [1, 1410, 1975],
-  [-1, 1340, 2015],
-  [1, 2265, 2500],
-  [-1, 2365, 2515],
-  [1, 3260, 3580],
-  [-1, 3180, 3585],
-];
-
-// Authentic Red Bull Ring pit lane (surveyed from OpenStreetMap way 289111668 Boxenstraße & way 118364939 Box):
-//   - Located on the RIGHT (infield) side of the Start/Finish straight (side = -1), opposite Start-Ziel Tribüne
-//   - Pit Entry peels off to the RIGHT immediately after Turn 9 (Jochen Rindt, r = -588 m / s = 3730 m),
-//     bypassing Turn 10 via a dedicated infield road separated from Turn 10 by a grassy island!
-//   - 80 km/h speed-limit zone runs 360 m along the straight (lim0 = -205 m to lim1 = +155 m),
-//     past the 10 team garages and the iconic Voestalpine Wing (boxes centered at r = -6.5 m)
-//   - Pit Exit continues along the right side past Turn 1's inside apex (separated by the solid white blend line)
-//     and merges cleanly back onto the uphill climb after Turn 1 (x0 = +368 m to x1 = +460 m)
-export const SPIELBERG_PIT = {
-  side: -1,
-  e0: -588,          // Pit entry peels off right immediately after T9 exit (s = 3730 m)
-  entryEnd: -512,    // End of the pit-entry opening; beyond this the T10 inside wall separates T10 from the bypass
-  e1: -265,          // Bypass straightens out onto the pit straight
-  nose0: -252,       // Concrete pit wall starts
-  lim0: -205,        // 80 km/h speed limit starts (gantry + white bar)
-  lim1: 155,         // 80 km/h speed limit ends (360 m exact FIA speed-limit zone!)
-  nose1: 185,        // Concrete pit wall ends; white pit-exit blend line continues through Turn 1
-  x0: 368,           // Exit road begins merging back onto the uphill straight after Turn 1
-  x1: 460,           // Full rejoin onto the uphill straight toward Turn 2
-  exitLaneD: 10.6,   // Lateral offset hugging the inside of Turn 1 (safely inside T1 radius R = 22.4 m)
-  boxes: [-128, -101, -74, -47, -20, 7, 34, 61, 88, 115], // 10 team boxes centered at r = -6.5 m under the Voestalpine Wing
-  // Real OSM Boxenstraße pit-entry shortcut waypoints (scaled identically to SPIELBERG_PATH),
-  // connecting Turn 9 exit (r = -588) smoothly inside Turn 10 to the pit straight (r = -265)
-  bypassPts: [
-    [381.0, 281.8],  // r = -588 (right edge of track exiting Turn 9)
-    [379.5, 256.0],  // peeling off right of track
-    [379.8, 224.0],  // straight south along inside of T10 approach
-    [380.0, 192.0],  // separated from T10 by grass infield island
-    [378.0, 169.0],  // curving right inside Turn 10
-    [371.2, 152.0],
-    [360.5, 137.5],
-    [345.0, 124.5],
-    [320.0, 110.5],
-    [293.0, 96.0],
-    [274.5, 88.8],
-    [251.0, 83.2],   // r = -265 (tangent entry to the straight pit lane at d = -14.5 m)
+export const spielberg = {
+  id: 'spielberg', name: 'Red Bull Ring · Spielberg', country: 'Spielberg, Styria, Austria',
+  blurb: '4.318 km in the Styrian Alps. Climb to the blind hairpin at Remus, plunge into Turn 4 and thread the narrow exits at Rindt and the final right.',
+  path, width: 13, lineMargin: 1.65, smooth: 200, wallCurvCap: true,
+  camber, kerbZones, shapeRoad, finishRoad,
+  // 2024 FIA preview, p.2. Measure from our grid line. S1 is 170 m before
+  // T3, S2 60 m before T7. Activation 102/100/106 m after T1/3/10.
+  sectorMetres: [1098, 2846],
+  drsMetres: [
+    { detect: 3750, start: 3976, end: 232 },
+    { detect: 162, start: 424, end: 1150 },
+    { detect: 1228, start: 1368, end: 1948 },
   ],
+  pitSpec: {
+    side: R, e0: -588, entryEnd: -522, e1: -270, nose0: -259,
+    lim0: -205, lim1: 155, nose1: 182, exitLaneD: 12, x0: 370, x1: 460,
+    boxes: Array.from({ length: 10 }, (_, i) => -128 + 27 * i),
+    // Independent Boxenstraße down the inside of the final turn. Trackgen
+    // snaps the end points to the lane centres and resamples by arc length.
+    bypassPts: [
+      [379, 285], [381, 265], [380, 243], [379, 209], [378, 184],
+      [375, 167], [368, 152], [357, 138], [341, 124], [320, 111],
+      [296, 98], [275, 89], [257, 84],
+    ],
+  },
+  armcoZones: [
+    [R, 196, 953], [L, 492, 808], [L, 1040, 1222], [R, 1106, 1220],
+    [R, 1312, 2012], [L, 1432, 1988], [R, 2132, 2500],
+    [L, 2440, 2800], [L, 2852, 3004], [R, 3040, 3688], [L, 3340, 3606],
+  ],
+  stands: [], scenery: 'alpine', time: 'day',
 };

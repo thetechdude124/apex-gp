@@ -8,6 +8,7 @@ import { Batch, lin } from './batch.js';
 import { venueFlush, flagMesh, indoorMaterial } from './grandstand.js';
 import { addPerson } from './figures.js';
 import { canvasTex, cnv } from './scenery_textures.js';
+import { spielbergPits } from './spielberg/pits.js';
 
 const lum = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
 
@@ -135,15 +136,17 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
   B.box(mats.paint, XL * 2 + 4, 0.5, 0.25, 0, 9.85, F + 3.5, { color: WHITE }); B.box(mats.paint, XL * 2 + 4, 0.5, 0.25, 0, 9.85, -F - 0.9, { color: WHITE });
   for (const sx of [-1, 1]) B.box(mats.paint, 0.25, 0.5, depth + 4.6, sx * (XL + 1.9), 9.85, 1.3, { color: WHITE });
   B.box(mats.paint, XL * 2, 0.06, 1.2, 0, 9.7, -F + 0.4, { color: lin('#7d838a') });
-  for (let k = 0; k < nB; k++) {
-    const x0 = (P.boxes[k] - (r0 + r1) / 2) * zf;
-    for (const dx of [-bay * 0.22, bay * 0.22]) {
-      B.box(mats.glass, bay * 0.36, 0.08, 4.4, x0 + dx, 10.15, 3.2, { rx: -0.2, uv: 0.4, color: lin('#3b5a8c') });
-      B.box(mats.steel, bay * 0.36, 0.5, 0.08, x0 + dx, 9.95, 1.15, { color: STEEL_L });
+  if (T.id === 'spielberg') {
+    spielbergPits(B, mats, XL);
+  } else {
+    for (let k = 0; k < nB; k++) {
+      const x0 = (P.boxes[k] - (r0 + r1) / 2) * zf;
+      for (const dx of [-bay * 0.22, bay * 0.22]) {
+        B.box(mats.glass, bay * 0.36, 0.08, 4.4, x0 + dx, 10.15, 3.2, { rx: -0.2, uv: 0.4, color: lin('#3b5a8c') });
+        B.box(mats.steel, bay * 0.36, 0.5, 0.08, x0 + dx, 9.95, 1.15, { color: STEEL_L });
+      }
     }
-  }
-  // ---- race control tower at the pit-entry end
-  {
+    // ---- race control tower at the pit-entry end
     const tx = -(len / 2 + 20) * zf;
     B.box(mats.clad, 11, 20, 11, tx, 10, 0, { color: CLAD, skip: 'b' });
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { // a glazed stair slot up each face

@@ -910,9 +910,10 @@ function syncCars(dt) {
     // chassis, verges fall away by a few centimetres, and the pit apron stays level with the track
     const over = Math.abs(e.d) - (T.halfWidth?.[e.idx] ?? T.width / 2) - 1.4;
     const inPits = e.pit || e.replayPit || (T.pit.zone[e.idx] && e.d * T.pit.side > 0);
-    const surfH = Math.max(0, ((e.surfF?.h || 0) + (e.surfR?.h || 0)) * 0.5);
+    const axleH = ((e.surfF?.h || 0) + (e.surfR?.h || 0)) * 0.5;
+    const surfH = T.contactIncludesVerge ? axleH : Math.max(0, axleH);
     c.surfH = (c.surfH || 0) + (surfH - (c.surfH || 0)) * Math.min(1, dt * 28);
-    const off = c.surfH > 0.002 ? c.surfH : over <= 0 ? 0 : inPits ? -0.012 : -0.012 - Math.min(0.06, over * 0.008);
+    const off = T.contactIncludesVerge || c.surfH > 0.002 ? c.surfH : over <= 0 ? 0 : inPits ? -0.012 : -0.012 - Math.min(0.06, over * 0.008);
     const onKerb = (e.surfF?.kerb || 0) > 0 || (e.surfR?.kerb || 0) > 0;
     const kBump = Math.max(e.surfF?.bump || 0, e.surfR?.bump || 0);
     const kerbBump = !T.contactHeight && onKerb && b.speed() > 5 ? Math.sin(e.s * 2.8) * 0.012 * Math.min(2.0, kBump) : 0; // kerb ridges, not noise

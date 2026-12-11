@@ -107,6 +107,7 @@ function treeLines(T, ctx, kinds) {
   };
   const q = new THREE.Quaternion(), e = new THREE.Euler();
   const add = (x, y, kind, s) => {
+    if (ctx.woodland && !ctx.woodland(x, y)) return;
     const nr = ctx.nearest(x, y);
     const j = nr.i; if (j < 0) return;
     const lat = (x - T.x[j]) * T.nx[j] + (y - T.y[j]) * T.ny[j];
@@ -200,6 +201,7 @@ function undergrowth(root, T, ctx) {
       for (let q = 0; q < nHere; q++) {
         const d = side * (wall + 2.4 + Math.pow(R(), 2.2) * 9), along = (R() - 0.5) * T.ds * stepI;
         const x = T.x[i] + T.nx[i] * d + T.tx[i] * along, y = T.y[i] + T.ny[i] * d + T.ty[i] * along;
+        if (ctx.woodland && !ctx.woodland(x, y)) continue;
         const nr = ctx.nearest(x, y);
         const j = nr.i, lat = (x - T.x[j]) * T.nx[j] + (y - T.y[j]) * T.ny[j];
         if (nr.dist < (lat > 0 ? T.wallL[j] : T.wallR[j]) + 2.2) continue; // another piece of track is closer
@@ -243,7 +245,7 @@ function undergrowth(root, T, ctx) {
 export function upgradeScenery(root, T) {
   const scene = root.parent;
   if (!scene) return;
-  const ctx = { scene, nearest: nearestFn(T), height: terrainSampler(root), q: sceneryQuality() };
+  const ctx = { scene, woodland: root.userData.woodland, nearest: nearestFn(T), height: terrainSampler(root), q: sceneryQuality() };
   // grandstands first: the simple ones world.js built are replaced in place
   new StandBatch(T).adopt(root);
   if (T.pit) buildPaddock(root, T, getVenue(root).mats, ctx.height);

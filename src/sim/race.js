@@ -311,12 +311,12 @@ export class Race {
       fraction = station - i;
     }
     const a = this.surfaceAt(i, d + 0.8, fraction), b = this.surfaceAt(i, d - 0.8, fraction);
-    const raised = T.contactHeight && (a.kerb || b.kerb);
-    if (a === b && !raised) return a;
+    const profiled = T.contactHeight && (a.kerb || b.kerb || (T.contactIncludesVerge && (a.h || b.h)));
+    if (a === b && !profiled) return a;
     const o = e[key] || (e[key] = { mu: 1, drag: 0, bump: 0, kerb: 0, h: 0 });
     o.mu = (a.mu + b.mu) / 2; o.drag = (a.drag + b.drag) / 2;
     o.kerb = Math.max(a.kerb || 0, b.kerb || 0);
-    if (raised) {
+    if (profiled) {
       const l = T.contactHeight(T, i, fraction, d + 0.8), r = T.contactHeight(T, i, fraction, d - 0.8);
       o.h = (l + r) / 2;
       o.roll = (l - r) / 1.6;
@@ -356,11 +356,6 @@ export class Race {
     if (T.pit && T.pit.zone[i] && left === (T.pit.side === 1)) return S.runoff; // paved pit apron
     const ro = left ? T.runoffL[i] : T.runoffR[i];
     if (ro === 3) return S.runoff;
-    if (ro === 4) {
-      // 2024 FIA Red Bull Ring deterrent strip: 2.5 m gravel right behind the exit kerb, then painted tarmac + outer gravel
-      if (ad <= w2 + 4.1) return S.gravel;
-      return ad <= w2 + 10.5 ? S.runoff : S.gravel;
-    }
     if (ro) return ad <= w2 + 9 ? S.runoff : S.gravel;
     return S.grass;
   }
