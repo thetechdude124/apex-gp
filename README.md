@@ -26,6 +26,8 @@ The Red Bull Ring at Spielberg follows the **2024 Austrian GP** layout. The 4.31
 
 The [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/at-1969.geojson) was refitted using [basemap.at orthophotos](https://basemap.at/) (© basemap.at, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9). The [circuit operator’s specifications and footage](https://www.redbullring.com/en/track/red-bull-ring-f1-motogp-track/), [terrain tiles](https://registry.opendata.aws/terrain-tiles/) and [2024 pole lap onboard](https://www.formula1.com/en/video/onboard-max-verstappens-2024-pirelli-pole-position-award-lap-at-the-austrian-grand-prix.1803213321050954546) informed the reconstruction. Local slopes, cambers, bumps, kerb cross-sections and structures are estimates. Run `node --test tests/spielberg.test.mjs` to check tyre contact, boundaries, pit dividers and full dry and wet laps.
 
-Run locally with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository and open [the local game](http://localhost:8000/). Run the simulation checks with `node --test tests/racing.test.mjs` using Node 22.7 or newer.
+Silverstone Circuit follows the [2025 British Grand Prix](https://www.formula1.com/en/racing/2025/great-britain) layout over 5.891 km. The road climbs from Club to Maggots, then drops into the Vale braking zone after Stowe. The two DRS zones run along Wellington and Hangar straights. Each tyre follows the same kerb ribs and raised blocks visible from the cockpit. [Silverstone sources and modelling notes](src/render/silverstone/README.md)
+
+Run locally with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository and open [the local game](http://localhost:8000/). Run the simulation checks with `node --test tests/*.test.mjs` using Node 22.7 or newer.
 
 Built with three.js ([MIT license](vendor/three/LICENSE)).

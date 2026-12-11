@@ -5,6 +5,7 @@ import { IMOLA_PATH } from './track_imola.js';
 import { SPA_PATH, SPA_ELEV, SPA_CAMBER, SPA_KERBS, SPA_RUNOFF, SPA_ARMCO } from './track_spa.js';
 import { spielberg } from './track_spielberg.js';
 import { bahrain } from './track_bahrain.js';
+import { silverstone } from './track_silverstone.js';
 
 export const TRACKS = [
   {
@@ -158,4 +159,5 @@ export const TRACKS = [
     ],
   },
   bahrain,
+  silverstone,
 ];

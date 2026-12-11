@@ -17,6 +17,8 @@ import { buildSpielbergVenue } from './spielberg/venue.js';
 import { hills, cutTerrain, woodland, afternoon } from './spielberg/landscape.js';
 import { buildRoadside } from './bahrain/road.js';
 import { buildVenue } from './bahrain/venue.js';
+import { buildSilverstoneRoad } from './silverstone/road.js';
+import { buildSilverstoneVenue, silverstoneScenery, summerLight } from './silverstone/venue.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -59,6 +61,7 @@ function vnoise(x, y) {
 function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s += a * vnoise(x * f, y * f); a *= 0.5; f *= 2.03; } return s; }
 
 const SCENERY = {
+  silverstone: silverstoneScenery,
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
@@ -78,15 +81,15 @@ export function buildWorld(scene, renderer, T, opts) {
   const sc = SCENERY[T.def.scenery] || SCENERY.med;
   const spielberg = T.id === 'spielberg';
   const preset = TIMES[opts.time || T.def.time] || TIMES.day;
-  const time = spielberg && preset === TIMES.day ? afternoon(preset) : preset;
+  const silverstone = T.id === 'silverstone';
+  const time = silverstone && preset === TIMES.day ? { ...preset, ...summerLight } : spielberg && preset === TIMES.day ? afternoon(preset) : preset;
   const root = new THREE.Group();
   scene.add(root);
   const w2 = T.width / 2, N = T.N;
   const nearest = nearestFn(T);
   const sakhir = T.id === 'bahrain';
-  const bespoke = sakhir || spielberg;
   const edge = i => T.halfWidth?.[i] ?? w2;
-  const pavement = i => edge(i) + (bespoke ? 0 : 0.2);
+  const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
 
   // ---------- sky, sun, environment (sky.js)
   const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
@@ -111,7 +114,7 @@ export function buildWorld(scene, renderer, T, opts) {
     }
   }
   const trackGeo = ribbon(T, {
-    d0: i => -pavement(i), d1: pavement, cols: bespoke ? 22 : 14, uScale: 1 / 7, vScale: 7,
+    d0: i => -pavement(i), d1: pavement, cols: T.edges ? 22 : 14, uScale: 1 / 7, vScale: 7,
     color: (i, t, d) => {
       const off = Math.abs(d - T.rl.alpha[i]);
       const sig = 1.2 + 0.45 * cornerK[i];
@@ -129,13 +132,14 @@ export function buildWorld(scene, renderer, T, opts) {
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
-  if (bespoke) lineMat.polygonOffsetUnits = -2;
+  if (T.edges) lineMat.polygonOffsetUnits = -2;
   for (const side of [1, -1]) {
-    const g = ribbon(T, { d0: i => side * (edge(i) - (bespoke ? 0.2 : 0.3)), d1: i => side * (edge(i) - (bespoke ? 0 : 0.08)), y: () => 0.01, vScale: 12 });
+    const g = ribbon(T, { d0: i => side * (edge(i) - (T.edges ? 0.2 : 0.3)), d1: i => side * (edge(i) - (T.edges ? 0 : 0.08)), y: () => 0.01, vScale: 12 });
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
   const edges = spielberg ? buildSpielbergRoad(root, T, asp, track, sc)
+    : silverstone ? buildSilverstoneRoad(root, T, asp, track, sc)
     : sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
@@ -168,7 +172,7 @@ export function buildWorld(scene, renderer, T, opts) {
   root.add(Object.assign(new THREE.Mesh(mergeGeometries(gridGeos), gridMat), { receiveShadow: true }));
 
   // ---------- barriers, catch fences and tyre walls (barriers.js)
-  if (!bespoke) buildBarriers(root, T);
+  if (!T.edges) buildBarriers(root, T);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
 
   // ---------- terrain
@@ -209,9 +213,9 @@ export function buildWorld(scene, renderer, T, opts) {
     // the road there: it can never poke through or z-fight with the track at a distance.
     const lat = (x - T.x[i]) * T.nx[i] + (y - T.y[i]) * T.ny[i];
     const wallHere = lat > 0 ? T.wallL[i] : T.wallR[i];
-    // Ease the desert floor up behind the guardrail. Following the banking
+    // Ease the ground up behind the guardrail. Following the banking
     // here keeps the coarse terrain grid from exposing the back of the wall.
-    const near = sakhir
+    const near = T.edges
       ? T.h[i] + camberY(T, i, lat) - 1.6 + 1.21 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 7, wallHere + 1)
       : T.h[i] - 3.0 + 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
     const t = spielberg ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
@@ -399,6 +403,8 @@ export function buildWorld(scene, renderer, T, opts) {
   } else if (spielberg) {
     root.userData.woodland = woodland;
     buildSpielbergVenue(root, T, heightAt);
+  } else if (silverstone) {
+    treeClear.push(...buildSilverstoneVenue(root, T, heightAt));
   } else if (sakhir) {
     treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night }));
   }
@@ -418,6 +424,7 @@ export function buildWorld(scene, renderer, T, opts) {
       }
       return false;
     };
+    sc.treeBelts?.(T, spots, heightAt, clearBlocked);
     while (placed < sc.count && tries < sc.count * 30) {
       tries++;
       const x = X0 + 200 + rnd() * (X1 - X0 - 400), y = Y0 + 200 + rnd() * (Y1 - Y0 - 400);
@@ -484,8 +491,8 @@ export function buildWorld(scene, renderer, T, opts) {
     root.add(gantry);
   }
 
-  // sponsor bridge over the second DRS straight (or mid-lap); Spa, Spielberg & Bahrain place their own landmarks
-  if (T.id !== 'spa' && T.id !== 'spielberg' && !sakhir) {
+  // sponsor bridge over the second DRS straight (or mid-lap); skip circuits with their own bridges
+  if (T.id !== 'spa' && T.id !== 'spielberg' && !T.edges) {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();
@@ -508,7 +515,7 @@ export function buildWorld(scene, renderer, T, opts) {
   }
 
   // braking marker boards (150 / 100 / 50) before the big stops
-  if (prof && !bespoke) {
+  if (prof && !T.edges) {
     const bmats = { 150: TX.boardNumber('150'), 100: TX.boardNumber('100'), 50: TX.boardNumber('50') };
     for (let i = 0; i < N; i++) {
       const a = prof[i], b = prof[(i + 1) % N], c = prof[(i - 1 + N) % N];
@@ -612,7 +619,7 @@ export function buildWorld(scene, renderer, T, opts) {
   }
 
   // ---------- distant ridges for depth (clouds are part of the sky dome)
-  atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
+  if (!silverstone) atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
 
   return {
     root, sun, sky, gantry, line, envRT, hemi, night: !!activeTime.night, floodlit: !!activeTime.floodlit,
