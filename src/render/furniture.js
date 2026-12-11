@@ -37,21 +37,22 @@ function dressGantry(root, T, mats) {
   const g = root.children.find((o) => o.isGroup && o.userData.lamps);
   if (!g) return;
   for (const m of g.children) if (m.isMesh && m.geometry.type === 'BoxGeometry' && (m.geometry.parameters.height === 9 || m.geometry.parameters.height === 1.6)) m.visible = false;
-  const B = new Batch(), w2 = T.width / 2, zt = w2 + 2.6;
-  for (const s of [-1, 1]) {
-    lattice(B, mats.steel, 0, s * zt, 1.2, 0, 9.5, STEEL);
-    B.box(mats.conc, 1.9, 0.5, 1.9, 0, 0.25, s * zt, { color: CONC, skip: 'b' });
-    B.box(mats.glow, 0.24, 0.24, 0.24, 0, 9.75, s * zt, { color: [2.4, 1.3, 0.2] });
+  const B = new Batch(), zt = T.width / 2 + 2.6;
+  const [left, right] = T.id === 'imola' ? [-T.wallL[0] - 1.4, T.pit.wallD] : [-zt, zt];
+  for (const z of [left, right]) {
+    lattice(B, mats.steel, 0, z, 1.2, 0, 9.5, STEEL);
+    B.box(mats.conc, 1.9, 0.5, 1.9, 0, 0.25, z, { color: CONC, skip: 'b' });
+    B.box(mats.glow, 0.24, 0.24, 0.24, 0, 9.75, z, { color: [2.4, 1.3, 0.2] });
   }
-  trussZ(B, mats.steel, 0, 1.2, 7.55, 9.25, -zt, zt, STEEL);
+  trussZ(B, mats.steel, 0, 1.2, 7.55, 9.25, left, right, STEEL);
   // light panel behind the five lamp pods, sponsor boards along the rest of the span
   B.box(mats.paint, 0.14, 2.2, 6.7, -0.28, 8.0, 0, { color: DARK });
   B.box(mats.paint, 0.2, 0.12, 6.9, -0.3, 9.16, 0, { color: lin('#d9dcdf') });
-  for (const s of [-1, 1]) {
-    const za = s * 3.5, zb = s * (zt - 0.7), z0 = Math.min(za, zb), z1 = Math.max(za, zb);
+  for (const z of [left, right]) {
+    const s = Math.sign(z), za = s * 3.5, zb = z - s * 0.7, z0 = Math.min(za, zb), z1 = Math.max(za, zb);
     B.quad(mats.banner, [-0.64, 7.7, z0], [-0.64, 7.7, z1], [-0.64, 9.1, z1], [-0.64, 9.1, z0], { uv: [s * 0.1 + 0.25, 0, s * 0.1 + 0.25 + (z1 - z0) / 56, 1] });
   }
-  B.quad(mats.banner, [0.64, 7.7, zt - 0.7], [0.64, 7.7, -zt + 0.7], [0.64, 9.1, -zt + 0.7], [0.64, 9.1, zt - 0.7], { uv: [0.5, 0, 0.5 + (zt * 2 - 1.4) / 56, 1] });
+  B.quad(mats.banner, [0.64, 7.7, right - 0.7], [0.64, 7.7, left + 0.7], [0.64, 9.1, left + 0.7], [0.64, 9.1, right - 0.7], { uv: [0.5, 0, 0.5 + (right - left - 1.4) / 56, 1] });
   B.flush(g, venueFlush(mats));
 }
 

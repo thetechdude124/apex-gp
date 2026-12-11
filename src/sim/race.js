@@ -298,6 +298,7 @@ export class Race {
     e.h = pr.h + (cam ? dc * Math.sin(cam) : 0);
     e.grade = pr.grade; e.camber = cam;
     e.pr = pr;
+    if (dc !== pr.d) T.runoffPose?.(T, e);
     return pr;
   }
 

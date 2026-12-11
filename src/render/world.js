@@ -19,6 +19,8 @@ import { buildRoadside } from './bahrain/road.js';
 import { buildVenue } from './bahrain/venue.js';
 import { buildSilverstoneRoad } from './silverstone/road.js';
 import { buildSilverstoneVenue, silverstoneScenery, summerLight } from './silverstone/venue.js';
+import { buildImolaRoad } from './imola/road.js';
+import { buildImolaVenue, imolaLandscape } from './imola/venue.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -62,6 +64,7 @@ function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s 
 
 const SCENERY = {
   silverstone: silverstoneScenery,
+  imola: imolaLandscape,
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
@@ -92,7 +95,8 @@ export function buildWorld(scene, renderer, T, opts) {
   const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
 
   // ---------- sky, sun, environment (sky.js)
-  const atmo = buildAtmosphere(scene, renderer, { time, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
+  const light = time === TIMES.day && sc.day ? { ...time, ...sc.day } : time;
+  const atmo = buildAtmosphere(scene, renderer, { time: light, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
   const activeTime = atmo.time || time;
   const { sun, hemi, sky, envRT } = atmo;
 
@@ -140,6 +144,7 @@ export function buildWorld(scene, renderer, T, opts) {
 
   const edges = spielberg ? buildSpielbergRoad(root, T, asp, track, sc)
     : silverstone ? buildSilverstoneRoad(root, T, asp, track, sc)
+    : T.id === 'imola' ? buildImolaRoad(root, T, asp, track, sc)
     : sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
@@ -221,6 +226,7 @@ export function buildWorld(scene, renderer, T, opts) {
     const t = spielberg ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
       : THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
     let h = near * (1 - t) + far(x, y) * t;
+    if (sc.ground && nr.dist > wallHere + 5) h = sc.ground(T, x, y, h);
     if (bp) {
       // Sink terrain cleanly below the independent pit-entry bypass road so grass never pokes through
       let bBest = 1e18, bIdx = -1;
@@ -405,6 +411,8 @@ export function buildWorld(scene, renderer, T, opts) {
     buildSpielbergVenue(root, T, heightAt);
   } else if (silverstone) {
     treeClear.push(...buildSilverstoneVenue(root, T, heightAt));
+  } else if (T.id === 'imola') {
+    treeClear.push(...buildImolaVenue(root, T, heightAt));
   } else if (sakhir) {
     treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night }));
   }
@@ -438,6 +446,7 @@ export function buildWorld(scene, renderer, T, opts) {
       spots[kind].push([x, r.h - 0.25, -y, 0.7 + rnd() * 0.75, rnd() * Math.PI]);
       placed++;
     }
+    sc.plant?.(T, spots, heightAt, clearBlocked);
     const e = new THREE.Euler();
     for (const kind of kinds) {
       const list = spots[kind];

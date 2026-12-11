@@ -152,7 +152,7 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
   if (T.id === 'silverstone') {
     g.rotation.z = side * Math.atan(T.grade[ic]);
     buildWing(B, mats);
-  } else if (T.id !== 'spielberg') {
+  } else if (T.id !== 'spielberg' && T.id !== 'imola') {
     const tx = -(len / 2 + 20) * zf;
     B.box(mats.clad, 11, 20, 11, tx, 10, 0, { color: CLAD, skip: 'b' });
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { // a glazed stair slot up each face
