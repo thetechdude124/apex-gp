@@ -159,7 +159,7 @@ function upgradeTrees(root, T, ctx) {
   if (!kinds.length) return;
   foliageLight.bind(ctx.scene, tint);
   const lightHook = renderer => foliageLight.update(renderer);
-  const extra = treeLines(T, ctx, kinds);
+  const extra = T.id === 'silverstone' ? {} : treeLines(T, ctx, kinds);
   const m = new THREE.Matrix4(), c = new THREE.Color(), pos = new THREE.Vector3();
   const q = new THREE.Quaternion(), e = new THREE.Euler(), scale = new THREE.Vector3();
   for (const kind of kinds) {
@@ -306,7 +306,7 @@ export function upgradeScenery(root, T) {
     return false;
   };
   upgradeTrees(root, T, ctx);
-  undergrowth(root, T, ctx);
+  if (T.id !== 'silverstone') undergrowth(root, T, ctx);
   buildFurniture(root, T, ctx);
 }
 

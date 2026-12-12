@@ -36,8 +36,8 @@ test('Silverstone gravel fans keep both taper rows and the original surface norm
 });
 
 test('untextured Silverstone cables preserve the fence geometry across both pit openings', () => {
-  const side = T.pit.side, mask = i => !T.pit.entryGap[i];
-  const spans = T.pit.entryGap.reduce((n, gap) => n + (gap ? 0 : 1), 0);
+  const side = T.pit.side, mask = i => !T.pit.entryGap[i] && !T.edges[side].open[i];
+  const spans = T.pit.entryGap.reduce((n, _, i) => n + Number(mask(i)), 0);
   for (const y of [4.64, 3.88, 2.48]) {
     const x = y > 4 ? -0.21 : 0.44;
     const profile = [[x, y - 0.014, 0], [x, y + 0.014, 1]];
@@ -63,4 +63,39 @@ test('mixed venue batches retain texture coordinates on the textured parts only'
   assert.equal(plain.geometry.attributes.uv, undefined);
   assert.equal(textured.geometry.attributes.uv.count, textured.geometry.attributes.position.count);
   assert.deepEqual(plain.geometry.attributes.position.array, textured.geometry.attributes.position.array);
+});
+
+test('Silverstone shortcut is paved across the whole fast lane with no wall or paint crossing it', async () => {
+  const { buildSilverstonePit } = await import('../src/render/silverstone/pit.js');
+  const root = new THREE.Group(), P = T.pit;
+  const asphalt = new THREE.MeshBasicMaterial(), concrete = new THREE.MeshBasicMaterial();
+  const lane = buildSilverstonePit(root, T, asphalt, concrete);
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  for (const offset of [-2.8, 0, 2.8]) {
+    for (let r = P.entryEnd + 1; r < P.e1; r += 1.5) {
+      const p = P.lanePos(r, offset);
+      ray.ray.origin.set(p.x, p.h + 3, -p.y);
+      const [hit] = ray.intersectObjects(root.children);
+      assert.equal(hit?.object, lane, 'obstruction or gap at ' + r);
+      assert.ok(Math.abs(hit.point.y - p.h) < .04, 'vertical step at ' + r);
+    }
+  }
+});
+
+test('Silverstone trees stay beyond the outer fences around Copse Wood, Hangar and Stowe', async () => {
+  const { silverstoneScenery: sc } = await import('../src/render/silverstone/venue.js');
+  const spots = { oak: [], beech: [] };
+  assert.equal(sc.count, 0);
+  sc.treeBelts(T, spots, () => ({ h: 0, dist: 100, wl: 0 }), () => false);
+  const trees = [...spots.oak, ...spots.beech];
+  assert.ok(trees.length > 0 && trees.length < 500);
+  for (const [x, , z] of trees) {
+    let nearest = 0, best = Infinity;
+    for (let i = 0; i < T.N; i++) {
+      const d2 = (x - T.x[i]) ** 2 + (-z - T.y[i]) ** 2;
+      if (d2 < best) { best = d2; nearest = i; }
+    }
+    assert.ok(nearest * T.ds > 2900 && nearest * T.ds < 5250);
+    assert.ok(Math.sqrt(best) > T.wallL[nearest] + 8);
+  }
 });

@@ -622,7 +622,7 @@ export class Race {
       // physics tick accepts the driver's pedals and steering.
       b.setPose(A.x, A.y, psi, p.v);
       e.pit = null; e.pitOutT = this.time;
-      e.exitLane = !!(manual || (manualExit && P.exitLine));
+      e.exitLane = !!(manual || (manualExit && (P.exitLine || P.mergeStart)));
       e.idx = A.i;
       if (e.ai) { e.ai.u = laneOf(T, P.side * lat, A.i); e.ai.uTarget = e.ai.u; }
       if (p.driveThrough) { e.driveThroughDue = 0; e.pitReq = false; }
@@ -1015,7 +1015,8 @@ export class Race {
       // line on a paved surface (a wide exit kept flat), or cutting the inside of a corner. Running
       // wide onto grass or gravel already costs time, so it is not penalised on top of that.
       if (e.limitCool > 0) e.limitCool -= dt;
-      const pitSideApron = e.bypassU != null || (e.exitLane && e.s < P.x1) || (P && P.zone[e.idx] && e.d * P.side > 0);
+      const pitSideApron = e.bypassU != null || (e.exitLane && e.s < P.x1)
+        || (P && (P.apronZone ?? P.zone)[e.idx] && e.d * P.side > 0);
       if (this.trackLimits === 'on' && Math.abs(e.d) - 1.0 > (T.limitAt?.(e.idx, e.d) ?? T.halfWidth?.[e.idx] ?? w2) + 0.45 && this.racing && e.limitCool <= 0 && v > 15 && !pitSideApron) {
         const k = T.kappa[e.idx];
         const cut = Math.abs(k) > 1 / 400 && Math.sign(k) === Math.sign(e.d); // on the inside of the corner
@@ -1052,6 +1053,12 @@ export class Race {
     const inside = divider != null && (manual || P.dividerAt ? e.d * P.side > divider : e.exitLane && halfWall);
     for (const side of [1, -1]) {
       let wall = side === 1 ? pr.wallL : pr.wallR;
+      const edge = this.T.edges?.[side];
+      if (e.bypassU == null && edge?.open?.[pr.i]) {
+        const barrier = edge.divider;
+        if (!barrier?.[pr.i] || !barrier[pr.i + 1]) continue;
+        wall = barrier[pr.i] + pr.f * (barrier[pr.i + 1] - barrier[pr.i]);
+      }
       if (manual && P.bypass && side === P.side && r >= P.e1 && r < P.lim0 && e.d * P.side > P.wallD) {
         wall = Math.max(wall, P.laneD + P.bypass.halfW);
       }

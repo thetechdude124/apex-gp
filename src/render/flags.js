@@ -28,7 +28,7 @@ export function buildFlagPanels(root, T) {
     // on the driver's left unless the pit complex is there; just in front of the barrier
     let s = P && P.zone[i] && P.side === 1 ? -1 : 1;
     if (Math.abs(T.kappa[i]) > 1 / 300) s = -Math.sign(T.kappa[i]); // in a corner: on the outside, where the driver is looking
-    if (P && P.zone[i] && s === P.side) continue;
+    if ((P && P.zone[i] && s === P.side) || T.edges?.[s].open?.[i]) continue;
     const wall = s === 1 ? T.wallL[i] : T.wallR[i];
     const d = s * (T.edges ? wall - 0.65 : Math.min(wall, w2 + 8) - 0.8);
     const at = (h) => V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + h);

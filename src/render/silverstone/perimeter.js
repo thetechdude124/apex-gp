@@ -94,9 +94,9 @@ export function buildPerimeter(root, T) {
     root.add(mesh);
   };
   for (const side of [1, -1]) {
-    const { wall, gravel, paved } = T.edges[side];
+    const { wall, gravel, paved, open } = T.edges[side];
     const pit = i => side === T.pit.side && T.pit.zone[i];
-    const closed = i => side !== T.pit.side || !T.pit.entryGap[i];
+    const closed = i => !open[i] && (side !== T.pit.side || !T.pit.entryGap[i]);
     const line = i => side * wall[i];
     const impact = i => closed(i) && !pit(i) && (gravel[i] - paved[i] > 1 || paved[i] > 20);
     const signAt = i => banners.find(([, intervals]) => intervals.some(([a, b]) => i * T.ds >= a && i * T.ds < b));
@@ -140,6 +140,19 @@ export function buildPerimeter(root, T) {
     for (let i = 0; i < T.N; i++) {
       if (!closed(i)) { distance = 0; continue; }
       const a = foot(i), b = foot((i + 1) % T.N), len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      // Finish exposed runs at a post, with a closed end on the barrier.
+      const next = (i + 1) % T.N;
+      if (!pit(i) && (open[(i + T.N - 1) % T.N] || open[next])) {
+        const k = open[next] ? next : i;
+        const [x, y, z] = foot(k);
+        const point = (d, h) => [x + T.nx[k] * side * d, y + h, z - T.ny[k] * side * d];
+        const depth = impact(i) ? 1.04 : .08, top = impact(i) ? 1.4 : 1.1;
+        B.quad(steel, point(-.48, -.3), point(depth, -.3), point(depth, top), point(-.48, top), { color: zinc });
+        if (k === next) {
+          B.beam(steel, point(0, -.17), point(0, 3.91), .096, { color: zinc });
+          B.beam(steel, point(0, 3.88), point(-.65, 4.67), .09, { color: zinc });
+        }
+      }
       for (; distance < len; distance += 5) {
         const [x, y, z] = a.map((v, j) => v + (b[j] - v) * distance / len);
         const point = (off, h) => [x + T.nx[i] * side * off, y + h, z - T.ny[i] * side * off];

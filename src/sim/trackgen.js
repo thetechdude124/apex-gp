@@ -672,7 +672,7 @@ function projectBypass(T, x, y, road, hint) {
   // The bypass is shorter than the racing line. Blend timing distance
   // across the open fork so the standings don't jump on the first step.
   const t = Math.min(1, (u - .06) / (bp.split - .06));
-  const station = r + (P.e0 + (P.e1 - P.e0) * u - r) * t * t * (3 - 2 * t);
+  const station = bp.station ? bp.station(u, r) : r + (P.e0 + (P.e1 - P.e0) * u - r) * t * t * (3 - 2 * t);
   const centre = P.lat(station);
   bp.sample(u, offset, p); // include the crossfall on a banked fork
   const inner = u < bp.split ? Infinity : bp.halfW - centre, outer = centre + bp.halfW;

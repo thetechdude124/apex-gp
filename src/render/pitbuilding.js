@@ -235,7 +235,9 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
 export function buildPitWallStands(root, T, teams, mats) {
   const P = T.pit, side = P.side, B = new Batch(), o = {}, m = new THREE.Matrix4();
   P.boxes.forEach((rb, k) => {
-    P.pos(rb + 4, side * (P.wallD + 1.2), o);
+    // Leave the start gantry footing clear on Hamilton Straight.
+    const desk = T.id === 'silverstone' && Math.abs(rb + 4) < 3 ? rb + 9 : rb + 4;
+    P.pos(desk, side * (P.wallD + 1.2), o);
     const th = Math.atan2(T.ty[o.i], T.tx[o.i]) + (side === 1 ? 0 : Math.PI); // +z faces the track
     m.makeRotationY(th).setPosition(o.x, o.h, -o.y);
     if (P.followApron) m.multiply(new THREE.Matrix4().makeRotationZ(side * Math.atan(T.grade[o.i])));

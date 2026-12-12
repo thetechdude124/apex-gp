@@ -63,6 +63,8 @@ test('Silverstone wheel contacts distinguish ribs, gaps in the red blocks and ru
     assert.equal(r.surfaceAt(at(3110), 42), S.gravel);
     assert.equal(r.surfaceAt(at(3110), -12), S.grass);
     assert.equal(r.surfaceAt(at(5644), -8), S.kerb); // Club has no anti-cut block
+    assert.equal(r.surfaceAt(at(5420), -46), S.gravel);
+    assert.equal(r.surfaceAt(at(5420), -16), S.grass);
     assert.equal(r.surfaceAt(0, -T.pit.laneD), S.runoff);
     const i = at(3030), { paved } = T.edges[1], edge = (paved[i] + paved[i + 1]) / 2;
     assert.equal(r.surfaceAt(i, edge - 0.01, 0.5), S.runoff);
@@ -90,7 +92,67 @@ test('Silverstone wheel contacts distinguish ribs, gaps in the red blocks and ru
   }
 });
 
-test('Vale entry shares the approach, clears the barriers, services the car and exits before Abbey', () => {
+test('open Silverstone infields have no hidden collision, while the pit wall and outside fences still stop a car', () => {
+  const r = new Race(T, { mode: 'trial', grid }), e = r.player;
+  function correction(s, side, d = T.edges[side].wall[at(s)]) {
+    r.place(e, at(s) * T.ds, side * d);
+    const { X, Y } = e.body;
+    r.walls(e, e.pr, 0);
+    return Math.hypot(e.body.X - X, e.body.Y - Y);
+  }
+  for (const [s, side] of [[776, -1], [924, 1], [1122, 1], [2048, -1], [5471, -1], [5649, -1]]) {
+    assert.equal(T.edges[side].open[at(s)], 1);
+    assert.equal(T.edges[-side].open[at(s)], 0);
+    assert.equal(correction(s, side), 0, 'infield at ' + s);
+  }
+  assert.ok(correction(2965, 1) > .9);
+  assert.ok(correction(0, -1, T.pit.wallD) > .9);
+  assert.equal(correction(5713, -1, 12), 0);
+  assert.ok(correction(5713, -1, T.edges[-1].divider[at(5713)]) > .9);
+});
+
+test('Silverstone pit lane has continuous joins, a round bend and a paved exit either side of the Abbey island', () => {
+  const P = T.pit, e = T.edges[-1];
+  for (const r of [P.entryEnd, P.e1, P.nose1, P.mergeStart, P.x1]) {
+    const a = P.lanePos(r - .001), b = P.lanePos(r + .001);
+    assert.ok(Math.hypot(b.x - a.x, b.y - a.y, b.h - a.h) < .01, 'step at ' + r);
+  }
+  for (let r = P.e1 - 90; r <= P.e1; r++) {
+    const a = P.lanePos(r - 4), b = P.lanePos(r), c = P.lanePos(r + 4);
+    const x = b.x - a.x, y = b.y - a.y, u = c.x - b.x, v = c.y - b.y;
+    const angle = Math.abs(Math.atan2(x * v - y * u, x * u + y * v));
+    assert.ok(angle * 18 < .5 * (Math.hypot(x, y) + Math.hypot(u, v)), 'tight bend at ' + r);
+  }
+  assert.ok(e.paved[at(T.length + P.e1)] >= P.apronD);
+  for (const [weather, S] of [['dry', SURF], ['wet', SURF_WET]]) {
+    const r = new Race(T, { mode: 'trial', grid, weather });
+    for (let i = at(P.lim1); i <= at(P.x1); i++) {
+      assert.ok(e.paved[i] <= e.inner[i] && e.inner[i] <= e.outer[i] && e.outer[i] <= e.gravel[i]);
+      const d = P.lat(i * T.ds);
+      for (const offset of [-3.1, 0, 3.1]) {
+        const surface = r.surfaceAt(i, -d + offset);
+        assert.ok(surface === S.runoff || surface === S.track, 'unpaved exit at ' + i * T.ds);
+      }
+    }
+    assert.equal(r.surfaceAt(at(310), -18), S.grass);
+    assert.equal(r.surfaceAt(at(310), -33), S.runoff);
+  }
+});
+
+test('the separate Abbey pit exit does not exempt a racing car from track limits', () => {
+  const r = new Race(T, { mode: 'race', laps: 4, grid, trackLimits: 'on' });
+  r.start();
+  while (!r.racing) r.update(1 / 60, idle);
+  const e = r.player;
+  r.place(e, 300, -13, 34);
+  e.lap = 2;
+  e.lapValid = true;
+  r.update(1 / 60, { ...idle, throttle: .5 });
+  assert.equal(e.lapValid, false);
+  assert.equal(e.limits, 1);
+});
+
+test('Vale entry clears the barriers, services the car and follows Abbey before releasing toward Farm', () => {
   const P = T.pit, bp = P.bypass;
   for (let q = 0; q <= bp.M; q++) {
     const p = bp.sample(q / bp.M);
@@ -117,10 +179,19 @@ test('Vale entry shares the approach, clears the barriers, services the car and 
   e.pitReq = true;
   r.update(1 / 60, { ...idle, throttle: 0.5 });
   assert.ok(e.pit?.stop);
-  for (let tick = 0; e.pit && tick < 4000; tick++) r.update(1 / 60, idle);
+  let passedAbbey = false;
+  for (let tick = 0; e.pit && tick < 4000; tick++) {
+    if (e.pit.r > 300 && e.pit.r < 310) {
+      passedAbbey = true;
+      assert.ok(e.d < -30 && Math.abs(e.h - P.lanePos(e.pit.r).h) < .01);
+    }
+    r.update(1 / 60, idle);
+  }
+  assert.ok(passedAbbey);
   assert.equal(e.pit, null);
   assert.equal(e.stops, 1);
-  assert.ok(e.s > 250 && e.s < 260 && Math.abs(e.d) < 7);
+  assert.ok(P.x1 > 460 && P.x1 < 485);
+  assert.ok(e.s >= P.x1 && e.s < P.x1 + 2 && Math.abs(e.d + P.edgeD) < .1);
   assert.equal(e.dmg, 0);
 });
 

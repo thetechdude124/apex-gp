@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { makeFigure } from './figures.js';
+import { markSilverstoneLane } from './silverstone/pit.js';
 import { markImolaLane } from './imola/pits.js';
 import { camberY } from './ribbons.js';
 import { fenceFine } from './detail.js';
@@ -205,8 +206,8 @@ export function buildPitLane(root, T, opts = {}) {
 }
 
 function pitApron(root, T, add, venue, outer) {
-  // Imola's right shoulder already includes the fast lane and apron.
-  if (T.id === 'imola') return null;
+  // These circuits already include the fast lane and apron in their road meshes.
+  if (T.id === 'imola' || T.id === 'silverstone') return null;
   const P = T.pit, w2 = T.width / 2;
   // ---------- surfaces: apron + lane, working area, paddock
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
@@ -247,6 +248,7 @@ function pitApron(root, T, add, venue, outer) {
 }
 
 function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
+  if (T.id === 'silverstone') return markSilverstoneLane(T, ln, bar, yellow);
   if (T.id === 'imola') return markImolaLane(T, ln, bar, yellow);
   const P = T.pit, w2 = T.width / 2, exit = P.exitPath, apron = P.apron;
   if (exit) {
@@ -298,6 +300,7 @@ function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
 }
 
 function buildPitStructures(root, T, teams) {
+  const silverstone = T.id === 'silverstone';
   const P = T.pit, N = T.N, w2 = T.width / 2, side = P.side, L = T.length;
   const wallArr = side === 1 ? T.wallL : T.wallR;
   const outer = (r) => { const fi = (((r % L) + L) % L) / T.ds, i = Math.floor(fi) % N, j = (i + 1) % N, f = fi - Math.floor(fi); return wallArr[i] + (wallArr[j] - wallArr[i]) * f; };
@@ -373,9 +376,9 @@ function buildPitStructures(root, T, teams) {
     }
     add(mergeGeometries(posts), steel, false);
   }
-  const barrelTex = canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
-  const barrelMat = new THREE.MeshStandardMaterial({ map: barrelTex, roughness: 0.6 });
-  const noses = [[P.nose0, -1, P.wallD], [P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]];
+  const barrelTex = !silverstone && canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
+  const barrelMat = barrelTex && new THREE.MeshStandardMaterial({ map: barrelTex, roughness: 0.6 });
+  const noses = silverstone ? [] : [[P.nose0, -1, P.wallD], [P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]];
   if (P.entryNose != null) noses.push([P.entryNose * T.ds, -1, wallArr[P.entryNose] + 0.25]);
   for (const [r, dir, d] of noses) {
     for (let k = 0; k < 3; k++) {
@@ -386,8 +389,8 @@ function buildPitStructures(root, T, teams) {
     }
   }
 
-  // Spielberg builds its open entry and verges with the rest of its road.
-  if (P.bypass && T.id !== 'spielberg') {
+  // Spielberg and Silverstone build their entry with the rest of the road.
+  if (P.bypass && T.id !== 'spielberg' && !silverstone) {
     const bp = P.bypass;
     const bStrip = (u0, u1, latA, latB, y, uvScale = 1 / 7) => {
       const pos = [], uv = [], idx = [], oo = {};
@@ -494,19 +497,20 @@ function buildPitStructures(root, T, teams) {
 }
 
 function buildPitGantries(root, T, signed) {
+  const silverstone = T.id === 'silverstone';
   const P = T.pit, side = P.side, exit = P.exitPath, o = {};
   const B = new Batch(), m = new THREE.Matrix4(), mats = getVenue(root).mats, ST = lin('#3a3f47');
   const entry = signed ? pitGateSign(P, false)
     : new THREE.MeshStandardMaterial({ map: signTexture([String(Math.round(P.speed * 3.6)), 'PIT LANE'], '#f4f4f4', '#c8102e'), roughness: 0.5, vertexColors: true });
   const board = exit || signed ? pitGateSign(P, true)
-    : new THREE.MeshStandardMaterial({ map: signTexture(['PIT', 'EXIT'], '#0a8a3c', '#ffffff', 1), roughness: 0.5, vertexColors: true });
+    : new THREE.MeshStandardMaterial({ map: signTexture(['PIT', 'EXIT'], '#0a8a3c', '#ffffff', silverstone ? 0 : 1), roughness: 0.5, vertexColors: true });
   for (const outbound of [false, true]) {
     const r = outbound ? P.lim1 : P.lim0, mat = outbound ? board : entry;
     const lamp = outbound ? [.1, 2.4, .5] : [2.4, .2, .1];
     const branch = outbound && exit;
     const anchored = P.wallHalf && P.wall[Math.round((r + T.length) % T.length / T.ds)];
     const cantilever = signed && !branch && !anchored;
-    const dA = anchored ? P.wallD : signed ? P.laneD - 4.1 : P.wallD + 0.9;
+    const dA = silverstone ? P.wallD + .35 : anchored ? P.wallD : signed ? P.laneD - 4.1 : P.wallD + 0.9;
     const dB = anchored || !signed ? P.boxD + 2.6 : P.laneD + 6;
     const mid = branch ? P.lat(r) : (dA + dB) / 2;
     const half = branch ? (exit.long ? exit.enduranceWidth : exit.width) : (dB - dA) / 2;
@@ -520,7 +524,7 @@ function buildPitGantries(root, T, signed) {
     }
     trussZ(B, mats.steel, 0, 0.7, 5.0, 5.9, -half, half, ST, 1.4, 0.08);
     // board over the fast lane (which runs next to the pit wall), facing the cars coming down the lane
-    const zc = branch ? 0 : signed ? side * (mid - P.laneD) : side * (half - 3.2);
+    const zc = branch ? 0 : signed || silverstone ? side * (mid - P.laneD) : side * (half - 3.2);
     const z = branch ? 2.68 : signed ? 2.35 : 1.35, h = branch ? 1.01 : signed ? .88 : .65, y = branch ? 5.16 : 5.45;
     B.box(mats.paint, .12, 2 * h + .2, 2 * z + .3, -.42, y, zc, { color: lin('#15171a') });
     B.quad(mat, [-.49, y-h, zc-z], [-.49, y-h, zc+z], [-.49, y+h, zc+z], [-.49, y+h, zc-z]);

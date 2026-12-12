@@ -1,4 +1,17 @@
-import { project } from './trackgen.js';
+import { pitJunctions, exitBands } from './silverstone_pit.js';
+
+// The gravel bed on the inside of Club is set back from both the
+// track and the pit shortcut. Its long side runs alongside the shortcut.
+export const clubTrap = {
+  x: 132, y: -244, halfX: 29, halfY: 28, angle: .17, radius: 2,
+  margin(x, y) {
+    const dx = x - this.x, dy = y - this.y, c = Math.cos(this.angle), s = Math.sin(this.angle);
+    const u = Math.abs(c * dx - s * dy) - this.halfX + this.radius;
+    const v = Math.abs(s * dx + c * dy) - this.halfY + this.radius;
+    return Math.hypot(Math.max(0, u), Math.max(0, v)) - this.radius;
+  },
+  height(x, y) { return 2.42 + .006 * (x - this.x) - .009 * (y - this.y); },
+};
 
 // Cross-sections from the white lines outwards. All lengths are in metres.
 // [station, wall from centre, hard shoulder from edge, gravel depth beyond
@@ -35,8 +48,8 @@ const right = [
   [296, 15, 0.4], [362, 22, 0.3], [422, 34, 4], [480, 62, 18, 34],
   [542, 70, 26, 32], [597, 62, 22, 29], [644, 34, 6, 17], [690, 22, 0.4],
   [752, 14, 2.7], [800, 20, 2.7], [854, 26, 3], [900, 49, 21, 15],
-  [926, 74, 27, 39], [982, 57, 25, 20], [1040, 42, 14, 16],
-  [1118, 70, 35, 25], [1172, 63, 36, 20], [1220, 42, 18, 14],
+  [926, 74, 27, 39], [982, 55, 24, 20], [1035, 37, 13, 14],
+  [1070, 39, 16, 13], [1095, 45, 23, 13], [1128, 64, 34, 21], [1172, 63, 36, 18], [1220, 42, 18, 14],
   [1290, 23, 4], [1390, 16, 0.4], [1580, 18, 0.4], [1700, 24, 2],
   [1770, 43, 9, 17], [1830, 61, 17, 36], [1880, 57, 20, 27],
   [1920, 35, 10, 9], [1990, 18, 2], [2080, 20, 1], [2170, 16, 0.45],
@@ -129,30 +142,12 @@ export function shapeRoad(T) {
   }
 }
 
-// Vale shares the main road's level until the pit entrance has separated.
-// Then ease onto trackgen's independent approach to the lower garage floor.
-// The bypass renderer supplies the two walls between the split and the Wing.
-function pitJunctions(T) {
-  const { pit: P, ds } = T, bp = P.bypass;
-  let hint = Math.floor((T.length + P.e0) / ds);
-  for (let q = 0; q <= bp.M; q++) {
-    const s = bp.len * q / bp.M;
-    if (s > 167) break;
-    const road = project(T, bp.x[q], bp.y[q], hint);
-    hint = road.i;
-    const t = Math.max(0, (s - 83) / 84);
-    bp.h[q] = road.h + t * t * (3 - 2 * t) * (bp.h[q] - road.h);
-  }
-  // Match the outer bypass wall at its first post, the inner island
-  // where it divides from Vale, then the pit wall at the exit of Club.
-  sample(T, [[0, 0], [5170, 21], [5222, 10.6], [5244, 16.3],
-    [5260, 21], [5286, 27.8], [5290, 19], [5320, 19], [5660, 14],
-    [5692, P.wallD], [5717, P.wallD], [5719, 45], [5891, 45]], (i, at) => {
-    const s = i * ds;
-    if ((s >= 5170 && s < 5320) || (s >= 5660 && s < 5720)) T.wallR[i] = at(1);
-    P.entryGap[i] = (s >= 5222 && s < 5290) || (s >= 5714 && s < 5720);
-  });
-}
+// In these infields the end of the modelled verge is not a barrier.
+// Leave the outer catch fences and the dedicated pit wall in place.
+const openings = {
+  1: [[825, 1270], [1776, 1900]],
+  '-1': [[650, 878], [1906, 2310]],
+};
 
 export function finishRoad(T) {
   pitJunctions(T);
@@ -160,9 +155,16 @@ export function finishRoad(T) {
     const e = T.edges[side], runoff = side > 0 ? T.runoffL : T.runoffR;
     const { kerb, paved, gravel, distance, block, taper, turf } = e;
     const wall = e.wall = side > 0 ? T.wallL : T.wallR;
+    e.open = new Uint8Array(T.N);
+    for (const [a, b] of openings[side]) e.open.fill(1, Math.round(a / T.ds), Math.round(b / T.ds));
+    if (side === T.pit.side) {
+      const at = r => Math.round((T.length + r) / T.ds);
+      e.open.fill(1, at(T.pit.entryEnd), at(T.pit.e1));
+    }
     let previous = 0;
     for (let i = 0; i < T.N; i++) {
-      const w = T.halfWidth[i], m = i * T.ds, pit = side === T.pit.side && T.pit.zone[i];
+      const w = T.halfWidth[i], m = i * T.ds;
+      const pit = side === T.pit.side && T.pit.apronZone[i];
       const type = kerb[i], p = profiles[type];
       // A new profile starts at zero height. Its last row ramps back down
       // before a different mould starts, even on consecutive kerbs.
@@ -188,6 +190,7 @@ export function finishRoad(T) {
           T.y[i] + b * T.ny[i] - T.y[i - 1] - a * T.ny[i - 1]);
       }
     }
+    if (side === T.pit.side) exitBands(T, e);
     for (let i = 0; i < T.N - 1; i++) {
       if (kerb[i]) e.teeth[i] = toothRows(e, i, profiles[kerb[i]]);
     }
@@ -209,6 +212,15 @@ function surfaceAt(T, S, i, d, f) {
     if (x <= e.turf[i]) return S.astroturf;
   }
   if (ad <= mix(e.paved, i, j, f)) return S.runoff;
+  if (e.inner) {
+    if (ad < mix(e.inner, i, j, f)) return S.grass;
+    if (ad <= mix(e.outer, i, j, f)) return S.runoff;
+  }
+  if (d < 0 && i * T.ds > 5330 && i * T.ds < 5620 && ad > 15) {
+    const px = mix(T.x, i, j, f) + d * mix(T.nx, i, j, f);
+    const py = mix(T.y, i, j, f) + d * mix(T.ny, i, j, f);
+    if (clubTrap.margin(px, py) <= 0) return S.gravel;
+  }
   return ad <= mix(e.gravel, i, j, f) ? S.gravel : S.grass;
 }
 

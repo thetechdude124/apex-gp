@@ -38,7 +38,8 @@ function dressGantry(root, T, mats) {
   if (!g) return;
   for (const m of g.children) if (m.isMesh && m.geometry.type === 'BoxGeometry' && (m.geometry.parameters.height === 9 || m.geometry.parameters.height === 1.6)) m.visible = false;
   const B = new Batch(), zt = T.width / 2 + 2.6;
-  const [left, right] = T.id === 'imola' ? [-T.wallL[0] - 1.4, T.pit.wallD] : [-zt, zt];
+  const [left, right] = T.id === 'silverstone' ? [-T.wallL[0] - 1.4, T.pit.wallD + .7]
+    : T.id === 'imola' ? [-T.wallL[0] - 1.4, T.pit.wallD] : [-zt, zt];
   for (const z of [left, right]) {
     lattice(B, mats.steel, 0, z, 1.2, 0, 9.5, STEEL);
     B.box(mats.conc, 1.9, 0.5, 1.9, 0, 0.25, z, { color: CONC, skip: 'b' });
@@ -85,6 +86,7 @@ export function buildFurniture(root, T, ctx) {
   const m4 = new THREE.Matrix4();
   // frame for something on `side` at lateral distance d beyond the centre line: x along the track, +z toward the track
   const place = (i, side, d, yaw = 0) => {
+    if (T.edges?.[side].open?.[i]) return null;
     const x = T.x[i] + T.nx[i] * side * d, y = T.y[i] + T.ny[i] * side * d;
     const nr = ctx.nearest(x, y);
     const j = nr.i, lat = (x - T.x[j]) * T.nx[j] + (y - T.y[j]) * T.ny[j];

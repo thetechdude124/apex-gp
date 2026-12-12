@@ -1,6 +1,7 @@
 // Northamptonshire airfield. The building frames below use local x along
 // the frontage, y up, +z back from the first row towards the concourse.
 import * as THREE from 'three';
+import { clubTrap } from '../../sim/silverstone_surface.js';
 import { Batch, lin } from '../batch.js';
 import { buildStand, getVenue, venueFlush } from '../grandstand.js';
 import { lattice, trussZ } from '../furniture.js';
@@ -8,8 +9,15 @@ import { sign, silverstoneSign } from './perimeter.js';
 import { canvasTex, cnv, rng } from '../scenery_textures.js';
 
 export const silverstoneScenery = {
-  grass: [96, 119, 59], terrain: [91, 110, 61], dry: 0.37, hills: 7,
-  kinds: ['oak', 'beech'], count: 840, treeBelts, fields: 0.85, town: false,
+  grass: [100, 114, 69], terrain: [98, 110, 68], dry: 0.46, hills: 7,
+  ground(T, x, y, height) {
+    if (Math.abs(x - clubTrap.x) > 56 || Math.abs(y - clubTrap.y) > 56) return height;
+    const margin = clubTrap.margin(x, y);
+    if (margin > 15) return height;
+    return THREE.MathUtils.lerp(clubTrap.height(x, y) - .06, height, THREE.MathUtils.smoothstep(margin, 6, 15));
+  },
+  // Only the wooded perimeter has trees. Leave the old airfield open.
+  kinds: ['oak', 'beech'], count: 0, treeBelts, fields: 0.85, town: false,
 };
 // July afternoon sun in a frame rotated ~37° east of north. The weather
 // system still owns overcast, rain, and explicit session overrides.
@@ -30,8 +38,8 @@ const stands = [
   ['Hamilton North', -22, 28, 270, 65, 14, false],
   ['Abbey A', -33, 110, 270, 76, 17, false],
   ['Abbey B', -73, 208, 249, 119, 21],
-  ['Farm', 76, 292, 33, 73, 20],
-  ['Farm Curve', 152, 322, 24, 82, 18],
+  ['Farm', 86, 279, 42, 73, 20],
+  ['Farm Curve', 169, 312, 21, 82, 18],
   ['Village A', 129, 496, 230, 126, 18, false],
   ['Village B', 170, 635, 249, 88, 16, false],
   ['Village C', 202, 722, 245, 85, 21],
@@ -128,7 +136,7 @@ function hotel(root, T, m) {
       if ((z + 43) % 4 === 0) B.beam(m.steel, [x, 10.5, z], [x, 13.7, z + 4], 0.17, { color: white });
     }
   }
-  for (const z of [-17, 21]) {
+  for (const z of [-17, T.pit.wallD + .45]) {
     B.box(m.conc, 1.65, 14, 1.4, 0, 4, z, { color: metal, skip: 'b' });
     for (const k of [-1, 1]) B.beam(m.steel, [0, 7, z], [0, 10.4, z + k * 4], 0.44, { color: white });
   }
@@ -266,8 +274,8 @@ function trackside(root, m, heightAt) {
 function treeBelts(T, spots, heightAt, blocked) {
   const random = rng(1950);
   for (const [start, end, offset, width, count] of [
-    [3030, 3350, 25, 92, 450], [3440, 3570, 83, 26, 75],
-    [4170, 4330, 55, 22, 38], [4450, 4820, 74, 23, 98], [4880, 5140, 65, 50, 140],
+    [3030, 3350, 29, 85, 280], [3440, 3570, 90, 26, 38],
+    [4170, 4330, 75, 22, 20], [4450, 4820, 96, 23, 54], [4880, 5140, 88, 50, 64],
   ]) {
     for (let k = 0; k < count; k++) {
       const i = Math.floor((start + random() * (end - start)) / T.ds);

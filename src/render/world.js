@@ -279,7 +279,8 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const lineMat = T.spa ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
   if (T.edges) lineMat.polygonOffsetUnits = -2;
   for (const side of [1, -1]) {
-    const g = ribbon(T, { d0: i => side * (edge(i) - (T.spa ? .6 : T.edges ? .2 : .3)), d1: i => side * (edge(i) + (T.spa ? .4 : T.edges ? 0 : -.08)), y: () => 0.01, vScale: 12 });
+    const mask = T.pit?.mergeStart && side === T.pit.side ? i => i * T.ds < T.pit.mergeStart || i * T.ds > T.pit.x1 : null;
+    const g = ribbon(T, { mask, d0: i => side * (edge(i) - (T.spa ? .6 : T.edges ? .2 : .3)), d1: i => side * (edge(i) + (T.spa ? .4 : T.edges ? 0 : -.08)), y: () => 0.01, vScale: 12 });
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
@@ -368,7 +369,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     const wallHere = lat > 0 ? T.wallL[i] : T.wallR[i];
     // Ease the ground up behind the guardrail. Following the banking
     // here keeps the coarse terrain grid from exposing the back of the wall.
-    const near = T.edges
+    const open = T.edges?.[lat > 0 ? 1 : -1].open?.[i];
+    const near = open
+      ? T.h[i] + camberY(T, i, lat) - .14 - 1.1 * (1 - THREE.MathUtils.smoothstep(nr.dist, 5, 12))
+      : T.edges
       ? T.h[i] + camberY(T, i, lat) - 1.6 + 1.21 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 7, wallHere + 1)
       : T.h[i] - 3.0 + 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
     const t = T.spa ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 3, wallHere + 54)

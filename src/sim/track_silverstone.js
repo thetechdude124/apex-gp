@@ -146,13 +146,19 @@ export const silverstone = {
   trialRollBack: 780, // after Stowe, before the pit split and Vale / Club
   elev: keys(1), elevSmooth: 32, camber: keys(2), kerbZones, shapeRoad, finishRoad,
   pitSpec: {
-    side: R, e0: -692, entryEnd: -572, e1: -174, nose0: -174, nose1: 184,
-    lim0: -156, lim1: 172, x0: 192, x1: 256, exitLaneD: 14,
+    side: R, e0: -692, entryEnd: -628, e1: -156, nose0: -156, nose1: 202,
+    laneD: 16.8, boxD: 22.3, garageD: 26.3,
+    lim0: -146, lim1: 172, x0: 372, x1: 474, exitLaneD: 27.5,
     boxes: Array.from({ length: 10 }, (_, i) => -116 + 28 * i),
-    // Independent pit road cuts across the infield before Vale. Trackgen
-    // pins the endpoints to the lane. finishRoad fits the peeling apron.
-    bypassPts: [[389, -268], [362, -260], [314, -237], [257, -215],
-      [146, -194], [68, -181], [41, -177], [27, -183], [19, -182], [15, -174]],
+    // Vale to the Wing. Equal-angle stations on the 24 m right-hander
+    // keep the inside wall round and lead tangentially into the fast lane.
+    bypassPts: [[390, -269], [370, -263], [349, -254], [324, -243],
+      [293, -230], [258, -218], [218, -209], [176, -202], [134, -196],
+      [96, -191], [72, -188], [57, -186.5], [47, -186],
+      ...Array.from({ length: 7 }, (_, i) => {
+        const angle = i * Math.PI / 12;
+        return [40.8 - 24 * Math.sin(angle), -162 - 24 * Math.cos(angle)];
+      }), [16.8, -156]],
   },
   // FIA British GP 2025 preview, p.2. S1 110 m before Brooklands, S2 50 m
   // after Chapel. Detections 25 m before Village and at Maggots (T11).
