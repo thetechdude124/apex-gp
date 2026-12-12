@@ -119,22 +119,26 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
             assert.equal(anchor.length,3);
             assert.ok(anchor.every(Number.isFinite));
           }
+          // Measure the rig itself. The distant shells omit rolled lips,
+          // hardware on the wing tips and other millimetre-scale details.
+          let overhang=0,wing=0;
           model.traverse(o=>{
             if(!o.geometry) return;
             const {position,normal}=o.geometry.attributes;
             assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite),car.name);
+            if(o.parent!==model) return;
+            for(let j=0;j<position.count;j++) {
+              const x=position.getX(j),y=position.getY(j);
+              if(y<.31) overhang=Math.max(overhang,shell.tail-x);
+              if(x<-1.9 && y>1) wing=Math.max(wing,Math.abs(position.getZ(j)));
+            }
           });
-          const [paint,trim]=distantDesign(data).children;
-          assert.equal(paint.geometry===raceShell,variant===car.preferred);
-          const pos=trim.geometry.attributes.position;
+          // The two draws now separate the entire shell from the live lights.
+          const [body,lights]=distantDesign(data).children;
+          assert.equal(body.geometry===raceShell,variant===car.preferred);
+          assert.equal(lights.material,data.rearLight.material);
+          const pos=body.geometry.attributes.position;
           details.add(createHash('sha256').update(pos.array).digest('hex'));
-          // Measure the generated edges, including rolled lips and feet.
-          let overhang=0,wing=0;
-          for(let j=0;j<pos.count;j++) {
-            const x=pos.getX(j),y=pos.getY(j);
-            if(y<.31) overhang=Math.max(overhang,shell.tail-x);
-            if(x<-1.9 && y>1) wing=Math.max(wing,Math.abs(pos.getZ(j)));
-          }
           assert.ok(overhang>.09 && overhang<.135,'diffuser extension '+overhang);
           if(variant===3) assert.ok(Math.abs(overhang-.123)<.003);
           if(id==='porsche') assert.ok(wing>1.04 && wing<1.13);
@@ -158,10 +162,11 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
         assert.equal(data.livery,livery);
         assert.equal('#'+data.paint.color.getHexString(),STUDIES.porsche.options[livery][1]);
         colors.add(data.paint.color.getHexString());
-        const [shell,decals]=distantDesign(data).children;
+        const paint=car.children.find(o=>o.material===data.paint);
+        const [shell]=distantDesign(data).children;
         const hash=mesh=>createHash('sha256').update(mesh.geometry.attributes.position.array).digest('hex');
-        body.add(hash(shell));
-        graphics.add(hash(decals));
+        body.add(hash(paint));
+        graphics.add(hash(shell));
       } finally { data.dispose(); }
     }
     assert.equal(body.size,1);

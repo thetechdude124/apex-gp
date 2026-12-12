@@ -223,6 +223,11 @@ export function diffuser(k,spec,shell) {
       return [x+(turn*t**3-.009*sin(PI*t))*curl,
         mix(y+.003,.045+(.011+.012*abs(f))*curl,t),z+d+f*.021*t*t*curl];
     };
+    if(k.distant) {
+      // A double-sided sheet takes the place of both skins and their fasteners.
+      surface(m.carbon,39,8,(u,t)=>fin(.266+.734*u,t));
+      continue;
+    }
     for(const d of [-.005,.005]) surface(m.carbon,39,16,(u,t)=>fin(.266+.734*u,t,d));
     join(k,m.mesh,24,t=>fin(1,t,-.005),t=>fin(1,t,.005));
     join(k,m.carbon,39,u=>fin(.266+.734*u,1,-.005),u=>fin(.266+.734*u,1,.005));

@@ -160,7 +160,7 @@ const GRADE = { sat: 1.0, con: 1.12, tintLo: [0.975, 0.99, 1.03], tintHi: [1.02,
 const fxFake = +FXQ.get('fxspeed') || 0; // test hook: motion blur as if travelling at this speed (m/s) while standing still
 const fxDemo = FXQ.get('fxdemo'); // test hook: ?fxdemo=smoke|dust|sparks|spray keeps the player's car emitting that effect
 function updatePost(now) {
-  prepareRivals(cars, camera, quality.rivals, false, replay ? player : null);
+  prepareRivals(rivalCars, camera, quality.rivals, false, replay ? player : null);
   const v = player.body.speed();
   const mode = CAMS[camMode], onboard = mode === 'TV POD' || mode === 'COCKPIT';
   const frozen = paused || podium || rewind || (replay && !replay.playing);
@@ -317,12 +317,14 @@ let camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camVel = new TH
 let shake = 0;
 let tvSpots = [];
 let trialGhost = null, trialRec = [], bestRec = null;
+// Distance-based rendering also applies to the ghost, which has no race entry.
+const rivalCars = [];
 let pitFx = null, lineGrip = 1, drsWas = '', lineOn = true;
 let podium = null, podiumT = 0, pitCam = false;
 let boosting = false, bottoming = 0;
 let mfd = null, sideGlass = null;
 const mirror = new Mirror(renderer);
-const prepareMirror = cam => prepareRivals(cars, cam, quality.rivals, true);
+const prepareMirror = cam => prepareRivals(rivalCars, cam, quality.rivals, true);
 const probe = new EnvProbe(renderer, scene);
 let mirrorOn = true, mirrorRect = null;
 const tutorial = new Tutorial();
@@ -786,6 +788,7 @@ function startSession(s, inspectionPose) {
     if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
     effects.clear();
     cars = [];
+    rivalCars.length = 0;
     rendererStarted = true;
     onResize();
     renderer.shadowMap.needsUpdate = true;
@@ -840,9 +843,11 @@ function startSession(s, inspectionPose) {
         const [,color,,color2] = car.options[livery];
         team = customTeam(team, {color,color2});
       }
-      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, e.isPlayer ? 0 : 55, livery);
+      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery);
       scene.add(mesh);
-      cars.push({ e, mesh, brakeHeat: 0, sparkT: 0 });
+      const c = { e, mesh, brakeHeat: 0, sparkT: 0 };
+      cars.push(c);
+      if (!e.isPlayer) rivalCars.push(c);
     }
     headlights = world.night ? buildHeadlights(scene, cars, { pool: quality === QUALITY.low ? 2 : 4, floodlit: world.floodlit }) : null;
     // online: a name floats over each friend's car
@@ -853,7 +858,8 @@ function startSession(s, inspectionPose) {
     snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
     hud.mapMode = view.map;
     if (s.mode === 'trial') {
-      trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle, 0, raceLivery);
+      trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle, true, raceLivery);
+      rivalCars.push({ mesh: trialGhost });
       const ghostMaterials = new Map();
       trialGhost.traverse((o) => {
         if (!o.material) return;
@@ -982,12 +988,25 @@ function cycleCamera() {
 // ---------------------------------------------------------------- per-frame visuals
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion();
 
+// Apply absolute angles only when a camera needs the animated rig. The
+// simulation keeps advancing wheel angles and brake heat at every distance.
+function poseWheels({mesh, e, brakeHeat}) {
+  const ud = mesh.userData, b = e.body;
+  for (const w of ud.wheels) {
+    if (w.front) w.steer.rotation.y = b.delta;
+    w.spin.rotation.z = -(w.front ? b.frontWheelAng || 0 : b.wheelAng);
+    w.disc.material.emissiveIntensity = brakeHeat * 2.5;
+  }
+  ud.steeringWheel.rotation.x = -b.delta * 5.5;
+}
 
 function syncCars(dt) {
-  const T = race.T;
+  const T = race.T, now = performance.now();
+  const blink = Math.floor(now / 120) % 2 === 0;
   for (const c of cars) {
     const { e, mesh } = c;
     const b = e.body;
+    c.poseDetail = null;
     if ((e.dsq || e.gone) && !replay) { mesh.visible = false; continue; }
     if (c.parked && !replay) { // parc ferme in front of the podium
       mesh.position.copy(c.parked.pos); mesh.rotation.set(0, c.parked.rotY, 0); mesh.visible = true;
@@ -1022,20 +1041,16 @@ function syncCars(dt) {
       mesh.rotation.z += ((e.surfF?.h || 0) - (e.surfR?.h || 0)) / b.p.L;
     }
     const ud = mesh.userData;
-    for (const w of ud.wheels) {
-      if (w.front) w.steer.rotation.y = b.delta;
-      w.spin.rotation.z = -(w.front ? b.frontWheelAng || 0 : b.wheelAng);
-    }
     // DRS flap (pivots about its trailing edge: the leading edge lifts to open the slot)
     const target = b.drsOpen ? 0.46 : 0;
     if (ud.flapPivot) ud.flapPivot.rotation.z += (target - ud.flapPivot.rotation.z) * Math.min(1, dt * 14);
-    ud.steeringWheel.rotation.x = -b.delta * 5.5;
     // rear light blinks while harvesting
-    const blink = Math.floor(performance.now() / 120) % 2 === 0;
     ud.rearLight.material.emissiveIntensity = (ud.eye ? (e.input?.brake || 0) > 0.12 : b.harvest > 0.2 && blink) ? 5 : world.night ? 1.5 : 0.4;
     // brake glow
     c.brakeHeat = clamp(c.brakeHeat + ((e.input?.brake || 0) * b.speed() * 0.02 - 0.35) * dt, 0, 1);
-    for (const w of ud.wheels) w.disc.material.emissiveIntensity = c.brakeHeat * 2.5;
+    // A tyre change overrides the driving pose, so set it before pitAnim.
+    if (ud.rival && !e.pit && !c.pitAnim) c.poseDetail = poseWheels;
+    else poseWheels(c);
     // hide own helmet in cockpit cam
     const inCockpit = !flight && e === player && CAMS[camMode] === 'COCKPIT' && !lookBack && !pitCam && !podium;
     ud.driver.visible = !inCockpit;
@@ -1045,7 +1060,7 @@ function syncCars(dt) {
       ud.wheels.forEach((w, k) => { (w.steer || w.spin).visible = !c.lost.includes(k); });
     }
     if (c.wrecked) { mesh.rotation.x += 0.035; mesh.rotation.z -= 0.02; }
-    mesh.visible = !(e.ghost > 0 && Math.floor(performance.now() / 100) % 2 === 0) && !(podium && e.pit);
+    mesh.visible = !(e.ghost > 0 && Math.floor(now / 100) % 2 === 0) && !(podium && e.pit);
     pitAnim(c);
   }
 }

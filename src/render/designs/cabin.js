@@ -152,15 +152,16 @@ export function cabin(k,spec,roof,deck) {
       });
       tube(m.inner,frame,.019);
       // Inner door cards close off the painted side channels from the seat.
+      if(k.distant) continue;
       const lining=(u,v)=>{
         const [x,y,z]=side(s,u,.171);
         return [x,y-.003-v*.311,z*.941-s*.081*v];
       };
       surface(m.inner,40,8,lining);
       tube(m.carbon,Array.from({length:41},(_,i)=>lining(i/40,0)),.015);
-    } else doorTrim(k,s,side,window,top);
+    } else if(!k.distant) doorTrim(k,s,side,window,top);
   }
-  if(!proto) {
+  if(!proto && !k.distant) {
     surface(m.inner,42,24,(u,t)=>top(u,t*2-1,-.011));
     // Continue the headliner into the screen header instead of ending
     // the sun strip with a sharp corner in the side view.

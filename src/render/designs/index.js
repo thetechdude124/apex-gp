@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CARS, validPick } from './catalog.js';
 import { carParams } from '../../sim/vehicles.js';
+import { VisibleGroup } from '../rivals.js';
 import { workshop, sides } from './surfaces.js';
 import { rearview } from './rearview.js';
 import { fixedWheels, wheels } from './wheels.js';
@@ -10,8 +11,9 @@ import { prototype } from './prototype.js';
 import { grandTourer } from './gt.js';
 import { STUDIES, studyLivery } from './studies/catalog.js';
 import { buildStudy } from './studies/body.js';
+import { silhouette } from './silhouette.js';
 
-export const hasRivalShells = id => id !== 'porsche' && id !== 'aston';
+export const hasRivalShells = id => Object.hasOwn(CARS,id);
 
 // Race rivals use the same unlettered geometry. Keep one unposed rig per
 // design and give each entrant its own moving parts, colours and lights.
@@ -55,7 +57,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   const finish=studyLivery(id,index,livery);
   const modelKey='race/'+id+'/'+index+'/'+finish;
   // Here low selects the rival rig on every graphics preset.
-  const share = low && team && !clay && !onboard && hasRivalShells(id);
+  const share = low && team && !clay && !onboard;
   if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team);
   const {a,b}=carParams(id);
   const radius=open ? .36 : id==='lmp2' ? .333 : family==='prototype' ? .347 : .341;
@@ -79,7 +81,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     material.polygonOffset=true; material.polygonOffsetFactor=-1; material.polygonOffsetUnits=-1;
   }
   const build = study ? buildStudy : open ? formula : family==='prototype' ? prototype : grandTourer;
-  build(k,spec);
+  const profile = build(k,spec);
 
   const meshes=k.flush();
   let flapPivot=null;
@@ -102,15 +104,15 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     paint:m.paint,rearLight:meshes.get(m.red),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
   if (!low) return body;
-  if (!hasRivalShells(id)) {
-    bakeDistant(body,k,meshes);
-    return body;
-  }
   const data = body.userData;
   if (!shells.has(modelKey)) {
+    // The silhouette specifies its own small grids, already at final density.
+    const tiny = workshop(colors,true,k.number,k.partner,1);
+    silhouette(tiny,spec,profile,data.wheels);
     shells.set(modelKey, {
       mid: sampleShell(build, spec, k, data.wheels, false),
       far: sampleShell(build, spec, k, data.wheels, true),
+      tiny: packShell(tiny),
     });
   }
   if (share) {
@@ -126,7 +128,6 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
 
 // Only geometry is cached per design. Paint and brake lights belong to the driver.
 const shells = new Map();
-const detailMat = new T.MeshStandardMaterial({ vertexColors:true, side:T.DoubleSide, roughness:.6 });
 function colored(g,color) {
   const colors = new Float32Array(g.attributes.position.count*3);
   for(let i=0;i<colors.length;i+=3) color.toArray(colors,i);
@@ -145,25 +146,30 @@ function shellMaterial(paint,accent) {
   const map = new T.DataTexture(pixels,3,1);
   map.colorSpace = T.SRGBColorSpace;
   map.needsUpdate = true;
-  return new T.MeshStandardMaterial({map, vertexColors:true, side:T.DoubleSide, roughness:.43, metalness:.24});
+  return new T.MeshStandardMaterial({map, vertexColors:true, side:T.DoubleSide, roughness:.32, metalness:.31});
 }
 
 function sampleShell(build, spec, source, wheels, far) {
   const k = workshop(source.colors, true, source.number, source.partner, far ? .065 : .15);
   k.racing = true;
   build(k, {...spec});
-  const {m} = k, parts = [], white = new T.Color(0xffffff);
+  const {m} = k;
   fixedWheels(k, spec, wheels, far);
   if (spec.open) {
     const [x,y] = spec.driverEye;
     k.add(m.accent, new T.SphereGeometry(.14,8,5).translate(x-.024,y-.022,0));
     k.add(m.inner, new T.SphereGeometry(1,8,4).scale(.09,.04,.135).translate(x+.045,y,0));
   }
+  return packShell(k);
+}
+
+function packShell(k) {
+  const {m} = k, parts = [], white = new T.Color(0xffffff);
   const meshes = k.flush();
   const red = meshes.get(m.red).geometry;
   k.own.delete(red);
   for (const [mat, mesh] of meshes) {
-    if (mat === m.red || mat === m.chrome || mat === m.metal || mat === m.mesh) continue;
+    if (mat === m.red) continue;
     const geo = mesh.geometry;
     const slot = mat === m.paint ? 0 : mat === m.accent ? 1 : 2;
     const uv = geo.attributes.uv;
@@ -175,32 +181,12 @@ function sampleShell(build, spec, source, wheels, far) {
   return {body,red};
 }
 
-// Keep the original two-draw shell for the 911 and Vantage, including studies.
-function bakeDistant(body,k,meshes) {
-  const key = body.userData.modelKey;
-  if (shells.has(key)) return;
-  const parts=[];
-  for(const [mat,mesh] of meshes) {
-    if(mat===k.m.paint || mat===k.m.metal || mat===k.m.chrome || mat===k.m.mesh) continue;
-    parts.push(colored(mesh.geometry.clone(),mat===k.m.accent ? new T.Color(0x888888) : mat.color));
-  }
-  for (const w of body.userData.wheels) {
-    const {x,y,z} = w.steer.position;
-    parts.push(colored(new T.CylinderGeometry(y,y,w.front ? .3 : .32,16).rotateX(Math.PI/2).translate(x,y,z),k.m.rubber.color));
-  }
-  shells.set(key,{ far:{ paint:meshes.get(k.m.paint).geometry.clone(), details:mergeGeometries(parts) } });
-}
 export function distantDesign(data, level='far') {
   const shell=shells.get(data.modelKey)[level];
-  const group=new T.Group();
-  if (shell.body) {
-    const body = new T.Mesh(shell.body, data.shellMaterial);
-    body.castShadow = level === 'mid';
-    body.receiveShadow = true;
-    group.add(body, new T.Mesh(shell.red, data.rearLight.material));
-  } else {
-    group.add(new T.Mesh(shell.paint,data.paint),new T.Mesh(shell.details,detailMat));
-    for (const mesh of group.children) mesh.castShadow = mesh.receiveShadow = true;
-  }
+  const group=new VisibleGroup();
+  const body = new T.Mesh(shell.body, data.shellMaterial);
+  body.castShadow = level === 'mid';
+  body.receiveShadow = true;
+  group.add(body, new T.Mesh(shell.red, data.rearLight.material));
   return group;
 }

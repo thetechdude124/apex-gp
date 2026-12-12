@@ -231,4 +231,5 @@ export function grandTourer(k,spec) {
   noseDetails(k,spec,shell);
   for (const s of sides) sideDetails(k,spec,shell,s);
   tailDetails(k,spec,shell);
+  return shell;
 }

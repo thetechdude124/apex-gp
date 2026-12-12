@@ -20,6 +20,14 @@ export function wingPlan(rsr,v) {
 function endplate(k,{x,y,c,r,z},v,bolt) {
   const {m,rod,surface,tube}=k, s=Math.sign(z);
   const bottom=v===2?-.135:-.112;
+  if(k.distant) {
+    // The slots are too small to resolve. Preserve the tip and its rolled foot.
+    k.plate(m.carbon,[[x+.035,y-.039],[x+.03,y+.064],[x-c-.022,y+r+.056],
+      [x-c-.017,y-.026],[x-c+.084,y+bottom],[x-.064,y+bottom]],z);
+    surface(m.carbon,5,1,(u,t)=>[x-.064-u*(c-.151),y+bottom+.012*t,
+      z+s*(v===2?.053:.037)*t*sin(PI*u)]);
+    return;
+  }
   const panel=new Shape();
   panel.moveTo(.035,-.039);
   panel.lineTo(.035,.019);

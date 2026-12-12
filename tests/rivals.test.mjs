@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { defaultDesign } from '../src/render/designs/catalog.js';
+import { VEHICLES } from '../src/sim/vehicles.js';
 
 register('./three-loader.mjs', import.meta.url);
-const { Group, PerspectiveCamera } = await import('three');
+const { Box3, Group, PerspectiveCamera } = await import('three');
 const { buildDesign, distantDesign, hasRivalShells } = await import('../src/render/designs/index.js');
 const { fitRival, prepareRivals, RIVAL_RANGES } = await import('../src/render/rivals.js');
 
@@ -17,31 +18,67 @@ function triangles(group) {
 }
 
 const team = {color:'#a83322', color2:'#ffe15a'};
-test('each eligible rival has two progressively lighter shells with working rear lights', () => {
-  for (const [id,index] of Object.entries(defaultDesign)) {
-    const rig = buildDesign(id,index,{low:true,team});
+test('every race car has three progressively lighter shells with working rear lights', () => {
+  for (const id of Object.keys(VEHICLES)) {
+    const rig = buildDesign(id,defaultDesign[id],{low:true,team});
     const data = rig.userData;
     try {
-      const far = distantDesign(data);
-      if (id === 'porsche' || id === 'aston') {
-        assert.equal(hasRivalShells(id),false);
-        assert.equal(far.children[0].material,data.paint);
-        assert.ok(far.children.every(part => part.castShadow));
-        continue;
-      }
       assert.equal(hasRivalShells(id),true);
-      const mid = distantDesign(data,'mid');
+      const mid = distantDesign(data,'mid'), far = distantDesign(data), tiny = distantDesign(data,'tiny');
       assert.ok(triangles(mid) < triangles(rig) / 5,id);
       assert.ok(triangles(far) < triangles(mid) * .75,id);
-      for (const model of [mid,far]) {
+      assert.ok(triangles(tiny) < triangles(far) / 4 && triangles(tiny) < 1000,id);
+      const reference = new Box3().setFromObject(rig,true);
+      for (const model of [mid,far,tiny]) {
         assert.equal(model.children.length,2);
+        assert.equal(model.children[0].material,data.shellMaterial);
         assert.equal(model.children[1].material,data.rearLight.material);
         assert.equal(model.children[0].castShadow,model === mid);
+        const bounds = new Box3().setFromObject(model,true);
+        for (const end of ['min','max']) {
+          assert.ok(bounds[end].distanceTo(reference[end]) < .24,id+' silhouette');
+        }
+        const p = model.children[0].geometry.attributes.position;
+        for (const {steer} of data.wheels) {
+          const {x,z} = steer.position;
+          let contact = false;
+          for (let i=0; i<p.count; i++) {
+            if (Math.abs(p.getX(i)-x)<.001 && Math.abs(p.getZ(i)-z)<.21 && Math.abs(p.getY(i))<.001) {
+              contact = true;
+              break;
+            }
+          }
+          assert.ok(contact,id+' tyre contact');
+        }
         for (const part of model.children) {
-          assert.ok(part.geometry.attributes.position.array.every(Number.isFinite),id);
+          for (const attr of Object.values(part.geometry.attributes)) {
+            assert.ok(attr.array.every(Number.isFinite),id);
+          }
         }
       }
     } finally { data.dispose(); }
+  }
+});
+
+test('the new GTs share all three shells while retaining each driver’s colours and braking', () => {
+  for (const id of ['porsche','aston']) {
+    const a = buildDesign(id,defaultDesign[id],{low:true,team}).userData;
+    const b = buildDesign(id,defaultDesign[id],{low:true,team:{color:'#128bcd',color2:'#aabbcc'}}).userData;
+    try {
+      assert.equal(a.wheels[0].disc.geometry,b.wheels[0].disc.geometry);
+      assert.notEqual(a.wheels[0].steer,b.wheels[0].steer);
+      a.rearLight.material.emissiveIntensity = 5;
+      for (const level of ['mid','far','tiny']) {
+        const [body,lights] = distantDesign(a,level).children;
+        const [other,otherLights] = distantDesign(b,level).children;
+        assert.equal(body.geometry,other.geometry);
+        assert.equal(lights.geometry,otherLights.geometry);
+        assert.equal(lights.material.emissiveIntensity,5);
+        assert.notEqual(otherLights.material.emissiveIntensity,5);
+        assert.notEqual(body.material.map,other.material.map);
+        assert.deepEqual([...other.material.map.image.data.slice(0,8)],[18,139,205,255,170,187,204,255]);
+      }
+    } finally { a.dispose(); b.dispose(); }
   }
 });
 
@@ -71,7 +108,7 @@ function rival(z) {
   const mesh = new Group();
   mesh.position.z = z;
   mesh.add(new Group());
-  fitRival(mesh,new Group(),new Group());
+  fitRival(mesh,new Group(),new Group(),new Group());
   return {mesh,e:{}};
 }
 
@@ -81,23 +118,24 @@ test('graphics presets switch live and respect zoom and hysteresis', () => {
   const levels = ranges => {
     prepareRivals(cars,camera,ranges);
     return cars.map(({mesh}) => {
-      const {group,detail,mid,far} = mesh.userData.rival;
+      const {group,detail,mid,far,tiny} = mesh.userData.rival;
       if (!group.visible) return -1;
-      const models = [detail,mid,far];
+      const models = [detail,mid,far,tiny];
       assert.equal(models.filter(part=>part.visible).length,1);
       return models.findIndex(part=>part.visible);
     });
   };
-  assert.deepEqual(levels(RIVAL_RANGES.low), [1,1,2,2,2,-1,-1,-1]);
-  assert.deepEqual(levels(RIVAL_RANGES.med), [0,1,1,2,2,2,-1,-1]);
-  assert.deepEqual(levels(RIVAL_RANGES.high),[0,0,1,1,2,2,2,-1]);
+  assert.deepEqual(levels(RIVAL_RANGES.low), [1,1,2,2,3,-1,-1,-1]);
+  assert.deepEqual(levels(RIVAL_RANGES.med), [0,1,1,2,2,3,-1,-1]);
+  assert.deepEqual(levels(RIVAL_RANGES.high),[0,0,1,1,2,3,3,-1]);
   camera.zoom = 2;
   camera.updateProjectionMatrix();
-  assert.deepEqual(levels(RIVAL_RANGES.high),[0,0,0,1,1,2,2,2]);
+  assert.deepEqual(levels(RIVAL_RANGES.high),[0,0,0,1,1,3,3,3]);
   camera.zoom = 1;
   camera.updateProjectionMatrix();
   const car = cars[0];
-  for (const [distance,expected] of [[13,1],[11.6,1],[10,0],[11.6,0],[35,2],[32,2],[30,1]]) {
+  for (const [distance,expected] of [[13,1],[11.6,1],[10,0],[11.6,0],[35,2],[32,2],
+    [79,3],[71,3],[69,2],[30,1]]) {
     car.mesh.position.z = -distance;
     assert.equal(levels(RIVAL_RANGES.low)[0],expected);
   }
@@ -127,4 +165,42 @@ test('culling is per camera, keeps edge overlaps, and respects race visibility',
   prepareRivals(cars,front,RIVAL_RANGES.low);
   assert.deepEqual(visible(),[true,false,true,false,false]);
   assert.deepEqual(cars.map(c=>c.mesh.visible),[true,true,true,true,false]);
+});
+
+test('only a visible close-up needs wheel animation, once across both cameras', () => {
+  const camera = new PerspectiveCamera(60,1,.1,2000);
+  const car = rival(-90);
+  const r = car.mesh.userData.rival;
+  let poses = 0;
+  car.poseDetail = () => { poses++; };
+  const draw = mirror => {
+    prepareRivals([car],camera,RIVAL_RANGES.low,mirror);
+    car.mesh.updateMatrixWorld(true);
+  };
+  draw(false);
+  assert.equal(r.tiny.visible,true);
+  assert.equal(r.detail.matrixWorld.elements[14],0);
+  car.mesh.position.z = 12;
+  draw(true);
+  assert.equal(r.group.visible,false);
+  assert.equal(poses,0);
+  car.mesh.position.z = -5;
+  draw(true);
+  assert.equal(r.detail.matrixWorld.elements[14],-5);
+  assert.equal(poses,1);
+  draw(false);
+  assert.equal(poses,1);
+});
+
+test('mirror history does not keep the main view on the coarser model', () => {
+  const camera = new PerspectiveCamera(60,1,.1,2000);
+  const car = rival(-73), r = car.mesh.userData.rival;
+  // The ghost can be prepared for either camera without a simulation entry.
+  delete car.e;
+  prepareRivals([car],camera,RIVAL_RANGES.low,true);
+  assert.equal(r.tiny.visible,true);
+  prepareRivals([car],camera,RIVAL_RANGES.low);
+  assert.equal(r.far.visible,true);
+  assert.equal(r.mirrorLevel,3);
+  assert.equal(r.mainLevel,2);
 });

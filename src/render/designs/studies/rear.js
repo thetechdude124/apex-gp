@@ -9,6 +9,11 @@ function rainLight(k,at,w,h,cols,rows) {
   const {m,box,rod}=k, [x,y,z]=at;
   box(m.inner,[x+.012,y,z],[.039,h+.018,w+.016]);
   box(m.garnet,[x-.01,y,z],[.008,h+.002,w+.002]);
+  // At a distance the LED array reads as a single illuminated panel.
+  if(k.distant) {
+    box(m.red,[x-.016,y,z],[.003,h*.8,w*.8]);
+    return;
+  }
   for(let i=0;i<cols;i++) for(let j=0;j<rows;j++) {
     const a=y+h*((j+.5)/rows-.5), b=z+w*((i+.5)/cols-.5);
     rod(m.red,[x-.014,a,b],[x-.017,a,b],.32*Math.min(h/rows,w/cols),undefined,8);

@@ -1,3 +1,4 @@
+import { RingGeometry } from 'three';
 import { PI, mix, sin, cos, clamp, abs, sides, sections } from './surfaces.js';
 import { mirrors, rearWing, diffuser, exhaust, foil } from './aero.js';
 import { cabin, scoop, aperture, racePlate } from './cabin.js';
@@ -268,9 +269,11 @@ export function prototype(k,spec) {
   // Central impact structure and a recessed wet-weather lamp.
   k.box(m.carbon,[tail-.011,.347,0],[.16,.212,.165]);
   k.box(m.inner,[tail-.096,.346,0],[.022,.176,.108]);
-  for(let j=0;j<6;j++) for(let n=-1;n<=1;n++) {
+  if(k.distant) k.box(m.red,[tail-.109,.346,0],[.008,.13,.068]);
+  else for(let j=0;j<6;j++) for(let n=-1;n<=1;n++) {
     k.box(m.red,[tail-.109,.284+.025*j,n*.029],[.008,.017,.021]);
   }
+  return { tip, tipH, breadth, roof, finTop, end, peak, wing };
 }
 
 function rearPod(k,{tail,p2},s) {
@@ -307,6 +310,11 @@ function rearPod(k,{tail,p2},s) {
   aperture(k,bay,m.mesh,m.inner,.068,.429);
   const z=s*(p2?.319:.349),y=.415;
   exhaust(k,tail-.093,y,z,.062);
+  if(k.distant) {
+    // The silver rims stand out against the dark rear grille.
+    k.add(m.metal,new RingGeometry(.052,.064,8).rotateY(-PI/2).translate(tail-.098,y,z));
+    return;
+  }
   rod(m.metal,[tail-.076,y,z],[tail-.012,y,z],.065,.082,32);
   tube(m.chrome,Array.from({length:32},(_,j)=>[tail-.097,
     y+.059*cos(j*PI/16),z+.059*sin(j*PI/16)]),.003,true);

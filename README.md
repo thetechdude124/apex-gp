@@ -16,7 +16,15 @@ Press W, the up arrow, or the controller trigger after lights-out to launch. A n
 
 A/D or the arrow keys steer. S brakes. Space opens DRS on F1 and F2 in eligible zones. Shift deploys electric boost on F1 and LMP1. C changes camera and H opens the driving guide.
 
-**Graphics** controls how far away rivals keep their full detail. In the default chase view, F1, F2, LMP1, LMP2, McLaren and Ferrari rivals switch to lighter models at about 12 and 34 metres on Low, 18 and 52 metres on Medium, and 28 and 80 metres on Ultra. The rear-view mirror uses its own visibility checks. Your car keeps its full detail.
+**Graphics** controls how far away rivals and the time-trial ghost keep their detail. Each of the eight cars has three progressively lighter models. Your own car stays at full detail. In the default chase view, the switches happen at these approximate distances from the camera.
+
+| Graphics | Simplified body and wheels | Coarser bodywork | Long-range silhouette |
+| --- | ---: | ---: | ---: |
+| Low | 12 m | 34 m | 78 m |
+| Medium | 18 m | 52 m | 120 m |
+| Ultra | 28 m | 80 m | 190 m |
+
+Zoomed cameras keep more detail at a distance. The rear-view mirror chooses detail independently. A car moving closer crosses each threshold by 10% before switching back, so small changes in the gap don't make it flicker between models.
 
 Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=overcast) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). **Hallberg lighting** defaults to an overcast day. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.911 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
 

@@ -6,7 +6,7 @@
 // texture (projected from the side) reads correctly on both flanks.
 import * as THREE from 'three';
 import { rearview } from './designs/rearview.js';
-import { buildDesign, distantDesign, hasRivalShells } from './designs/index.js';
+import { buildDesign, distantDesign } from './designs/index.js';
 import { fitRival } from './rivals.js';
 import { defaultDesign } from './designs/catalog.js';
 import { sportsShell } from './sportscar.js';
@@ -923,9 +923,10 @@ export function fitShowroomDriver(group, team, display) {
   return driver;
 }
 
-function raceDesign(team, number, compound, vehicle, index, lodDistance, livery) {
-  const rival = lodDistance > 0, own = [];
-  const group = buildDesign(vehicle, index, { livery, low: rival, team, number, compound });
+// All race cars use the current design and the same camera-aware detail selection.
+export function buildCar(team, number, compound = '#ffd400', vehicle = 'f1', rival = false, livery) {
+  const own = [];
+  const group = buildDesign(vehicle, defaultDesign[vehicle], { livery, low: rival, team, number, compound });
   const data = group.userData;
   const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(.55), roughness: .92 });
   own.push(suit);
@@ -935,16 +936,9 @@ function raceDesign(team, number, compound, vehicle, index, lodDistance, livery)
   blob.position.set(.16,.016,0);
   blob.scale.set(vehicle === 'f1' ? 1 : .84, 1, 1);
   blob.renderOrder = 1;
-  if (rival && hasRivalShells(vehicle)) {
-    fitRival(group, distantDesign(data, 'mid'), distantDesign(data));
+  if (rival) {
+    fitRival(group, distantDesign(data, 'mid'), distantDesign(data, 'far'), distantDesign(data, 'tiny'));
     data.rival.group.add(blob);
-  } else if (rival) {
-    group.add(blob);
-    const level = new THREE.LOD(), detail = new THREE.Group();
-    detail.add(...group.children.slice());
-    level.addLevel(detail, 0);
-    level.addLevel(distantDesign(data), lodDistance, .12);
-    group.add(level);
   } else group.add(blob);
   const release = data.dispose;
   Object.assign(data, { driver, helmet, steeringWheel: swSpin, screen: scr, blob,
@@ -953,14 +947,7 @@ function raceDesign(team, number, compound, vehicle, index, lodDistance, livery)
   return group;
 }
 
-// ------------------------------------------------------------------ assemble a car
-export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1', lodDistance = 0, livery) {
-  const design = defaultDesign[vehicle];
-  if (design != null) return raceDesign(team, number, compoundColor, vehicle, design, lodDistance, livery);
-  return buildClassicCar(team, number, compoundColor, vehicle, lodDistance);
-}
-
-// Shared by the Hybrid, the safety car and the historical showroom models.
+// The safety car and the historical showroom models use the older geometry.
 export function buildClassicCar(team, number, compoundColor, vehicle, lodDistance = 0, { shell, archive=false, clay=false } = {}) {
   const closed = !!shell || VEHICLES[vehicle].classId === 'gt3';
   const G = wheelGeometry(), S = shared(), L = liveryOf(team);

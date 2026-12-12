@@ -5,7 +5,7 @@ import { mix, PI, sides, sin } from '../surfaces.js';
 export function stripes(k,{id,livery:v},project,steps=42) {
   if(k.clay) return;
   const {m,surface}=k, p=id==='porsche';
-  const band=(mat,l,r)=>surface(mat,6,steps,(u,t)=>project(mix(l,r,u),t));
+  const band=(mat,l,r)=>surface(mat,k.distant ? 1 : 6,steps,(u,t)=>project(mix(l,r,u),t));
   if(v===0) band(m.accent,p?-.079:-.017,p?.079:.017);
   if(v===1) for(const s of sides) {
     band(m.trim,s*.021,s*.118);

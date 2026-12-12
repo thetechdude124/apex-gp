@@ -52,6 +52,7 @@ export function buildStudy(k,spec) {
   noseDetails(k,spec,shell);
   tailDetails(k,spec,shell);
   if(!k.clay) markings(k,spec,shell);
+  return shell;
 }
 
 // Side outlet with a double rolled tip and an inset heat shield.

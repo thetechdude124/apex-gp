@@ -115,24 +115,35 @@ export function workshop(colors, low, number, partner, density = 0) {
   // grids include closed outlines like vents and the edges of wheel arches.
   const count = n => density ? Math.max(n >= 48 ? 8 : n >= 16 ? 3 : 1, Math.round(n*density))
     : low && n > 2 ? Math.max(2, Math.round(n*.36)) : n;
+  // Skip fine metal fittings, wire grilles and fasteners before sampling
+  // their surfaces. Coarse replacements can still be supplied via add().
+  const omit = mat => density && (mat === m.chrome || mat === m.metal || mat === m.mesh);
   function surface(mat, nx, ny, evalPoint, reverse = false) {
+    if (omit(mat)) return;
     return grid(mat, count(nx), count(ny), evalPoint, reverse);
   }
   function grid(mat, nx, ny, evalPoint, reverse) {
-    const points = [], uv = [], indices = [];
+    // Write directly to the final buffers. A bonnet alone can have 35,000
+    // vertices, and each race builds several grids from the same profiles.
+    const size = (nx+1)*(ny+1);
+    const points = new Float32Array(size*3), uv = new Float32Array(size*2);
+    const indices = size >= 65536 ? new Uint32Array(nx*ny*6) : new Uint16Array(nx*ny*6);
+    let index = 0;
     for (let j=0; j<=ny; j++) for (let i=0; i<=nx; i++) {
-      const u = i/nx, v = j/ny;
-      points.push(...evalPoint(u,v)); uv.push(u,v);
+      const u = i/nx, v = j/ny, a = j*(nx+1)+i;
+      const p = evalPoint(u,v);
+      points[3*a]=p[0]; points[3*a+1]=p[1]; points[3*a+2]=p[2];
+      uv[2*a]=u; uv[2*a+1]=v;
       if (i && j) {
-        const a = j*(nx+1)+i, b = a-nx-1;
-        if (reverse) indices.push(b-1,a,b,b-1,a-1,a);
-        else indices.push(b-1,b,a,b-1,a,a-1);
+        const b = a-nx-1;
+        indices[index++]=b-1; indices[index++]=reverse?a:b; indices[index++]=reverse?b:a;
+        indices[index++]=b-1; indices[index++]=reverse?a-1:a; indices[index++]=reverse?a:a-1;
       }
     }
     const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(points,3));
-    g.setAttribute('uv', new T.Float32BufferAttribute(uv,2));
-    g.setIndex(indices); g.computeVertexNormals();
+    g.setAttribute('position', new T.BufferAttribute(points,3));
+    g.setAttribute('uv', new T.BufferAttribute(uv,2));
+    g.setIndex(new T.BufferAttribute(indices,1)); g.computeVertexNormals();
     return add(mat, g);
   }
   // Stations are [x, bottom, top, half-width, lateral centre, exponent].
@@ -154,23 +165,30 @@ export function workshop(colors, low, number, partner, density = 0) {
     }
     return point;
   }
-  const box = (mat, p, size, rot = 0) => add(mat,new T.BoxGeometry(...size).rotateZ(rot).translate(...p));
-  const oval = (mat,p,scale,rot=0) => add(mat, new T.SphereGeometry(1,count(32),count(20)).scale(...scale).rotateZ(rot).translate(...p));
+  function box(mat, p, size, rot = 0) {
+    if (omit(mat)) return;
+    return add(mat,new T.BoxGeometry(...size).rotateZ(rot).translate(...p));
+  }
+  const oval = (mat,p,scale,rot=0) => {
+    if (omit(mat) || (density && Math.max(...scale)<.05)) return;
+    return add(mat, new T.SphereGeometry(1,count(32),count(20)).scale(...scale).rotateZ(rot).translate(...p));
+  };
   function rod(mat, a, b, r, end = r, steps = 12) {
-    if (density && r < .012 && mat !== m.red) return;
+    if (omit(mat) || (density && r < .012 && mat !== m.red)) return;
     const v = vec(b).sub(vec(a)), mid = vec(a).lerp(vec(b),.5);
     const g = new T.CylinderGeometry(end,r,v.length(),Math.max(5,count(steps)));
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0), v.normalize()));
     return add(mat, g.translate(mid.x,mid.y,mid.z));
   }
   function tube(mat, pts, radius=.005, close=false, n=32) {
-    if (density && radius < .012 && mat !== m.red && mat !== m.light) return;
+    if (omit(mat) || (density && radius < .012 && mat !== m.red && mat !== m.light)) return;
     const curve = new T.CatmullRomCurve3(pts.map(vec),close);
     const segments = density ? count(Math.max(pts.length,n)) : Math.max(pts.length,count(n));
     return add(mat,new T.TubeGeometry(curve,segments,radius,low?4 : 8,close));
   }
   // A flat plate with a bevel on its perimeter, extruded along Z.
   function plate(mat, pts, z, depth=.014, bevel=.003) {
+    if (omit(mat)) return;
     const path = new T.Shape(pts.map(p => new T.Vector2(...p)));
     if (density && depth < .05) return add(mat,new T.ShapeGeometry(path).translate(0,0,z));
     return add(mat,new T.ExtrudeGeometry(path,{depth,bevelEnabled:!low && bevel>0,bevelSegments:2,
