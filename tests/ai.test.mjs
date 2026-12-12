@@ -150,13 +150,19 @@ test('the final ten difficulty points improve clean lap pace for every vehicle',
     const grid = [{ vehicle, compound: 'S', ...aiParams(diff) }];
     const race = new Race(straight, { mode: 'trial', rollBack: 280, rollV: 55, grid });
     const e = race.entries[0];
-    for (let tick = 0; tick < 30 * 150 && !e.lastLap; tick++) race.update(1 / 30, idle);
+    for (let tick = 0; tick < 30 * 150 && !e.lastLap; tick++) {
+      race.update(1 / 30, idle);
+      // Check the 850 m across the timing line directly. Lap time also
+      // depends on each engine and the braking distance into Turn 1.
+      if (diff === 110 && e.lap === 1 && (e.s > straight.length - 350 || e.s < 500)) {
+        assert.equal(e.input.throttle, 1, vehicle + ' lifted on the main straight at ' + Math.round(e.s));
+      }
+    }
     assert.ok(e.lastLapValid && !race.recoveries && !e.impact, vehicle);
     return e.lastLap;
   }
   for (const vehicle of Object.keys(VEHICLES)) {
     const medium = lap(vehicle, 50), hard = lap(vehicle, 100), fastest = lap(vehicle, 110);
     assert.ok(fastest < hard && hard < medium - 2, [vehicle, fastest, hard, medium].join(' '));
-    if (vehicle === 'f1') assert.ok(fastest < 68.5, 'avoid lifting on the main straight');
   }
 });

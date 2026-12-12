@@ -23,10 +23,14 @@ export const CAR = {
   B: 19,
   C: 1.22, // broad grip plateau after the peak, like a real slick
   rearGrip: 1.07,
-  P: 745e3,
+  P: 665e3, // effective power at the wheels before electric boost, W
+  steerP: 745e3, // fixed pedal calibration for the steering load estimate
+  driveGrip: 0.94,
+  brakeGrip: 0.96,
+  aeroGripX: 0.68,
   ersP: 120e3,
   ersCap: 4.0e6,
-  gears: [22, 34, 44.5, 54, 63.5, 73, 83, 102],
+  gears: [22, 34, 44.5, 54, 63.5, 73, 83, 101],
   rpmMax: 12500,
   rpmIdle: 4000,
   brakeForce: 56000,
@@ -104,6 +108,13 @@ function enginePower(rpm, p) {
   const x = (rpm - p.rpmIdle) / (p.rpmMax - p.rpmIdle);
   const f = 0.52 + 0.62 * x - 0.18 * x * x * x * x;
   return p.P * Math.max(0.3, Math.min(1, f));
+}
+
+// Ratio of longitudinal to lateral tyre capacity. Each extra unit of load
+// from downforce contributes less traction than the car's static weight.
+// The simulator uses forces here, the speed profiles use loads per kg.
+export function longitudinalGrip(p, base, weight, downforce) {
+  return (base * weight + p.aeroGripX * downforce) / (weight + downforce);
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -281,6 +292,12 @@ export class CarBody {
     let FxR = Fdrive - Fbr * sgn;
     if (vabs < 0.3 && brake > 0) { FxF = -vx * m * 5 * 0.5; FxR = -vx * m * 5 * 0.5 + (this.gear === -1 ? Fdrive : 0); }
 
+    // Only limit the force along the wheel. The same friction circle below
+    // still determines lateral grip from the actual force being delivered.
+    const brakeX = brake > 0 && this.gear >= 1 && vx >= 0.3
+      ? longitudinalGrip(p, p.brakeGrip, normalLoad, DF) : 1;
+    const rearX = FxR > 0 && this.gear >= 1 ? longitudinalGrip(p, p.driveGrip, normalLoad, DF) : brakeX;
+
     // ABS / TC assists limit requests to the remaining friction circle
     const capF = Math.sqrt(Math.max(0, DmaxF * DmaxF - this.FyPrevF * this.FyPrevF));
     const capR = Math.sqrt(Math.max(0, DmaxR * DmaxR - this.FyPrevR * this.FyPrevR));
@@ -303,6 +320,8 @@ export class CarBody {
         lf = Math.min(lf, DmaxF * Math.sqrt(1 - keep * keep));
         lr = Math.max(capR * (0.8 - 0.14 * turn), DmaxR * 0.08);
       }
+      lf *= brakeX;
+      lr *= brakeX;
       if (Math.abs(FxF) > lf) FxF = Math.sign(FxF) * lf;
       if (FxR < 0 && -FxR > lr && brake > 0) FxR = -lr + Math.max(0, Fdrive);
     }
@@ -311,21 +330,21 @@ export class CarBody {
       // (and it backs the power off again as the slip angle builds, so a power slide holds an
       // angle instead of running away)
       const hold = 1 - 0.75 * clamp((Math.abs(alphaR) - (slipThr - 0.03)) / 0.04, 0, 1) * dOn;
-      const lim = Math.max(capR * (0.92 + DIFF.power * dk * dOn) * hold, DmaxR * (0.3 - 0.18 * (1 - hold)));
+      const lim = rearX * Math.max(capR * (0.92 + DIFF.power * dk * dOn) * hold, DmaxR * (0.3 - 0.18 * (1 - hold)));
       if (FxR > lim) FxR = lim;
     }
 
     // combined slip per axle
-    const axle = (Fx, Dmax, alpha, kind) => {
+    const axle = (Fx, Dmax, alpha, maxFx) => {
       let sliding = false;
-      if (Math.abs(Fx) > Dmax) { Fx = Math.sign(Fx) * Dmax * 0.8; sliding = true; }
+      if (Math.abs(Fx) > maxFx) { Fx = Math.sign(Fx) * maxFx * 0.8; sliding = true; }
       let Dy = Math.sqrt(Math.max(0, Dmax * Dmax - Fx * Fx));
       if (sliding) Dy = Math.max(Dy, Dmax * 0.25) * 0.55;
       const Fy = -Dy * Math.sin(p.C * Math.atan(p.B * alpha));
       return { Fx, Fy, sliding };
     };
-    const f = axle(FxF, DmaxF, alphaF, 'f');
-    const rr = axle(FxR, DmaxR, alphaR, 'r');
+    const f = axle(FxF, DmaxF, alphaF, DmaxF * brakeX);
+    const rr = axle(FxR, DmaxR, alphaR, DmaxR * rearX);
     this.FyPrevF = f.Fy; this.FyPrevR = rr.Fy;
     this.lockF = f.sliding && brake > 0;
     this.spinR = rr.sliding && FxR > 0;
@@ -475,7 +494,7 @@ export function axleLimits(b) {
   const DF = 0.5 * RHO * v * v * p.ClA, W = m * G;
   // Load moved between the axles, estimated from the PEDALS (smoothed), not measured from the
   // car: nothing the car's own motion does feeds back into the steering.
-  const aEst = -(b.brkS || 0) * Math.min(p.brakeForce, p.mu * (W + DF)) / m - (0.5 * RHO * v * v * p.CdA) / m + (b.thrS || 0) * Math.min(6, p.P / (m * Math.max(v, 20)));
+  const aEst = -(b.brkS || 0) * Math.min(p.brakeForce, p.mu * (W + DF)) / m - (0.5 * RHO * v * v * p.CdA) / m + (b.thrS || 0) * Math.min(6, p.steerP / (m * Math.max(v, 20)));
   const shift = (m * aEst * p.h) / p.L;
   const Fzf = Math.max(300, (W * p.b) / p.L - shift + DF * p.aeroBal);
   const Fzr = Math.max(300, (W * p.a) / p.L + shift + DF * (1 - p.aeroBal));
@@ -579,7 +598,8 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
     const gTop = p.gears.find((g) => g > vi) ?? vTop;
     const Fe = (p.P * 0.97) / Math.max(vi, gTop * 0.24);
     const Fz_r = p.mass * G * (p.a / p.L) + 0.5 * RHO * p.ClA * vi * vi * (1 - p.aeroBal);
-    const aDrive = Math.min(Fe / p.mass, (mu * Fz_r * grip) / p.mass);
+    const driveX = longitudinalGrip(p, p.driveGrip, G, cdf * vi * vi);
+    const aDrive = Math.min(Fe / p.mass, (mu * Fz_r * grip * driveX) / p.mass);
     const acc = aDrive - cdd * vi * vi - G * T.grade[i] - p.roll * G;
     const vn = Math.sqrt(Math.max(1, vi * vi + 2 * acc * rl.ds[i]));
     if (vn < v[j]) v[j] = vn;
@@ -589,10 +609,12 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
     const j = (i0 - q + 4 * N) % N, i = (j - 1 + N) % N;
     const vj = v[j], mu = muAt(j);
     const lat = Math.max(0, vj * vj * Math.abs(rl.kappa[j]) - bankAt(j));
-    const load = normalG(j, vj) + cdf * vj * vj;
+    const normal = normalG(j, vj), aero = cdf * vj * vj;
+    const load = normal + aero;
     const ratio = Math.min(1, lat / (mu * load));
     const grip = Math.sqrt(1 - ratio * ratio);
-    const aB = Math.min(mu * load * grip, p.brakeForce / p.mass) * brakeScale + cdd * vj * vj + G * T.grade[j];
+    const brakeX = longitudinalGrip(p, p.brakeGrip, normal, aero);
+    const aB = Math.min(mu * load * grip * brakeX, p.brakeForce / p.mass) * brakeScale + cdd * vj * vj + G * T.grade[j];
     const vp = Math.sqrt(vj * vj + 2 * Math.max(2, aB) * rl.ds[i]);
     if (vp < v[i]) v[i] = vp;
   }
