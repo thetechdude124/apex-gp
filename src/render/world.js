@@ -23,6 +23,7 @@ import { buildSilverstoneRoad } from './silverstone/road.js';
 import { buildSilverstoneVenue, silverstoneScenery, summerLight } from './silverstone/venue.js';
 import { buildImolaRoad } from './imola/road.js';
 import { buildImolaVenue, imolaLandscape } from './imola/venue.js';
+import { buildHallbergVenue, waldring } from './hallberg.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -65,6 +66,7 @@ function vnoise(x, y) {
 function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s += a * vnoise(x * f, y * f); a *= 0.5; f *= 2.03; } return s; }
 
 const SCENERY = {
+  waldring,
   silverstone: silverstoneScenery,
   imola: imolaLandscape,
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
@@ -353,7 +355,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       : spielberg ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
       : THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
     let h = near * (1 - t) + far(x, y) * t;
-    if (sc.ground && nr.dist > wallHere + 5) h = sc.ground(T, x, y, h);
+    if (sc.ground && nr.dist > wallHere + 5) h = sc.ground(T, x, y, h, nr.dist - wallHere);
     if (bp) {
       // Sink terrain cleanly below the independent pit-entry bypass road so grass never pokes through
       let bBest = 1e18, bIdx = -1;
@@ -530,7 +532,9 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     }
     root.add(g);
   }
-  if (T.id === 'spa') {
+  if (sc === waldring) {
+    buildHallbergVenue(root, T);
+  } else if (T.id === 'spa') {
     const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night: !!activeTime.night });
     treeClear.push(...lm.clearZones);
   } else if (spielberg) {
@@ -596,7 +600,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   }
 
   // sponsor bridge over the second DRS straight (or mid-lap); skip circuits with their own bridges
-  if (T.id !== 'spa' && T.id !== 'spielberg' && !T.edges) {
+  if (T.id !== 'spa' && T.id !== 'spielberg' && sc !== waldring && !T.edges) {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();
@@ -634,6 +638,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       const side = -Math.sign(T.kappa[j % N]) || 1;
       for (const m of drop >= 18 ? [150, 100, 50] : [100, 50]) {
         const k = (j - Math.round(m / T.ds) + N) % N;
+        if (T.pit.releaseAtLimit && T.pit.zone[k] && side === T.pit.side) continue;
         const wall = side === 1 ? T.wallL : T.wallR;
         const d = side * (Math.min(wall[k], w2 + 8) - 1.2);
         const board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshStandardMaterial({ map: bmats[m], roughness: 0.6, side: THREE.DoubleSide }));
@@ -772,7 +777,8 @@ function standardEdges(root, T, sc, asp) {
     const ro = side === 1 ? T.runoffL : T.runoffR;
     const wall = side === 1 ? T.wallL : T.wallR;
     const add = (g, mat) => { if (!g.index.count) return; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); };
-    add(ribbon(T, { d0: () => side * (w2 + 0.1), d1: () => side * (w2 + 1.4), mask: (i) => !kerbF[i], uScale: 1 / 7, vScale: 7, y: () => -0.005 }), runMat);
+    // Back the narrow flat strips and the seams of the raised anti-cuts.
+    add(ribbon(T, { d0: () => side * (w2 + 0.1), d1: () => side * (w2 + 1.4), mask: (i) => !kerbF[i] || sc === waldring, uScale: 1 / 7, vScale: 7, y: () => -0.005 }), runMat);
     add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 1, uScale: 1 / 7, vScale: 7, y: () => -0.01 }), runMat);
     add(ribbon(T, { d0: () => side * (w2 + 2.6), d1: () => side * (w2 + 3.2), mask: (i) => ro[i] === 1 && !hasMultiKerb, y: () => 0.0 }), blueMat);
     if (hasStriped) {

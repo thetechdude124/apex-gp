@@ -298,7 +298,13 @@ export class HUD {
         const p = player.pit;
         pn.style.display = 'block';
         if (p.phase === 'stop') { $('pitnowb').textContent = `TYRE CHANGE  ${p.stopT.toFixed(1)}s`; $('pitnows').textContent = `${COMPOUNDS[p.to].name.toUpperCase()} TYRES GOING ON`; }
-        else if (p.r < T.pit.lim1) { $('pitnowb').textContent = 'PIT LIMITER · 80 KM/H'; $('pitnows').textContent = p.serviced && p.stop ? 'HEADING FOR THE PIT EXIT' : 'THE CAR DRIVES ITSELF IN THE PIT LANE'; }
+        else if (T.pit.releaseAtLimit && p.r < T.pit.lim0) {
+          $('pitnowb').textContent = 'PIT ENTRY';
+          $('pitnows').textContent = 'ASSIST SLOWING TO 80 KM/H';
+        } else if (T.pit.releaseAtLimit && !player.autopilot && T.pit.lim1 - p.r < 85) {
+          $('pitnowb').textContent = 'PIT LIMITER · 80 KM/H';
+          $('pitnows').textContent = `TAKE CONTROL AT GREEN LINE · ${Math.ceil(T.pit.lim1 - p.r)} M`;
+        } else if (p.r < T.pit.lim1) { $('pitnowb').textContent = 'PIT LIMITER · 80 KM/H'; $('pitnows').textContent = p.serviced && p.stop ? 'HEADING FOR THE PIT EXIT' : 'THE CAR DRIVES ITSELF IN THE PIT LANE'; }
         else { $('pitnowb').textContent = 'PIT EXIT'; $('pitnows').textContent = 'GET READY: YOU HAVE CONTROL AT THE END OF THE EXIT ROAD'; }
       } else pn.style.display = 'none';
     }

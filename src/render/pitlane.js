@@ -9,6 +9,7 @@ import { upgradeScenery } from './scenery.js';
 import { getVenue, venueFlush } from './grandstand.js';
 import { Batch, lin } from './batch.js';
 import { lattice, trussZ } from './furniture.js';
+import { FRONT_X, REAR_X } from './carmodel.js';
 import { buildPitBuilding, buildPitWallStands } from './pitbuilding.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -79,7 +80,7 @@ function signTexture(lines, bg, fg, arrow = 0) {
     g.font = `900 ${big ? 78 : 60}px Arial`;
     g.fillText(lines[0], arrow ? 108 : 128, big ? 68 : 46, arrow ? 190 : 230);
     if (!big) { g.font = '700 26px Arial'; g.fillText(lines[1], 128, 98, 230); }
-    if (arrow) { g.beginPath(); const x = 214, y = big ? 64 : 46; g.moveTo(x - 18, y - 26); g.lineTo(x + 20, y); g.lineTo(x - 18, y + 26); g.closePath(); g.fill(); }
+    if (arrow) { g.beginPath(); const x = 214, y = big ? 64 : 46; g.moveTo(x - arrow * 18, y - 26); g.lineTo(x + arrow * 20, y); g.lineTo(x - arrow * 18, y + 26); g.closePath(); g.fill(); }
   });
 }
 
@@ -173,11 +174,13 @@ function buildPitStructures(root, T, teams) {
   const laneMat = new THREE.MeshStandardMaterial({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.28, 0.28), color: 0xd6d8dc, roughness: 0.93, ...po });
   const conc = TX.concrete(); conc.repeat.set(1, 1);
   const paddockMat = new THREE.MeshStandardMaterial({ map: conc, color: 0xb9bcc0, roughness: 0.95, ...po });
-  const lim = (r) => Math.max(w2 + 1.6, Math.min(outer(r) - 0.25, P.garageD + 1.5));
-  const apronStart = P.exitPath ? P.e0 + 32 : P.bypass ? P.e1 - 16 : P.e0 - 60;
-  const paddockStart = P.bypass ? P.e1 + 4 : P.e0 + 20;
-  const paddockEnd = P.exitPath ? P.nose1 - 2 : P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20;
-  add(strip(T, apronStart, P.exitPath ? P.nose1 : P.x1 + 50, () => w2 + 1.4, lim, -0.012), laneMat);
+  const laneEdge = P.followApron ? P.laneD + 3.1 : P.garageD + 1.5;
+  const lim = (r) => Math.max(w2 + 1.6, Math.min(outer(r) - 0.25, laneEdge));
+  const [apronStart, apronEnd] = P.followApron ? [P.e0 - 24, P.x1 + 40]
+    : P.exitPath ? [P.e0 + 32, P.nose1] : [P.bypass ? P.e1 - 16 : P.e0 - 60, P.x1 + 50];
+  const [paddockStart, paddockEnd] = P.followApron ? [P.e1 - 36, P.x0 + 80]
+    : [P.bypass ? P.e1 + 4 : P.e0 + 20, P.exitPath ? P.nose1 - 2 : P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20];
+  add(strip(T, apronStart, apronEnd, () => w2 + 1.4, lim, -0.012), laneMat);
   if (paddockEnd > paddockStart + 10) add(strip(T, paddockStart, paddockEnd, lim, (r) => Math.max(lim(r), outer(r) - 0.25), -0.014, 2, 1 / 5), paddockMat);
   // peel-off apron at the bypass pit entry opening (blends smoothly from track edge into the bypass road)
   if (P.bypass && P.entryEnd != null) {
@@ -190,22 +193,32 @@ function buildPitStructures(root, T, teams) {
   const lineY = 0.004;
   const ln = (r0, r1, d, w = 0.18, c = white) => paint.push(strip(T, r0, r1, (r) => (typeof d === 'function' ? d(r) : d) - w / 2, (r) => (typeof d === 'function' ? d(r) : d) + w / 2, lineY, 2, 1, c));
   const bar = (r, d0, d1, w = 0.4, c = white) => paint.push(strip(T, r, r + w, () => d0, () => d1, lineY, 1, 1, c));
-  ln(P.e1 - (P.bypass ? 6 : 20), P.exitLaneD != null ? P.nose1 + 10 : P.x0 + 20, P.laneD - 3.1); // lane edge next to the pit wall
+  if (P.releaseAtLimit) {
+    // The inner line flows around the splitter and opens into a marked
+    // merge. Both lines and the assist use the same centre at each metre.
+    ln(P.e0 + 42, P.x1 - 60, r => Math.max(w2 + 0.35, P.lat(r) - 3.1), 0.22);
+  } else ln(P.e1 - (P.bypass ? 6 : 20), P.exitLaneD != null ? P.nose1 + 10 : P.x0 + 20, P.laneD - 3.1);
   ln(P.lim0, P.lim1, P.laneD + 3.1, 0.18, yellow);                                                // fast lane | working lane
   if (!P.bypass) {
-    ln(P.e0 + 25, P.e1, (r) => P.lat(r) + 3.3);                                                   // outside edge of the entry road
-    ln(P.e0 - 40, P.nose0, w2 + 0.35, 0.14);                                                      // pit entry line beside the track
+    ln(P.e0 + 25, P.releaseAtLimit ? P.lim0 : P.e1, (r) => P.lat(r) + (P.releaseAtLimit ? 3.1 : 3.3));
+    ln(P.e0 - (P.releaseAtLimit ? 10 : 40), P.nose0, w2 + 0.35, 0.14);
   }
   if (P.exitLaneD != null) {
     // continuous solid white pit-exit blend line hugging Turn 1's inside + outer pit-exit edge line
     ln(P.exitPath ? P.x0 : P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
     ln(P.exitPath ? P.x0 : P.nose1, P.x1 - 18, (r) => P.lat(r) + 3.1, 0.18, white);
+  } else if (P.releaseAtLimit) {
+    ln(P.x0, P.x1 - 10, r => P.lat(r) + 3.1, 0.22);
+    for (let r = P.nose1 + 6; r < P.x0 + 52; r += 5) {
+      ln(r, r + 2.2, d => w2 + 1 + (d - r) * 2.15, 0.55);
+    }
   } else {
     ln(P.x0, P.x1 - 25, (r) => P.lat(r) + 3.3);                                                   // outside edge of the exit road
     ln(P.nose1, P.x1 + 40, w2 + 0.35, 0.14);                                                      // pit exit line
   }
   bar(P.lim0, P.laneD - 3.1, P.laneD + 3.1, 0.5);                   // speed limit starts
-  bar(P.lim1, P.laneD - 3.1, P.laneD + 3.1, 0.5);                   // speed limit ends
+  if (P.releaseAtLimit) bar(P.lim1, P.laneD - 3.1, P.laneD + 3.1, 1.5, new THREE.Color(0x15e684));
+  else bar(P.lim1, P.laneD - 3.1, P.laneD + 3.1, 0.5);
   // hatching on the wedge ahead of the pit wall nose
   const hatchStart = P.bypass ? P.nose0 - 18 : P.nose0 - 34;
   for (let r = hatchStart; r < P.nose0 - 3; r += 4.5) {
@@ -218,10 +231,20 @@ function buildPitStructures(root, T, teams) {
     const c = new THREE.Color(t ? t.color : '#ffffff');
     if (c.getHSL({}).l < 0.25) c.offsetHSL(0, 0, 0.3);
     const a = rb - 3.4, b = rb + 3.7, d0 = P.boxD - 1.7, d1 = P.boxD + 1.7;
+    if (P.followApron) {
+      bar(a, d1 + .25, P.garageD - .25, b - a, c);
+      ln(rb - 9, a, P.boxD, .12, yellow);
+      ln(b, rb + 9, P.boxD, .12, yellow);
+    }
     ln(a, b, d0, 0.14, c); ln(a, b, d1, 0.14, c);
     bar(a, d0, d1, 0.14, c);
-    bar(b, d0 - 0.4, d1 + 0.4, 0.3, white);                        // stop line for the front wheels
-    for (const rr of [rb + 1.98, rb - 1.62]) for (const dd of [-1, 1]) bar(rr - 0.35, P.boxD + dd * 0.8 - 0.25, P.boxD + dd * 0.8 + 0.25, 0.7, yellow); // wheel marks
+    if (P.followApron) {
+      // Project the front axle mark beyond both tyres for the mechanics.
+      bar(b, d0, d1, .14, c);
+      bar(rb + FRONT_X - .1, d0 - .4, P.boxD - 1.1, .2);
+      bar(rb + FRONT_X - .1, P.boxD + 1.1, d1 + .4, .2);
+    } else bar(b, d0 - .4, d1 + .4, .3, white);
+    for (const rr of [rb + FRONT_X, rb + REAR_X]) for (const dd of [-1, 1]) bar(rr - 0.35, P.boxD + dd * 0.8 - 0.25, P.boxD + dd * 0.8 + 0.25, 0.7, yellow);
   });
   add(mergeGeometries(paint), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 
@@ -339,10 +362,12 @@ function buildPitStructures(root, T, teams) {
   // ---------- signs
   {
     const dOut = (i) => side * (Math.min(wallArr[i], w2 + 7) - 1.1);
-    addSign(root, T, idxAt(P.e0 - 220), dOut(idxAt(P.e0 - 220)), signTexture(['PIT', '200 m'], '#0a3d91', '#ffffff', 1));
-    addSign(root, T, idxAt(P.e0 - 90), dOut(idxAt(P.e0 - 90)), signTexture(['PIT', 'ENTRY'], '#0a3d91', '#ffffff', 1));
+    const arrow = P.releaseAtLimit ? -side : 1;
+    const first = idxAt(P.e0 - (P.releaseAtLimit ? 200 : 220));
+    addSign(root, T, first, dOut(first), signTexture(['PIT', '200 m'], '#0a3d91', '#ffffff', arrow));
+    addSign(root, T, idxAt(P.e0 - 90), dOut(idxAt(P.e0 - 90)), signTexture(['PIT', 'ENTRY'], '#0a3d91', '#ffffff', arrow));
     const lim = canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#d0021b'; g.lineWidth = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = '900 56px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('80', 64, 68); });
-    const i0 = idxAt(P.lim0), dd = side * (P.laneD + 5.2);
+    const i0 = idxAt(P.lim0), dd = side * (P.releaseAtLimit ? P.boxD + 4 : P.laneD + 5.2);
     const s = new THREE.Mesh(new THREE.CircleGeometry(0.75, 28), new THREE.MeshStandardMaterial({ map: lim, roughness: 0.5, side: THREE.DoubleSide }));
     s.position.copy(V(T.x[i0] + T.nx[i0] * dd, T.y[i0] + T.ny[i0] * dd, T.h[i0] + 2.6));
     s.rotation.y = Math.atan2(T.ty[i0], T.tx[i0]) - Math.PI / 2;
@@ -350,7 +375,8 @@ function buildPitStructures(root, T, teams) {
     pole.position.copy(s.position); pole.position.y -= 1.3;
     root.add(s, pole);
     // light at the end of the pit lane
-    const iX = idxAt(P.lim1 + 6), dx = side * (P.laneD - 3.8);
+    const iX = idxAt(P.releaseAtLimit ? P.nose1 - 1 : P.lim1 + 6);
+    const dx = side * (P.releaseAtLimit ? P.wallD : P.laneD - 3.8);
     const lp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.9, 0.35), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.4 }));
     lp.position.copy(V(T.x[iX] + T.nx[iX] * dx, T.y[iX] + T.ny[iX] * dx, T.h[iX] + 2.5));
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshStandardMaterial({ color: 0x003311, emissive: 0x00ff66, emissiveIntensity: 3 }));
@@ -366,13 +392,19 @@ function buildPitStructures(root, T, teams) {
     const lim80 = new THREE.MeshStandardMaterial({ map: signTexture(['80', 'PIT LANE'], '#f4f4f4', '#c8102e'), roughness: 0.5, vertexColors: true });
     const go = new THREE.MeshStandardMaterial({ map: signTexture(['PIT', 'EXIT'], '#0a8a3c', '#ffffff', 1), roughness: 0.5, vertexColors: true });
     for (const [r, mat, lamp] of [[P.lim0, lim80, [2.4, 0.2, 0.1]], [P.lim1, go, [0.1, 2.4, 0.5]]]) {
-      const dA = P.wallD + 0.9, dB = P.boxD + 2.6, mid = (dA + dB) / 2, half = (dB - dA) / 2;
+      const dA = P.releaseAtLimit ? P.wallD : P.wallD + 0.9, dB = P.boxD + 2.6;
+      const mid = (dA + dB) / 2, half = (dB - dA) / 2;
       P.pos(r, side * mid, o);
       B.setFrame(m.makeRotationY(Math.atan2(T.ty[o.i], T.tx[o.i])).setPosition(o.x, o.h, -o.y));
-      for (const s of [-1, 1]) { lattice(B, mats.steel, 0, s * half, 0.7, 0, 5.9, ST, 1.3, 0.08); B.box(mats.conc, 1.2, 0.4, 1.2, 0, 0.2, s * half, { color: lin('#b4b7bb'), skip: 'b' }); }
+      // Cantilever the boards so there is no post on the open merge.
+      for (const s of P.releaseAtLimit ? [-side] : [-1, 1]) {
+        lattice(B, mats.steel, 0, s * half, 0.7, 0, 5.9, ST, 1.3, 0.08);
+        B.box(mats.conc, 1.2, 0.4, 1.2, 0, 0.2, s * half, { color: lin('#b4b7bb'), skip: 'b' });
+        if (P.releaseAtLimit) B.beam(mats.steel, [0, 2.6, s * half], [0, 5.2, s * (half - 3.5)], .22, { color: ST });
+      }
       trussZ(B, mats.steel, 0, 0.7, 5.0, 5.9, -half, half, ST, 1.4, 0.08);
       // board over the fast lane (which runs next to the pit wall), facing the cars coming down the lane
-      const zc = side === 1 ? half - 3.2 : -half + 3.2;
+      const zc = P.releaseAtLimit ? side * (mid - P.laneD) : side * (half - 3.2);
       B.box(mats.paint, 0.12, 1.5, 3.0, -0.42, 5.45, zc, { color: lin('#15171a') });
       B.quad(mat, [-0.49, 4.8, zc - 1.35], [-0.49, 4.8, zc + 1.35], [-0.49, 6.1, zc + 1.35], [-0.49, 6.1, zc - 1.35]);
       for (const dz of [-2.0, 2.0]) B.box(mats.glow, 0.1, 0.36, 0.36, -0.44, 5.45, zc + dz, { color: lamp });
@@ -426,13 +458,14 @@ function buildPitCrewAndGuide(root, T, teams) {
     const bandMats = new Map();
     const band = (hex) => { if (!bandMats.has(hex)) bandMats.set(hex, new THREE.MeshBasicMaterial({ color: hex })); return bandMats.get(hex); };
     const zs = side === 1 ? -1 : 1; // local z of the garage side (three -z is sim left)
-    const WHEELS = [[1.98, 0.8], [1.98, -0.8], [-1.62, 0.78], [-1.62, -0.78]];
+    const WHEELS = [[FRONT_X, 0.8], [FRONT_X, -0.8], [REAR_X, 0.78], [REAR_X, -0.78]];
     P.boxes.forEach((rb, k) => {
       const t = teams[k];
       const grp = new THREE.Group();
       P.pos(rb, side * P.boxD, o);
       grp.position.set(o.x, o.h, -o.y);
       grp.rotation.y = Math.atan2(T.ty[o.i], T.tx[o.i]);
+      if (P.followApron) grp.rotation.z = Math.atan(T.grade[o.i]);
       const suitMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(t ? t.color : '#888888').lerp(new THREE.Color(0x1a1c20), 0.35), roughness: 0.9 });
       const fig = (pose) => {
         const f = makeFigure(pose), g = new THREE.Group();

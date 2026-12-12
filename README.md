@@ -7,16 +7,19 @@ Run this branch from your local copy of the repository. The published game uses 
 ```sh
 git fetch origin
 git switch codex/hallberg-weekend
+git pull --ff-only origin codex/hallberg-weekend
 python3 tools/dev/serve.py 8136
 ```
 
-With the server running, choose a dry F1 Time Trial below. Each layout adds 100 m before the Turn 8 hairpin. DRS opens as you exit Turn 6.
+**C · Infield is the selected layout.** It adds 150 m before the Turn 8 hairpin, 50 m more than A and B. DRS opens on the exit of Turn 6. The links below start a dry F1 Time Trial.
 
 | Drive | Lap | After the fast right-left |
 | --- | --- | --- |
 | [A · Chicane](http://127.0.0.1:8136/?auto=hallberg-a&mode=trial&vehicle=f1) | 4.804 km | Brake for a right-left chicane, then sweep left over the crest. |
 | [B · West Loop](http://127.0.0.1:8136/?auto=hallberg-b&mode=trial&vehicle=f1) | 5.058 km | Take a sweeping right into a second hairpin. |
-| [C · Infield](http://127.0.0.1:8136/?auto=hallberg-c&mode=trial&vehicle=f1) | 4.859 km | Link two medium bends, then brake for two tight turns. |
+| [C · Infield](http://127.0.0.1:8136/?auto=hallberg-c&mode=trial&vehicle=f1&time=overcast) | 4.911 km | Link two medium bends, then brake for two tight turns. |
+
+[Test the pits in a three-lap race on C](http://127.0.0.1:8136/?auto=hallberg-c&mode=race&vehicle=f1&time=overcast&laps=3&pits=required). When the pit window opens, stay left after Turn 14 and follow the blue arrows. Pit assist handles the stop. **Steer and accelerate from the green line under the pit exit sign.** Follow the white line to merge onto the straight.
 
 Press the throttle to release the rolling start. Press **4** to repeat the approach from before Turn 4 or **3** to retry sector 3 just after the hairpin. You can also click the two buttons at the lower left. **R** still recovers the car nearby.
 

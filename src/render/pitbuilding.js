@@ -14,7 +14,7 @@ import { spielbergPits } from './spielberg/pits.js';
 const lum = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
 
 // one fascia panel per team, in box order (512 x 64 each)
-function fasciaTexture(teams) {
+function fasciaTexture(teams, numbered) {
   const n = teams.length, [c, g] = cnv(512 * n, 64);
   teams.forEach((t, k) => {
     const x = k * 512;
@@ -24,7 +24,12 @@ function fasciaTexture(teams) {
     g.fillStyle = t.color2 || '#ffffff'; g.fillRect(x, 54, 512, 5);
     g.fillStyle = lum(t.color) > 0.6 ? '#101216' : '#ffffff';
     g.font = 'italic 900 34px "Helvetica Neue", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(t.name.toUpperCase(), x + 256, 29, 440);
+    g.fillText(t.name.toUpperCase(), x + 256, 29, numbered ? 364 : 440);
+    if (numbered) {
+      g.fillStyle = '#152125'; g.fillRect(x, 0, 60, 54);
+      g.fillStyle = '#ffffff'; g.font = 'bold 30px Arial';
+      g.fillText(String(k + 1).padStart(2, '0'), x + 30, 29);
+    }
     g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x, 0, 3, 64); g.fillRect(x + 509, 0, 3, 64);
   });
   return canvasTex(c);
@@ -39,11 +44,15 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
   const r0 = P.boxes[0] - bay / 2, r1 = P.boxes[nB - 1] + bay / 2, len = r1 - r0, depth = 15, F = depth / 2;
   const ic = idxAt((r0 + r1) / 2), off = side * (P.garageD + depth / 2);
   const g = new THREE.Group();
-  g.position.set(T.x[ic] + T.nx[ic] * off, T.h[ic], -(T.y[ic] + T.ny[ic] * off));
+  if (P.followApron) {
+    // A team bay can be centred between two survey samples.
+    const centre = P.pos((r0 + r1) / 2, off);
+    g.position.set(centre.x, centre.h, -centre.y);
+  } else g.position.set(T.x[ic] + T.nx[ic] * off, T.h[ic], -(T.y[ic] + T.ny[ic] * off));
   g.rotation.y = Math.atan2(T.ty[ic], T.tx[ic]) + (side === 1 ? 0 : Math.PI);
   const zf = side === 1 ? 1 : -1; // along-track direction in this frame
   const list = P.boxes.map((_, k) => teams[k] || { name: 'GARAGE', color: '#444a52', color2: '#888888' });
-  const fascia = new THREE.MeshStandardMaterial({ map: fasciaTexture(list), roughness: 0.5, vertexColors: true });
+  const fascia = new THREE.MeshStandardMaterial({ map: fasciaTexture(list, P.followApron), roughness: 0.5, vertexColors: true });
   const inner = indoorMaterial(); // garage interiors: lit by their own strip lights
   const B = new Batch();
   const XL = len / 2 + 12, gh = 5.4, doorH = 3.95, gd = 10; // half length incl. end blocks, ground-floor height, door height, garage depth
@@ -171,6 +180,22 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
     flags.push({ x: tx + 1, y: 29.4, z: -3, w: 2.6, h: 1.6, k: 5 });
   }
   B.flush(g, (mat) => (mat === inner ? { cast: false, receive: false } : mat === fascia ? { cast: false } : venueFlush(mats)(mat)));
+  if (P.followApron) {
+    // The garage floor, uprights and equipment follow the apron. Keep a
+    // continuous, level lintel and roof across the bank of garages.
+    const o = {};
+    for (const mesh of g.children) {
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y >= doorH) continue;
+        const r = (r0 + r1) / 2 + zf * pos.getX(i);
+        const dh = P.pos(r, off, o).h - g.position.y;
+        pos.setY(i, y + dh * (1 - THREE.MathUtils.smoothstep(y, 2.4, doorH)));
+      }
+      mesh.geometry.computeVertexNormals();
+    }
+  }
   g.add(flagMesh(flags, mats.flag));
   root.add(g);
   return g;
@@ -182,7 +207,9 @@ export function buildPitWallStands(root, T, teams, mats) {
   P.boxes.forEach((rb, k) => {
     P.pos(rb + 4, side * (P.wallD + 1.2), o);
     const th = Math.atan2(T.ty[o.i], T.tx[o.i]) + (side === 1 ? 0 : Math.PI); // +z faces the track
-    B.setFrame(m.makeRotationY(th).setPosition(o.x, o.h, -o.y));
+    m.makeRotationY(th).setPosition(o.x, o.h, -o.y);
+    if (P.followApron) m.multiply(new THREE.Matrix4().makeRotationZ(side * Math.atan(T.grade[o.i])));
+    B.setFrame(m);
     const t = teams[k], tc = lin(t ? t.color : '#555b63'), tc2 = lin(t && t.color2 ? t.color2 : '#ffffff');
     B.box(mats.paint, 3.9, 0.12, 1.9, 0, 0.06, 0, { color: STEEL });                              // plinth
     B.box(mats.paint, 3.6, 0.95, 0.5, 0, 0.6, 0.62, { color: DARK, skip: 'b' });                  // desk

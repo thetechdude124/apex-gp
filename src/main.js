@@ -1596,7 +1596,10 @@ function showResults() {
 function sessionFx(dt) {
   const T = race.T;
   for (const c of cars) if (c.e.tyreChanged) { c.e.tyreChanged = false; setCompound(c.mesh, COMPOUNDS[c.e.body.compound].color); }
-  if (player.pitExit) { player.pitExit = false; inputFilter.wheel = 0; inputFilter.throttle = inputFilter.brake = 0; }
+  if (player.pitExit) {
+    player.pitExit = false;
+    if (!T.pit.releaseAtLimit) inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
+  }
   const pitOpen = pitFlow();
   // crews stand ready while their car is due in or being serviced
   for (let k = 0; k < pitFx.crews.length; k++) pitFx.crews[k].visible = false;

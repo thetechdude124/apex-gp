@@ -397,7 +397,7 @@ export class Race {
     e.pit = { phase: 'in', driveThrough, r, r0: r, off: dl - P.lat(r), blend: Math.max(12, Math.min(70, P.nose0 - 6 - r)), v: e.body.speed(),
       box: P.boxes[e.box], stop, serviced: !stop, stopT: 0, dur, t: 0, lat: dl, to: stop ? this.nextCompound(e) : null };
     e.drsAvail = false;
-    if (e.isPlayer) this.events.push({ t: this.time, type: 'radio', text: 'PIT LANE: LIMITER ON' });
+    if (e.isPlayer) this.events.push({ t: this.time, type: 'radio', text: P.releaseAtLimit ? 'PIT ENTRY · ASSIST ON' : 'PIT LANE: LIMITER ON' });
   }
 
   pitLat(p, r) {
@@ -480,6 +480,8 @@ export class Race {
         const S1 = posAt(p.r + 1, this.pitLat(p, p.r + 1), this._pb || (this._pb = {}));
         const stepLen = Math.max(0.25, Math.hypot(S1.x - S0.x, S1.y - S0.y));
         p.r += (p.v * dt) / stepLen;
+        // The braking target was sampled at the start of this step.
+        if (P.releaseAtLimit && p.r >= P.lim0 && p.r < P.lim1) p.v = Math.min(p.v, P.speed);
       }
     }
     const lat = this.pitLat(p, p.r);
@@ -488,9 +490,12 @@ export class Race {
     const B = posAt(p.r + 1, this.pitLat(p, p.r + 1), this._pb || (this._pb = {}));
     const stepLen = Math.max(0.25, Math.hypot(B.x - A.x, B.y - A.y));
     p.h = A.h; p.grade = (B.h - A.h) / stepLen;
-    const psi = Math.atan2(B.y - A.y, B.x - A.x);
-    if (p.r >= P.x1) {
-      // back on the circuit
+    const psi = P.followApron && p.phase === 'stop'
+      ? Math.atan2(T.ty[A.i], T.tx[A.i]) : Math.atan2(B.y - A.y, B.x - A.x);
+    // On a straight, open exit the driver can steer from the limiter line.
+    // AI cars still follow the marked merge to the end of the exit road.
+    const manualExit = P.releaseAtLimit && e.isPlayer && !e.autopilot;
+    if (p.r >= (manualExit ? P.lim1 : P.x1)) {
       b.setPose(A.x, A.y, psi, p.v);
       e.pit = null; e.pitOutT = this.time;
       e.idx = A.i;
@@ -498,7 +503,7 @@ export class Race {
       if (p.driveThrough) { e.driveThroughDue = 0; e.pitReq = false; }
       if (e.isPlayer) {
         e.pitExit = true;
-        this.events.push({ t: this.time, type: 'go', text: p.driveThrough ? 'DRIVE-THROUGH SERVED' : 'PIT EXIT' });
+        this.events.push({ t: this.time, type: 'go', text: p.driveThrough ? 'DRIVE-THROUGH SERVED' : manualExit ? 'LIMITER OFF · YOU HAVE CONTROL' : 'PIT EXIT' });
       }
       if (p.finishCross != null) this.finish(e, p.finishCross);
       return;

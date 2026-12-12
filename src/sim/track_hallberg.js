@@ -26,8 +26,7 @@ export const hallberg = {
   time: 'overcast',
 };
 
-// Move T8 and the fast right-left together along the T7 exit tangent.
-// This adds exactly 100 m of straight without changing either end's radius.
+// The comparison layouts share the first 100 m extension.
 const { poly } = hallberg;
 const dx = poly[8][0] - poly[7][0], dy = poly[8][1] - poly[7][1];
 const scale = 100 / Math.hypot(dx, dy);
@@ -58,6 +57,65 @@ function variant(letter, name, blurb, radius11, finish) {
   };
 }
 
+const infield = variant('C', 'Infield',
+  'An extra 50 m of DRS before the hairpin. Carry speed through the forest, then brake twice on the run back to the pits.',
+  94, [[-150, 425, 80], [80, 300, 39], [-190, 136.8, 36]]);
+
+// Move T8 another 50 m along the straight. T9 is the intersection of the
+// translated T8 exit and the original T10 approach. This keeps every turn's
+// radius and angle, and leaves T1–7 and T10 through the finish in place.
+infield.poly[8] = [-292.302495, 1147.434165, 24];
+infield.poly[9] = [-234.183133, 682.479272, 90];
+infield.drsMetres[1].end += 50;
+infield.sectorMetres[1] += 50;
+infield.variantMetres[0] = 3563;
+infield.elevMetres = [
+  ...infield.elevMetres.slice(0, 6), [2699, 4], [3274, -8], [-1106, -6],
+  ...infield.elevMetres.slice(-3),
+];
+
+// Inside and outside strips are independent. Keep the fast changes of
+// direction flush. Only the backs of selected slow apexes have anti-cuts.
+const flat = 5, exit = 4, sausage = 3, stepped = 2, standard = 1;
+const left = 1, right = -1;
+infield.kerbColors = ['#b7212c', '#eeeae0'];
+infield.kerbZones = [
+  [right, 434, 535, flat], [left, 548, 608, stepped], [right, 601, 704, exit],
+  [left, 768, 906, flat], [right, 879, 997, exit],
+  [right, 1060, 1224, flat], [left, 1192, 1316, exit],
+  [right, 1324, 1390, flat], [left, 1404, 1482, standard], [right, 1470, 1556, exit],
+  [right, 1600, 1712, flat], [left, 1718, 1782, standard], [left, 1740, 1758, sausage],
+  [right, 1838, 1894, standard], [left, 1880, 1984, exit],
+  [right, 2146, 2230, flat], [left, 2228, 2294, flat],
+  [right, 2640, 2756, flat], [left, 2766, 2836, stepped], [right, 2828, 2940, exit],
+  [right, 3200, 3308, flat], [left, 3296, 3384, flat],
+  [left, 3452, 3556, flat], [right, 3538, 3600, flat],
+  [left, 3590, 3764, standard], [right, 3824, 3950, standard], [left, 3932, 4048, exit],
+  [right, 4060, 4166, standard], [right, 4098, 4122, sausage], [left, 4156, 4234, exit],
+  [right, 4252, 4324, flat], [left, 4336, 4420, standard], [left, 4368, 4386, sausage],
+  [right, 4408, 4478, exit], [right, 4610, 4700, exit], // clear the left for pit entry
+];
+
+infield.pitSpec = {
+  side: left, e0: -462, entryEnd: -392, e1: -370, lim0: -366, nose0: -356,
+  nose1: 82, lim1: 96, x0: 96, x1: 242,
+  laneD: 16.25, boxD: 21.75, garageD: 25.75,
+  releaseAtLimit: true, followApron: true,
+};
+
+infield.scenery = 'waldring';
+infield.stands = [
+  { m: -52, side: right, len: 278 }, { m: 576, side: right, len: 110 },
+  { m: 1436, side: right, len: 92 }, { m: 2800, side: right, len: 102 },
+  { m: 4110, side: left, len: 76 },
+];
+infield.armcoZones = [
+  [left, 416, 960], [right, 716, 1370], [left, 1180, 1660],
+  [left, 1820, 2674], [right, 1890, 2536],
+  [left, 2934, 3170], [right, 3024, 3550], [left, 3402, 3800],
+  [right, 3890, 4260], [left, 4280, 4400],
+];
+
 export const hallbergVariants = [
   variant('A', 'Chicane',
     'Brake hard after the fast esses. Clip the right-left chicane, then hold the long left over the crest.',
@@ -65,7 +123,5 @@ export const hallbergVariants = [
   variant('B', 'West Loop',
     'A sweeping right leads to a second hairpin. Get on the power early for the fast run back through the forest.',
     86, [[-700, 300, 26], [-450, 40, 105], [-235, 169.2, 86]]),
-  variant('C', 'Infield',
-    'Carry speed through two medium bends, then brake twice for a tight right and a left onto the pit approach.',
-    94, [[-150, 425, 80], [80, 300, 39], [-190, 136.8, 36]]),
+  infield,
 ];

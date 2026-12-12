@@ -97,7 +97,7 @@ function footprints(groups) {
 // woods in around the road (and line the desert straights with palms).
 function treeLines(T, ctx, kinds) {
   const sc = T.def.scenery;
-  const dens = { ardennes: 0.85, forest: 0.75, alpine: 0.55, med: 0.42, catalan: 0.42, desert: 0, sakhir: 0 }[sc] ?? 0.4;
+  const dens = { waldring: 0.88, ardennes: 0.85, forest: 0.75, alpine: 0.55, med: 0.42, catalan: 0.42, desert: 0, sakhir: 0 }[sc] ?? 0.4;
   const out = Object.fromEntries(kinds.map((k) => [k, []]));
   const R = rng(31337 + T.N), N = T.N;
   const vn = (x, y) => { // smooth value noise for glades

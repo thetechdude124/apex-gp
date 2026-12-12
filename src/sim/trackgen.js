@@ -395,7 +395,9 @@ export function buildTrack(def) {
     const ps = def.pitScale ?? 1;
     const sm = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
     const P = {
-      side, edgeD: w2 - 2.5, wallD: w2 + 4.5, laneD: w2 + 8, boxD: w2 + 13.5, garageD: w2 + 17.5, outerD: w2 + 37,
+      side, edgeD: w2 - 2.5, wallD: w2 + 4.5, outerD: w2 + 37,
+      laneD: sp?.laneD ?? w2 + 8, boxD: sp?.boxD ?? w2 + 13.5, garageD: sp?.garageD ?? w2 + 17.5,
+      releaseAtLimit: !!sp?.releaseAtLimit, followApron: !!sp?.followApron,
       // a circuit with a short pit straight can shrink the whole complex (def.pitScale < 1)
       e0: sp?.e0 ?? (-400 * ps),
       e1: sp?.e1 ?? (-300 * ps),
