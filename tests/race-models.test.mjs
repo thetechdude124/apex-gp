@@ -20,7 +20,7 @@ test('the racing models load with the game import map', {
     },
   });
   t.after(() => hooks.deregister());
-  await t.test('all 32 rival models have valid running gear, lights and camera anchors', async () => {
+  await t.test('all rival models have valid running gear, lights and camera anchors', async () => {
     const { buildDesign } = await import('../src/render/designs/index.js');
     for (const [id,car] of Object.entries(CARS)) for (const i of car.options.keys()) {
       const mesh = buildDesign(id,i,{low:true});
@@ -79,11 +79,12 @@ test('the racing models load with the game import map', {
   await t.test('prototype fins and their trim clear the leading edge of the rear wing', async () => {
     const { prototype }=await import('../src/render/designs/prototype.js');
     const { workshop }=await import('../src/render/designs/surfaces.js');
-    for(const id of ['lmp1','lmp2']) for(const variant of CARS[id].options.keys()) {
-      const {family,source,tab,number,options}=CARS[id], {a,b}=carParams(id);
+    const id='lmp2';
+    const {family,source,tab,number,options}=CARS[id], {a,b}=carParams(id);
+    for(const variant of options.keys()) {
       const k=workshop(options[variant].slice(1,4),true,number,'APEX');
       try {
-        prototype(k,{a,b,id,tab,family,variant,index:source,radius:id==='lmp1'?.347:.333});
+        prototype(k,{a,b,id,tab,family,variant,index:source,radius:.333});
         const meshes=k.flush();
         // Use the actual vertices at the center of the car, above the deck.
         const center=material=>{
@@ -129,27 +130,25 @@ test('the racing models load with the game import map', {
 });
 
 test('the approved race models keep their Round 5 identities', () => {
-  assert.deepEqual(defaultDesign,{f1:2,f2:1,lmp1:2,lmp2:1,porsche:3,mclaren:2,ferrari:1,aston:3});
-  assert.deepEqual(Object.values(CARS).map(car=>car.source),[0,3,3,2,1,3,3,0]);
+  assert.deepEqual(defaultDesign,{f1:2,f2:1,lmp2:1,porsche:3,mclaren:2,ferrari:1,aston:3});
+  assert.deepEqual(Object.values(CARS).map(car=>car.source),[0,3,2,1,3,3,0]);
+  assert.deepEqual(new Set(Object.keys(VEHICLES)), new Set(Object.keys(CARS)));
+  assert.deepEqual(new Set(Object.keys(CLASSES)), new Set(Object.values(VEHICLES).map(v=>v.classId)));
 });
 
-test('prototype classes race separately and appear together in mixed grids', () => {
+test('retired prototype selections resolve to the LMP2 V8 on and offline', () => {
   const field = new Set(Array.from({ length: 12 }, (_, i) => rivalVehicle(i, 'f1', true)));
-  assert.ok(!Object.hasOwn(CLASSES, 'hybrid') && !Object.hasOwn(VEHICLES, 'hybrid'));
-  assert.ok(!field.has('hybrid'));
-  assert.equal(vehicleId('hybrid'), 'lmp1');
-  assert.equal(roomVehicle('hybrid', 'f1', 'mixed'), 'lmp1');
-  for (const id of ['lmp1', 'lmp2']) {
-    assert.ok(field.has(id));
-    assert.equal(rivalVehicle(0, id, false), id);
-    assert.ok(voiceFor(id, {}));
+  for (const id of ['hybrid', 'lmp1']) {
+    assert.ok(!Object.hasOwn(CLASSES, id) && !Object.hasOwn(VEHICLES, id));
+    assert.ok(!field.has(id));
+    assert.equal(vehicleId(id), 'lmp2');
+    assert.equal(roomVehicle(id, 'f1', 'mixed'), 'lmp2');
+    assert.equal(roomVehicle(id, 'f1', 'single'), 'f1');
+    assert.equal(rivalVehicle(0, id, false), 'lmp2');
   }
-  assert.equal(roomVehicle('lmp2', 'lmp1', 'single'), 'lmp1');
-  assert.equal(roomVehicle('lmp2', 'lmp1', 'mixed'), 'lmp2');
-  const p1 = carParams('lmp1'), p2 = carParams('lmp2');
-  assert.ok(p1.ersP > 0 && p1.ersCap > 0);
+  assert.ok(field.has('lmp2'));
+  const p2 = carParams('lmp2');
   assert.equal(p2.ersP, 0);
-  assert.equal(p1.gears.length, 7);
   assert.equal(p2.gears.length, 6);
   assert.equal(voiceFor('lmp2', {}).id, 'v8-sprint');
 });

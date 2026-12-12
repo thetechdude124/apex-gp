@@ -17,11 +17,11 @@ Start with the [Porsche Sprint cockpit](http://127.0.0.1:8123/sound/?round=3&car
 
 Press **1–4** for the new versions, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
 
-| Car | Race default · Round 3 | A · Round 2 favorite | B · Round 2 runner-up |
+| Car | Race default (Round 3 unless marked) | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- | --- |
 | F1 | 1 · Aston Martin Long sweep | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
 | F2 | 2 · Mecachrome Pickup | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
-| LMP1 | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
+| LMP2 | 4 · V8 Flat-plane (Round 1) | 2 · V8 Endurance | 3 · V8 Low end |
 | Porsche | 4 · Straight-cut Final drive | 4 · Long trumpets | 1 · Endurance Flat-six |
 | McLaren | 1 · Long primaries Rhythm | 1 · Long primaries Pulse | 2 · Long primaries Bass |
 | Ferrari | 4 · Low V6 Braking | 1 · Split banks Pulse | 2 · Split banks Low growl |
@@ -35,7 +35,7 @@ Use **1st** and **2nd** to rank versions independently for each round. Press a r
 2. Press **1–4** or select a profile to switch while the car keeps moving. **Hold RPM** lets you compare at a fixed speed and load. Try lifting the load slider after holding it at 100%.
 3. **You drive** uses W / ↑ and S / ↓ for the throttle and brake. **Free rev** puts the car in neutral. Touch controls appear in both modes.
 4. Press **C** to change the microphone, **M** to mute or **Space** to pause. Trackside follows a moving car through a fly-by. Restart returns Auto lap to the same standing start.
-5. **Use in game** saves one choice per car. Load the game in the same browser on the same site and port to hear your choices. Clear a bookmark to return to the Round 3 race default listed above. Local choices and the hosted game have separate storage.
+5. **Use in game** saves one choice per car. Load the game in the same browser on the same site and port to hear your choices. Clear a bookmark to return to the race default listed above. Local choices and the hosted game have separate storage.
 
 The address bar links to the current car, profile, microphone and mode. Sharing that link leaves the recipient’s game choices alone. **Notes** keeps comments per profile and can download a JSON review.
 
@@ -45,7 +45,7 @@ The sounds are original real-time syntheses. The original F1 profiles explore tw
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
-The LMP1 prototype’s latest round focuses on the twin-turbo V6 and V8. Each GT3 retains its own layout across all four profiles. The game’s rev counter and the engine processor use the same crank speed.
+All three LMP2 rounds use a naturally aspirated 4.2 L V8 with a six-speed sequential gearbox. Each GT3 retains its own layout across all four profiles. The game’s rev counter and the engine processor use the same crank speed.
 
 Round 3 adds a reflected pressure wave from the exhaust collector and varies its response when power returns. The Porsche models a six-speed straight-cut transaxle with separate gear and final-drive tones. Each depends on wheel speed, load and the direction of torque. Gear tooth counts and housing resonances are approximations for the game.
 

@@ -46,48 +46,30 @@ export function led(k,point,x,y,rx,ry,lit=true) {
 // Project the perimeter onto the fairing. The optical cells themselves
 // sit on one inclined carrier so they stay round in a head-on view.
 export function prototypeLamp(k,spec,top,end) {
-  const {m,tube,surface}=k, {p2,variant:v}=spec;
-  const cx=end-(p2?.181:.206), width=p2?.127:.119;
-  const height=p2?.116:.109;
+  const {m,tube}=k, {variant:v}=spec;
+  const cx=end-.181, width=.127, height=.116;
   const [,cy,cz]=top(cx,.03), s=Math.sign(cz);
   const skew=(v===3?.034:.018);
   const at=(u,t,d=0)=>{
-    const x=cx-(p2?.102:.137)*t-skew*u;
-    const [px,y,z]=top(x,.024+u*(p2?.646:.718)*(1-.077*t));
+    const x=cx-.102*t-skew*u;
+    const [px,y,z]=top(x,.024+u*.646*(1-.077*t));
     const flat=Math.max(0,1-Math.max(Math.abs(u),Math.abs(t))**4);
     return [px+.005+d*.81,mix(y,cy+height*t,flat)+.006+d*.64,
       mix(z,cz+s*u*width,flat)];
   };
-  const edge=lampCase(k,at,p2?.482:.387);
+  const edge=lampCase(k,at,.482);
   const guide=(lo,hi,r,mat,w)=>tube(mat,Array.from({length:45},(_,i)=>
     edge(mix(lo,hi,i/44),r,.019)),w);
   guide(.107,.413,.865,m.metal,.003);
-  if(!p2) {
-    // Paired, individually recessed endurance LED reflectors under a
-    // common lens. The lower cornering row has its own separator.
-    for(let j=0;j<3;j++) {
-      const y=.512-j*.497;
-      for(const x of [-.399,.188]) {
-        surface(m.mesh,8,4,(u,t)=>at(x+.542*(u-.5),y+.448*(t-.5),.014));
-        for(const dx of [-.126,.126]) {
-          projector(k,at,x+dx,y,.112,.145);
-        }
-      }
-      if(j<2) tube(m.inner,[at(-.68,y-.244,.019),at(.45,y-.244,.019)],.004);
-    }
-    guide(-.247,.074,.796,m.light,.005);
-    for(let j=0;j<5;j++) led(k,at,.622,.552-.253*j,.045,.057);
-  } else {
-    const rows=v===2 ? [[-.136,.344],[-.136,-.356]] :
-      v===3 ? [[-.39,.351],[.278,.351],[-.062,-.326]] :
-      [[-.402,.282],[.235,.282],[-.402,-.347],[.235,-.347]];
-    for(const [x,y] of rows) {
-      const r=v===2?.296:.246;
-      projector(k,at,x,y,r,r*1.106);
-    }
-    if(v===1 || v===3) guide(-.346,.034,.807,m.light,.005);
-    else for(let j=0;j<6;j++) led(k,at,.679,.536-j*.21,.063,.071);
-    for(let j=0;j<5;j++) led(k,at,-.525+j*.236,.718,.078,.038);
+  const rows=v===2 ? [[-.136,.344],[-.136,-.356]] :
+    v===3 ? [[-.39,.351],[.278,.351],[-.062,-.326]] :
+    [[-.402,.282],[.235,.282],[-.402,-.347],[.235,-.347]];
+  for(const [x,y] of rows) {
+    const r=v===2?.296:.246;
+    projector(k,at,x,y,r,r*1.106);
   }
+  if(v===1 || v===3) guide(-.346,.034,.807,m.light,.005);
+  else for(let j=0;j<6;j++) led(k,at,.679,.536-j*.21,.063,.071);
+  for(let j=0;j<5;j++) led(k,at,-.525+j*.236,.718,.078,.038);
   if(s>0) spec.lampAt=at(0,0,.036);
 }

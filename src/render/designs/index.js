@@ -57,8 +57,8 @@ export function buildDesign(id, index, { study=false, low=false, onboard=false, 
   if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team);
   const car=study ? STUDIES[id] : CARS[id], {family}=car, open=family==='formula';
   const {a,b}=carParams(id);
-  const radius=open ? .36 : id==='lmp2' ? .333 : family==='prototype' ? .347 : .341;
-  const track=open ? (id==='f2' ? .917 : .984) : id==='lmp2' ? .94 : family==='prototype' ? .947 : .976;
+  const radius=open ? .36 : family==='prototype' ? .333 : .341;
+  const track=open ? (id==='f2' ? .917 : .984) : family==='prototype' ? .94 : .976;
   const spec={ id, study, index:study ? index : car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
   const colors=car.options[index].slice(1,4);
   if (team) {

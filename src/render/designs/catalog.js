@@ -25,13 +25,6 @@ export const CARS = {
       'Twin wing mounts and full-height endplates.',
       'Swept front wing, compact endplates and a shallow rear flap.',
     ]),
-  lmp1: series('LMP1','LMP1','prototype',7,3,3,
-    ['#47485b','#121217','#f75921','#323642','#6d7084'], [
-      'Split nose, LED arrays and twin wing mounts.',
-      'Sloping front fenders and a broader, longer rear wing.',
-      'Slim nose, twelve-cell lamps, shorter dorsal fin and grooved rear deck.',
-      'Long tapered fenders, recessed lamps and extended wingtips.',
-    ]),
   lmp2: series('LMP2','LMP2','prototype',37,2,2,
     ['#fd5613','#20242d','#fec929','#e7490b','#ff7528'], [
       'Lower front arches and four projectors with vertical marker lights.',

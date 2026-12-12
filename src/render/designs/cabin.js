@@ -184,7 +184,7 @@ export function cabin(k,spec,roof,deck) {
   const aerial=top(.46,0);
   rod(m.black,aerial,[aerial[0]-.032,height+.17,.003],.005,.002);
   oval(m.carbon,aerial,[.049,.026,.044]);
-  spec.eye=proto ? [front-.122,id==='lmp1' ? .838:.852,-.121] : [front+.006,height-.236,-.283];
+  spec.eye=proto ? [front-.122,.852,-.121] : [front+.006,height-.236,-.283];
   spec.roofHeight=height;
   spec.pod=proto ? [front+.031,height+.151,0] : [front+.156,height+.149,0];
   const [x,y,z]=spec.eye;
@@ -347,7 +347,7 @@ export function racePlate(k,project,cls) {
     g.fillStyle='#101119'; g.fillRect(0,0,w,.156*h);
     g.textAlign='center'; g.fillStyle='white'; g.font='bold 81px Arial'; g.fillText('APEX   RACING',w*.5,h*.115);
     g.fillStyle='#09090d'; g.font='italic 1000 645px Arial'; g.fillText(k.number,w*.469,h*.81,w*.915);
-    g.fillStyle=cls==='LMP1'?'#ee132c':cls==='LMP2'?'#2164c9':'#fa5622';g.fillRect(0,h*.85,w,h*.15);
+    g.fillStyle=cls==='LMP2'?'#2164c9':'#fa5622';g.fillRect(0,h*.85,w,h*.15);
     g.fillStyle='white';g.font='bold 95px Arial';g.fillText(cls,w*.5,h*.969);
   },project,1);
 }

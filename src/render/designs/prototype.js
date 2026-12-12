@@ -6,27 +6,26 @@ import { prototypeLamp } from './optics.js';
 
 function fairing(k,spec,s,front) {
   const {m,surface,label,tube,rod,plate}=k;
-  const {a,b,nose,tail,radius:r,p2,index:i}=spec;
+  const {a,b,nose,tail,radius:r,index:i}=spec;
   const x=front?a:-b;
   const high=i===2, arch=r+.028;
-  const pass=front && !p2 ? spec.variant : 0;
-  const start=front?a-.741 : tail, end=front?nose-.044+[0,.004,-.011,.052][pass]:-b+.921;
-  const peak=p2 ? (front ? .772 : .807) : .797;
-  const inner=(p2 ? .586 : .554)+[0,.042,-.043,.013][i]+[0,0,.024,-.021][pass];
+  const start=front?a-.741 : tail, end=front?nose-.044:-b+.921;
+  const peak=front ? .772 : .807;
+  const inner=.586+[0,.042,-.043,.013][i];
   const outer=high ? (front ? .969 : .982) : .969;
   const sample=sections(front ? [
-    [start,.484,.48,.86],[x-.412,p2 ? .632:.689,.545,.956],[x-.112,peak-.007,inner,outer],
-    [x+.185,peak-(p2?.017:[0,.022,.037,.017][pass]),inner,outer],
-    [x+.429,peak-(p2?.115:[.055,.132,.174,.149][pass]),inner+.026,outer-.013],
-    [end-.163,(p2 ? .455 : .564)+[0,-.073,.047,-.038][i]-[0,.097,.129,.103][pass],inner+.014,.94],
-    [end,pass ? [0,.226,.204,.219][pass] : high ? .251 : i===3 ? .283 : .24,inner+.043,.907],
+    [start,.484,.48,.86],[x-.412,.632,.545,.956],[x-.112,peak-.007,inner,outer],
+    [x+.185,peak-.017,inner,outer],
+    [x+.429,peak-.115,inner+.026,outer-.013],
+    [end-.163,.455+[0,-.073,.047,-.038][i],inner+.014,.94],
+    [end,high ? .251 : i===3 ? .283 : .24,inner+.043,.907],
   ] : [
     [start,.518,.272,.918],[x-.542,.705,.396,.943],[x-.282,peak-.021,.44,outer-.015],
     [x+.109,peak,.416,outer],[x+.44,.698,.384,.961],[end,.476,.452,.853],
   ]);
   const crown=(q,t,d=0)=>{
     const [h,w,z]=sample(q);
-    const roll=(p2 ? .087 : .095)*abs(t)**(p2?2.65 : i===3?6 : 4.5);
+    const roll=.087*abs(t)**2.65;
     const lip=t>0 ? .56 : .88;
     return [q,h-roll*lip+d,mix(w,z,(t+1)/2)];
   };
@@ -52,7 +51,7 @@ function fairing(k,spec,s,front) {
       const innerWall=(q,v,d=0)=>{
         const [px,y,z]=wall(q,bottom,v);
         const f=sin(PI*(q-start)/(end-start));
-        return [px,y,z-s*(d+(p2?.079:.088+.017*i)*f*sin(PI*v)*(.33+v))];
+        return [px,y,z-s*(d+.079*f*sin(PI*v)*(.33+v))];
       };
       const cut=q=>.65+.18*clamp((q-x)/.71)**2;
       surface(m.carbon,56,18,(u,v)=>{
@@ -126,9 +125,9 @@ function fairing(k,spec,s,front) {
 
 function flanks(k,spec,s) {
   const {m,surface,loft,label,tube,rod}=k;
-  const {a,b,index:i,p2}=spec;
-  const width=(p2 ? .922 : .901)+[0,-.035,.031,-.012][i];
-  const shoulder=(p2 ? .57 : .533)+[0,-.035,.046,-.012][i];
+  const {a,b,index:i}=spec;
+  const width=.922+[0,-.035,.031,-.012][i];
+  const shoulder=.57+[0,-.035,.046,-.012][i];
   const flank=loft(m.paint,[
     [-b+.294,.103,.60,.208,.697,.51],[-b+.562,.097,.61,.256,.677,.44],
     [-.44,.089,shoulder,.305,width-.305,.422],[.414,.089,shoulder-.036,.281,width-.303,.455],
@@ -153,14 +152,14 @@ function flanks(k,spec,s) {
 
 export function prototype(k,spec) {
   const {m,loft,plate,surface,tube,rod,label}=k;
-  const {a,b,id,index:i}=spec;
-  const p2=id==='lmp2', high=i===2, long=i===1;
-  const nose=a+(p2 ? .815 : .895)+[0,-.073,.012,.047][i], tail=-b-(p2 ? .872 : .939)-(long ? .139 : 0);
-  Object.assign(spec,{nose,tail,p2});
-  const tip=nose-(p2 ? .112 : .021)-[0,.072,.011,.034][i];
-  const breadth=(p2 ? .322 : .242)+[0,-.072,.061,.086][i];
-  const ridge=(p2 ? .427 : .393)+[.023,.066,-.01,.05][i];
-  const tipH=(p2 ? .254 : .193)+[0,.069,-.031,.041][i];
+  const {a,b,index:i}=spec;
+  const high=i===2, long=i===1;
+  const nose=a+.815+[0,-.073,.012,.047][i], tail=-b-.872-(long ? .139 : 0);
+  Object.assign(spec,{nose,tail});
+  const tip=nose-.112-[0,.072,.011,.034][i];
+  const breadth=.322+[0,-.072,.061,.086][i];
+  const ridge=.427+[.023,.066,-.01,.05][i];
+  const tipH=.254+[0,.069,-.031,.041][i];
   const keel=loft(m.paint,[
     [tail,.205,.537,.669,0,.42],[-b-.363,.10,.626,.623,0,.432],[-b,.086,.668,.561,0,.63],
     [-.517,.07,.563,.571,0,.612],[.233,.063,.565,.603,0,.582],[.876,.076,.525,.537,0,.591],
@@ -193,10 +192,10 @@ export function prototype(k,spec) {
     // A swept upper surface bridges the nose to each fender. Leave a slot
     // under the leading edge and taper the span into the wheel fairing.
     const bridge=(u,v,d=0)=>{
-      const chord=[.415,.183,.284,.334][i]+(p2 ? .14 : 0);
+      const chord=[.415,.183,.284,.334][i]+.14;
       const sweep=[.168,-.075,.043,.111][i];
       const x=a+[.459,.245,.478,.517][i]-chord*u-sweep*v*v;
-      const y=ridge-.098+.132*u*u+.083*v*v+.024*sin(PI*v)+(p2 ? .024 : 0);
+      const y=ridge-.098+.132*u*u+.083*v*v+.024*sin(PI*v)+.024;
       return [x,y+d,s*mix(breadth*.63,.641,v)];
     };
     surface(long?m.carbon:m.paint,26,22,(u,v)=>bridge(u,v,.013*sin(PI*u)));
@@ -226,44 +225,32 @@ export function prototype(k,spec) {
   surface(m.carbon,48,3,(u,v)=>[nose+.083-.111*(2*u-1)**2,.057+.028*v,(2*u-1)*.981]);
   tube(m.accent,Array.from({length:29},(_,j)=>[nose+.083-.111*(j/14-1)**2,.058,.978*(j/14-1)]),.007);
   if (i===3) plate(m.trim,[[tip-.049,.115],[a+.14,.242],[a+.14,.344],[tip-.163,.26]],0,.021);
-  const h=(p2?1.062 : 1.012)+[0,-.036,.023,.004][i];
-  const roof=p2?[.842,.269,-.247,-.98,.538,h,.499,.348]:[.935,.312,-.196,-.996,.522,h,.452,.315];
+  const h=1.062+[0,-.036,.023,.004][i];
+  const roof=[.842,.269,-.247,-.98,.538,h,.499,.348];
   if(long) {roof[6]-=.051; roof[7]-=.046;}
   cabin(k,spec,roof);
   const finTop=h+(high ? .092 : .036);
-  const extension=p2?0:spec.variant;
-  spec.chordScale=[1,1.186,1.411,1.118][extension];
-  const wing=rearWing(k,spec,tail-.157,finTop-(long ? .149 : [ .064,.041,.014,.056][extension]),
-    p2 ? .909 : [.93,.992,1.031,1.007][extension],[tail+.262,.477],i===3 ? .609 : .418);
+  const wing=rearWing(k,spec,tail-.157,finTop-(long ? .149 : .064),
+    .909,[tail+.262,.477],i===3 ? .609 : .418);
   // Follow the actual center chord. Keep the base seated on the deck, but
   // sweep the fin and its piping clear before reaching the underside of the foil.
   const [leading,level]=wing(0,0);
-  const end=leading+(p2?.032:.056), peak=finTop-(long ? .228 : .079);
+  const end=leading+.032, peak=finTop-(long ? .228 : .079);
   plate(i===3?m.paint:m.trim,[[tail+.086,.517],[end-.014,level-.082],[end,peak],
     [-b+.033,finTop-.034],[-.293,h+.014],[-.195,.771],[-.899,.476]],0,.025,.005);
   for(const s of sides) {
     tube(m.accent,[[end+.003,peak,s*.016],[-b+.033,finTop-.034,s*.016],[-.299,h+.014,s*.016]],.008);
     label(String(k.number),(u,v)=>[-1.377+(u-.5)*s*.461,.811+(v-.5)*.209,s*.021],'#fff',1.76,1.03);
-    if(!p2) {
-      const groove=(u,t,d=0)=>{
-        const [x,y,z]=keel(tail+.443+.177*t+.03*u,s*(.332+.118*u));
-        return [x,y+.004+d,z];
-      };
-      aperture(k,groove,m.carbon,m.inner,.098,.437);
-      for(let j=0;j<6;j++) surface(m.mesh,18,4,(u,t)=>
-        groove((u-.5)*1.64,-.802+j*.271+.163*t,.009+.011*t));
-    }
     rearPod(k,spec,s);
   }
-  if (p2 || high) scoop(k,.079,h,.93,p2 ? .143 : .108);
+  scoop(k,.079,h,.93,.143);
   if(i===3) {
     for(const s of sides) {
       k.loft(m.trim,[[-1.154,.517,.666,.054,.231],[-.799,.625,.743,.078,.243],
         [-.51,.746,.82,.087,.267]],s,18,22);
     }
   }
-  if(p2) mirrors(k,spec,[1.17,.572,.672],[1.318,.905,.723]);
-  else mirrors(k,spec,[1.148,.627,.647],[1.282,.894,.732]);
+  mirrors(k,spec,[1.17,.572,.672],[1.318,.905,.723]);
   diffuser(k,tail-.089,.878,.224,8);
   // Central impact structure and a recessed wet-weather lamp.
   k.box(m.carbon,[tail-.011,.347,0],[.16,.212,.165]);
@@ -273,7 +260,7 @@ export function prototype(k,spec) {
   }
 }
 
-function rearPod(k,{tail,p2},s) {
+function rearPod(k,{tail},s) {
   const {m,surface,tube,rod}=k;
   // A flared trailing lip tied into the rear fender and the central deck.
   const brow=(u,t)=>{
@@ -300,12 +287,12 @@ function rearPod(k,{tail,p2},s) {
   }
   // A second vertical marker wraps the outboard trailing edge.
   const outer=lamp(.983,0,.008);
-  const tip=[outer[0],p2?.326:.304,s*.899];
+  const tip=[outer[0],.326,s*.899];
   rod(m.garnet,outer,tip,.018,.013);
   rod(m.red,[outer[0]-.013,outer[1],outer[2]],[tip[0]-.013,tip[1],tip[2]],.006);
   const bay=(u,v,d=0)=>[tail-.011-d,.392+.121*v,s*(.284+u*.187)];
   aperture(k,bay,m.mesh,m.inner,.068,.429);
-  const z=s*(p2?.319:.349),y=.415;
+  const z=s*.319,y=.415;
   exhaust(k,tail-.093,y,z,.062);
   rod(m.metal,[tail-.076,y,z],[tail-.012,y,z],.065,.082,32);
   tube(m.chrome,Array.from({length:32},(_,j)=>[tail-.097,

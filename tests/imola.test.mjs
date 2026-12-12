@@ -155,7 +155,7 @@ test('Imola keeps the marked pit route on asphalt and separates cars on either f
 
 test('Imola guides a manually driven car past the wall and back onto the racing line', () => {
   const P = T.pit, s = P.lim1 - .6;
-  for (const [vehicle, weather] of [['f1', 'dry'], ['porsche', 'wet'], ['lmp1', 'dry']]) {
+  for (const [vehicle, weather] of [['f1', 'dry'], ['porsche', 'wet'], ['lmp2', 'dry']]) {
     const race = new Race(T, { mode: 'trial', weather, grid: grid(vehicle) });
     const e = race.player, b = e.body;
     race.place(e, s, P.side * P.laneD, P.speed);

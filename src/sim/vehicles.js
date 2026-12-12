@@ -1,7 +1,7 @@
 // Game tuning in SI units. Gear speeds are metres/second at the rev limiter.
 import { CAR } from './physics.js';
 
-export const CLASSES = { f1: 'F1', f2: 'F2', lmp1: 'LMP1', lmp2: 'LMP2', gt3: 'GT3' };
+export const CLASSES = { f1: 'F1', f2: 'F2', lmp2: 'LMP2', gt3: 'GT3' };
 export const SETUPS = {
   low: { name: 'Low', detail: 'Straight-line speed', lift: 0.83, drag: 0.91 },
   balanced: { name: 'Medium', detail: 'Balanced', lift: 1, drag: 1 },
@@ -22,11 +22,6 @@ export const VEHICLES = {
     P: 465e3, ersP: 0, ersCap: 0, drsCd: 0.23, drsCl: 0.57, brakeForce: 41500,
     rpmMax: 8750, rpmIdle: 3000, gears: [25, 39, 52, 64, 77, 92],
   } },
-  lmp1: { name: 'LMP1 Hybrid', classId: 'lmp1', params: {
-    mass: 892, Iz: 1225, a: 1.59, b: 1.36, h: 0.3, ClA: 4.12, CdA: 1.02, mu: 1.7,
-    P: 435e3, ersP: 205e3, ersCap: 5.5e6, drsCd: 0, drsCl: 0, brakeForce: 47000,
-    rpmMax: 9400, rpmIdle: 3000, gears: [24, 36, 49, 61, 72, 83, 96],
-  } },
   lmp2: { name: 'LMP2 V8', classId: 'lmp2', params: {
     mass: 955, Iz: 1310, a: 1.61, b: 1.4, h: .33, ClA: 3.14, CdA: 1.07, mu: 1.6,
     P: 407e3, ersP: 0, ersCap: 0, drsCd: 0, drsCl: 0, brakeForce: 39500,
@@ -39,8 +34,8 @@ export const VEHICLES = {
 };
 
 export function vehicleId(id) {
-  // Old links, saved grids and rooms used the retired prototype ID.
-  if (id === 'hybrid') return 'lmp1';
+  // Keep old links, grids and room choices in the remaining prototype.
+  if (id === 'hybrid' || id === 'lmp1') return 'lmp2';
   return Object.hasOwn(VEHICLES, id) ? id : 'f1';
 }
 

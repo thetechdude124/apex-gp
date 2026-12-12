@@ -19,7 +19,6 @@ The game starts with the approved Round 5 cars. Porsche and Aston Martin are pro
 | --- | --- |
 | F1 | 3 |
 | F2 | 2 |
-| LMP1 | 3 |
 | LMP2 | 2 |
 | Porsche | 4 |
 | McLaren | 3 |

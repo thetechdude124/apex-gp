@@ -64,7 +64,7 @@ test('Spa single-class sessions accept inputs on the first step past their green
 
 test('Spa AI stays on its assigned lane through the merge, including the uphill exit', () => {
   const P = T.pit;
-  for (const vehicle of ['f1', 'f2', 'porsche', 'lmp1']) {
+  for (const vehicle of ['f1', 'f2', 'porsche', 'lmp2']) {
     const r = new Race(T, { mode: 'trial', grid: [{ ...grid[0], vehicle }] });
     const e = r.player, lane = r.T.pit;
     e.autopilot = true;
@@ -84,7 +84,7 @@ test('Spa AI stays on its assigned lane through the merge, including the uphill 
 });
 
 test('Spa drivers can steer from the limiter to either merge in the dry and wet', () => {
-  for (const weather of ['dry', 'wet']) for (const [vehicle, rival] of [['f1', 'f2'], ['f1', 'lmp1'], ['porsche', 'f1']]) {
+  for (const weather of ['dry', 'wet']) for (const [vehicle, rival] of [['f1', 'f2'], ['f1', 'lmp2'], ['porsche', 'f1']]) {
     const r = new Race(T, { mode: 'trial', weather, trackLimits: 'on',
       grid: [{ ...grid[0], vehicle }], eventField: [{ vehicle: rival }] });
     const lane = r.T.pit;
@@ -246,7 +246,7 @@ test('Spa pit exit uses the separated path inside La Source and rejoins through 
 test('The whole Spa grid uses one physical opening, including qualifying and online drivers', () => {
   for (const [vehicle, others, long] of [
     ['f1', ['f2'], false], ['f2', ['f1', 'f2'], false], ['f1', ['f2', 'porsche'], true],
-    ['lmp1', ['f1'], true], ['f2', ['mclaren'], true], ['f1', ['lmp1'], true],
+    ['lmp2', ['f1'], true], ['f2', ['mclaren'], true], ['f1', ['lmp2'], true],
   ]) {
     const teammates = others.map((vehicle, i) => ({ vehicle, team: 'Rival' + i, remote: true }));
     const entrants = [{ ...grid[0], vehicle }, ...teammates];
@@ -293,7 +293,7 @@ test('Spa walls follow the downhill white edge up to the end of the paddock', ()
 });
 
 test('The Eau Rouge exit crosses the inside of the kink with an open grass island and an outer guardrail', () => {
-  const race = new Race(T, { mode: 'trial', grid: [{ ...grid[0], vehicle: 'lmp1' }] });
+  const race = new Race(T, { mode: 'trial', grid: [{ ...grid[0], vehicle: 'lmp2' }] });
   const track = race.T, P = track.pit, exit = P.exitPath;
   const a = P.lanePos(900), b = P.lanePos(1000);
   const dx = b.x - a.x, dy = b.y - a.y;

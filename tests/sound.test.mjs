@@ -16,10 +16,10 @@ await import('../src/sound/engine-worklet.js');
 
 test('each round builds on the correct pair of ranked references', () => {
   const expected = [{
-    f1: ['amr25', 'amr24'], f2: ['intake24', 'deep24'], lmp1: ['v6-boost', 'v8-boost'],
+    f1: ['amr25', 'amr24'], f2: ['intake24', 'deep24'], lmp2: ['v6-boost', 'v8-boost'],
     porsche: ['touring', 'trumpets'], mclaren: ['bass'], ferrari: ['bank'], aston: ['low', 'vantage'],
   }, {
-    f1: ['am-flow', 'am-paired'], f2: ['meca-long', 'meca-roll'], lmp1: ['proto6-distance', 'proto8-pull'],
+    f1: ['am-flow', 'am-paired'], f2: ['meca-long', 'meca-roll'], lmp2: ['proto6-distance', 'proto8-pull'],
     porsche: ['boxer-resonance', 'boxer-road'], mclaren: ['long-pulse', 'long-depth'],
     ferrari: ['split-pulse', 'split-depth'], aston: ['low-cruise', 'low-bark'],
   }];
@@ -37,10 +37,10 @@ test('each round builds on the correct pair of ranked references', () => {
   }
 });
 
-test('races use the selected Round 3 profiles unless the player saved another sound', () => {
-  const selected = { f1: 1, f2: 2, lmp1: 1, porsche: 4, mclaren: 1, ferrari: 4, aston: 2 };
-  for (const [car, number] of Object.entries(selected)) {
-    const choice = ROUNDS[3][car][number - 1];
+test('races use the selected profiles unless the player saved another sound', () => {
+  const selected = { f1: [3, 1], f2: [3, 2], lmp2: [1, 4], porsche: [3, 4], mclaren: [3, 1], ferrari: [3, 4], aston: [3, 2] };
+  for (const [car, [round, number]] of Object.entries(selected)) {
+    const choice = ROUNDS[round][car][number - 1];
     assert.equal(voiceFor(car, {}), choice);
     assert.equal(voiceFor(car, { [car]: 'obsolete' }), choice);
     const override = ROUNDS[2][car][0];
@@ -63,6 +63,10 @@ test('four profiles per round per vehicle, with distinct save IDs and the same r
         assert.equal(v.cyl.length, 6);
         assert.ok(v.turbo);
         assert.equal(!!v.elec, car === 'f1');
+      } else if (car === 'lmp2') {
+        assert.equal(v.cyl.length, 8);
+        assert.equal(v.trans.teeth.length, 6);
+        assert.ok(!v.turbo && !v.elec);
       }
     }
   }
