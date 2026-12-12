@@ -13,6 +13,8 @@ export const CARS = {
     ['#e41926','#14151b','#ffebeb','#ba1020','#fd3942']),
   f2: series('F2','Formula 2','formula',8,3,1,
     ['#692adf','#25113b','#fe86c7','#4b28ad','#8350f7']),
+  lmp1: series('LMP1','LMP1','prototype',7,3,2,
+    ['#47485b','#121217','#f75921','#323642','#6d7084']),
   lmp2: series('LMP2','LMP2','prototype',37,2,1,
     ['#fd5613','#20242d','#fec929','#e7490b','#ff7528']),
   porsche: STUDIES.porsche,

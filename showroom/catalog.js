@@ -5,10 +5,10 @@ import { baseLivery, porscheLivery } from '../src/render/designs/studies/catalog
 export const CURRENT=0, PREVIOUS=1;
 export const versions=['Current','Previous'];
 
-// LMP2 arrived on Dec 11. Its reference is the Dec 8 prototype (22e19f4).
+// Both LMP classes arrived on Dec 11 and share the Dec 8 predecessor (22e19f4).
 export const lineup=Object.fromEntries(Object.entries(VEHICLES).map(([id,vehicle])=>{
   const car=CARS[id];
-  const predecessor=id==='lmp2';
+  const predecessor=car.family==='prototype';
   const previousId=predecessor?'hybrid':id;
   const previousName=id==='porsche'?'Porsche 911 GT3 R':predecessor?'Hybrid prototype':vehicle.name;
   const date='Dec 8, 2026';

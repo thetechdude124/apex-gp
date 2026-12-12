@@ -30,7 +30,7 @@ h1 svg { width: 23px; height: 23px }
 header button, header a { color: #d1d2d5; padding: 9px 13px; font-size: 13px }
 header a { margin-left: 10px; border: 1px solid var(--line) }
 header button svg, header a svg { width: 15px; height: 15px }
-#tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 23px 0 17px }
+#tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 23px 0 17px }
 #tabs button { flex-direction: column; padding: 9px 4px 11px; gap: 4px; background: #18191d; color: #c2c4ca; border: 1px solid #2b2d32; font-size: 13px; position: relative }
 #tabs img { width: min(112px, 85%); opacity: .82 }
 #tabs button:hover { border-color: #646466; color: white }

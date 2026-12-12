@@ -90,8 +90,8 @@ const PAGES = [
       <b>one second</b> behind another car (from lap 2). The HUD then shows <b class="g">DRS READY</b>; when you reach the zone it flashes
       <b class="g">DRS AVAILABLE</b>: press ${key('SPACE', 'w')} once. It closes by itself when you brake.
       Boards beside the track and green "DRS" paint on the road mark each zone. In time trial you can use it every lap.</p>
-      <p><b>ERS</b> is the battery. Hold ${key('SHIFT', 'w')} at full throttle for an extra 160 hp. It recharges under braking, so save it for
-      attacking or defending on the straights.</p>
+      <p>F1 and LMP1 have <b>ERS</b>. Hold ${key('SHIFT', 'w')} at full throttle for an extra 160 hp in F1 or 275 hp in LMP1.
+      The battery recharges under braking. Save some boost for attacking or defending on the straights.</p>
       <p class="tnote">Sit in the slipstream behind a car to gain speed, then pull out and brake later on the inside.</p>`,
   },
   {

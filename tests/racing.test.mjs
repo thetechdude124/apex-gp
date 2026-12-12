@@ -5,7 +5,7 @@ import { Race } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
 import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
-import { carParams, VEHICLES, rivalVehicle, roomVehicle } from '../src/sim/vehicles.js';
+import { carParams, CLASSES, VEHICLES, rivalVehicle, roomVehicle } from '../src/sim/vehicles.js';
 import { takeSnapshot, restoreSnapshot } from '../src/sim/snapshot.js';
 import { cleanProfile } from '../src/net/session.js';
 import { cfg, resolveSessionTime } from '../src/options.js';
@@ -210,11 +210,11 @@ test('F1 DRS raises terminal speed with matched power and clean air across all t
 });
 
 test('mixed and single-class grids, AI profiles and online vehicle selection', () => {
+  const allClasses = new Set(Object.keys(CLASSES));
   for (const id of Object.keys(VEHICLES)) {
     const cls = VEHICLES[id].classId;
-    const rivals = Array.from({length:19}, (_, i) => rivalVehicle(i, id, true));
-    const classes = [cls, ...rivals.slice(0, 3).map(id => VEHICLES[id].classId)];
-    assert.equal(new Set(classes).size, 4);
+    const rivals = Array.from({length:allClasses.size - 1}, (_, i) => rivalVehicle(i, id, true));
+    assert.deepEqual(new Set([cls, ...rivals.map(id => VEHICLES[id].classId)]), allClasses);
     assert.equal(VEHICLES[rivalVehicle(2, id, false)].classId, cls);
     assert.equal(cleanProfile({vehicle:id,downforce:'low'}).vehicle, id);
     const p = carParams(id), e = new CarBody(p);
@@ -232,7 +232,7 @@ test('mixed and single-class grids, AI profiles and online vehicle selection', (
 });
 
 test('DRS still needs the zone and eligibility, and braking closes the flap', () => {
-  for (const vehicle of ['f1', 'f2', 'lmp2', 'porsche']) {
+  for (const vehicle of ['f1', 'f2', 'lmp1', 'lmp2', 'porsche']) {
     const r = raceWith({mode:'trial', grid:[{isPlayer:true, vehicle}]}), e = r.player;
     const z = T.drs[0], idx = (z.start + 4) % T.N;
     r.place(e, idx * T.ds, 0, 60);

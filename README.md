@@ -1,10 +1,10 @@
 # APEX GRAND PRIX
 
-A browser racing game with fictional teams and a mix of original and real-world circuits. Race F1, F2, LMP2 or a GT3 from Porsche, McLaren, Ferrari, or Aston Martin. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
+A browser racing game with fictional teams and a mix of original and real-world circuits. Race F1, F2, LMP1, LMP2 or a GT3 from Porsche, McLaren, Ferrari, or Aston Martin. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
 
 [Play Apex Grand Prix](https://thetechdude124.github.io/apex-gp/)
 
-Open **Showroom** on the main menu to compare all seven current race cars with their earlier models. Inspect the [Porsche 911 RSR](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&compare=1) and [Aston Martin Vantage GT3](https://thetechdude124.github.io/apex-gp/showroom/?car=aston&view=quarter), pin feedback to the bodywork or choose a Porsche livery for races. [Showroom controls and model history](showroom/README.md)
+Open **Showroom** on the main menu to compare each car with its earlier model. Inspect the [LMP1 Hybrid](https://thetechdude124.github.io/apex-gp/showroom/?car=lmp1), [Porsche 911 RSR](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&compare=1) and [Aston Martin Vantage GT3](https://thetechdude124.github.io/apex-gp/showroom/?car=aston&view=quarter), pin feedback to the bodywork or choose a Porsche livery for races. [Showroom controls and model history](showroom/README.md)
 
 [Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) has four new engine sounds per car in Round 3, including a [Porsche straight-cut gearbox comparison](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=porsche&cam=1&opt=2). Press **Start engine** and switch with **1–4**. Use **A** or **B** to compare the previous picks. Choose **Use in game** to save a sound for that car in this browser. [Local setup and listening controls](sound/README.md)
 
@@ -14,9 +14,9 @@ In **Play with friends**, new rooms start with **Each driver chooses**. The host
 
 Press W, the up arrow, or the controller trigger after lights-out to launch. A new throttle press while all five red lights are on earns a drive-through. An earlier press is free, even if held through the fifth light. Release and press again after lights-out to launch from a hold. Follow the blue pit-entry arrows by the end of lap three, or by the finish on a shorter race, to avoid disqualification. The penalty clears at pit exit. A required tyre change needs its own visit.
 
-A/D or the arrow keys steer. S brakes. Space opens DRS on F1 and F2 in eligible zones. Shift deploys electric boost on F1. C changes camera and H opens the driving guide.
+A/D or the arrow keys steer. S brakes. Space opens DRS on F1 and F2 in eligible zones. Shift deploys electric boost on F1 and LMP1. C changes camera and H opens the driving guide.
 
-**Graphics** controls how far away rivals keep their full detail. In the default chase view, F1, F2, LMP2, McLaren and Ferrari rivals switch to lighter models at about 12 and 34 metres on Low, 18 and 52 metres on Medium, and 28 and 80 metres on Ultra. The rear-view mirror uses its own visibility checks. Your car keeps its full detail.
+**Graphics** controls how far away rivals keep their full detail. In the default chase view, F1, F2, LMP1, LMP2, McLaren and Ferrari rivals switch to lighter models at about 12 and 34 metres on Low, 18 and 52 metres on Medium, and 28 and 80 metres on Ultra. The rear-view mirror uses its own visibility checks. Your car keeps its full detail.
 
 Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=overcast) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). **Hallberg lighting** defaults to an overcast day. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.911 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
 

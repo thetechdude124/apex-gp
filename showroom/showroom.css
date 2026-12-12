@@ -270,9 +270,8 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
   .section { display:none }
   #export { height:32px; gap:6px; padding:0 9px }
   .actions svg { width:15px }
-  nav { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:0; padding:0 6px }
-  nav button { grid-column:span 4; font-size:clamp(11px,3vw,13px); padding:0 }
-  nav button:nth-child(n+4) { grid-column:span 3 }
+  nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; padding:0 6px }
+  nav button { font-size:clamp(11px,3vw,13px); padding:0 }
   nav button::after { left:13%; right:13%; height:2px }
   .studio { min-height:348px }
   .title, .tools { top:19px }

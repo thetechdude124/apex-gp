@@ -9,11 +9,12 @@ Each tab opens the **Current** race model. Select **Previous** to see the earlie
 | Car | Current | Previous |
 | --- | --- | --- |
 | F1 and F2 | Approved open-wheel cars | December 8, 2026 |
+| LMP1 | LMP1 Hybrid | December 8 Hybrid predecessor |
 | LMP2 | LMP2 V8 | December 8 Hybrid predecessor |
 | Porsche | 911 RSR | December 8 911 GT3 R |
 | McLaren, Ferrari and Aston Martin | 720S GT3, 296 GT3 and Vantage GT3 | December 8 versions of each car |
 
-The historical models use the geometry from `22e19f4` with studio lighting and coordinated paint. LMP2 joined the game on December 11, so its comparison uses the earlier Hybrid as a labeled reference.
+The historical models use the geometry from `22e19f4` with studio lighting and coordinated paint. LMP1 and LMP2 joined the game on December 11. Both use the earlier Hybrid prototype for comparison.
 
 ## Controls and feedback
 
@@ -33,4 +34,4 @@ The [new body surfaces and assemblies](../src/render/designs/studies/) use the g
 
 ## Development
 
-The [showroom catalog](catalog.js) maps the [game lineup](../src/sim/vehicles.js) to dated comparisons. The [game catalog](../src/render/designs/catalog.js) selects the active geometry. The [inspection sheet](http://127.0.0.1:8127/tools/dev/showroom_views.html) renders multiple angles and version pairs. With the server running, regenerate the 14 body previews and three alternate Porsche liveries using `python3 tools/dev/showroom_previews.py 8127`. Run `node --test tests/race-models.test.mjs tests/showroom.test.mjs` to check the models, previews and review storage.
+The [showroom catalog](catalog.js) maps the [game lineup](../src/sim/vehicles.js) to dated comparisons. The [game catalog](../src/render/designs/catalog.js) selects the active geometry. The [inspection sheet](http://127.0.0.1:8127/tools/dev/showroom_views.html) renders multiple angles and version pairs. With the server running, regenerate the body previews and alternate Porsche liveries using `python3 tools/dev/showroom_previews.py 8127`. Run `node --test tests/race-models.test.mjs tests/showroom.test.mjs` to check the models, previews and review storage.

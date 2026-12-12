@@ -174,15 +174,17 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
   });
 });
 
-test('all seven playable cars offer only the installed version and a dated historical comparison', () => {
+test('all playable cars offer only the installed version and a dated historical comparison', () => {
   assert.deepEqual(Object.keys(lineup),Object.keys(VEHICLES));
   assert.deepEqual(versions,['Current','Previous']);
+  assert.equal(lineup.lmp1.name,'LMP1 Hybrid');
+  assert.equal(lineup.lmp1.previousName,'Hybrid prototype');
   assert.equal(lineup.porsche.name,'Porsche 911 RSR');
   assert.equal(lineup.porsche.previousName,'Porsche 911 GT3 R');
   const dir=new URL('../showroom/previews/',import.meta.url);
   const renders=new Set(), files=[];
   for(const [id,car] of Object.entries(lineup)) {
-    const lmp=id==='lmp2';
+    const lmp=id==='lmp1' || id==='lmp2';
     assert.equal(car.predecessor,lmp);
     assert.equal(car.previousId,lmp?'hybrid':id);
     assert.equal(car.date,'Dec 8, 2026');
@@ -198,7 +200,7 @@ test('all seven playable cars offer only the installed version and a dated histo
     }
   }
   assert.equal(previewName('porsche',CURRENT),previewName('porsche',CURRENT,1));
-  assert.equal(renders.size,17);
+  assert.equal(renders.size,files.length);
   assert.deepEqual(readdirSync(dir,{recursive:true}).filter(f=>f.endsWith('.webp')).sort(),files.sort());
 });
 
@@ -209,6 +211,7 @@ test('links cannot select retired designs or change bodies through a livery',()=
   assert.equal(parse('car=f2&version=9').index,CURRENT);
   assert.deepEqual(parse('car=porsche&version=previous&compare=1&livery=2'),{id:'porsche',index:PREVIOUS,comparing:true,livery:1});
   for(const id of Object.keys(VEHICLES)) {
+    assert.equal(parse('car='+id).id,id);
     assert.equal(parse('car='+id).index,CURRENT);
     assert.equal(parse('car='+id+'&version=previous').index,PREVIOUS);
   }
@@ -262,7 +265,7 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.equal(round6.notes[0].text,'Keep lights');
   assert.deepEqual(round6.previousRound.notes,[oldPin]);
   assert.deepEqual(round6.previousRound.previousRound.picks,{f1:0});
-  assert.equal(clean.cars.length,7);
+  assert.deepEqual(clean.cars.map(car=>car.id),Object.keys(lineup));
   for(const car of clean.cars) {
     assert.deepEqual(car.designs.map(d=>d.inGame),[true,false]);
     assert.deepEqual(car.designs.map(d=>d.name),versions);

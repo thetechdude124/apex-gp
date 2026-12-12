@@ -28,6 +28,8 @@ const mguH = { ...single, type: 'held', up: 6, down: 2.2, held: .52, rush: [1060
 const rb = { cyl: f1, teeth: formula, turbo: mguH, elec: motor, bodyHz: 205, width: .165, ms: .19 };
 const mecachrome = { cyl: f2, teeth: gt, turbo: single, bodyHz: 169, width: .2, ms: .32 };
 const prototype = { cyl: flatV8, teeth: gt, bodyHz: 159, width: .165, ms: .28 };
+const hybrid = { ...prototype, cyl: crossV8, teeth: [7, 8, 10, 11, 12, 14, 15],
+  elec: { order: 11, idle: 0, drive: .012, regen: .026 } };
 const r911 = { cyl: boxer, teeth: gt, bodyHz: 205, width: .16, ms: .17 };
 const m720 = { cyl: flatV8, teeth: gt, turbo: twin, bodyHz: 192, width: .16, ms: .28 };
 const f296 = { cyl: shortV6, teeth: gt, turbo: twin, bodyHz: 220, width: .17, ms: .24 };
@@ -87,6 +89,20 @@ export const ORIGINALS = {
     tune({ ...mecachrome, turbo: { ...single, type: 'flutter' } }, 'intake24', 'Turbo inlet', 'Strong induction pulses, with compressor chatter after a full pull.', {
       pipes: [2.75, 3.35], bank: .54, peaks: [242, 605, 1210, 2390], airbox: 495,
       bite: .64, body: 1.27, rasp: .79, lift: .21, intake: 1.04, spread: .57, boost: 1.66 }),
+  ],
+  lmp1: [
+    tune(hybrid, 'v8-race', '5.5 L V8 · Cross-plane', 'An uneven, naturally aspirated rumble with a hard top end.', {
+      pipes: [3.68, 4.31], bank: .74, peaks: [151, 388, 978, 2230], airbox: 388,
+      bite: .76, body: 1.67, rasp: 1.04, lift: .76, intake: .73 }),
+    tune({ ...hybrid, cyl: shortV6, turbo: twin }, 'v6-boost', 'V6 · Twin turbo', 'Tight firing pulses, quick boost and a light electric note under braking.', {
+      pipes: [2.51, 2.92], bank: .44, peaks: [312, 686, 1550, 2720], airbox: 534,
+      bite: .62, body: 1.28, rasp: .82, lift: .4, spread: 1.54, gain: 1.33 }),
+    tune({ ...hybrid, cyl: flatV8, turbo: twin }, 'v8-boost', 'V8 · Twin turbo', 'Even banks build into a layered rasp, followed by turbo flutter.', {
+      pipes: [2.75, 3.19], bank: .64, peaks: [245, 578, 1230, 2470], airbox: 490,
+      bite: .53, body: 1.38, rasp: .99, lift: .63, spread: 1.36, boost: 1.43 }),
+    tune({ ...hybrid, cyl: flatV8 }, 'v8-sprint', 'V8 · Flat-plane', 'An open, high-revving V8 with a pronounced intake snarl.', {
+      pipes: [1.9, 2.28], bank: .32, peaks: [355, 825, 1840, 3320], airbox: 670,
+      bite: .99, body: 1.12, rasp: 1.18, lift: .85, intake: .93, gain: 1.19, ring: .53 }),
   ],
   // Keep the original prototype IDs across all three rounds for saved LMP2 choices.
   lmp2: [
@@ -165,11 +181,11 @@ export const ORIGINALS = {
 // sounds even when a listener subsequently changes their own rankings.
 export const RANKINGS = {
   1: {
-    f1: [4, 2], f2: [4, 3], lmp2: [2, 3], porsche: [4, 2],
+    f1: [4, 2], f2: [4, 3], lmp1: [2, 3], lmp2: [2, 3], porsche: [4, 2],
     mclaren: [3], ferrari: [3], aston: [4, 1],
   },
   2: {
-    f1: [3, 2], f2: [3, 4], lmp2: [2, 3], porsche: [4, 1],
+    f1: [3, 2], f2: [3, 4], lmp1: [2, 3], lmp2: [2, 3], porsche: [4, 1],
     mclaren: [1, 2], ferrari: [1, 2], aston: [2, 4],
   },
 };
@@ -205,6 +221,7 @@ function revise(source, id, name, note, {
 
 const [air, mercedes] = firstPicks.f1;
 const [inlet, headers] = firstPicks.f2;
+const [proto6, proto8] = firstPicks.lmp1;
 const [shortHeaders, raspV8] = firstPicks.lmp2;
 const [touring, trumpets] = firstPicks.porsche;
 const [primaries] = firstPicks.mclaren;
@@ -237,6 +254,19 @@ const roundTwo = {
     revise(headers, 'meca-roll', 'Mecachrome · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
       returnMs: 2.91, fullness: .74, response: .85, pipes: [4.34, 5.19], airbox: 344,
       bank: .69, lift: 1.18, intake: 1.18, length: .96, boost: .77 }),
+  ],
+  lmp1: [
+    revise(proto6, 'proto6-charge', 'V6 · Fast boost', 'A full intake pulse on corner exit and a short lift between gears.', {
+      returnMs: 1.94, fullness: 1.08, response: 1.04, pipes: [2.28, 3.18], airbox: 496, intake: 1.21, bank: .38, boost: .86, level: .95 }),
+    revise(proto6, 'proto6-distance', 'V6 · Endurance', 'Longer pipes pull the V6 down into a smoother, bassier register.', {
+      returnMs: 3.16, fullness: .85, response: .45, pipes: [3.28, 3.96], bank: .68,
+      peaks: [199, 517, 1110, 2180], airbox: 383, rasp: .84, body: 1.21, length: 1.09, mesh: .7, level: .89 }),
+    revise(proto8, 'proto8-pull', 'V8 · Low boost', 'The flat-plane V8 with more low-end punch and less turbine rush.', {
+      returnMs: 2.44, fullness: .92, response: .81, pipes: [3.05, 3.65],
+      airbox: 428, bank: .73, intake: 1.25, boost: .66, body: 1.09, level: .94 }),
+    revise(proto8, 'proto8-inlet', 'V8 · Induction', 'A fast, even pulse with a brassy intake note at the top of each gear.', {
+      returnMs: 1.47, fullness: .75, response: 1.1, pipes: [2.34, 2.91], bank: .55,
+      peaks: [280, 733, 1510, 2910], airbox: 586, intake: 1.52, level: 1.09, length: .92, lift: .82 }),
   ],
   lmp2: [
     revise(shortHeaders, 'proto6-charge', 'V8 · Pickup', 'A full intake pulse on corner exit and a short lift between gears.', {
@@ -308,6 +338,7 @@ const roundTwo = {
 export const REFERENCES = { 1: firstPicks, 2: references(2, roundTwo) };
 const [longInlet, paired] = REFERENCES[2].f1;
 const [longMeca, overrun] = REFERENCES[2].f2;
+const [endurance6, lowBoost8] = REFERENCES[2].lmp1;
 const [enduranceV8, lowEndV8] = REFERENCES[2].lmp2;
 const [howl, boxerBass] = REFERENCES[2].porsche;
 const [pulse8, bass8] = REFERENCES[2].mclaren;
@@ -359,6 +390,18 @@ export const VOICES = {
     evolve(overrun, 'meca-blip', 'Mecachrome · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
       outlet: [3.74, 1950, .52, .93], pipes: [3.61, 4.69], bank: .83, response: 1.25, airbox: 457,
       peaks: [204, 477, 1220, 2320], length: .9, lift: .78, level: 1.04 }),
+  ],
+  lmp1: [
+    evolve(endurance6, 'proto6-stint', 'V6 · Long stint', 'A broad low note that builds through the gears with a soft lift.', {
+      outlet: [4.16, 1680, .53, .65], pipes: [3.07, 4.21], bank: .59, returnMs: 3.38, intake: 1.12, lift: .74, boost: .7 }),
+    evolve(endurance6, 'proto6-exit', 'V6 · Corner exit', 'A harder pulse as the boost returns, with a higher intake note.', {
+      outlet: [3.22, 2370, .44, 1.1], pipes: [2.53, 3.29], bank: .77, returnMs: 2.42, airbox: 485,
+      peaks: [252, 624, 1320, 2630], length: .91, response: 1.08, boost: .86 }),
+    evolve(lowBoost8, 'proto8-bank', 'V8 · Twin outlets', 'Two distinct banks give the flat-plane V8 a grainy midrange.', {
+      outlet: [3.57, 2080, .55, .8], pipes: [2.68, 3.93], bank: .86, airbox: 475, response: .96, lift: 1.27, level: .96 }),
+    evolve(lowBoost8, 'proto8-stint', 'V8 · Endurance', 'Long pipes pull the V8 down into a round, continuous growl.', {
+      outlet: [5.27, 1270, .65, .46], pipes: [3.63, 4.28], bank: .55, airbox: 358, returnMs: 3.41,
+      peaks: [161, 382, 853, 1830], body: 1.21, length: 1.1, boost: .68, level: .89 }),
   ],
   lmp2: [
     evolve(enduranceV8, 'proto6-stint', 'V8 · Long stint', 'A broad low note that builds through the gears with a soft lift.', {
@@ -433,6 +476,7 @@ export const ROUNDS = { 1: ORIGINALS, 2: roundTwo, 3: VOICES };
 export const PICKS = {
   f1: 'am-sweep',
   f2: 'meca-punch',
+  lmp1: 'proto6-stint',
   lmp2: 'v8-sprint',
   porsche: 'boxer-crown',
   mclaren: 'long-beat',
@@ -440,13 +484,14 @@ export const PICKS = {
   aston: 'vantage-bank',
 };
 
-export const CLOSED = { lmp2: true, porsche: true, mclaren: true, ferrari: true, aston: true };
+export const CLOSED = { lmp1: true, lmp2: true, porsche: true, mclaren: true, ferrari: true, aston: true };
 const available = Object.fromEntries(Object.keys(VOICES).map(car =>
   [car, Object.values(ROUNDS).flatMap(set => set[car])]));
 export const PICK_KEY = 'apex-engine-picks-v2';
 export function readPicks() {
   try {
     const picks = JSON.parse(localStorage.getItem(PICK_KEY));
+    if (picks?.hybrid && !picks.lmp1) picks.lmp1 = picks.hybrid;
     return Object.fromEntries(Object.keys(available).filter(car => available[car].some(v => v.id === picks?.[car]))
       .map(car => [car, picks[car]]));
   } catch { return {}; }

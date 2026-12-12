@@ -36,7 +36,7 @@ function detailFor(mesh,key) {
   }
   const {target,size}=details[key];
   if(vehicle==='aston' && target[0]>1) return {target:[target[0]-.124,target[1],target[2]],size};
-  if(vehicle==='lmp2') {
+  if(CARS[vehicle].family==='prototype') {
     const [x,y,z]=target;
     const offset=Math.abs(x)>1.9 ? Math.sign(x)*.27 : 0;
     return {target:[x+offset,y-(key==='lights'?.185:.086),z],size};

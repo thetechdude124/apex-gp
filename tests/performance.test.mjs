@@ -10,6 +10,7 @@ import { VEHICLES, carParams } from '../src/sim/vehicles.js';
 const targets = {
   f1:      [2.6, 4.9, 322,  70],
   f2:      [2.9, 6.6, 285,  87],
+  lmp1:    [2.5, 4.7, 311,  69],
   lmp2:    [3.1, 6.8, 304,  89],
   porsche: [3.3, 9.1, 277, 101],
   mclaren: [3.5, 9.1, 281, 102],
@@ -85,6 +86,9 @@ test('DRS and temporary electric boost retain their straight-line advantage', ()
   const f1 = run('f1', 'balanced', true, true);
   near(f1.top, 354, 4, 'F1 with DRS after deployment');
   near(f1.peak, 363, 3, 'F1 with DRS and boost');
+  const lmp1 = run('lmp1', 'balanced', false, true);
+  near(lmp1.peak, 345, 3, 'LMP1 with boost');
+  near(lmp1.top, 311, 4, 'LMP1 after deployment');
 });
 
 test('straight-line tuning leaves the steering command and load estimate independent of wheel power', () => {
