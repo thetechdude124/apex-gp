@@ -437,9 +437,8 @@ export class Race {
   }
 
   // ------------------------------------------------------------------ pit lane
-  // Pit lane driving is scripted (like the pit assist in the big racing games): once a car is in
-  // the entry road it follows the pit path at the limiter, stops on its marks, gets tyres and is
-  // released at the limiter line on tracks with a drivable exit.
+  // The assist takes over at the circuit's entry gate, stops on the box
+  // marks and hands back at the limiter line on tracks with a drivable exit.
   enterPit(e, r, dl) {
     const P = this.T.pit;
     const driveThrough = e.driveThroughDue > 0;
@@ -453,7 +452,12 @@ export class Race {
       e.lapValid = true;
       e.pitReq = false;
     }
-    e.pit = { phase: 'in', driveThrough, r, r0: r, off: dl - P.lat(r), blend: Math.max(12, Math.min(70, P.nose0 - 6 - r)), v: e.body.speed(),
+    const atLimit = P.takeoverAtLimit && r >= P.lim0;
+    if (atLimit) {
+      const b = e.body;
+      b.kinematic(b.X, b.Y, b.psi, Math.min(b.speed(), P.speed), 0);
+    }
+    e.pit = { phase: 'in', driveThrough, r, r0: r, off: dl - P.lat(r), blend: atLimit ? 24 : Math.max(12, Math.min(70, P.nose0 - 6 - r)), v: e.body.speed(),
       box, stop, serviced: !stop, stopT: 0, dur: this.isTimeTrial ? 2.5 : this.stopDuration(e, stop), t: 0, lat: dl, to: stop ? this.nextCompound(e) : null };
     e.drsAvail = false;
     if (e.isPlayer) this.events.push({ t: this.time, type: 'radio', text: P.releaseAtLimit ? 'PIT ENTRY · ASSIST ON' : 'PIT LANE: LIMITER ON' });
@@ -504,7 +508,7 @@ export class Race {
     const onExit = P.exitLine && p.r >= P.lim1;
     if (onExit) {
       vmax = this.exitSpeed(e, p.r + p.v * dt);
-    } else if (((P.bypass || P.exitPath) && p.r < P.e1) || (P.exitPath && p.r > P.nose1 - 44) || (P.exitLaneD != null && p.r > P.lim1)) {
+    } else if (((P.bypass || P.exitPath || P.takeoverAtLimit) && p.r < P.e1) || (P.exitPath && p.r > P.nose1 - 44) || (P.exitLaneD != null && p.r > P.lim1)) {
       const a0 = this._pc0 || (this._pc0 = {}), a1 = this._pc1 || (this._pc1 = {}), a2 = this._pc2 || (this._pc2 = {});
       for (const ahead of [0, 14, 28, 44]) {
         const rr = Math.min(P.x1, p.r + ahead);
@@ -943,11 +947,24 @@ export class Race {
       const pr = this.updateTrackPos(e);
       this.walls(e, pr, herr);
       this.timing(e, prevIdx, prevS);
-      // pit entry: a car in the entry road is taken over by the pit-lane script
+      // A manual approach is still ordinary tyre physics on both sides
+      // of the divider. A pit request only enables guidance before the line.
       if (P && this.racing && e.finishedAt == null) {
         const r = P.rel(e.s), dl = e.d * P.side;
         const maxEnter = P.entryEnd ?? P.nose0;
-        if (r > P.e0 && r < maxEnter && Math.abs(wrapPi(herr)) < 0.5 && v > 4) {
+        const manual = P.takeoverAtLimit && e.isPlayer && !e.autopilot;
+        if (manual) {
+          if (P.onEntry(r, dl)) {
+            // The detection loop on the main circuit runs alongside this road.
+            e.drsAvail = b.drsOpen = false;
+            e.drsNote = null;
+          }
+          const prevR = P.rel(prevS);
+          if (prevR <= P.lim0 && r >= P.lim0 && r > prevR && r < P.lim1 && dl > P.dividerAt(r)) {
+            this.enterPit(e, r, dl);
+            continue;
+          }
+        } else if (r > P.e0 && r < maxEnter && Math.abs(wrapPi(herr)) < 0.5 && v > 4) {
           const path = P.lat(r);
           // With no pit call, a time trial driver must actually cross the pit-side edge.
           const edge = this.isTimeTrial ? (T.halfWidth?.[e.idx] ?? w2) : w2 + 1.2;
@@ -955,8 +972,8 @@ export class Race {
           if (early || (r >= P.e0 + 65 && dl > P.wallD - 1)) { this.enterPit(e, r, dl); continue; }
         }
         if (e.pitReq && e.isPlayer && !e.autopilot && prevIdx !== e.idx) {
-          const missed = this.isTimeTrial ? Math.ceil((T.length + maxEnter) / T.ds) : Math.round((T.length + P.e0) / T.ds) + 40;
-          if (prevIdx < missed && e.idx >= missed && e.idx - prevIdx < 50) {
+          const missed = this.isTimeTrial || manual ? Math.ceil((T.length + maxEnter) / T.ds) : Math.round((T.length + P.e0) / T.ds) + 40;
+          if (prevIdx < missed && e.idx >= missed && e.idx - prevIdx < 50 && !P.onEntry?.(r, dl)) {
             if (this.isTimeTrial) e.pitReq = false;
             this.events.push({ t: this.time, type: 'warn', text: 'PIT ENTRY MISSED' });
           }
@@ -990,13 +1007,16 @@ export class Race {
     const b = e.body;
     const hw = 1.0 + Math.abs(Math.sin(herr)) * 2.2;
     const P = this.T.pit;
+    const divider = P?.dividerAt ? P.dividerAt(P.rel(e.s)) : P?.wall[e.idx] ? P.wallD : null;
+    // On a manual approach a car can be behind the divider before it
+    // reaches pit assist. Keep the outside rail active on that side.
+    const inside = divider != null && P.wallHalf && (P.dividerAt ? e.d * P.side > divider : e.exitLane);
     for (const side of [1, -1]) {
       let wall = side === 1 ? pr.wallL : pr.wallR;
-      if (P?.wall[e.idx]) {
-        // A driver released upstream of the splitter sees its other face.
-        if (e.exitLane && P.wallHalf) {
-          if (side === -P.side) wall = -P.wallD - P.wallHalf;
-        } else if (side === P.side) wall = Math.min(wall, P.wallD - (P.wallHalf ?? 0));
+      if (divider != null) {
+        if (inside) {
+          if (side === -P.side) wall = -divider - P.wallHalf;
+        } else if (side === P.side) wall = Math.min(wall, divider - (P.wallHalf ?? 0));
       }
       const pen = side * e.d + hw - wall;
       if (pen > 0) {

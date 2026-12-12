@@ -42,6 +42,8 @@ At Spa, one pit exit opens automatically for the whole grid. If every car is F1 
 
 Circuit de Barcelona-Catalunya replaces the earlier Montmeló layout. The 4.657 km Spanish GP circuit has 14 turns, two DRS zones and the fast final sector. The track and tyre contact use the same pavement mesh. Existing Montmeló links still work. [Barcelona survey and sources](src/sim/barcelona/README.md)
 
+At Barcelona, stay right under **PIT ENTRY** and drive through the bend to the **80 km/h** boards. Pit assist takes over at the white line between the boards. You get control back at the white line beside the green **PIT EXIT** light. Follow the exit lane and merge left when clear.
+
 Bahrain International Circuit uses a [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson) scaled to the 5.412 km Sakhir Grand Prix layout. Choose **Day** or floodlit **Night**. The road widens under braking for Turn 1 and drops away through Turn 10. Each wheel follows the raised kerbs, and grip changes across the painted runoff, artificial turf, gravel and sand. The widths, banking, roughly 18 m of elevation change, bumps and trackside structures are hand-modelled estimates.
 
 The Red Bull Ring at Spielberg follows the **2024 Austrian GP** layout. The 4.318 km lap climbs 65 m to the crest after Remus. The [FIA circuit map and event notes](https://www.fia.com/news/f1-2024-austrian-grand-prix-preview) set the sector splits, three DRS zones and gravel widths. ApexGP uses a single timing line for the start and finish. The pit entrance branches off after Turn 9 and the exit rejoins beyond Turn 1.

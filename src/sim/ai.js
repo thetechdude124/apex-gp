@@ -142,6 +142,7 @@ export class AIDriver {
     for (const o of R.entries) {
       if (o === e || o.dsq || o.gone || o.ghost > 0) continue;
       if (o.pit && o.pit.r < P.x0) continue;
+      if (P.wall[o.idx] && P.onEntry?.(P.rel(o.s), o.d * P.side)) continue;
       // The divider stops at Eau Rouge. A driver crossing the grass can
       // approach the racing surface before the marked opening on Kemmel.
       if (o.exitLane && o.s < P.x0 && (o.s < P.lim1 || -o.d > T.halfWidth[o.idx] + 3)) continue;

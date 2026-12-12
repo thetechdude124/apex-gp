@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {site,canvas} from './kit.js';
-import {verge, frame, offset} from '../../sim/barcelona/surface.js';
+import {verge, frame, offset, pitDivider} from '../../sim/barcelona/surface.js';
 import {timing} from '../../sim/barcelona/layout.js';
 
 const brands=[
@@ -39,29 +39,40 @@ export function trackside(group,kit,track) {
   const steel=new T.MeshLambertMaterial({color:0x828986});
   const dark=new T.MeshLambertMaterial({color:0x292b2a});
   const batches=new Map();
-  function quad(mat,a,b,bottom,top,side,u,v) {
+  function quad(mat,a,b,bottom,top,side,u,v,c=a,d=b) {
     let bucket=batches.get(mat);
     if(!bucket) batches.set(mat,bucket={pos:[],uv:[],idx:[]});
     const {pos,uv,idx}=bucket,k=pos.length/3;
     pos.push(a[0],a[1]+bottom,a[2], b[0],b[1]+bottom,b[2],
-      a[0],a[1]+top,a[2], b[0],b[1]+top,b[2]);
+      c[0],c[1]+top,c[2], d[0],d[1]+top,d[2]);
     if(mat.map)uv.push(-side*u,0,-side*v,0,-side*u,1,-side*v,1);
     if(side===1)idx.push(k,k+2,k+1,k+2,k+3,k+1);
     else idx.push(k,k+1,k+2,k+2,k+1,k+3);
   }
   let distance=0;
-  for(const {a,b,s,side,divider} of track.rails) {
-    const pit=side===1 && !divider && s>=3500&&s<=4220;
-    const concrete=divider||(s>3760&&s<4390)||pit||s>2450&&s<2650;
+  for(const rail of track.rails) {
+    const {s,side,divider}=rail;
+    let {a,b}=rail;
+    const garage=side===1 && !divider && s>=3820 && s<4152;
+    const concrete=divider||(s>3760&&s<4390)||(side===1&&s>=3420&&s<3820)||s>2450&&s<2650;
     const impact=!concrete && verge(s,side).gravel>verge(s,side).paved+.4;
     const tall=divider||s>3760&&s<4620||impact;
     const ad=ads[sponsor(s)];
     const len=Math.hypot(a[0]-b[0],a[2]-b[2]);
     const next=distance+len;
     const high=concrete?1.08:impact?1.15:.89;
-    if(!divider)quad(cut,a,b,-12,-.08,side,0,1);
+    if(divider) {
+      // Separate the two faces and close the top. Coplanar advertising
+      // and concrete used to flicker when viewed from inside the lane.
+      const end=Math.min(s+2,timing.pit.tail), w=timing.pit.wallHalf;
+      const edge=(u,d)=>offset(frame(u),pitDivider(u)+d);
+      a=edge(s,-w); b=edge(end,-w);
+      const c=edge(s,w), d=edge(end,w);
+      quad(cement,c,d,-.15,high,-side,0,1);
+      quad(cement,a,b,high,high,side,0,1,c,d);
+    } else quad(cut,a,b,-12,-.08,side,0,1);
     quad(impact?dark:concrete?cement:steel,a,b,-.10,.13,side,0,1);
-    const show=!pit && (divider||impact||concrete||s%247<184);
+    const show=!garage && (divider||impact||concrete||s%247<184);
     if(show)quad(ad,a,b,.13,high,side,distance/6,next/6);
     else if(!concrete) {
       quad(dark,a,b,.13,high,side,0,1);
@@ -71,7 +82,7 @@ export function trackside(group,kit,track) {
       }
     } else quad(cement,a,b,.13,high,side,0,1);
     const fenceTop=tall?4.7:3.25;
-    if(!pit && (!divider || s<3800)) {
+    if(!garage && (!divider || s<3800 || s>=4160)) {
       quad(fence,a,b,high,fenceTop,side,distance/4,next/4);
       if(s%4===0 || len>3) {
         const f=frame(s), [x,,z]=offset(f,-side*.68);
@@ -79,10 +90,6 @@ export function trackside(group,kit,track) {
         beam(a,top,.104,0x444c4f);
         beam(top,[a[0]+x-f.x,top[1]+.62,a[2]+z-f.z],.085,0x555b58);
       }
-    }
-    if(divider) {
-      quad(cement,a,b,-.15,high,-side,0,1);
-      beam([a[0],a[1]+high,a[2]],[b[0],b[1]+high,b[2]],.14,0xdcd7ca);
     }
     distance=next;
   }

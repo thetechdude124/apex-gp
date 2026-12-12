@@ -1,32 +1,114 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS } from '../src/sim/tracks.js';
-import { buildTrack, project } from '../src/sim/trackgen.js';
+import { buildTrack } from '../src/sim/trackgen.js';
 import { Race } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
-import { SURF, SURF_WET } from '../src/sim/physics.js';
+import { SURF } from '../src/sim/physics.js';
 
 const T = buildTrack(TRACKS.find(t => t.id === 'montmelo'));
 const at = s => Math.round(s / T.ds);
 const idle = { steer: 0, throttle: 0, brake: 0 };
 const grid = [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }];
 
-test('Barcelona pit service and merge', () => {
+// Only the pedals and steering are supplied, including through New Holland.
+function follow(r) {
+  const e = r.player, b = e.body, P = T.pit;
+  const target = P.lanePos(P.rel(e.s) + 12);
+  const x = target.x - b.X, y = target.y - b.Y, v = b.speed();
+  const k = 2 * (y * Math.cos(b.psi) - x * Math.sin(b.psi)) / (x*x + y*y);
+  const steer = Math.atan(k * (b.p.L + v*v*.00045)) / b.p.steerMax;
+  r.update(1/60, { steer, throttle: v < 25 ? .55 : 0, brake: v > 26 ? .15 : 0 });
+  assert.equal(e.impact, 0);
+  assert.ok(!e.surfF.drag && !e.surfR.drag && e.lapValid, 'off lane at ' + P.rel(e.s));
+}
+
+test('Barcelona keeps both access roads drivable and assists only between the white lines', () => {
   const P = T.pit;
   const r = new Race(T, { mode: 'race', laps: 5, pits: 'on', grid });
   r.start();
   while (!r.racing) r.update(1 / 60, idle);
   const e = r.player;
-  r.place(e, T.length + P.e0 + 8, -5.8, 55);
+  r.place(e, T.length + P.e0, -P.edgeD, 24);
   e.lap = 2;
   e.pitReq = true;
-  r.update(1 / 60, { ...idle, throttle: 0.5 });
+  for (let tick = 0; !e.pit && tick < 1400; tick++) {
+    assert.ok(P.rel(e.s) < P.lim0);
+    follow(r);
+    assert.ok(Math.abs(e.d + P.lat(P.rel(e.s))) < 1.5, 'entry at ' + P.rel(e.s));
+  }
   assert.ok(e.pit?.stop);
-  for (let tick = 0; e.pit && tick < 4000; tick++) r.update(1 / 60, idle);
+  assert.ok(e.pit.r0 >= P.lim0 && e.pit.r0 < P.lim0 + .15);
+  for (let tick = 0; e.pit && tick < 4000; tick++) {
+    assert.ok(e.body.speed() <= P.speed + .001 && e.pit.r < P.lim1);
+    r.update(1 / 60, idle);
+  }
   assert.equal(e.pit, null);
   assert.equal(e.stops, 1);
-  assert.ok(Math.abs(e.s - P.x1) < 6 && Math.abs(e.d) < 7);
+  assert.ok(e.exitLane && Math.abs(e.s - P.lim1) < .5 && Math.abs(e.d + P.laneD) < .1);
+  assert.equal(r.humanProfile()[at(P.lim1)], P.speed);
+  r.substep(1/240, { ...idle, throttle: 1, steer: .2 });
+  assert.ok(e.body.thrS > 0 && e.body.delta > 0);
+  for (let tick = 0; e.s < P.guideEnd && tick < 1100; tick++) {
+    assert.ok(Math.abs(e.d + P.lat(e.s)) < 1.5);
+    follow(r);
+  }
+  assert.ok(e.s >= P.guideEnd && !e.exitLane && Math.abs(e.d) < 6);
+  assert.equal(r.drivingLine(), T.rl);
   assert.equal(e.dmg, 0);
+});
+
+test('a pit call on the main straight cannot pull a car through the divider', () => {
+  const r = new Race(T, { mode: 'trial', grid }), e = r.player, P = T.pit;
+  r.place(e, P.lim0 - 1, -5.5, 50);
+  r.requestPit(e);
+  r.update(.05, idle);
+  assert.ok(!e.pit && P.rel(e.s) > P.lim0);
+  for (const at of [P.nose0 + 20, P.lim1 + 10]) {
+    const d = P.dividerAt(at);
+    for (const side of [-1,1]) {
+      r.place(e, at, -(d + side*.4), 10);
+      r.update(1/60, idle);
+      assert.ok((-e.d - d)*side > 1);
+    }
+  }
+});
+
+test('the manual entry ignores main-straight DRS and accepts a slow, unrequested drive-through', () => {
+  const r = new Race(T, { mode: 'race', laps: 5, grid }), e = r.player, P = T.pit;
+  r.start();
+  while (!r.racing) r.update(1/60, idle);
+  r.update(1/60, { ...idle, throttle: 1 });
+  e.lap = 2;
+  e.driveThroughDue = 3;
+  r.drsEnabled = e.drsAvail = true;
+  r.place(e, P.lim0 - .15, -P.laneD, 2);
+  r.update(1/60, { ...idle, drs: true });
+  assert.ok(!e.pit && !e.pitReq && !e.drsAvail && !e.body.drsOpen);
+  for (let tick = 0; !e.pit && tick < 15; tick++) r.update(1/60, idle);
+  assert.ok(e.pit?.driveThrough && !e.pit.stop);
+  for (let tick = 0; e.pit && tick < 1500; tick++) r.update(1/60, idle);
+  assert.ok(e.exitLane && Math.abs(e.s - P.lim1) < .5);
+  assert.equal(e.driveThroughDue, 0);
+  assert.equal(e.stops, 0);
+});
+
+test('Barcelona AI still follows the separated entry and rejoins at the end of the exit', t => {
+  t.mock.method(Math, 'random', () => .5);
+  const r = new Race(T, { mode: 'race', grid, laps: 5, pits: 'optional' }), e = r.player, P = T.pit;
+  e.autopilot = true;
+  e.ai = new AIDriver(e, r, { skill: .97, consistency: 1 });
+  r.start();
+  while (!r.racing) r.update(1/60, idle);
+  r.place(e, T.length + P.e0 - 260, T.rl.alpha[at(T.length + P.e0 - 260)], 35);
+  e.lap = 2;
+  r.requestPit(e);
+  for (let tick=0; !e.pitExit && tick<4200; tick++) {
+    r.update(1/60, idle);
+    if (e.pit && e.pit.r >= P.nose0 && e.pit.r <= P.nose1) assert.ok(-e.d > P.dividerAt(e.pit.r) + 1);
+  }
+  assert.ok(e.pitExit && !e.pit && e.stops === 1 && !e.impact);
+  assert.ok(Math.abs(e.s - P.x1) < 2 && Math.abs(e.d) < 6);
 });
 
 test('Barcelona racing line completes a timed lap in the dry and in the wet', t => {

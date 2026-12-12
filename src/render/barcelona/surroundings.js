@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { land,wood } from '../../sim/barcelona/survey.js';
-import {frame,offset,fade,verge,mix,clamp} from '../../sim/barcelona/surface.js';
+import {frame,offset,fade,verge,mix} from '../../sim/barcelona/surface.js';
 import {length} from '../../sim/barcelona/layout.js';
 import {splitForCulling} from '../batch.js';
 import {trees} from './foliage.js';
+import {serviceYards,yardEdge} from './pits.js';
 
 function natural(x,z) {
   const i=Math.max(0,Math.min(123.999,(x+620)/10)), j=Math.max(0,Math.min(143.999,(z+720)/10));
@@ -21,13 +22,15 @@ export function landscape(group,kit,stone) {
     const f=frame(s);
     for(const side of [-1,1]) {
       const wall=verge(s,side).wall;
-      for(let d=0;d<wall+3;d+=3) {
+      const yard=side===1 && serviceYards.some(([a,b])=>s>=a && s<=b);
+      for(let d=0;d<(yard?yardEdge:wall)+3;d+=3) {
         const [x,y,z]=offset(f,d*side);
         const i=Math.round((x-x0)/step), j=Math.round((z-z0)/step);
+        const depth=d>wall+3 ? .43 : 1.5;
         for(let r=-5;r<=5;r++) for(let c=-5;c<=5;c++) {
           const index=(j+r)*w+i+c;
           const dist=Math.sqrt(r*r+c*c)*step;
-          heights[index]=Math.min(heights[index],y-1.5+Math.max(0,dist-9)*.54);
+          heights[index]=Math.min(heights[index],y-depth+Math.max(0,dist-9)*.54);
           if(dist<10) clear[index]=1;
         }
       }
@@ -36,7 +39,7 @@ export function landscape(group,kit,stone) {
   const vertices=new T.BufferAttribute(new Float32Array(w*h*3),3);
   const colors=new T.BufferAttribute(new Float32Array(w*h*3),3);
   const indices=new Uint32Array((w-1)*(h-1)*6);
-  const dry=new T.Color(0xb59d69),grass=new T.Color(0x77793a),color=new T.Color();
+  const meadow=new T.Color(0x768c51),grass=new T.Color(0x4a723e),color=new T.Color();
   const {rng}=kit;
   let n=0;
   for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
@@ -45,8 +48,10 @@ export function landscape(group,kit,stone) {
     const y=Math.min(heights[k],natural(x,z)+.28*rng())-edge*35;
     heights[k]=y;
     vertices.setXYZ(k,x,y,z);
-    const green=clamp(.46+.25*Math.sin(x*.083+z*.054)+.3*rng());
-    color.lerpColors(dry,grass,green);
+    // Broad cooler patches on the banks, with a lighter cut along the fence.
+    // Keep fine variation out of the five-metre terrain triangles.
+    const green=.44+.17*Math.sin(x*.032+Math.cos(z*.04))+.14*Math.sin(z*.047-x*.019)+.12*rng();
+    color.lerpColors(meadow,grass,green*(clear[k] ? .42 : 1));
     colors.setXYZ(k,color.r,color.g,color.b);
     if(i&&j) {
       indices[n++]=k-w-1;indices[n++]=k-1;indices[n++]=k;
@@ -62,7 +67,7 @@ export function landscape(group,kit,stone) {
     program.uniforms.stone={value:stone};
     program.vertexShader='varying vec2 worldXZ;\n'+program.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldXZ=position.xz;');
     program.fragmentShader='uniform sampler2D stone; varying vec2 worldXZ;\n'+program.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n diffuseColor.rgb*=.68+.39*texture2D(stone,worldXZ*.041).r+.25*texture2D(stone,worldXZ*.001).b;');
+      '#include <color_fragment>\n diffuseColor.rgb*=.80+.27*texture2D(stone,worldXZ*.041).r+.13*texture2D(stone,worldXZ*.00025).b;');
   };
   const ground=new T.Mesh(g,mat);ground.receiveShadow=true;
   // Lower bends can see the banks beneath higher sections of pavement.
@@ -82,6 +87,12 @@ export function landscape(group,kit,stone) {
     const low=Math.min(heights[k-1],heights[k+1],heights[k-w],heights[k+w],heights[k-w-1],heights[k+w+1]);
     const reach=(Math.abs(x-gx*step)+Math.abs(z-gz*step)+.8)/step;
     tree(x,heights[k]-1.1,z,reach*(heights[k]-low)<1.1);
+  }
+  // The small grove inside the pit turn sits close to the access fence.
+  for(const [s,d] of [[3474,36],[3482,43],[3496,33],[3505,37],[3512,44],[3538,35],[3547,42],[3552,34],[3569,38]]) {
+    const [x,,z]=offset(frame(s),d);
+    const i=Math.round((x-x0)/step), j=Math.round((z-z0)/step);
+    tree(x0+step*i,heights[j*w+i]-1.1,z0+step*j,false);
   }
 }
 // Montseny / coastal foothills beyond the survey.

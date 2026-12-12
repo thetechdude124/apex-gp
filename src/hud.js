@@ -267,22 +267,27 @@ export class HUD {
     // pit stop panel + scripted pit lane read-out
     {
       let html = '', cls = '';
-      const route = T.pit.exitPath, markedExit = !!T.pit.exitLine;
+      const P = T.pit, route = P.exitPath, markedExit = !!P.exitLine, r = P.rel(player.s);
+      const entering = !player.pit && !player.autopilot && P.onEntry?.(r, player.d * P.side);
       const outbound = markedExit && player.pit?.serviced && player.pit.phase !== 'stop'
         && (route || player.pit.r > T.pit.lim1 - 145);
       const released = markedExit && !player.pit && !player.autopilot && race.time - player.pitOutT < 3;
       // Keep the overhead sign and the first turn visible through handoff.
-      if (outbound) {
+      if (entering) {
+        cls = 'req';
+        html = `<div class="h"><span>PIT ENTRY</span><small>${Math.ceil(P.lim0 - r)} m</small></div><div class="s">Drive to the 80 km/h board. Pit assist starts at the white line.</div>`;
+      } else if (outbound) {
         const exit = !route ? 'PIT EXIT' : route.long ? 'ENDURANCE' : 'LA SOURCE';
         const state = player.pit.r < T.pit.lim0 ? 'PIT ENTRY' : player.pit.r < T.pit.lim1 ? '80 KM/H' : 'PIT EXIT';
         cls = 'req';
-        html = `<div class="h"><span>${exit}</span><small>${state}</small></div><div class="s">${player.autopilot ? 'Autopilot' : 'Take control at the green line.'}</div>`;
+        const cue = P.takeoverAtLimit ? 'Take control at the white line by the signal.' : 'Take control at the green line.';
+        html = `<div class="h"><span>${exit}</span><small>${state}</small></div><div class="s">${player.autopilot ? 'Autopilot' : cue}</div>`;
       } else if (released) {
         cls = 'released';
         const merge = !route ? 'Stay right until the wall ends.' : route.long ? 'Follow the exit lane up Raidillon.' : 'Merge left when clear.';
         html = `<div class="h"><span class="ok">YOU HAVE CONTROL</span></div><div class="s">${merge}</div>`;
       } else if (race.isTimeTrial && !player.pit) {
-        const r = T.pit.rel(player.s), side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
+        const side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
         const key = bindings.text('pit');
         if (player.pitReq || (r > T.pit.e0 - 500 && r < (T.pit.entryEnd ?? T.pit.nose0))) {
           cls = 'req';

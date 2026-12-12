@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildSurface, frame, wrap, offset, roadHeight, table, verge} from '../src/sim/barcelona/surface.js';
+import {buildSurface, frame, wrap, offset, roadHeight, table, verge, pitLane, pitDivider} from '../src/sim/barcelona/surface.js';
 import {timing, length, groove, kerbs, corners} from '../src/sim/barcelona/layout.js';
 
 const track=buildSurface();
@@ -55,13 +55,19 @@ test('kerb moulds project above camber with smooth transitions to road and runof
 });
 
 test('four rolling contacts through pit entry, fast lane and exit',()=>{
-  for(let s=3430;s<=4410;s+=.5) {
-    const d=table([[3430,2.4],[3510,13.7],[4199,13.7],[4320,8.2],[4400,4.2]],s);
+  const pit=timing.pit;
+  near(pitLane(pit.exit)+pit.halfWidth,verge(pit.exit,1).edge-.075,.001);
+  for(const s of [pit.nose+1,pit.limit,pit.release,pit.tail-1]) {
+    assert.equal(track.at(s,pitDivider(s)-1).kind,'grass');
+    assert.equal(track.at(s,pitDivider(s)+1).kind,'paved');
+  }
+  for(let s=pit.entry;s<=pit.exit;s+=.5) {
+    const d=pitLane(s);
     for(const x of [-1.8,1.8]) for(const z of [-.83,.83]) {
       const h=track.at(s+x,d+z);
       assert.ok(h && h.kind!=='gravel' && h.kind!=='grass',s+' on '+h?.kind);
       assert.equal(track.wallContact(h.x,h.z,.24),null);
-      if(s>3515&&s<4194)assert.ok(h.pit);
+      if(s>pit.nose+2&&s<pit.tail-2)assert.ok(h.pit);
     }
   }
 });
@@ -123,8 +129,12 @@ test('wall query follows each barrier and leaves pit lane connections open',()=>
     near(hit.depth,.3,1e-6);
     near(Math.hypot(...hit.normal),1,1e-6);
   }
-  for(const s of [3490,4208]) {
-    const [x,,z]=offset(frame(s),10.2);
+  for(const s of [timing.pit.nose-5,timing.pit.tail+5]) {
+    const [x,,z]=offset(frame(s),pitDivider(s));
     assert.equal(track.wallContact(x,z,.6),null);
+  }
+  for(const s of [timing.pit.nose,3602,timing.pit.limit,timing.pit.release,timing.pit.tail]) {
+    const [x,,z]=offset(frame(s),pitDivider(s));
+    assert.ok(track.wallContact(x,z,.05)?.rail.divider);
   }
 });

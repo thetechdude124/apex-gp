@@ -128,10 +128,12 @@ function paddock(kit) {
     box(p,x,9.7,.48,step-.08,2.4,1.25,0x36454c);
     for(const xx of [-step*.47,0])
       box(p,x+xx,7.8,-.26,.12,6.31,.14,0xc5c8bf);
-    if(i%2===0) {
-      box(p,x,1.5,-13.6,.12,3.4,.18,0xbcbcbc);
-      box(p,x,3.14,-13.55,step*1.76,.12,2.9,0xe2e2e0);
-      box(p,x,1.28,-13.55,step*1.54,1.4,1.79,0x45484b);
+    if(i%2===0 && i>0 && i<48) {
+      // Leave both control posts visible from the fast lane.
+      for(const u of [-4.5,4.5]) box(p,x+u,1.56,-14.15,.12,3.18,.14,0xbcbcbc);
+      box(p,x,3.14,-14.1,step*1.76,.12,2.45,0xe2e2e0);
+      box(p,x,1.28,-14.1,step*1.54,1.4,1.35,0x45484b);
+      box(p,x,1.97,-13.42,step*1.54,.12,.09,0xb7bbc0);
     }
   }
   for(const y of [4.61,8.06,11.1]) {
@@ -169,8 +171,8 @@ function paddock(kit) {
   picture(p,-169.1,11.8,10,18,3.35,label('BARCELONA','#b22026'),-Math.PI/2);
   box(p,135,5.3,-3.1,5.8,12,2,0xc92129);
   // Timing pylon by the far end.
-  const mast=site(4179,28);
-  box(mast,0,14,0,3.2,30,4,0x3a3644);
+  const mast=site(4194,21.4);
+  box(mast,0,14,0,3.2,30,3.4,0x3a3644);
   for(let i=0;i<20;i++) {
     picture(mast,-1.62,25-i*1.17,0,3.16,1.1,label(String(i+1).padStart(2,'0')+'   '+[81,4,1,16,63,44,12,14,55,23,22,6,10,27,18,5,30,31,87,43][i],'#221d2a','#ffb979',3),-Math.PI/2);
   }
@@ -214,15 +216,15 @@ export function venue(kit) {
     for(let j=0;j<9;j++)
       box(p,1.1,9.7-j*.147,0,2.2,.15,.04,j%2?0xbc151d:0xffbc24);
   }
-  for(const [s,side] of [[48,-1],[232,1],[850,1],[1240,1],[1715,1],[2061,1],[2680,1],[2955,1],[3305,-1],[3720,1]]) {
-    const p=site(s,side*(verge(s,side).wall+6));
+  for(const [s,side,gap=6] of [[48,-1],[232,1],[850,1],[1240,1],[1715,1],[2061,1],[2680,1],[2955,1],[3305,-1],[3720,1,16]]) {
+    const p=site(s,side*(verge(s,side).wall+gap));
     for(const x of [-4,4])box(p,x,1,0,.48,13,.66,0x666462);
     box(p,0,7.3,0,16,9.5,1,0x26272b);
     for(let j=0;j<5;j++) box(p,0,3.5+1.85*j,side*.62,16,.16,.23,0x49484c);
     picture(p,0,7.3,-side*.51,15,8.5,label('CATALUNYA','#7c1527','#fff',2),side>0?Math.PI:0);
   }
-  for(const [s,side] of [[100,-1],[680,1],[1306,1],[1847,-1],[2210,1],[2678,1],[3122,1],[3390,-1],[3730,-1],[4230,1]]) {
-    const p=site(s,side*(verge(s,side).wall+10));
+  for(const [s,side,gap=10] of [[100,-1],[680,1],[1306,1],[1847,-1],[2210,1],[2678,1],[3122,1],[3390,-1],[3730,-1],[4250,1,2]]) {
+    const p=site(s,side*(verge(s,side).wall+gap));
     beam(local(p,0,-4,0),local(p,0,21,0),.31,0x989892);
     box(p,0,20.7,0,3.3,1.6,.45,0x636769);
     for(let j=-2;j<=2;j++)box(p,j*.65,20.7,-side*.28,.54,1.35,.12,0xe3e4dc);

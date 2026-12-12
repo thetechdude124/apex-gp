@@ -1,5 +1,6 @@
 import { length, timing } from './barcelona/layout.js';
-import { buildSurface, frame, roadHeight, verge, wrap } from './barcelona/surface.js';
+import { buildSurface, fade, frame, mix, pitDivider, pitLane, roadHeight, verge, wrap } from './barcelona/surface.js';
+import { lineFromOffsets } from './trackgen.js';
 
 // The game uses one start/finish at the grid and positive offsets to the left.
 // The survey starts at T1 and measures to the right, with Z pointing south.
@@ -55,12 +56,40 @@ function finishRoad(T) {
   };
   T.runoffPose = (T, e) => { e.h = roadHeight(frame(station(T, e.idx, e.frac)), -e.d); };
   const P = T.pit, pos = P.pos;
-  P.wallD = 10.2;
-  P.laneD = 13.4;
+  P.wallD = timing.pit.wall;
+  P.wallHalf = timing.pit.wallHalf;
+  P.takeoverAtLimit = true;
+  P.dividerAt = r => r >= P.nose0 && r <= P.nose1 ? pitDivider(timing.grid + r) : null;
+  P.lat = r => pitLane(timing.grid + r);
+  P.onEntry = (r, dl) => r >= P.e0 && r < P.lim0 &&
+    (r >= P.nose0 ? dl > P.dividerAt(r) : dl > Math.max(6.3, P.lat(r) - timing.pit.halfWidth));
   P.pos = (r, d, out) => {
     const p = pos(r, d, out);
     p.h = roadHeight(frame(timing.grid + r), -d);
     return p;
+  };
+  // Follow the normal line out of Europcar, then cross to the dashed opening.
+  P.entryTarget = r => {
+    if (r >= P.e0) return P.side * P.lat(r);
+    const u = wrap(r) / T.ds, i = Math.floor(u);
+    const d = mix(T.rl.alpha[i], T.rl.alpha[(i + 1) % T.N], u - i);
+    return mix(d, P.side * P.edgeD, fade(r, P.e0 - 105, P.e0));
+  };
+  // Build after the main racing line is solved. Brake assist and the green
+  // arrows must stay on the pit side of the concrete until the merge.
+  P.guideEnd = P.x1 + 120;
+  let guide;
+  P.exitLine = () => {
+    if (guide) return guide;
+    const offsets = T.rl.alpha.slice();
+    for (let i = 0; i * T.ds < P.guideEnd; i++) {
+      const r = i * T.ds;
+      const weight = fade(r, P.lim1 - 100, P.lim1 - 25) * (1 - fade(r, P.x1, P.guideEnd));
+      offsets[i] = mix(offsets[i], P.side * P.lat(r), weight);
+    }
+    guide = lineFromOffsets(T, offsets);
+    guide.release = { i: Math.round(P.lim1 / T.ds), speed: P.speed };
+    return guide;
   };
 }
 
@@ -78,10 +107,11 @@ export const barcelona = {
   sectorMetres: timing.sectors.map(lap),
   drsMetres: timing.drs.map(z => ({ detect: lap(z.detect), start: lap(z.start), end: lap(z.end) })),
   pitSpec: {
-    side: -1, e0: timing.pit.entry - timing.grid, e1: 3512 - timing.grid,
-    nose0: 3512 - timing.grid, nose1: 4199 - timing.grid,
+    side: -1, laneD: timing.pit.lane, releaseAtLimit: true,
+    e0: timing.pit.entry - timing.grid, e1: 3650 - timing.grid,
+    nose0: timing.pit.nose - timing.grid, nose1: timing.pit.tail - timing.grid,
     lim0: timing.pit.limit - timing.grid, lim1: timing.pit.release - timing.grid,
-    x0: 4199 - timing.grid, x1: timing.pit.exit - timing.grid,
+    x0: timing.pit.tail - timing.grid, x1: timing.pit.exit - timing.grid,
     boxes: Array.from({ length: 10 }, (_, k) => -113 + k * 29),
   },
 };

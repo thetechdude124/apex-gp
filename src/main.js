@@ -1436,7 +1436,8 @@ function liveFrame(dt, hit, handsOff = false) {
   if (race.state === 'racing' && world.lightsOn) { world.lightsOn = 0; audio.beep(1320, 0.3, 0.25); }
   syncCars(dt); flagFx?.update(race, performance.now() / 1000); scCar?.update(race, dt, performance.now() / 1000);
   drawMfd();
-  world.line.mesh.visible = lineOn && !player.pit && !podium && !(race.isTimeTrial && pitFx.guide.visible);
+  const pitGuide = pitFx.guide.visible && (race.isTimeTrial || (race.T.pit.takeoverAtLimit && player.pitReq));
+  world.line.mesh.visible = lineOn && !player.pit && !podium && !pitGuide;
   if (world.line.mesh.visible) world.line.update(player.idx, player.body.speed());
   emitEffects(dt);
   world.weather?.setState(race.wetness, race.rain);
@@ -1604,33 +1605,34 @@ let snapSoon = false;
 // automatic at the pit-side white line while a stop is due.
 function pitFlow() {
   const T = race.T, P = T.pit;
+  const r = P.rel(player.s), dl = player.d * P.side;
+  const entering = !!P.onEntry?.(r, dl);
+  const approach = r < (P.entryEnd ?? P.nose0) || entering;
   if (race.isTimeTrial) {
     hud.pitBanner = null;
-    const r = P.rel(player.s);
-    const approach = player.pitReq && !player.pit && r > P.e0 - 260 && r < (P.entryEnd ?? P.nose0);
-    pitFx.guide.visible = approach;
-    return approach;
+    pitFx.guide.visible = player.pitReq && !player.pit && r > P.e0 - 260 && approach;
+    return pitFx.guide.visible;
   }
   const wrong = race.wrongTyres(player); // the weather has turned: these tyres no longer suit the track
   const due = race.mode === 'race' && race.pitRule !== 'off' && race.racing && (player.stops === 0 || wrong) && player.finishedAt == null && !player.pit && !player.autopilot;
   const lap = Math.max(1, player.lap), [w0, w1] = player.plan.window;
   const penalty = player.driveThroughDue && player.finishedAt == null;
   const open = !!penalty || due && (wrong || lap >= w0);
-  const r = P.rel(player.s), dl = player.d * P.side;
-  if (!player.autopilot && !player.pit) player.pitReq = open && r > P.e0 - 30 && r < (P.entryEnd ?? P.nose0) && dl > T.width / 2 - 1.3;
+  if (!player.autopilot && !player.pit) player.pitReq = open && r > P.e0 - 30 && approach && dl > T.width / 2 - 1.3;
   pitFx.guide.visible = open;
   // banner: when the window opens, and again on the approach to the pit entry
   const side = P.side === 1 ? 'LEFT' : 'RIGHT';
   const win = w1 > w0 ? `LAPS ${w0}–${w1}` : `LAP ${w0}`;
   let b = null;
   const wxWhat = wrong ? (race.wantWets() ? 'RAIN · PIT FOR WET TYRES' : 'TRACK IS DRY · PIT FOR SLICK TYRES') : null;
+  const instructions = P.takeoverAtLimit ? `Keep <b>${side}</b> and drive to the 80 km/h board.` : `Keep <b>${side}</b> and follow the blue arrows into the pit lane. The car does the rest.`;
   if (penalty && race.racing && !player.pit) b = ['DRIVE-THROUGH · BY END OF LAP ' + player.driveThroughDue, `Keep <b>${side}</b> at pit entry and follow the blue arrows. Missing the deadline means disqualification.`];
-  else if (wrong && due && r > P.e0 - 750 && r < P.e0 + 40) b = [`${wxWhat} · ENTRY AHEAD`, `Keep <b>${side}</b> and follow the blue arrows into the pit lane. The car does the rest.`];
+  else if (wrong && due && r > P.e0 - 750 && r < P.e0 + 40) b = [`${wxWhat} · ENTRY AHEAD`, instructions];
   else if (wrong && due && (race.time % 14) < 7) b = [wxWhat, `These tyres do not suit the track any more. At the end of the lap keep <b>${side}</b> and follow the blue arrows.`];
-  else if (open && r > P.e0 - 750 && r < P.e0 + 40) b = [lap > w1 ? 'PIT NOW · ENTRY AHEAD' : 'PIT ENTRY AHEAD', `Keep <b>${side}</b> and follow the blue arrows into the pit lane. The car does the rest.`];
+  else if (open && r > P.e0 - 750 && r < P.e0 + 40) b = [lap > w1 ? 'PIT NOW · ENTRY AHEAD' : 'PIT ENTRY AHEAD', instructions];
   else if (open && lap === w0 && race.time - (player.lapStart ?? race.time) < 8) b = [`PIT STOP DUE · ${win}`, `At the end of the lap keep <b>${side}</b> and follow the blue arrows into the pit lane.`];
   else if (due && lap > w1 && race.time - (player.lapStart ?? race.time) < 6) b = ['YOU STILL NEED TO PIT', `Head for the pit lane at the end of this lap: keep <b>${side}</b>, follow the blue arrows.`];
-  hud.pitBanner = b;
+  hud.pitBanner = entering ? null : b;
   return open;
 }
 

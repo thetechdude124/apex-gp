@@ -4,6 +4,12 @@ The 2025 layout uses local east, south and elevation coordinates. In the survey,
 
 Run `node --test tests/barcelona*.test.mjs` from the repository root to check the triangles, kerbs, barriers, timing, race laps and pit service.
 
+## Pit lane
+
+The [entry](https://geoserveis.icgc.cat/icc_mapesmultibase/utm/wms/service?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=orto&STYLES=&SRS=EPSG:25831&BBOX=438495,4602560,438645,4602780&WIDTH=1050&HEIGHT=1540&FORMAT=image/jpeg) and [exit](https://geoserveis.icgc.cat/icc_mapesmultibase/utm/wms/service?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=orto&STYLES=&SRS=EPSG:25831&BBOX=438145,4601940,438340,4602210&WIDTH=1170&HEIGHT=1620&FORMAT=image/jpeg) close-ups from ICGC guided the turnoff, divider, merge paint and service yards. The signs, equipment and buildings are visual approximations. The exit signal shows green because the game always releases cars into an open lane.
+
+The lane markings, driver guide and AI use the same path in [surface.js](surface.js). The player drives from the split to the 80 km/h line at 3,829 m. Pit assist releases the car at the 4,149 m stripe, 50 m before the divider ends. The physical divider separates the two roads throughout the manual approach and departure.
+
 ## Evidence and precision
 
 1. [FIA 2025 Spanish Grand Prix, decision document 3](https://www.fia.com/system/files/decision-document/2025_spanish_grand_prix_-_race_director_event_notes_-_circuit_map_pit_lane_quarantine_zone_and_red_zones.pdf), pages 2–3. Centreline and timing features measured from the 14-turn map. Garage numbers 00–48 and pit layout from the pit drawing. The historical chicane is outside the racing route.

@@ -39,9 +39,9 @@ test('short rolling approaches lead into the last turns and a flying start on ev
 
 function pit(race, request) {
   const { T, player: e } = race, P = T.pit;
-  const s = T.length + P.e0 + 5;
+  const s = T.length + (P.takeoverAtLimit ? P.lim0 - .2 : P.e0 + 5);
   const width = T.halfWidth?.[Math.floor(s / T.ds)] ?? T.width / 2;
-  race.place(e, s, P.side * (request ? P.edgeD : width + .4), 30);
+  race.place(e, s, P.side * (P.takeoverAtLimit ? P.laneD : request ? P.edgeD : width + .4), 30);
   if (request) assert.ok(race.requestPit(e));
   race.update(1 / 60, idle);
   assert.ok(e.pit?.stop && e.lapStart == null, T.id);

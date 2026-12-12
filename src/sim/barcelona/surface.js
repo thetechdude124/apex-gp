@@ -1,5 +1,5 @@
 import { line } from './survey.js';
-import { length, kerbs, bumps, edges, left, right } from './layout.js';
+import { length, kerbs, bumps, edges, left, right, timing } from './layout.js';
 
 export function wrap(s) {
   const m=s%length;
@@ -9,6 +9,18 @@ export const mix = (a,b,t) => a + (b-a)*t;
 export const clamp = x => Math.max(0,Math.min(x,1));
 const ease = t => t*t*(3-2*t);
 export const fade = (x,a,b) => ease(clamp((x-a)/(b-a)));
+const pit = timing.pit;
+
+// The entry takes a tighter radius than New Holland, then eases back
+// against the pit wall. The same offsets drive the paint, guidance and cars.
+export function pitLane(s) {
+  const bend = 2.5 * (1 - fade(s,pit.nose,3650));
+  const lane = mix(4,pit.lane+bend,fade(s,pit.entry,3530));
+  // Finish with the outer white stripe centred on the edge of the straight.
+  return mix(lane,exitEdge-pit.halfWidth,fade(s,pit.tail,pit.exit));
+}
+
+export const pitDivider = s => pit.wall + pitLane(s) - pit.lane;
 const TAU = Math.PI*2;
 // Material categories follow the Sakhir reference's road/kerb/asphalt/grass/gravel
 // split. Preserve finer colour names separately for the rendering pass.
@@ -43,6 +55,7 @@ export function table(rows,s,col=1) {
   const a = rows[(low+rows.length-1)%rows.length], b = rows[low%rows.length];
   return mix(a[col],b[col],ease(wrap(s-a[0])/wrap(b[0]-a[0])));
 }
+const exitEdge = table(edges,pit.exit,2)-.075;
 
 export function roadHeight(f,d) {
   const {s,bank} = f;
@@ -86,7 +99,11 @@ export function verge(s,side) {
   const ramp = k ? fade(Math.min(s-k[1],k[2]-s),0,3) : 0;
   const wall = table(rows,s);
   const kerbEnd = edge+mix(.04,k?.[3]??.04,ramp);
-  const apron = Math.min(wall-.09,kerbEnd+.02+(k?.[7]??0)*ramp);
+  let apron = Math.min(wall-.09,kerbEnd+.02+(k?.[7]??0)*ramp);
+  // Widen the grass behind New Holland's kerb into the strip between the
+  // straight and the pit wall. Keep this a real tyre-contact surface.
+  if(side===1 && s>=pit.nose-55 && s<=pit.tail)
+    apron = mix(apron,pitDivider(s),fade(s,pit.nose-55,pit.nose));
   const paved = Math.min(wall-.05,Math.max(apron+.02,table(rows,s,2)));
   const gravel = Math.min(wall-.02,paved+Math.max(.02,table(rows,s,3)));
   return {edge,k,kerbEnd,apron,paved,gravel,wall};
@@ -150,9 +167,9 @@ export function buildSurface() {
         const a=base+j,b=a+stride;
         let kind=bands[j];
         if(kind==='kerb'&&!k) kind='paved';
-        if(kind==='apron') kind=k?.[6] ?? 'paved';
+        if(kind==='apron') kind=side===1 && s>=pit.nose && s<pit.tail ? 'grass' : k?.[6] ?? 'paved';
         if(kind==='gravel' && Math.abs(lateral[a+1]-lateral[a])<.025) kind='paved';
-        if(kind==='grass' && side===1 && s>=3450 && s<=4320) kind='paved';
+        if(bands[j]==='grass' && side===1 && s>=3450 && s<pit.release) kind='paved';
         if(side===1) {
           triangle(a,a+1,b,kind); triangle(b,a+1,b+1,kind);
         } else {
@@ -167,7 +184,7 @@ export function buildSurface() {
   // runs separately so its two open ends remain driveable.
   function rail(from,to,side,dist,divider=false) {
     function point(s) {
-      const d=side*(dist??verge(s,side).wall);
+      const d=side*(dist ? dist(s) : verge(s,side).wall);
       return offset(frame(s),d);
     }
     let a=point(from);
@@ -178,7 +195,7 @@ export function buildSurface() {
     }
   }
   rail(0,length,-1); rail(0,length,1);
-  rail(3512,4199,1,10.2,true);
+  rail(pit.nose,pit.tail,1,pitDivider,true);
 
   // Circle against the actual finite segments, including both ends of the
   // pit divider. Supply a tyre or body radius, in metres. The game can use
@@ -235,7 +252,8 @@ export function buildSurface() {
       const s=wrap(w*stations[Math.floor(a/stride)]+u*stations[Math.floor(b/stride)]+v*stations[Math.floor(c/stride)]);
       const d=w*lateral[a]+u*lateral[b]+v*lateral[c];
       return {s,d,y:y0+u*uy+v*vy,normal:[nx/mag,ny/mag,nz/mag],
-        surface:grip[surfaces[id/3]]??SURF.ASPHALT,kind:surfaces[id/3],face:id/3, pit:s>=3512 && s<=4199 && d>10.2};
+        surface:grip[surfaces[id/3]]??SURF.ASPHALT,kind:surfaces[id/3],face:id/3,
+        pit:s>=pit.nose && s<=pit.tail && d>pitDivider(s)};
     }
     return null;
   }
