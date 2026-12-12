@@ -22,6 +22,9 @@ test('Spa service hands the car back on the La Source line, before the merge', (
   e.lap = 2;
   e.pitReq = true;
   r.update(1 / 60, { ...idle, throttle: 0.5 });
+  assert.equal(e.pit, null, 'no takeover at the turn-off');
+  r.place(e, P.lim0 - .1, P.side * P.laneD, P.speed - 1);
+  r.update(1 / 60, idle);
   assert.ok(e.pit?.stop);
   for (let tick = 0; e.pit && tick < 4000; tick++) r.update(1 / 60, idle);
   assert.equal(e.pit, null);

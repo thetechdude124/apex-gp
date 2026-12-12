@@ -138,8 +138,8 @@ test('a final-lap drive-through follows the lane to exit and counts without tyre
   jumpOnFive(r);
   assert.equal(e.driveThroughDue, 1);
   r.update(1 / 60, idle); r.update(1 / 60, gas);
-  const entry = P.e0 + 4;
-  r.place(e, entry, P.side * P.lat(entry), 30); e.lap = 1; e.pitReq = true;
+  const entry = P.lim0 - .1;
+  r.place(e, entry, P.side * P.lat(entry), P.speed - 1); e.lap = 1; e.pitReq = true;
   r.update(1 / 60, gas);
   assert.equal(e.pit.stop, false);
   let crossed = false;
@@ -340,24 +340,30 @@ test('Red Bull Ring Spielberg preserves 4.318 km scale, ~65 m Styrian elevation,
   assert.ok(P.bypass && P.bypass.len > 220);
   assert.equal(P.lim1 - P.lim0, 360);
   assert.ok(P.e0 < -550 && P.x1 > 430);
-  // full end-to-end pit stop traverses bypass inside T10, services tyres, and exits after T1
+  // The driver takes the bypass, then assist services the car between the signs.
   r.start();
   while (!r.racing) r.update(1 / 60, idle);
   const e = r.player;
   r.place(e, ((P.e0 + 8) + rbr.length) % rbr.length, P.side * (w2 - 1.2), 55);
   e.lap = 2; e.pitReq = true;
   r.update(1 / 60, { ...idle, throttle: 0.5 });
-  assert.ok(e.pit && e.pit.stop, 'car enters pit lane immediately after Turn 9');
+  assert.equal(e.pit, null);
   const idxT10 = Math.round(3868 / rbr.ds);
   let sepT10 = 0;
-  for (let q = 0; e.pit && q < 4000; q++) {
+  for (let s = P.e0 + 10; s < P.lim0 - .5; s += .5) {
+    const a = P.lanePos(s), b = P.lanePos(s + .25);
+    e.body.setPose(a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x), 15);
     r.update(1 / 60, idle);
-    if (e.pit && e.pit.r > -480 && e.pit.r < -420) sepT10 = Math.max(sepT10, Math.hypot(e.body.X - rbr.x[idxT10], e.body.Y - rbr.y[idxT10]));
+    assert.equal(e.pit, null);
+    if (s > -480 && s < -420) sepT10 = Math.max(sepT10, Math.hypot(e.body.X - rbr.x[idxT10], e.body.Y - rbr.y[idxT10]));
   }
   assert.ok(sepT10 > 30, `pit bypass should cut well inside Turn 10, got ${sepT10.toFixed(1)} m`);
+  for (let q = 0; !e.pit && q < 10; q++) r.update(1 / 60, idle);
+  assert.ok(e.pit?.stop);
+  for (let q = 0; e.pit && q < 4000; q++) r.update(1 / 60, idle);
   assert.equal(e.pit, null);
   assert.equal(e.stops, 1);
-  assert.ok(e.s > 440 && e.s < 480, `pit exit should rejoin after Turn 1 (~460 m), got ${e.s.toFixed(1)} m`);
+  assert.ok(e.exitLane && Math.abs(e.s - P.lim1) < .5, 'controls return before the T1 exit road');
 });
 
 test('Bahrain International Circuit preserves 5.412 km scale, desert elevation, off-camber T10, 3 DRS zones, multi-type kerbs, clean pit lane, and Night/Day lighting options', () => {
@@ -419,11 +425,14 @@ test('Bahrain International Circuit preserves 5.412 km scale, desert elevation, 
   r.place(e, ((P.e0 + 8) + bah.length) % bah.length, P.side * (w2 - 1.2), 55);
   e.lap = 2; e.pitReq = true;
   r.update(1 / 60, { ...idle, throttle: 0.5 });
+  assert.equal(e.pit, null);
+  r.place(e, P.lim0 - .1, P.side * P.laneD, P.speed - 1);
+  r.update(1 / 60, idle);
   assert.ok(e.pit && e.pit.stop, 'car enters Bahrain pit lane cleanly');
   for (let q = 0; e.pit && q < 4000; q++) r.update(1 / 60, idle);
   assert.equal(e.pit, null);
   assert.equal(e.stops, 1);
-  assert.ok(e.s > 260 && e.s < 320, `pit exit rejoins cleanly on main straight, got ${e.s.toFixed(1)} m`);
+  assert.ok(e.exitLane && Math.abs(e.s - P.lim1) < .5);
 });
 
 test('Sakhir shoulders follow the varying track width, stay inside the barriers and use the correct dry and wet grip', () => {

@@ -174,7 +174,7 @@ export class CarBody {
       this.stopT = (this.stopT || 0) + dt;
       if (this.stopT > 0.6) { this.gear = -1; this.stopT = 0; }
     } else this.stopT = 0;
-    if (this.gear === -1 && inp.throttle > 0.1 && vx > -1) this.gear = 1;
+    if (this.gear === -1 && inp.throttle > 0.1 && (vx > -1 || env.pit)) this.gear = 1;
     if (this.gear >= 1) {
       if (this.manual) {
         if (inp.shiftUp && this.gear < p.gears.length) { this.gear++; this.shiftT = 0.05; }
@@ -253,7 +253,11 @@ export class CarBody {
     }
     let Fdrive = 0;
     if (this.gear >= 1) Fdrive = Pw / Math.max(vabs, gTop * 0.24);
-    else if (this.gear === -1) Fdrive = -Math.min(4000 * throttle, Pw / 4);
+    else if (this.gear === -1) {
+      // Holding the brake after stopping selects reverse. In the pit lane
+      // the same pedal backs up to a missed mark, throttle selects first.
+      Fdrive = env.pit ? -4000 * inp.brake : -Math.min(4000 * throttle, Pw / 4);
+    }
     // engine braking off-throttle
     if (throttle < 0.05 && vx > 2 && this.gear >= 1) Fdrive -= 1400;
 

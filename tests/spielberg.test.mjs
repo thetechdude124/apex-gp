@@ -126,7 +126,7 @@ test('the Turn 1 merge follows the paved shoulder and both stripes meet the narr
   }
 });
 
-test('a drive-through stays behind the divider past Turn 1 before merging', () => {
+test('an AI drive-through stays behind the divider past Turn 1 before merging', () => {
   const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }] });
   const e = race.player, P = T.pit;
   for (let i = at(P.nose1); i < at(370); i++) {
@@ -134,6 +134,7 @@ test('a drive-through stays behind the divider past Turn 1 before merging', () =
     assert.ok(P.lat(i * T.ds) - P.wallD >= 3.4 && T.wallR[i] - P.lat(i * T.ds) > 4);
   }
   assert.equal(P.wall[at(P.x0)], 0);
+  e.autopilot = true;
   race.place(e, P.e0, -P.edgeD, 35);
   e.driveThroughDue = 1;
   race.enterPit(e, P.e0, P.edgeD);

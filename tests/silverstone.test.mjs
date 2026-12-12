@@ -174,6 +174,10 @@ test('Vale entry clears the barriers, services the car and follows Abbey before 
   r.start();
   while (!r.racing) r.update(1 / 60, idle);
   const e = r.player;
+  // AI drivers follow the full exit through Abbey. Human drivers
+  // get control back at the green line, before the exit road.
+  e.autopilot = true;
+  e.ai = new AIDriver(e, r, { skill: .97, consistency: 1 });
   r.place(e, T.length + P.e0 + 8, -5.8, 55);
   e.lap = 2;
   e.pitReq = true;

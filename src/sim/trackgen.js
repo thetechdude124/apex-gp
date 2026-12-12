@@ -382,7 +382,7 @@ export function buildTrack(def) {
   // ---------- pit lane on the infield side of the start straight.
   // Distances are metres along the lap relative to the start/finish line (negative = before it).
   //   e0..e1   entry road peels off the track edge and reaches the pit lane
-  //   lim0     speed-limit line (80 km/h) .. lim1 limit ends
+  //   lim0     speed-limit line (60 km/h) .. lim1 limit ends
   //   nose0..nose1  the pit wall that separates the lane from the track
   //   x0..x1   exit road, rejoining at the track edge
   // A circuit can also supply `def.pitSpec` for custom entry/exit geometry (such as Red Bull Ring's
@@ -409,7 +409,7 @@ export function buildTrack(def) {
       nose1: sp?.nose1 ?? (108 * ps),
       x1: sp?.x1 ?? (215 * ps),
       exitLaneD: sp?.exitLaneD ?? null,
-      speed: 80 / 3.6, boxes: [],
+      speed: 60 / 3.6, boxes: [],
     };
     if (sp?.boxes) P.boxes = sp.boxes.slice();
     else for (let k = 0; k < 10; k++) P.boxes.push((-205 + 27 * k) * ps);

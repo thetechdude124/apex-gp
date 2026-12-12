@@ -2,7 +2,11 @@
 // slipstream/dirty air, DRS detection, laps/sectors/gaps, track limits, results.
 import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, tyreGrip, warmGrip, WARM } from './physics.js';
 import { SETUPS, VEHICLES, vehicleId, carParams } from './vehicles.js';
-import { project } from './trackgen.js';
+import {
+  ASSIST_DECEL, ASSIST_MARGIN, BOX_LENGTH, BOX_WIDTH, JUMP_WAIT, SERVICE_TIME, SPEED_WAIT,
+  boxBrake, boxError, boxOffset, brakingDistance, bypassBraking, pitProjection,
+} from './pit.js';
+import { lineFromOffsets, project } from './trackgen.js';
 import { AIDriver, laneOf } from './ai.js';
 
 export const SUBSTEP = 1 / 240;
@@ -51,6 +55,8 @@ export class Race {
     this.lightsAt = null;
     // track limits: 'on' | 'off' (off: never warned, never penalised, laps always count)
     this.trackLimits = (opts.trackLimits ?? D.trackLimits) === 'off' ? 'off' : 'on';
+    this.pitLimit = opts.pitLimit !== 'off' && opts.pitLimit !== false;
+    this.pitAssist = opts.pitAssist !== 'off' && opts.pitAssist !== false;
     this.pitRule = this.isTimeTrial ? 'optional' : this.mode === 'race' ? (opts.pits ?? 'off') : 'off';
     if (this.pitRule === 'required' && this.laps < 3) this.pitRule = 'optional';
     // tyre life is scaled to the race distance; with pit stops switched off every set lasts the race
@@ -71,10 +77,7 @@ export class Race {
     // and, in some races, a car that breaks down and brings the safety car out
     this.sc = null; this.hazards = []; this.greenUntil = 0; this.drsLap = 2; this.scPlan = null;
     const scOpt = opts.safetyCar ?? D.safetyCar ?? 'off';
-    // Online drivers own their car all the way to the limiter signs. This
-    // includes the host in a room filled with AI opponents.
-    this.pitGates = this.mode === 'race' && (!!this.clock || opts.grid.some(g => g.remote));
-    const solo = this.mode === 'race' && !this.pitGates;
+    const solo = this.mode === 'race' && !this.clock && !opts.grid.some(g => g.remote);
     // damage: a hard hit on a wall or another car breaks the front wing (less grip until it is changed
     // in the pits); a very hard one puts the car out of the race where it stops
     this.damage = solo && (opts.damage ?? D.damage ?? 'off') === 'on';
@@ -167,7 +170,28 @@ export class Race {
   }
 
   drivingLine() {
-    return this.player?.exitLane ? this.T.pit.exitLine() : this.T.rl;
+    return this.player?.exitLane ? this.exitLine() : this.T.rl;
+  }
+
+  exitLine() {
+    if (this._exitLine) return this._exitLine;
+    const T = this.T, P = T.pit;
+    if (P.exitLine) {
+      const line = P.exitLine();
+      // Track geometry is cached across races with different rules.
+      const { alpha, x, y, ds, kappa } = line;
+      this._exitLine = this.pitLimit ? line : { alpha, x, y, ds, kappa };
+    } else {
+      // Keep the exit guide on the pit side of the wall until the merge.
+      const offsets = T.rl.alpha.slice();
+      for (let i = 0; i * T.ds < P.x1 + 80; i++) {
+        const r = i * T.ds, weight = sm01((r - P.lim1 + 60) / 50) * sm01((P.x1 + 80 - r) / 80);
+        offsets[i] += (P.side * P.lat(r) - offsets[i]) * weight;
+      }
+      this._exitLine = lineFromOffsets(T, offsets);
+      if (this.pitLimit) this._exitLine.release = { i: Math.round(P.lim1 / T.ds), speed: P.speed };
+    }
+    return this._exitLine;
   }
 
   exitSpeed(e, r) {
@@ -175,7 +199,7 @@ export class Race {
     const grip = Math.round(b.gripMul * tyreGrip(b.tyreWear) * 50) / 50;
     const skill = Math.min(.97, e.ai?.skill ?? .95);
     const key = 'exit:' + b.p.profileKey + ':' + grip + ':' + skill;
-    if (!this.profiles.has(key)) this.profiles.set(key, computeProfile(T, T.pit.exitLine(), b.p, skill, grip));
+    if (!this.profiles.has(key)) this.profiles.set(key, computeProfile(T, this.exitLine(), b.p, skill, grip));
     const { v } = this.profiles.get(key), u = r / T.ds, i = Math.floor(u);
     return v[i] + (v[i + 1] - v[i]) * (u - i);
   }
@@ -337,7 +361,7 @@ export class Race {
   updateTrackPos(e) {
     const T = this.T, b = e.body;
     let pr = project(T, b.X, b.Y, e.idx);
-    if (this.pitGates && T.pit.bypass && (e.isPlayer || e.friend)) {
+    if (T.pit.bypass && (e.isPlayer || e.friend)) {
       const lane = e.pit || e.autopilot ? null : T.pit.bypass.project(b.X, b.Y, pr, e.bypassU);
       e.bypassU = lane?.u;
       if (lane) pr = lane;
@@ -353,7 +377,7 @@ export class Race {
     if (dc !== pr.d) T.runoffPose?.(T, e);
     if (e.exitLane) {
       const lane = T.pit;
-      if (e.s < (lane.bendEnd ?? 0) || e.s >= lane.guideEnd || (e.s < lane.x0 && lane.side * e.d <= lim - 2.5)) e.exitLane = false;
+      if (e.s < (lane.bendEnd ?? 0) || e.s >= (lane.guideEnd ?? lane.x1 + 80) || (e.s < lane.x0 && lane.side * e.d <= lim - 2.5)) e.exitLane = false;
       else if (lane.exitPath && e.s < lane.x0) {
         // Spa's downhill paddock has its own road and divider.
         if (e.s < lane.lim1) Object.assign(pr, lane.bounds(e.s));
@@ -453,18 +477,40 @@ export class Race {
   // Only warn a driver who has actually turned off the circuit. A car
   // alongside on the straight can pass both signs without a pit call.
   pitEntryDistance(e) {
-    if (!this.pitGates || !this.racing || e.pit || e.autopilot || e.finishedAt != null) return null;
+    if (!this.racing || e.pit || e.autopilot || e.finishedAt != null) return null;
     const T = this.T, P = T.pit, r = P.rel(e.s);
     if (r < P.e0 || r >= P.lim0) return null;
     if (e.bypassU != null) return (1 - e.bypassU) * P.bypass.len + P.lim0 - P.e1;
     const dl = e.d * P.side;
     if (P.onEntry) return P.onEntry(r, dl) ? P.lim0 - r : null;
+    if (r >= P.nose0 && dl > P.wallD && dl <= P.garageD) return P.lim0 - r;
     if (dl <= (T.halfWidth?.[e.idx] ?? T.width / 2) || Math.abs(dl - P.lat(r)) > P.laneHalf) return null;
     return P.lim0 - r;
   }
 
-  // The assist follows the pit path, stops on the marks and releases
-  // the car at the end of the assisted section.
+  // Steering stays live until the sign. Only start braking once the car
+  // has committed to the lane and would otherwise miss the target speed.
+  pitApproachInput(e, input) {
+    const P = this.T.pit, distance = this.pitEntryDistance(e);
+    if (distance == null) { e.entryBrake = null; return input; }
+    const stopping = !e.driveThroughDue && this.pitRule !== 'off';
+    const toBox = P.boxes[e.box] - P.lim0;
+    if (!this.pitAssist) {
+      if (stopping && !this.pitLimit) e.entryBrake ??= boxBrake(e, input, distance + toBox);
+      return input;
+    }
+    const committed = e.bypassU != null ? e.bypassU > P.bypass.split :
+      e.d * P.side > (this.T.halfWidth?.[e.idx] ?? this.T.width / 2) + 1.8;
+    if (!committed) return input;
+    if (e.bypassU != null && bypassBraking(e, P.bypass)) return { ...input, throttle: 0, brake: 1, ers: false };
+    const boxSpeed = stopping ? Math.sqrt(2 * ASSIST_DECEL * toBox) : Infinity;
+    const target = this.pitLimit ? Math.min(P.speed, boxSpeed) : boxSpeed;
+    const v = e.body.speed();
+    if (v < target - .4 || distance > 1.15 * brakingDistance(e, target) + 2) return input;
+    return { ...input, throttle: 0, brake: v > target - .1 ? 1 : input.brake, ers: false };
+  }
+
+  // Latch assist per visit. Changing a preference cannot take over in the box.
   enterPit(e, r, dl) {
     const P = this.T.pit;
     const entry = P.entryGuide && r >= P.e0 && r < P.entryEnd ? P.entryGuide.capture(r, e.body) : null;
@@ -482,23 +528,52 @@ export class Race {
       e.lapValid = true;
       e.pitReq = false;
     }
-    const atLimit = (P.takeoverAtLimit || this.pitGates) && r >= P.lim0;
-    if (atLimit) {
-      const b = e.body;
-      b.kinematic(b.X, b.Y, b.psi, Math.min(b.speed(), P.speed), 0);
-    }
-    const off = entry?.off ?? dl - P.lat(r);
-    e.pit = { phase: 'in', driveThrough, r, r0: r, off, blend: atLimit ? 24 : Math.max(12, Math.min(70, P.nose0 - 6 - r)), v: e.body.speed(),
-      box, stop, serviced: !stop, stopT: 0, dur: this.isTimeTrial ? 2.5 : this.stopDuration(e, stop), t: 0, lat: dl, to: stop ? this.nextCompound(e) : null };
+    const assisted = !e.isPlayer || e.autopilot || this.pitAssist;
+    const v = e.body.speed();
+    if (assisted) e.input = IDLE;
+    e.pit = { phase: 'in', assisted, driveThrough, r, r0: r, off: entry?.off ?? dl - P.lat(r),
+      blend: r >= P.lim0 ? 24 : Math.max(12, Math.min(70, P.nose0 - 6 - r)), v, box, stop, serviced: !stop,
+      stopT: 0, dur: this.isTimeTrial ? SERVICE_TIME : this.stopDuration(e, stop), t: 0, lat: dl,
+      to: stop ? this.nextCompound(e) : null, wait: 0, jump: 0, limiter: false,
+      decel: Math.min(45, Math.max(12, (v*v - P.speed*P.speed) / (2 * Math.max(1, brakingDistance(e, P.speed))))) };
+    e.drsAvail = e.body.drsOpen = false;
+    e.drsNote = null;
     if (entry) e.pit.entrySlope = entry.slope;
-    e.drsAvail = false;
-    if (this.pitGates && e.isPlayer && !e.autopilot) e.input = IDLE;
-    else if (e.isPlayer) this.events.push({ t: this.time, type: 'radio', text: P.releaseAtLimit ? 'PIT ENTRY · ASSIST ON' : 'PIT LANE: LIMITER ON' });
+    // Braking for the speed sign is a separate action from braking for
+    // the box, especially at the first garage just past the entry line.
+    e.pit.entryBraking = this.pitLimit && (e.input?.rawBrake ?? e.input?.brake) > .1;
+    if (!assisted && stop && e.entryBrake) Object.assign(e.pit, e.entryBrake);
+    e.entryBrake = null;
+    this.limitPitSpeed(e);
+  }
+
+  limitPitSpeed(e) {
+    const P = this.T.pit, p = e.pit, b = e.body;
+    p.limiter = this.pitLimit && p.r >= P.lim0 && p.r < P.lim1;
+    if (!p.limiter) return;
+    // Read the speed on the first crossing before clipping it. Throttle
+    // against an active limiter never earns another penalty.
+    if (!p.crossed) {
+      p.crossed = true;
+      if (p.v > P.speed + 1e-6) {
+        p.wait = SPEED_WAIT;
+        if (e.isPlayer) this.events.push({ t: this.time, type: 'pen', text: 'PIT SPEEDING · 3s HOLD' });
+      }
+    }
+    if (p.v > P.speed) {
+      const scale = P.speed / p.v;
+      b.vx *= scale; b.vy *= scale;
+      p.v = P.speed;
+    }
   }
 
   stopDuration(e, stop) {
-    let dur = 2.15 + Math.random() * 0.7;
-    if (Math.random() < 0.07) dur += 1.2 + Math.random() * 2;     // slow stop
+    // Human stops are repeatable. Keep the crew variation for rivals.
+    let dur = SERVICE_TIME;
+    if (!e.isPlayer || e.autopilot) {
+      dur += Math.random() * .7;
+      if (Math.random() < .07) dur += 1.2 + Math.random() * 2;
+    }
     if (!e.pitReq) dur += 2.5;                                     // crew was not expecting the car
     if (e.dmg > 0.15) dur += 5;                                    // a new nose goes on
     // Before a driver's pit window opens the new set is not ready: the stop still counts, but it
@@ -514,17 +589,14 @@ export class Race {
     const e = this.player;
     e.body.p = carParams(e.vehicle, downforce, true);
     e.pit.awaitingSetup = false;
+    e.pit.brakeHeld = false; // pedals can be released while using the garage
     return true;
   }
 
   pitLat(p, r) {
     const P = this.T.pit;
     let lat = P.lat(r);
-    if (p.stop) {
-      const db = p.box - r;
-      if (!p.serviced) { if (db < 24) lat += (P.boxD - P.laneD) * sm01(1 - db / 24); }
-      else lat += (P.boxD - P.laneD) * (1 - sm01(-db / 24));
-    }
+    if (p.stop) lat += boxOffset(P, p.box - r);
     // Match the incoming heading as well as the lateral position, then
     // ease back to the lane tangent over the first part of the approach.
     const distance = r - p.r0;
@@ -532,14 +604,164 @@ export class Race {
     return lat + p.off * (1 - sm01(distance / p.blend));
   }
 
-  pitStep(e, dt) {
+  drive(e, dt, inp, herr) {
+    const b = e.body, T = this.T;
+    // tyre state the car and everything that reads body.gripMul sees: compound x warm-up
+    const vNow = b.speed();
+    if (b.warm < 1) b.warm = Math.min(1, b.warm + (vNow * dt) / (WARM.dist * (this.wet ? 1.3 : 1)));
+    b.gripMul = COMPOUNDS[b.compound].mu * warmGrip(b.warm) * this.tyreFit(b.compound);
+    b.step(dt, inp, {
+      front: e.surfF, rear: e.surfR,
+      grade: e.grade * Math.cos(herr),
+      pit: !!e.pit, verticalCurve: e.pit ? 0 : T.verticalCurve?.[e.idx],
+      camber: (e.camber || 0) * Math.cos(herr),
+      slip: e.slip, dirty: e.dirty + 1.7 * e.dmg, // (a broken wing: up to a third of the downforce gone)
+      tc: e.assists.tc, abs: e.assists.abs, esc: !!e.assists.esc,
+    });
+    // tyre wear: a set lasts COMPOUNDS.life x the race distance; sliding and lock-ups cost extra
+    const v = b.speed();
+    if (this.mode === 'race' && this.racing) b.tyreWear = Math.min(1, b.tyreWear + ((v * dt) / T.length / (COMPOUNDS[b.compound].life * this.wearLaps)) * (0.75 + 1.5 * (b.slideF + b.slideR)) * (b.compound === 'W' ? 1 + 2.5 * (1 - this.wetness) : 1));
+
+    return v;
+  }
+
+  boxBusy(e) {
+    return this.entries.some(o => o !== e && o.box === e.box && o.pit?.phase === 'stop');
+  }
+
+  startService(e, input) {
+    const p = e.pit, b = e.body;
+    p.phase = 'stop';
+    p.v = b.vx = b.vy = b.r = b.stopT = 0;
+    if (b.gear === -1) b.gear = 1;
+    p.brakeHeld = (input.rawBrake ?? input.brake) > .1;
+    p.parkedAt = p.t;
+    // The crew takes a small, predictable margin with the assist on.
+    if (e.isPlayer && !e.autopilot) {
+      p.extra = p.assisted ? ASSIST_MARGIN : boxError(this.T.pit, p);
+      p.dur += p.extra;
+    }
+    if (this.isTimeTrial && e.isPlayer) { p.awaitingSetup = true; e.snap = true; }
+  }
+
+  serviceStep(e, dt, input) {
+    const p = e.pit, b = e.body;
+    if (!p.assisted && !p.jumped) {
+      const release = p.brakeHeld && (input.rawBrake ?? input.brake) < .05;
+      if (release || (input.rawThrottle ?? input.throttle) > .12) {
+        p.jumped = true;
+        p.jump = JUMP_WAIT;
+        this.events.push({ t: this.time, type: 'pen', text: 'EARLY RELEASE · 1.5s HOLD' });
+      }
+    }
+    if (p.jump > 0) {
+      // One short lurch, then a stationary hold. Never restart the wheel
+      // animation or repeatedly penalise a held pedal.
+      const move = Math.max(0, Math.min(dt, p.jump - (JUMP_WAIT - .18))) * 2;
+      b.X += move * Math.cos(b.psi); b.Y += move * Math.sin(b.psi);
+      b.wheelAng += move / b.p.wheelR; b.frontWheelAng = (b.frontWheelAng || 0) + move / b.p.wheelR;
+      p.r += move;
+      p.jump = Math.max(0, p.jump - dt);
+      return;
+    }
+    if (p.wait > 0) { p.wait = Math.max(0, p.wait - dt); return; }
+    p.stopT += dt;
+    if (p.stopT < p.dur) return;
+    // A moving car in the fast lane delays release. A stationary queue
+    // behind us must not deadlock the lane.
+    for (const o of this.entries) {
+      if (o === e || !o.pit || o.pit.phase === 'stop') continue;
+      const g = o.pit.r - p.r;
+      if (g > -13 && g < 7 && Math.abs(o.pit.lat - this.T.pit.laneD) < 3 && (o.pit.v > 2.5 || g > 0)) return;
+    }
+    const c = p.to;
+    b.compound = c; b.tyreWear = 0; b.warm = 0;
+    b.gripMul = COMPOUNDS[c].mu * warmGrip(0);
+    e.used.add(c); e.stops++; e.stintLap = 0; e.pitReq = false; e.tyreChanged = true; e.dmg = 0;
+    e.lastStop = p.t - p.parkedAt;
+    p.serviced = true; p.phase = 'out'; p.greenAt = p.t; p.holdBrake = true;
+    if (e.isPlayer) this.events.push({ t: this.time, type: 'go', text: `STOP ${e.lastStop.toFixed(1)}s · ${COMPOUNDS[c].name.toUpperCase()}S ON` });
+  }
+
+  manualPitStep(e, dt, input) {
+    const T = this.T, P = T.pit, p = e.pit, b = e.body;
+    const db = p.box - p.r;
+    if (p.entryBraking && (input.rawBrake ?? input.brake) <= .1) p.entryBraking = false;
+    if (p.stop && !p.serviced && !p.entryBraking && p.brakeError == null && (!this.pitLimit || p.limiter))
+      Object.assign(p, boxBrake(e, input, db));
+    // Keep the same tyre, steering, gearbox and pedal physics as the circuit.
+    if (p.holdBrake && input.brake <= .1) p.holdBrake = false;
+    if (p.holdBrake) input = { ...input, hold: true };
+    this.drive(e, dt, input, b.psi - (p.psi ?? b.psi));
+    const q = pitProjection(P, b, p.r);
+    p.r = q.r; p.psi = q.psi;
+    e.d = P.side * q.lat;
+    e.h = q.h; e.grade = q.grade; e.camber = 0;
+    const bypass = P.bypass && p.r < P.e1;
+    const bend = P.exitPath && p.r >= P.nose1;
+    const centre = P.lat(p.r);
+    const half = bypass ? P.bypass.halfW : P.exitPath?.width;
+    const inner = bypass || bend ? centre - half : p.r < P.nose0 ? 0 : (P.dividerAt?.(p.r) ?? P.wallD) + (P.wallHalf ?? .25);
+    const outer = bypass || bend ? centre + half : P.garageD;
+    q.wallL = P.side > 0 ? outer : -inner;
+    q.wallR = P.side < 0 ? outer : -inner;
+    if (P.exitPath?.long && p.r >= P.bendEnd) Object.assign(q, P.bounds(p.r));
+    this.walls(e, q, b.psi - q.psi);
+    p.lat = e.d * P.side;
+    p.v = b.speed();
+    this.limitPitSpeed(e);
+    if (p.stop && !p.serviced && p.v < .4 && Math.abs(p.box - p.r) <= BOX_LENGTH &&
+        Math.abs(P.boxD - p.lat) <= BOX_WIDTH && Math.cos(b.psi - q.psi) > .8 && !this.boxBusy(e)) {
+      this.startService(e, input);
+    }
+  }
+
+  pitStep(e, dt, input = IDLE) {
     const T = this.T, P = T.pit, p = e.pit, b = e.body;
     if (p.awaitingSetup) return;
-    const manual = P.exitPath && e.isPlayer && !e.autopilot && e.finishedAt == null;
-    const manualExit = (P.releaseAtLimit || this.pitGates) && e.isPlayer && !e.autopilot && e.finishedAt == null;
-    const release = manual || manualExit ? P.lim1 : P.x1;
     p.t += dt;
-    let vmax = p.r < P.lim0 ? Math.sqrt(P.speed * P.speed + 2 * 45 * (P.lim0 - p.r)) : p.r < P.lim1 ? P.speed : 110;
+    e.surfF = e.surfR = this.surf.track;
+    e.input = p.assisted ? IDLE : input;
+    // Serve a drive-through's hold shortly after entry. If the driver
+    // missed the box, collect the outstanding hold safely before exit.
+    if (p.wait > 0 && (p.exitHold || (!p.stop && p.r > P.lim0 + 3) || p.r >= P.lim1 - 3)) {
+      p.wait = Math.max(0, p.wait - dt);
+      p.v = b.vx = b.vy = b.r = 0;
+      p.exitHold = p.wait > 0;
+      return;
+    }
+    if (p.phase === 'stop') this.serviceStep(e, dt, input);
+    else if (p.assisted) this.assistedPitStep(e, dt);
+    else this.manualPitStep(e, dt, input);
+
+    const playerExit = e.isPlayer && !e.autopilot && e.finishedAt == null;
+    if (p.r >= (playerExit ? P.lim1 : P.x1)) {
+      if (p.assisted) b.setPose(b.X, b.Y, b.psi, p.v);
+      e.pit = null; e.pitOutT = this.time;
+      e.exitLane = playerExit;
+      e.idx = Math.floor(p.r / T.ds) % T.N;
+      if (e.ai) { e.ai.u = laneOf(T, P.side * p.lat, e.idx); e.ai.uTarget = e.ai.u; }
+      if (p.driveThrough) { e.driveThroughDue = 0; e.pitReq = false; }
+      if (e.isPlayer) {
+        e.pitExit = true;
+        const message = p.driveThrough ? 'DRIVE-THROUGH SERVED' : this.pitLimit ? 'LIMITER OFF' : 'PIT EXIT';
+        this.events.push({ t: this.time, type: 'go', text: message, pitRelease: e.exitLane && !p.driveThrough });
+      }
+      if (p.finishCross != null) this.finish(e, p.finishCross);
+    }
+  }
+
+  assistedPitStep(e, dt) {
+    const T = this.T, P = T.pit, p = e.pit, b = e.body;
+    let vmax = 110;
+    if (this.pitLimit && p.r < P.lim1) {
+      vmax = Math.sqrt(P.speed * P.speed + 2 * p.decel * Math.max(0, P.lim0 - p.r - .5));
+    } else if (!this.pitLimit && p.serviced && p.r < P.lim1) {
+      // Hand the car back at a speed the driver can carry into this
+      // circuit's merge, even with the limiter disabled.
+      p.exitSpeed ??= this.exitSpeed(e, P.lim1);
+      vmax = Math.sqrt(p.exitSpeed ** 2 + 2 * ASSIST_DECEL * (P.lim1 - p.r));
+    }
     const posAt = (r, out) => P.lanePos(r, this.pitLat(p, r) - P.lat(r), out);
     // on curved pit entries/exits (e.g. Red Bull Ring bypass & inside T1 exit), cap speed to realistic cornering grip
     const onExit = P.exitLine && p.r >= P.lim1;
@@ -564,86 +786,39 @@ export class Race {
         }
       }
     }
-    if (p.phase === 'stop') {
-      p.stopT += dt; p.v = 0;
-      if (p.stopT >= p.dur) {
-        // released when the fast lane is clear
-        let clear = true;
-        for (const o of this.entries) {
-          if (o === e || !o.pit || o.pit.phase === 'stop') continue;
-          const g = o.pit.r - p.r;
-          // (a queue standing still behind does not hold the release: otherwise a full pit lane locks solid)
-          if (g > -13 && g < 7 && Math.abs(o.pit.lat - P.laneD) < 3 && (o.pit.v > 2.5 || g > 0)) clear = false;
-        }
-        if (clear) {
-          const c = p.to;
-          b.compound = c; b.tyreWear = 0; b.warm = 0; // new tyres are cold: see warmGrip
-          b.gripMul = COMPOUNDS[c].mu * warmGrip(0);
-          e.used.add(c); e.stops++; e.stintLap = 0; e.pitReq = false; e.tyreChanged = true; e.dmg = 0;
-          e.lastStop = p.stopT;
-          p.serviced = true; p.phase = 'out';
-          if (e.isPlayer) this.events.push({ t: this.time, type: 'go', text: `STOP ${p.stopT.toFixed(1)}s · ${COMPOUNDS[c].name.toUpperCase()}S ON` });
-        }
+    if (p.stop && !p.serviced) {
+      const busy = this.boxBusy(e);
+      const db = p.box - p.r - (busy ? 7.5 : 0);
+      vmax = Math.min(vmax, Math.sqrt(2 * ASSIST_DECEL * Math.max(0, db)) + (busy ? 0 : .35));
+      if (!busy && db < .12) {
+        p.r = p.box;
+        this.startService(e, IDLE);
       }
-    } else {
-      if (p.stop && !p.serviced) {
-        let db = p.box - p.r;
-        // team mate still on the marks: queue behind
-        if (this.entries.some((o) => o !== e && o.pit && o.box === e.box && o.pit.phase === 'stop')) db -= 7.5;
-        vmax = Math.min(vmax, Math.sqrt(2 * 7 * Math.max(0, db)) + 0.5);
-        if (p.box - p.r < 0.12) {
-          p.phase = 'stop'; p.r = p.box; p.v = 0;
-          if (this.isTimeTrial && e.isPlayer) { p.awaitingSetup = true; e.snap = true; }
-        }
-      }
-      // keep a gap to a car ahead in the lane
-      for (const o of this.entries) {
-        if (o === e || !o.pit) continue;
-        const g = o.pit.r - p.r;
-        if (g <= 0 || g > 60 || Math.abs(o.pit.lat - p.lat) > 2.6) continue;
-        vmax = Math.min(vmax, o.pit.v + Math.sqrt(2 * 7 * Math.max(0, g - 8)));
-      }
-      if (p.phase !== 'stop') {
-        const acc = p.r < P.lim1 ? 7 : onExit ? b.p.P / (b.p.mass * Math.max(p.v, 10))
-          : Math.max(2, Math.min(12.5, 640e3 / (800 * Math.max(p.v, 10)) - 0.0011 * p.v * p.v));
-        p.v += Math.max(-70 * dt, Math.min(acc * dt, vmax - p.v));
-        if (p.v < 0) p.v = 0;
-        const S0 = posAt(p.r, this._pa || (this._pa = {}));
-        const S1 = posAt(p.r + 1, this._pb || (this._pb = {}));
-        const stepLen = Math.max(0.25, Math.hypot(S1.x - S0.x, S1.y - S0.y));
-        p.r += (p.v * dt) / stepLen;
-        // The braking target was sampled at the start of this step.
-        if ((P.releaseAtLimit || manualExit) && p.r >= P.lim0 && p.r < P.lim1) p.v = Math.min(p.v, P.speed);
-      }
+    }
+    for (const o of this.entries) {
+      if (o === e || !o.pit) continue;
+      const g = o.pit.r - p.r;
+      if (g <= 0 || g > 60 || Math.abs(o.pit.lat - p.lat) > 2.6) continue;
+      vmax = Math.min(vmax, o.pit.v + Math.sqrt(2 * 7 * Math.max(0, g - 8)));
+    }
+    if (p.phase !== 'stop') {
+      const acc = this.pitLimit && p.r < P.lim1 ? 7 : onExit ? b.p.P / (b.p.mass * Math.max(p.v, 10))
+        : Math.max(2, Math.min(12.5, b.p.P / (b.p.mass * Math.max(p.v, 10)) - 0.0011 * p.v * p.v));
+      p.v = Math.max(0, p.v + Math.max(-70 * dt, Math.min(acc * dt, vmax - p.v)));
+      const S0 = posAt(p.r, this._pa || (this._pa = {}));
+      const S1 = posAt(p.r + 1, this._pb || (this._pb = {}));
+      const stepLen = Math.max(0.25, Math.hypot(S1.x - S0.x, S1.y - S0.y));
+      p.r += (p.v * dt) / stepLen;
+      this.limitPitSpeed(e);
     }
     const lat = this.pitLat(p, p.r);
     p.lat = lat;
     const A = posAt(p.r, this._pa || (this._pa = {}));
     const B = posAt(p.r + 1, this._pb || (this._pb = {}));
-    // Silverstone's shortcut leaves the nearest track segment back at Vale.
-    // Resume projection on the pit straight so the line is crossed in the lane.
-    if (P.bypass && p.r >= P.e1) e.idx = A.i;
     const stepLen = Math.max(0.25, Math.hypot(B.x - A.x, B.y - A.y));
     p.h = A.h; p.grade = (B.h - A.h) / stepLen;
     const psi = P.followApron && p.phase === 'stop'
       ? Math.atan2(T.ty[A.i], T.tx[A.i]) : Math.atan2(B.y - A.y, B.x - A.x);
-    if (p.r >= release) {
-      // Keep position, direction and speed at the crossing. The very next
-      // physics tick accepts the driver's pedals and steering.
-      b.setPose(A.x, A.y, psi, p.v);
-      e.pit = null; e.pitOutT = this.time;
-      e.exitLane = !!(manual || (manualExit && (P.exitLine || P.mergeStart)));
-      e.idx = A.i;
-      if (e.ai) { e.ai.u = laneOf(T, P.side * lat, A.i); e.ai.uTarget = e.ai.u; }
-      if (p.driveThrough) { e.driveThroughDue = 0; e.pitReq = false; }
-      if (e.isPlayer) {
-        e.pitExit = true;
-        const message = p.driveThrough ? 'DRIVE-THROUGH SERVED' : manualExit ? 'LIMITER OFF · YOU HAVE CONTROL' : 'PIT EXIT';
-        this.events.push({ t: this.time, type: 'go', text: message, pitRelease: (manual || manualExit) && !p.driveThrough });
-      }
-      if (p.finishCross != null) this.finish(e, p.finishCross);
-      return;
-    }
     b.kinematic(A.x, A.y, psi, p.v, dt);
   }
 
@@ -923,17 +1098,17 @@ export class Race {
       const b = e.body;
       if (e.dsq || e.gone) continue;
       if (e.remote) { this.remoteStep(e, dt); continue; }
-      // scripted phase: the pit lane
       if (e.pit) {
         const pS = e.s, pI = e.idx;
-        e.input = IDLE;
-        this.pitStep(e, dt);
-        e.surfF = e.surfR = this.surf.track;
-        this.updateTrackPos(e);
-        if (e.pit && (P.bypass || P.exitPath) && e.pit.h != null) { e.h = e.pit.h; e.grade = e.pit.grade; e.camber = 0; }
-        if (P.exitPath && e.pit && e.pit.r >= P.nose1 && e.pit.r < P.bendEnd) {
-          // Projecting across the island can jump to the other leg of T1.
-          e.s = e.pit.r; e.idx = Math.floor(e.s / T.ds); e.frac = e.s / T.ds - e.idx;
+        this.pitStep(e, dt, playerInput);
+        const p = e.pit;
+        if (!p) this.updateTrackPos(e);
+        else {
+          // Both the bypasses and Spa's hairpin have their own stationing.
+          e.s = (p.r + T.length) % T.length;
+          e.idx = Math.floor(e.s / T.ds); e.frac = e.s / T.ds - e.idx;
+          e.d = p.lat * P.side;
+          if (p.assisted) { e.h = p.h; e.grade = p.grade; e.camber = 0; }
         }
         this.timing(e, pI, pS);
         continue;
@@ -944,7 +1119,7 @@ export class Race {
       }
       let inp;
       if (e.isPlayer) {
-        inp = playerInput;
+        inp = this.pitApproachInput(e, playerInput);
         if ((e.finishedAt != null || e.autopilot) && e.ai) inp = e.ai.control(dt);
       } else {
         inp = e.ai.control(dt);
@@ -967,21 +1142,7 @@ export class Race {
         e.surfF = this.axleSurface(e, 'bF', e.idx, dF, b.p.a * Math.cos(herr));
         e.surfR = this.axleSurface(e, 'bR', e.idx, dR, -b.p.b * Math.cos(herr));
       }
-      // tyre state the car and everything that reads body.gripMul sees: compound x warm-up
-      const vNow = b.speed();
-      if (b.warm < 1) b.warm = Math.min(1, b.warm + (vNow * dt) / (WARM.dist * (this.wet ? 1.3 : 1)));
-      b.gripMul = COMPOUNDS[b.compound].mu * warmGrip(b.warm) * this.tyreFit(b.compound);
-      b.step(dt, inp, {
-        front: e.surfF, rear: e.surfR,
-        grade: e.grade * Math.cos(herr),
-        verticalCurve: T.verticalCurve?.[e.idx],
-        camber: (e.camber || 0) * Math.cos(herr),
-        slip: e.slip, dirty: e.dirty + 1.7 * e.dmg, // (a broken wing: up to a third of the downforce gone)
-        tc: e.assists.tc, abs: e.assists.abs, esc: !!e.assists.esc,
-      });
-      // tyre wear: a set lasts COMPOUNDS.life x the race distance; sliding and lock-ups cost extra
-      const v = b.speed();
-      if (this.mode === 'race' && this.racing) b.tyreWear = Math.min(1, b.tyreWear + ((v * dt) / T.length / (COMPOUNDS[b.compound].life * this.wearLaps)) * (0.75 + 1.5 * (b.slideF + b.slideR)) * (b.compound === 'W' ? 1 + 2.5 * (1 - this.wetness) : 1));
+      const v = this.drive(e, dt, inp, herr);
 
       const prevS = e.s, prevIdx = e.idx;
       const pr = this.updateTrackPos(e);
@@ -992,19 +1153,20 @@ export class Race {
       if (P && this.racing && e.finishedAt == null) {
         const r = P.rel(e.s), dl = e.d * P.side;
         const maxEnter = P.entryEnd ?? P.nose0;
-        const manual = (P.takeoverAtLimit || this.pitGates) && e.isPlayer && !e.autopilot;
-        if (manual) {
-          if (P.onEntry?.(r, dl)) {
-            // The detection loop on the main circuit runs alongside this road.
+        if (e.isPlayer && !e.autopilot) {
+          if (this.pitEntryDistance(e) != null) {
             e.drsAvail = b.drsOpen = false;
             e.drsNote = null;
           }
           const prevR = P.rel(prevS);
-          // Only the forward crossing in the pit lane hands over control.
+          // Require a forward crossing on the pit side of the divider.
           if (prevR <= P.lim0 && r >= P.lim0 && r > prevR && r < P.lim0 + 2) {
-            const inLane = P.dividerAt ? dl > P.dividerAt(r) : Math.abs(dl - P.lat(P.lim0)) <= P.laneHalf;
-            if (inLane) { this.enterPit(e, r, dl); continue; }
-            if (this.pitGates && e.pitReq) this.events.push({ t: this.time, type: 'warn', text: 'PIT ENTRY MISSED' });
+            const divider = P.dividerAt?.(r) ?? P.wallD;
+            if (dl > divider && dl <= P.garageD) { this.enterPit(e, r, dl); continue; }
+            if (e.pitReq) {
+              if (this.isTimeTrial) e.pitReq = false;
+              this.events.push({ t: this.time, type: 'warn', text: 'PIT ENTRY MISSED' });
+            }
           }
         } else if (r > P.e0 && r < maxEnter && Math.abs(wrapPi(herr)) < 0.5 && v > 4) {
           const path = P.lat(r);
@@ -1014,13 +1176,6 @@ export class Race {
           if (early || (r >= P.e0 + 65 && dl > P.wallD - 1)) {
             this.enterPit(e, r, dl);
             if (e.pit) continue;
-          }
-        }
-        if (!this.pitGates && e.pitReq && e.isPlayer && !e.autopilot && prevIdx !== e.idx) {
-          const missed = this.isTimeTrial || manual ? Math.ceil((T.length + maxEnter) / T.ds) : Math.round((T.length + P.e0) / T.ds) + 40;
-          if (prevIdx < missed && e.idx >= missed && e.idx - prevIdx < 50 && !P.onEntry?.(r, dl)) {
-            if (this.isTimeTrial) e.pitReq = false;
-            this.events.push({ t: this.time, type: 'warn', text: 'PIT ENTRY MISSED' });
           }
         }
       }
@@ -1053,7 +1208,7 @@ export class Race {
     const b = e.body;
     const hw = 1.0 + Math.abs(Math.sin(herr)) * 2.2;
     const P = this.T.pit;
-    const manual = this.pitGates && e.isPlayer && !e.autopilot;
+    const manual = e.isPlayer && !e.autopilot;
     const r = P.rel(e.s);
     let divider = P.dividerAt ? P.dividerAt(r) : P.wall[e.idx] ? P.wallD : null;
     if (manual && !P.dividerAt) {
@@ -1061,13 +1216,14 @@ export class Race {
       // Include the three crash barrels at each end of the divider.
       divider = e.bypassU == null && r >= P.nose0 - 2.8 && r <= end + 2.8 ? P.wallD : null;
     }
+    if (e.pit) divider = null; // walls in pit coordinates are supplied by manualPitStep
     const halfWall = P.wallHalf ?? (manual ? .28 : 0);
     // A car can be behind the wall before assist takes over and after release.
     const inside = divider != null && (manual || P.dividerAt ? e.d * P.side > divider : e.exitLane && halfWall);
     for (const side of [1, -1]) {
       let wall = side === 1 ? pr.wallL : pr.wallR;
       const edge = this.T.edges?.[side];
-      if (e.bypassU == null && edge?.open?.[pr.i]) {
+      if (!e.pit && e.bypassU == null && edge?.open?.[pr.i]) {
         const barrier = edge.divider;
         if (!barrier?.[pr.i] || !barrier[pr.i + 1]) continue;
         wall = barrier[pr.i] + pr.f * (barrier[pr.i + 1] - barrier[pr.i]);
@@ -1220,7 +1376,7 @@ export class Race {
       }
     }
     // DRS detection
-    if (e.body.p.drsCd && !(this.isTimeTrial && e.pit)) for (const z of T.drs) {
+    if (e.body.p.drsCd && !e.pit) for (const z of T.drs) {
       if (prevIdx < z.detect && e.idx >= z.detect && e.idx - prevIdx < 50) {
         e.drsAvail = false;
         if (this.mode === 'trial') e.drsAvail = true;
@@ -1295,7 +1451,7 @@ export class Race {
     if (s.ghost) e.ghost = Math.max(e.ghost, 0.3);
     if (s.pit) {
       const p = e.pit || (e.pit = { r: P.rel(e.s), lat: e.d * P.side, v: 0, t: 0, box: P.boxes[e.box] });
-      p.phase = s.pit.phase; p.stop = s.pit.stop; p.serviced = s.pit.serviced; p.to = s.pit.to; p.stopT = s.pit.stopT; p.dur = s.pit.dur;
+      p.phase = s.pit.phase; p.stop = s.pit.stop; p.serviced = s.pit.serviced; p.to = s.pit.to; p.paused = s.pit.paused; p.stopT = s.pit.stopT; p.dur = s.pit.dur;
     } else e.pit = null;
   }
 
@@ -1330,7 +1486,7 @@ export class Race {
     if (e.pit) {
       const p = e.pit, P = T.pit;
       p.r = P.rel(e.s); p.lat = e.d * P.side; p.v = Math.abs(b.vx); p.t += dt;
-      if (p.phase === 'stop') p.stopT = Math.min(p.dur, p.stopT + dt);
+      if (p.phase === 'stop' && !p.paused) p.stopT = Math.min(p.dur, p.stopT + dt);
     }
     // the lap count is the owner's, allowing for the two machines seeing the car on opposite
     // sides of the line for a moment

@@ -262,9 +262,9 @@ function readInput(dt, v) {
     lookBack = b(1);
     padPrev = gp.buttons.map((x) => x.pressed);
   }
-  const rawThrottle = thrT;
+  const rawThrottle = thrT, rawBrake = brkT;
   // optional brake assist: gets you slowed for the corner if you miss the braking point
-  if (settings?.brakeAssist && race?.racing && !player.pit) {
+  if (settings?.brakeAssist && race?.racing && !player.pit && race.pitEntryDistance(player) == null) {
     const lp = race.humanProfile(lineGrip), T = race.T, v = player.body.speed();
     const tgt = lp[(player.idx + Math.round((v * 0.2 + 4) / T.ds)) % T.N];
     if (v > tgt + 0.5) { brkT = Math.max(brkT, clamp((v - tgt) / 5, 0.25, 1)); thrT = 0; }
@@ -281,7 +281,7 @@ function readInput(dt, v) {
   const edge = throttlePressed && throttleEdgeAt != null ? throttleEdgeAt : performance.now();
   const reaction = greenShownAt == null ? null : (edge - greenShownAt) / 1000;
   const fiveReds = fifthLightShownAt != null && edge >= fifthLightShownAt && (greenShownAt == null || edge < greenShownAt);
-  return { ...out, rawThrottle, throttlePressed, fiveReds, reaction, drs, ers, shiftUp: up, shiftDown: down };
+  return { ...out, rawThrottle, rawBrake, throttlePressed, fiveReds, reaction, drs, ers, shiftUp: up, shiftDown: down };
 }
 
 // ---------------------------------------------------------------- state
@@ -519,9 +519,9 @@ function readSettings() {
   return {
     track: selTrack, vehicle: vehicleId($('vehicle').value), downforce: $('downforce').value, mixed: $('fieldType').value === 'mixed', mode: cfg.get('mode'), laps: clamp(+$('laps').value || 5, 1, 50), opps: clamp(+cfg.get('opps'), 0, 19),
     diff: +$('diff').value, team: +$('team').value, grid: $('grid').value, gridPosition: +$('gridPosition').value, weatherPool: weatherChoices(), weather: $('weather').value, tyres: cfg.get('tyres'), time: cfg.get('time'), trackTimes: cfg.get('trackTimes'),
-    tc: on('tc'), abs: on('abs'), steerAssist: on('stability'), steerSpeed: cfg.get('steerSpeed') / 100, brakeAssist: on('brakeAssist'), manual: cfg.get('gearbox') === 'manual', line: on('line'),
+    tc: on('tc'), abs: on('abs'), steerAssist: on('stability'), steerSpeed: cfg.get('steerSpeed') / 100, brakeAssist: on('brakeAssist'), pitAssist: on('pitAssist'), manual: cfg.get('gearbox') === 'manual', line: on('line'),
     driver: driverProfile(), car: { custom, color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
-    quality: cfg.get('quality'), pits: cfg.get('pits'), limits: cfg.get('limits'), safetyCar: cfg.get('safetycar'), damage: cfg.get('damage'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
+    quality: cfg.get('quality'), pits: cfg.get('pits'), pitLimit: cfg.get('pitLimit'), limits: cfg.get('limits'), safetyCar: cfg.get('safetycar'), damage: cfg.get('damage'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
   };
 }
 
@@ -532,6 +532,7 @@ function applyLive() {
   if (!running || !settings) return;
   const s = settings, on = (k) => cfg.get(k) === 'on';
   s.tc = on('tc'); s.abs = on('abs'); s.steerAssist = on('stability'); s.brakeAssist = on('brakeAssist'); s.drsAuto = cfg.get('drs') === 'assist';
+  race.pitAssist = s.pitAssist = on('pitAssist');
   s.steerSpeed = cfg.get('steerSpeed') / 100; s.manual = cfg.get('gearbox') === 'manual';
   const p = race.player;
   p.assists.tc = s.tc; p.assists.abs = s.abs; p.assists.esc = s.steerAssist; p.body.manual = s.manual;
@@ -599,7 +600,7 @@ function netStart() {
   const trackDef = TRACKS.find((t) => t.id === c.track);
   const netTime = c.time && trackDef?.timeOptions?.some((o) => o.value === c.time) ? c.time : cfg.get('time');
   net.startRace({ track: c.track, laps: c.laps, wx: pickWeather(c.weather, weatherChoices()), changeAt: 0.26 + Math.random() * 0.3,
-    pits: cfg.get('pits'), limits: cfg.get('limits'), time: netTime, grid });
+    pits: cfg.get('pits'), pitLimit: cfg.get('pitLimit'), limits: cfg.get('limits'), time: netTime, grid });
 }
 
 // every machine: the grid of the event as this machine runs it (its own car driven here, the
@@ -649,7 +650,7 @@ net.on.go = (m) => {
   lobby.hide();
   const s = readSettings();
   Object.assign(s, { mode: 'race', track: TRACKS.some((t) => t.id === m.track) ? m.track : TRACKS[0].id, laps: clamp(Math.round(+m.laps) || 5, 1, 50),
-    wx: pickWeather(m.wx, 'race'), pits: m.pits === 'off' ? 'off' : 'required', limits: m.limits === 'off' ? 'off' : 'on', time: typeof m.time === 'string' ? m.time : '', net: m });
+    wx: pickWeather(m.wx, 'race'), pits: m.pits === 'off' ? 'off' : 'required', pitLimit: m.pitLimit === 'off' ? 'off' : 'on', limits: m.limits === 'off' ? 'off' : 'on', time: typeof m.time === 'string' ? m.time : '', net: m });
   startSession(s);
 };
 net.on.end = () => { if (running) toMenu(); lobby.show(); };
@@ -792,10 +793,10 @@ function startSession(s, inspectionPose) {
     if (isQuali) {
       // qualifying is run in the conditions the race will start in
       if (!s.qualiBoard) s.qualiBoard = simulateQuali(T, s.field, wetStart ? 'wet' : 'dry', s.vehicle);
-      race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], eventField: s.field, ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', trackLimits: s.limits });
+      race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], eventField: s.field, ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits });
       race.quali = { board: s.qualiBoard, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage,
+      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage,
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
     T = race.T;
@@ -805,8 +806,8 @@ function startSession(s, inspectionPose) {
     lineGrip = 1; drsWas = '';
     const baseTime = resolveSessionTime(T.def, { time: s.time, trackTimes: s.trackTimes, weather });
     const sessionTime = baseTime === 'night' && weather !== 'dry' ? 'nightrain' : baseTime;
-    world = buildWorld(scene, renderer, T, { time: sessionTime, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide() });
-    pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)), pitGates: race.pitGates });
+    world = buildWorld(scene, renderer, T, { time: sessionTime, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide() });
+    pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)), pitLimit: race.pitLimit, box: player.box });
     buildDrsMarkers(world.root, T);
     flagFx = buildFlagPanels(world.root, T);
     if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#0d5c4a', color2: '#d6ff3d' }));
@@ -1043,11 +1044,14 @@ function syncCars(dt) {
 // the new set (in its compound colour) comes in and goes on, and the car drops.
 function pitAnim(c) {
   const { e, mesh } = c, p = e.pit, wheels = mesh.userData.wheels;
-  if (!(p && p.stop && p.phase === 'stop')) {
+  if (!(p && p.stop && p.phase === 'stop' && p.stopT > 0)) {
     if (c.pitAnim) {
       for (const w of wheels) { w.steer.position.copy(w.home); w.steer.rotation.x = 0; w.steer.visible = true; }
       c.pitAnim = false; c.pitFresh = false; c.pitSnd = 0;
-      pitFx.crews[e.box].userData.pose(-1);
+      const crew = pitFx.crews[e.box];
+      crew.position.copy(crew.userData.home);
+      crew.rotation.y = crew.userData.heading;
+      crew.userData.pose(-1);
     }
     return;
   }
@@ -1070,7 +1074,10 @@ function pitAnim(c) {
     w.spin.rotation.z += q.roll;
   });
   // the crew moves with the wheels
-  pitFx.crews[e.box].userData.pose(f, newHex, c.oldHex);
+  const crew = pitFx.crews[e.box];
+  crew.position.set(mesh.position.x, crew.userData.home.y, mesh.position.z);
+  crew.rotation.y = mesh.rotation.y;
+  crew.userData.pose(f, newHex, c.oldHex);
   // wheel guns: off, then on (four guns, never quite together)
   if (e.isPlayer) { const stage = f > 0.68 ? 2 : f > 0.09 ? 1 : 0; if (stage > (c.pitSnd || 0)) { c.pitSnd = stage; for (let k = 0; k < 4; k++) setTimeout(() => { audio.crack(0.13); setTimeout(() => audio.crack(0.1), 70); }, STAGGER[k] * p.dur * 1000 + k * 12); } }
 }
@@ -1120,8 +1127,8 @@ function canInspect() { return paused && canInspectSession(); }
 function inspectTrack(pose) {
   if (flight || (!settings.preview && !canInspect())) return;
   $('flightExit').firstChild.textContent = settings.preview ? 'Back to menu ' : 'Back to pause ';
-  const line = world.line.mesh.visible, guide = pitFx.guide.visible;
-  world.line.mesh.visible = pitFx.guide.visible = false;
+  const line = world.line.mesh.visible, guide = pitFx.guide.visible, box = pitFx.boxGuide.visible;
+  world.line.mesh.visible = pitFx.guide.visible = pitFx.boxGuide.visible = false;
   $('pause').style.display = 'none';
   hud.show(false);
   keys.clear(); pressed.clear();
@@ -1137,7 +1144,7 @@ function inspectTrack(pose) {
       if (settings.preview) return toMenu();
       // Stay paused. In particular, don't restart the clock for a pending race launch.
       world.line.mesh.visible = line;
-      pitFx.guide.visible = guide;
+      pitFx.guide.visible = guide; pitFx.boxGuide.visible = box;
       hud.show(true);
       layoutMirror();
       syncCars(0);
@@ -1190,7 +1197,7 @@ function updateCamera(dt) {
   // pit stop: watch the tyre change from the pit lane, front three-quarter
   {
     const p = player.pit;
-    if (p && p.stop && (p.phase === 'stop' || (!p.serviced && p.box - p.r < 16) || (p.serviced && p.r - p.box < 5))) {
+    if (p?.assisted && p.stop && (p.phase === 'stop' || (!p.serviced && p.box - p.r < 16) || (p.serviced && p.r - p.box < 5))) {
       const i = player.idx, sd = -T.pit.side;
       const want = m.position.clone().addScaledVector(fwd, 6.6).add(new THREE.Vector3(T.nx[i] * sd * 5.0, 2.3, -T.ny[i] * sd * 5.0));
       if (!pitCam) { pitCam = true; camPos.copy(camera.position); camLook.copy(m.position); }
@@ -1436,7 +1443,7 @@ function liveFrame(dt, hit, handsOff = false) {
   if (race.state === 'racing' && world.lightsOn) { world.lightsOn = 0; audio.beep(1320, 0.3, 0.25); }
   syncCars(dt); flagFx?.update(race, performance.now() / 1000); scCar?.update(race, dt, performance.now() / 1000);
   drawMfd();
-  const pitGuide = pitFx.guide.visible && (race.isTimeTrial || (race.T.pit.takeoverAtLimit && player.pitReq));
+  const pitGuide = pitFx.guide.visible && player.pitReq;
   world.line.mesh.visible = lineOn && !player.pit && !podium && !pitGuide && race.pitEntryDistance(player) == null;
   if (world.line.mesh.visible) world.line.update(player.idx, player.body.speed());
   emitEffects(dt);
@@ -1541,7 +1548,7 @@ function startReplay(from) {
   for (const c of cars) { c.parkedWas = c.parked; c.parked = null; c.shown = null; }
   if (podium) podium.group.visible = false;
   for (const g of pitFx.crews) g.visible = false;
-  pitFx.guide.visible = false;
+  pitFx.guide.visible = pitFx.boxGuide.visible = false;
   world.line.mesh.visible = false;
   $('replaybar').style.display = 'flex';
   audio.silence();
@@ -1606,11 +1613,12 @@ let snapSoon = false;
 function pitFlow() {
   const T = race.T, P = T.pit;
   const r = P.rel(player.s), dl = player.d * P.side;
-  const entering = race.pitEntryDistance(player) != null || !!P.onEntry?.(r, dl);
-  const approach = r < (race.pitGates ? P.lim0 : P.entryEnd ?? P.nose0) || entering;
+  const entering = race.pitEntryDistance(player) != null;
+  const approach = r < P.lim0 && r > P.e0 - 260;
+  pitFx.updateBox(player, entering && race.pitRule !== 'off');
   if (race.isTimeTrial) {
     hud.pitBanner = null;
-    pitFx.guide.visible = player.pitReq && !player.pit && r > P.e0 - 260 && approach;
+    pitFx.guide.visible = !player.pit && (entering || (player.pitReq && approach));
     return pitFx.guide.visible;
   }
   const wrong = race.wrongTyres(player); // the weather has turned: these tyres no longer suit the track
@@ -1619,14 +1627,14 @@ function pitFlow() {
   const penalty = player.driveThroughDue && player.finishedAt == null;
   const open = !!penalty || due && (wrong || lap >= w0);
   if (!player.autopilot && !player.pit) player.pitReq = open && r > P.e0 - 30 && approach && (entering || dl > T.width / 2 - 1.3);
-  pitFx.guide.visible = !player.pit && (open || (race.pitGates && entering));
+  pitFx.guide.visible = !player.pit && (entering || (open && approach));
   // banner: when the window opens, and again on the approach to the pit entry
   const side = P.side === 1 ? 'LEFT' : 'RIGHT';
   const win = w1 > w0 ? `LAPS ${w0}–${w1}` : `LAP ${w0}`;
   let b = null;
   const wxWhat = wrong ? (race.wantWets() ? 'RAIN · PIT FOR WET TYRES' : 'TRACK IS DRY · PIT FOR SLICK TYRES') : null;
-  const guide = race.pitGates || P.takeoverAtLimit ? `Keep <b>${side}</b> and follow the arrows. Drive to the ${Math.round(P.speed * 3.6)} km/h sign.`
-    : `Keep <b>${side}</b> and follow the blue arrows into the pit lane. The car does the rest.`;
+  const guide = `Keep <b>${side}</b> and follow the arrows. ` + (race.pitAssist ? 'Assist takes over at the sign.'
+    : race.pitLimit ? 'Brake to 60 km/h before the line.' : 'Turn into your marked box.');
   if (penalty && race.racing && !player.pit) b = ['DRIVE-THROUGH · BY END OF LAP ' + player.driveThroughDue, `Keep <b>${side}</b> at pit entry and follow the blue arrows. Missing the deadline means disqualification.`];
   else if (wrong && due && r > P.e0 - 750 && r < P.e0 + 40) b = [`${wxWhat} · ENTRY AHEAD`, guide];
   else if (wrong && due && (race.time % 14) < 7) b = [wxWhat, `These tyres do not suit the track any more. At the end of the lap keep <b>${side}</b> and follow the blue arrows.`];
@@ -1681,10 +1689,7 @@ function showResults() {
 function sessionFx(dt) {
   const T = race.T;
   for (const c of cars) if (c.e.tyreChanged) { c.e.tyreChanged = false; setCompound(c.mesh, COMPOUNDS[c.e.body.compound].color); }
-  if (player.pitExit) {
-    player.pitExit = false;
-    if (!T.pit.exitLine && !race.pitGates) inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
-  }
+  player.pitExit = false;
   const pitOpen = pitFlow();
   // crews stand ready while their car is due in or being serviced
   for (let k = 0; k < pitFx.crews.length; k++) pitFx.crews[k].visible = false;
@@ -1797,6 +1802,8 @@ if (AUTO.get('host')) {
     if (q.get('diff')) s.rotation = +q.get('diff');
     if (q.get('limits')) s.limits = q.get('limits');
     if (q.get('sc')) { const [l, f] = q.get('sc').split(','); s.safetyCar = { lap: +l || 2, frac: +f || 0.3 }; } // ?sc=2,0.4: a safety car on that lap, that far round it
+    if (q.has('pitAssist')) s.pitAssist = q.get('pitAssist') !== 'off';
+    if (q.has('pitLimit')) s.pitLimit = q.get('pitLimit');
     if (q.get('pits')) s.pits = q.get('pits');
     if (q.get('damage')) s.damage = q.get('damage');
     s.grid = q.get('grid') || 'mid'; // test shortcut: straight to the race unless ?grid=quali

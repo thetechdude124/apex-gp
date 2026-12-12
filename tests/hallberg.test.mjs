@@ -251,7 +251,7 @@ test('Hallberg pit paint stays within the tapers and tyres leave the apron on th
   assert.ok(entry > 2 && exit > 2);
 });
 
-test('all ten Hallberg pit boxes and drive-throughs release the player at 80 km/h at the green line', t => {
+test('all ten Hallberg pit boxes and drive-throughs release the player at 60 km/h at the green line', t => {
   t.mock.method(Math, 'random', () => .5);
   const T = circuit, P = T.pit;
   assert.ok(P.nose1 + 5 < P.lim1 && P.lim1 === P.x0 && P.x0 < P.x1);
@@ -266,6 +266,9 @@ test('all ten Hallberg pit boxes and drive-throughs release the player at 80 km/
     else e.box = k;
     race.place(e, T.length + P.e0 + 8, 5.3, 55);
     race.update(1 / 60, { ...idle, throttle: .5 });
+    assert.equal(e.pit, null, 'no takeover at the turn-off');
+    race.place(e, P.lim0 - .1, P.side * P.laneD, P.speed - 1);
+    race.update(1 / 60, idle);
     assert.ok(e.pit);
     let onMarks = false;
     // Observe the exact release step, before engine braking on the next one.

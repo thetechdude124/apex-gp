@@ -1,5 +1,6 @@
 // Pit lane, pit building and garages, DRS boards and road markings, and the glowing
 // markers that guide the player (grid slot, pit entry). Sim (x, y, h) maps to three (x, h, -y).
+import { boxBrakeDistance, boxOffset } from '../sim/pit.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
@@ -99,13 +100,13 @@ function signTexture(lines, bg, fg, arrow = 0) {
 }
 
 // Keep the reflective sign legible under the floodlights.
-function pitGateSign(P, outbound) {
+function pitGateSign(P, outbound, limited) {
   const map = canvasTex(1024, 384, (g, w, h) => {
     g.fillStyle = outbound ? '#00834b' : '#104791'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28);
     g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = '900 205px Arial'; g.fillText(outbound ? 'PIT EXIT' : 'PIT ENTRY', w / 2, 145, 914);
-    g.font = 'bold 76px Arial'; g.fillText(outbound ? 'SPEED LIMIT ENDS' : Math.round(P.speed * 3.6) + ' KM/H LIMIT', w / 2, 301, 900);
+    g.font = 'bold 76px Arial'; g.fillText(!limited ? 'NO SPEED LIMIT' : outbound ? 'SPEED LIMIT ENDS' : Math.round(P.speed * 3.6) + ' KM/H LIMIT', w / 2, 301, 900);
   });
   return new THREE.MeshBasicMaterial({ map, toneMapped: false });
 }
@@ -196,13 +197,14 @@ export function wheelSwap(f) {
 }
 
 export function buildPitLane(root, T, opts = {}) {
-  const teams = opts.teams || [];
+  const teams = opts.teams || [], limited = opts.pitLimit !== false;
   // Barcelona builds the pit signals and signs with its own venue.
   if (T.id !== 'montmelo') {
-    buildPitStructures(root, T, teams);
-    buildPitGantries(root, T, opts.pitGates || T.pit.followApron);
+    buildPitStructures(root, T, teams, limited);
+    buildPitGantries(root, T, limited);
   }
-  return buildPitCrewAndGuide(root, T, teams);
+  const fx = buildPitCrewAndGuide(root, T, teams);
+  return { ...fx, ...buildBoxGuide(root, T, opts.box ?? 0, fx.guide, limited) };
 }
 
 function pitApron(root, T, add, venue, outer) {
@@ -296,7 +298,7 @@ function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
   }
 }
 
-function buildPitStructures(root, T, teams) {
+function buildPitStructures(root, T, teams, limited) {
   const silverstone = T.id === 'silverstone';
   const P = T.pit, N = T.N, w2 = T.width / 2, side = P.side, L = T.length;
   const wallArr = side === 1 ? T.wallL : T.wallR;
@@ -468,6 +470,8 @@ function buildPitStructures(root, T, teams) {
     const first = idxAt(P.e0 - (P.releaseAtLimit ? 200 : 220));
     addSign(root, T, first, dOut(first), signTexture(['PIT', '200 m'], '#0a3d91', '#ffffff', arrow));
     addSign(root, T, idxAt(P.e0 - 90), dOut(idxAt(P.e0 - 90)), signTexture(['PIT', 'ENTRY'], '#0a3d91', '#ffffff', arrow));
+  }
+  if (limited) {
     const lim = canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#d0021b'; g.lineWidth = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = '900 56px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.round(P.speed * 3.6), 64, 68); });
     const i0 = idxAt(P.lim0), dd = side * (P.laneD + (apron ? 4.35 : 5.2));
     const s = new THREE.Mesh(new THREE.CircleGeometry(0.75, 28), new THREE.MeshStandardMaterial({ map: lim, roughness: 0.5, side: THREE.DoubleSide }));
@@ -493,22 +497,18 @@ function buildPitStructures(root, T, teams) {
   }
 }
 
-function buildPitGantries(root, T, signed) {
-  const silverstone = T.id === 'silverstone';
+function buildPitGantries(root, T, limited) {
   const P = T.pit, side = P.side, exit = P.exitPath, o = {};
   const B = new Batch(), m = new THREE.Matrix4(), mats = getVenue(root).mats, ST = lin('#3a3f47');
-  const entry = signed ? pitGateSign(P, false)
-    : new THREE.MeshStandardMaterial({ map: signTexture([String(Math.round(P.speed * 3.6)), 'PIT LANE'], '#f4f4f4', '#c8102e'), roughness: 0.5, vertexColors: true });
-  const board = exit || signed ? pitGateSign(P, true)
-    : new THREE.MeshStandardMaterial({ map: signTexture(['PIT', 'EXIT'], '#0a8a3c', '#ffffff', silverstone ? 0 : 1), roughness: 0.5, vertexColors: true });
+  const entry = pitGateSign(P, false, limited), board = pitGateSign(P, true, limited);
   for (const outbound of [false, true]) {
     const r = outbound ? P.lim1 : P.lim0, mat = outbound ? board : entry;
     const lamp = outbound ? [.1, 2.4, .5] : [2.4, .2, .1];
     const branch = outbound && exit;
     const anchored = P.wallHalf && P.wall[Math.round((r + T.length) % T.length / T.ds)];
-    const cantilever = signed && !branch && !anchored;
-    const dA = silverstone ? P.wallD + .35 : anchored ? P.wallD : signed ? P.laneD - 4.1 : P.wallD + 0.9;
-    const dB = anchored || !signed ? P.boxD + 2.6 : P.laneD + 6;
+    const cantilever = !branch && !anchored;
+    const dA = T.id === 'silverstone' ? P.wallD + .35 : anchored ? P.wallD : P.laneD - 4.1;
+    const dB = anchored ? P.boxD + 2.6 : P.laneD + 6;
     const mid = branch ? P.lat(r) : (dA + dB) / 2;
     const half = branch ? (exit.long ? exit.enduranceWidth : exit.width) : (dB - dA) / 2;
     P.pos(r, side * mid, o);
@@ -521,17 +521,15 @@ function buildPitGantries(root, T, signed) {
     }
     trussZ(B, mats.steel, 0, 0.7, 5.0, 5.9, -half, half, ST, 1.4, 0.08);
     // board over the fast lane (which runs next to the pit wall), facing the cars coming down the lane
-    const zc = branch ? 0 : signed || silverstone ? side * (mid - P.laneD) : side * (half - 3.2);
-    const z = branch ? 2.68 : signed ? 2.35 : 1.35, h = branch ? 1.01 : signed ? .88 : .65, y = branch ? 5.16 : 5.45;
+    const zc = branch ? 0 : side * (mid - P.laneD);
+    const z = branch ? 2.68 : 2.35, h = branch ? 1.01 : .88, y = branch ? 5.16 : 5.45;
     B.box(mats.paint, .12, 2 * h + .2, 2 * z + .3, -.42, y, zc, { color: lin('#15171a') });
     B.quad(mat, [-.49, y-h, zc-z], [-.49, y-h, zc+z], [-.49, y+h, zc+z], [-.49, y+h, zc-z]);
-    if (branch || signed) {
-      B.box(mats.paint, .12, 2 * h + .2, 2 * z + .3, .42, y, zc, { color: lin('#15171a') });
-      B.quad(mat, [.49, y-h, zc+z], [.49, y-h, zc-z], [.49, y+h, zc-z], [.49, y+h, zc+z]);
-    }
+    B.box(mats.paint, .12, 2 * h + .2, 2 * z + .3, .42, y, zc, { color: lin('#15171a') });
+    B.quad(mat, [.49, y-h, zc+z], [.49, y-h, zc-z], [.49, y+h, zc-z], [.49, y+h, zc+z]);
     for (const sign of [-1, 1]) {
-      const dz = sign * (branch || signed ? z + .44 : 2);
-      B.box(mats.glow, .1, signed ? .36 : .42, signed ? .36 : .42, -.44, y, zc + dz, { color: lamp });
+      const dz = sign * (z + .44);
+      B.box(mats.glow, .1, .36, .36, -.44, y, zc + dz, { color: lamp });
       if (branch) {
         B.box(mats.paint, .4, 1.04, .5, 0, 2.1, sign * (half - .32), { color: lin('#111416') });
         const lens = new THREE.CircleGeometry(.16, 14);
@@ -542,6 +540,75 @@ function buildPitGantries(root, T, signed) {
   }
   B.setFrame(null);
   B.flush(root, (mat) => (mat === entry || mat === board ? { cast: false } : venueFlush(mats)(mat)));
+}
+
+// Only the local driver's stall gets a beacon and a route. Place the arrows
+// on the same curve the assist uses, including the return to the fast lane.
+function buildBoxGuide(root, T, box, arrow, limited) {
+  const P = T.pit, mark = P.boxes[box], boxGuide = new THREE.Group();
+  const at = r => P.lanePos(r, boxOffset(P, mark - r));
+  const place = (object, r, height) => {
+    const a = at(r), b = at(r + .25);
+    object.position.set(a.x, a.h + height, -a.y);
+    object.rotation.set(0, Math.atan2(b.y - a.y, b.x - a.x),
+      Math.atan2(b.h - a.h, Math.hypot(b.x - a.x, b.y - a.y)), 'YZX');
+  };
+  const route = (start, end, color) => {
+    const count = Math.max(1, Math.ceil((end - start) / 3.5));
+    const mesh = new THREE.InstancedMesh(arrow.geometry, arrow.material.clone(), count);
+    mesh.material.color.setHex(color);
+    const next = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      place(next, start + (end - start) * i / count, .07);
+      next.updateMatrix();
+      mesh.setMatrixAt(i, next.matrix);
+    }
+    mesh.renderOrder = 3;
+    boxGuide.add(mesh);
+    return mesh;
+  };
+  const inbound = route(P.lim0 + 1, mark - 3, 0x36ccff);
+  const outbound = route(mark + 4, P.lim1, 0x56ff99);
+  const paint = (width, color) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(.45, .025, width),
+      new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    boxGuide.add(mesh);
+    return mesh;
+  };
+  const brake = paint(3.6, 0xff3434), target = paint(4.2, 0xffdf3a);
+  place(target, mark, .055);
+  const map = canvasTex(384, 128, (g, w, h) => {
+    g.fillStyle = '#091321'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#35caff'; g.lineWidth = 11; g.strokeRect(5, 5, w-10, h-10);
+    g.fillStyle = 'white'; g.font = '900 italic 78px Arial'; g.textAlign = 'center';
+    g.fillText('BOX ' + (box + 1), w/2, 92);
+  });
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map, toneMapped: false }));
+  sign.scale.set(3.3, 1.1, 1);
+  const light = new THREE.Mesh(new THREE.SphereGeometry(.26, 16, 10),
+    new THREE.MeshBasicMaterial({ toneMapped: false }));
+  const post = P.pos(mark + 6.5, P.side * (P.boxD - 1.6));
+  sign.position.set(post.x, post.h + 3.2, -post.y);
+  light.position.copy(sign.position); light.position.y -= .92;
+  boxGuide.add(sign, light);
+  boxGuide.visible = false;
+  root.add(boxGuide);
+  function updateBox(e, entering) {
+    const p = e.pit, r = p?.r ?? P.rel(e.s);
+    boxGuide.visible = p ? p.stop && !p.exitHold : entering && !e.driveThroughDue && !e.autopilot;
+    if (!boxGuide.visible) return;
+    const go = p?.serviced, stopped = p?.phase === 'stop';
+    inbound.visible = !go && !stopped;
+    outbound.visible = !!go;
+    target.visible = !go;
+    sign.visible = r < mark - 4;
+    light.visible = r < mark + 5;
+    light.material.color.setHex(go ? 0x32ff75 : stopped ? 0xff2828 : 0xffce28);
+    const reference = mark - boxBrakeDistance(e);
+    brake.visible = inbound.visible && reference > r - 1 && (!limited || reference > P.lim0);
+    if (brake.visible) place(brake, reference, .08);
+  }
+  return { boxGuide, updateBox };
 }
 
 function buildPitCrewAndGuide(root, T, teams) {
@@ -650,6 +717,8 @@ function buildPitCrewAndGuide(root, T, teams) {
         jackF.rotation.order = jackR.rotation.order = 'YXZ';
         jackF.rotation.x = jackR.rotation.x = idle ? 0 : 0.3 * (lift / 0.075) * (1 - outF);
       };
+      grp.userData.home = grp.position.clone();
+      grp.userData.heading = grp.rotation.y;
       grp.userData.pose(-1);
       grp.visible = false;
       root.add(grp);

@@ -12,7 +12,7 @@ const idle = { throttle: 0, brake: 0, steer: 0 };
 const grid = [{ isPlayer: true, vehicle: 'f1', compound: 'S', setup: { downforce: 'balanced', diff: 35 } }];
 
 function advance(race, done) {
-  for (let i = 0; !done() && i < 60 * 40; i++) race.update(1 / 60, idle);
+  for (let i = 0; !done() && i < 60 * 55; i++) race.update(1 / 60, idle);
   assert.ok(done(), `${race.T.id} timed out at ${race.player.s} m`);
 }
 
@@ -39,11 +39,9 @@ test('short rolling approaches lead into the last turns and a flying start on ev
 
 function pit(race, request) {
   const { T, player: e } = race, P = T.pit;
-  const s = T.length + (P.takeoverAtLimit ? P.lim0 - .2 : P.e0 + 5);
-  const width = T.halfWidth?.[Math.floor(s / T.ds)] ?? T.width / 2;
-  race.place(e, s, P.side * (P.takeoverAtLimit ? P.laneD : request ? P.edgeD : width + .4), 30);
+  race.place(e, P.lim0 - 1, P.side * P.laneD, P.speed - 1);
   if (request) assert.ok(race.requestPit(e));
-  race.update(1 / 60, idle);
+  for (let k = 0; !e.pit && k < 8; k++) race.update(1 / 60, idle);
   assert.ok(e.pit?.stop && e.lapStart == null, T.id);
   advance(race, () => race.inGarage);
   const box = P.pos(P.boxes[e.box], P.side * P.boxD);
@@ -75,7 +73,7 @@ test('driving into any pit lane holds the box until release, regardless of Grand
     advance(race, () => !e.pit);
     assert.equal(e.stops, 1);
     assert.equal(e.body.compound, 'S');
-    assert.ok(e.pitExit && e.body.speed() > 20 && !e.pitReq);
+    assert.ok(e.pitExit && Math.abs(e.body.speed() - T.pit.speed) < .3 && !e.pitReq);
     assert.equal(e.lapStart, null, T.id);
     assert.equal(e.lastLap, null);
     assert.equal(e.bestLap, null);

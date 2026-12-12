@@ -115,6 +115,9 @@ test('Imola pit service crosses the timing line and returns control under the ex
   e.lap = 2;
   e.pitReq = true;
   race.update(1 / 60, { ...idle, throttle: 0.5 });
+  assert.equal(e.pit, null, 'no takeover at the turn-off');
+  race.place(e, P.lim0 - 1, P.side * P.laneD, P.speed - 1);
+  for (let k = 0; !e.pit && k < 8; k++) race.update(1 / 60, idle);
   assert.ok(e.pit?.stop);
   for (let k = 0; k < 4000 && e.pit; k++) race.update(1 / 60, idle);
   assert.equal(e.stops, 1);

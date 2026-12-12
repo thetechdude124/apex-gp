@@ -42,7 +42,7 @@ const pitSvg = `
   <rect x="150" y="142" width="170" height="14" fill="#c9cdd2"/>
   <text x="46" y="18" class="tl">keep to the pit side · follow the blue arrows</text>
   <text x="213" y="134" class="tl" text-anchor="middle" style="font-size:9px">BOX</text>
-  <text x="335" y="104" class="tl">80 km/h</text>
+  <text x="335" y="104" class="tl">60 km/h</text>
 </svg>`;
 
 const PAGES = [
@@ -97,15 +97,15 @@ const PAGES = [
   {
     title: 'The pit stop',
     body: `${pitSvg}
-      <p>In <b>Time Trial</b>, drive into the pits on any lap. Press ${key('P')} for <b class="b">blue entry arrows</b>.
-      The car stops at your box. Choose <b>Setup</b> to change downforce or <b>Leaderboard</b> to compare laps.
-      Select <b>Return to track</b> and finish your out lap to restart the clock.</p>
-      <p>In a <b>Grand Prix</b> with a required stop, the bottom-left panel shows your <b class="g">pit window</b> and next tyres.
-      Follow the blue arrows into the lane. The car drives itself through the stop and you take control at pit exit.</p>
-      <p><span class="tyre s">S</span> Soft is fastest but wears out soonest, <span class="tyre m">M</span> Medium is the balance,
-      <span class="tyre h">H</span> Hard is slowest and lasts longest. The tyre % in the HUD shows what is left; worn tyres have less grip, which is why
-      the stop matters.</p>
-      <p class="tnote">Miss the stop altogether and 20 seconds are added to your race time. You can turn pit stops off in the menu.</p>`,
+      <p>Follow the <b class="b">blue arrows</b>. <b>Pit assist</b> brakes on approach and drives between the entry and exit lines.
+      The default limiter caps speed at <b>60 km/h</b>. Enter too fast and wait three seconds before service. Choose <b>Unlimited</b> to remove this rule.</p>
+      <p>With assist off, turn into your numbered box. Brake at the red bar and stop on the yellow mark for the fastest change.
+      Hold the brake on red and <b class="g">go on green</b>. An early launch costs 1.5 seconds.</p>
+      <p>In <b>Time Trial</b>, press ${key('P')} for arrows. Stop to open <b>Setup</b> or <b>Leaderboard</b>.
+      Select <b>Return to track</b> and finish your out lap to restart timing.</p>
+      <p>In a <b>Grand Prix</b>, check your pit window and next tyres at bottom left.
+      <span class="tyre s">S</span> Soft wears fastest, <span class="tyre m">M</span> Medium balances grip and life,
+      <span class="tyre h">H</span> Hard lasts longest. Missing a required stop costs 20 seconds.</p>`,
   },
   {
     title: 'Racing with friends',

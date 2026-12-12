@@ -2,6 +2,7 @@
 // pedal bars, minimap, toasts, start lights, results.
 import { CLASSES, VEHICLES } from './sim/vehicles.js';
 import { bindings } from './bindings.js';
+import { BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance } from './sim/pit.js';
 import { COMPOUNDS } from './sim/physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,21 +13,84 @@ export function pitGateStatus(race, player) {
   const P = race.T.pit, p = player.pit;
   if (player.autopilot || player.finishedAt != null) return null;
   const distance = race.pitEntryDistance(player);
-  if (distance != null) return ['approach', 'PIT ENTRY', `Assist in ${Math.ceil(distance)} m`];
-  if (p && race.pitGates) {
-    if (p.phase === 'stop') return ['req', 'PIT ASSIST ON', 'Tyre change'];
-    const remaining = Math.ceil(P.lim1 - p.r);
-    if (p.serviced && remaining <= 110) return ['req', `CONTROL IN ${remaining} M`, P.takeoverAtLimit ? 'At the exit signal' : 'At the green exit sign'];
-    const action = p.driveThrough ? 'Drive-through' : p.serviced ? 'Heading to pit exit' : `Box in ${Math.ceil(p.box - p.r)} m`;
-    return ['req', 'PIT ASSIST ON', action];
+  if (distance != null) {
+    const action = race.pitAssist ? 'Assist' : race.pitLimit ? 'Limiter' : 'Pit lane';
+    const fast = race.pitLimit && player.body.speed() > P.speed;
+    return ['approach', fast ? 'TOO FAST' : 'PIT ENTRY', `${action} in ${Math.ceil(distance)} m`];
   }
-  if (!p && (race.pitGates || P.apron) && race.time - player.pitOutT < 3) {
+  if (p) {
+    const remaining = Math.max(0, Math.ceil(P.lim1 - p.r));
+    const status = race.pitLimit ? 'Limiter on' : 'No speed limit';
+    if (p.exitHold) return ['req', 'PIT SPEEDING', 'Wait for release'];
+    if (p.phase === 'stop') {
+      const mark = p.assisted ? 'Pit assist' : p.extra < .05 ? 'Perfect stop' : `Off mark +${p.extra.toFixed(1)}s`;
+      return ['req', `BOX ${player.box + 1} · ${COMPOUNDS[p.to].name.toUpperCase()}`, mark];
+    }
+    if (p.serviced && remaining <= 110 && p.assisted) {
+      return ['req', `CONTROL IN ${remaining} M`, P.takeoverAtLimit ? 'At the exit signal' : 'At the green exit sign'];
+    }
+    const action = p.driveThrough ? 'Drive-through' : p.serviced ? `Exit in ${remaining} m` : `Box ${player.box + 1} · ${Math.ceil(Math.abs(p.box - p.r))} m`;
+    return ['req', p.assisted ? 'PIT ASSIST ON' : status.toUpperCase(), p.wait ? 'Speeding · 3s hold' : action];
+  }
+  if (race.time - player.pitOutT < 3) {
     const divided = P.wall[Math.round(P.lim1 / race.T.ds)];
     const merge = P.exitPath?.long ? 'Follow the lane up Raidillon.'
       : divided ? 'Stay in lane until the wall ends.' : `Merge ${P.side > 0 ? 'right' : 'left'} when clear.`;
-    return ['released', 'YOU HAVE CONTROL', merge];
+    return ['released', race.pitLimit ? 'LIMITER OFF' : 'PIT EXIT', merge];
   }
   return null;
+}
+
+// The central cue is reserved for the next driving action. Keep signs,
+// traffic and the target on the road visible through the approach.
+export function pitSignal(race, e) {
+  const p = e.pit, P = race.T.pit;
+  if (e.autopilot || e.finishedAt != null) return null;
+  const assisted = p?.assisted ?? race.pitAssist;
+  let entry = 0;
+  if (!p) {
+    const distance = race.pitEntryDistance(e);
+    if (distance == null) return null;
+    if (race.pitLimit && e.body.speed() > P.speed && distance < brakingDistance(e, P.speed) + 8) {
+      return ['red', race.pitAssist ? 'ASSIST BRAKING' : 'BRAKE · 60 KM/H', `ENTRY LINE IN ${Math.ceil(distance)} M`];
+    }
+    if (race.pitLimit || e.driveThroughDue || race.pitRule === 'off') return null;
+    entry = distance;
+  }
+  if (p?.phase === 'stop' || p?.exitHold) {
+    if (p.jump > 0) return ['red', 'EARLY RELEASE', `HOLD · ${p.jump.toFixed(1)} s`];
+    if (p.wait > 0) return ['red', 'SPEEDING', `HOLD · ${p.wait.toFixed(1)} s`];
+    if (p.stopT >= p.dur) return ['red', 'HOLD', 'TRAFFIC IN PIT LANE'];
+    return ['red', p.assisted ? 'TYRE CHANGE' : 'HOLD', `${p.assisted ? 'PIT ASSIST' : 'TYRE CHANGE'} · ${(p.dur - p.stopT).toFixed(1)} s`];
+  }
+  if (p?.serviced) {
+    if (p.greenAt != null && (p.t - p.greenAt < 2 || p.r - p.box < 4)) {
+      const merge = P.side > 0 ? 'RIGHT' : 'LEFT';
+      return ['green', 'GO', p.assisted ? 'PIT ASSIST ON' : `REJOIN ${merge} WHEN CLEAR`];
+    }
+    return null;
+  }
+  const db = P.boxes[e.box] - (p?.r ?? P.lim0) + entry;
+  const brake = db - (assisted ? boxBrakeDistance(e) : brakingDistance(e));
+  if (db > TURN_IN + 16 && brake > 22) return null;
+  const toBox = (P.boxD - (p?.lat ?? e.d * P.side)) * P.side;
+  const turn = toBox > 0 ? 'LEFT' : 'RIGHT';
+  const lateral = Math.abs(toBox) < .35 ? 'CENTRED' : `${Math.abs(toBox).toFixed(1)} M ${turn}`;
+  if (assisted) {
+    const action = race.boxBusy(e) ? 'BOX BUSY' : brake <= .5 ? 'BRAKING' : db > TURN_IN || Math.abs(toBox) < .9 ? 'PIT ASSIST' : `TURNING ${turn}`;
+    return [brake <= .5 ? 'red' : 'blue', action, `BOX ${e.box + 1} · ${Math.ceil(db)} M`];
+  }
+  if (db < -BOX_LENGTH) return ['amber', 'BOX PASSED', 'HOLD BRAKE TO REVERSE'];
+  if (db < 5 && e.body.speed() < 2) {
+    if (race.boxBusy(e)) return ['amber', 'BOX BUSY', 'WAIT FOR YOUR TEAMMATE'];
+    const target = Math.abs(toBox) > BOX_WIDTH ? `STEER ${turn}` : db > BOX_LENGTH ? 'ROLL FORWARD' : 'STOP';
+    return ['amber', target, `${Math.abs(db).toFixed(1)} M ${db < 0 ? 'LONG' : 'SHORT'} · ${lateral}`];
+  }
+  if (brake <= .5 || p?.brakeError != null && e.input?.brake > .1) {
+    return ['red', 'BRAKE', `${Math.max(0, db).toFixed(1)} M · ${lateral}`];
+  }
+  const action = db > TURN_IN ? `TURN IN ${Math.ceil(db - TURN_IN)} M` : Math.abs(toBox) > .9 ? `TURN ${turn}` : 'STRAIGHTEN';
+  return ['blue', action, `BOX ${e.box + 1} · BRAKE IN ${Math.ceil(brake)} M`];
 }
 
 export function fmtTime(t, plus = false) {
@@ -287,35 +351,18 @@ export class HUD {
       sl.querySelectorAll('div').forEach((d, k) => d.classList.toggle('on', race.state === 'lights' && k < race.lightsOn));
     } else sl.style.display = 'none';
 
-    // pit stop panel + scripted pit lane read-out
+    // Pit strategy, speed limit and local driver guidance
     {
       let html = '', cls = '';
       const gate = pitGateStatus(race, player);
-      const P = T.pit, route = P.exitPath, markedExit = !!P.exitLine, r = P.rel(player.s);
-      const entering = !player.pit && !player.autopilot && P.onEntry?.(r, player.d * P.side);
-      const outbound = markedExit && player.pit?.serviced && player.pit.phase !== 'stop'
-        && (route || player.pit.r > T.pit.lim1 - 145);
-      const released = markedExit && !player.pit && !player.autopilot && race.time - player.pitOutT < 3;
-      // Keep the overhead sign and the first turn visible through handoff.
+      const P = T.pit, r = P.rel(player.s);
       if (gate) {
         const [state, title, hint] = gate;
         cls = 'gate ' + state;
-        const limit = Math.round(T.pit.speed * 3.6);
+        const limit = Math.round(P.speed * 3.6);
         const label = state === 'released' ? 'Speed limit ends' : `${limit} kilometres per hour`;
-        html = `<div class="roundel" role="img" aria-label="${label}">${limit}</div><div><div class="h">${title}</div><div class="s">${hint}</div></div>`;
-      } else if (entering) {
-        cls = 'req';
-        html = `<div class="h"><span>PIT ENTRY</span><small>${Math.ceil(P.lim0 - r)} m</small></div><div class="s">Drive to the 80 km/h board. Pit assist starts at the white line.</div>`;
-      } else if (outbound) {
-        const exit = !route ? 'PIT EXIT' : route.long ? 'ENDURANCE' : 'LA SOURCE';
-        const state = player.pit.r < T.pit.lim0 ? 'PIT ENTRY' : player.pit.r < T.pit.lim1 ? `${Math.round(T.pit.speed * 3.6)} KM/H` : 'PIT EXIT';
-        cls = 'req';
-        const cue = P.takeoverAtLimit ? 'Take control at the white line by the signal.' : 'Take control at the green line.';
-        html = `<div class="h"><span>${exit}</span><small>${state}</small></div><div class="s">${player.autopilot ? 'Autopilot' : cue}</div>`;
-      } else if (released) {
-        cls = 'released';
-        const merge = !route ? 'Stay right until the wall ends.' : route.long ? 'Follow the exit lane up Raidillon.' : 'Merge left when clear.';
-        html = `<div class="h"><span class="ok">YOU HAVE CONTROL</span></div><div class="s">${merge}</div>`;
+        const sign = race.pitLimit ? `<div class="roundel" role="img" aria-label="${label}">${limit}</div>` : '';
+        html = `${sign}<div><div class="h">${title}</div><div class="s">${hint}</div></div>`;
       } else if (race.isTimeTrial && !player.pit) {
         const side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
         const key = bindings.text('pit');
@@ -351,15 +398,13 @@ export class HUD {
         el.style.display = gate ? 'flex' : html ? 'block' : 'none';
         el.className = 'panel ' + cls;
       }
-      const pn = $('pitnow');
-      if (player.pit && !outbound && (!gate || player.pit.phase === 'stop')) {
-        const p = player.pit;
-        pn.style.display = 'block';
-        if (p.phase === 'stop') { $('pitnowb').textContent = `TYRE CHANGE  ${p.stopT.toFixed(1)}s`; $('pitnows').textContent = `${COMPOUNDS[p.to].name.toUpperCase()} TYRES GOING ON`; }
-        else if (p.r < T.pit.lim0) { $('pitnowb').textContent = 'PIT ENTRY'; $('pitnows').textContent = 'APPROACHING THE LIMITER'; }
-        else if (p.r < T.pit.lim1) { $('pitnowb').textContent = `PIT LIMITER · ${Math.round(T.pit.speed * 3.6)} KM/H`; $('pitnows').textContent = p.serviced && p.stop ? 'HEADING FOR THE PIT EXIT' : 'THE CAR DRIVES ITSELF IN THE PIT LANE'; }
-        else { $('pitnowb').textContent = 'PIT EXIT'; $('pitnows').textContent = 'GET READY: YOU HAVE CONTROL AT THE END OF THE EXIT ROAD'; }
-      } else pn.style.display = 'none';
+      const pn = $('pitnow'), signal = pitSignal(race, player);
+      pn.style.display = signal ? 'flex' : 'none';
+      if (signal) {
+        pn.className = 'panel ' + signal[0];
+        $('pitnowb').textContent = signal[1];
+        $('pitnows').textContent = signal[2];
+      }
     }
     // damage: how much of the front wing is left
     {
@@ -376,7 +421,7 @@ export class HUD {
     {
       let hb = '', hs = '';
       if (this.pitBanner && !player.pit) { hb = this.pitBanner[0]; hs = this.pitBanner[1]; }
-      else if (race.quali && !race.quali.done) {
+      else if (race.quali && !race.quali.done && !player.pit && race.pitEntryDistance(player) == null) {
         const pole = race.quali.board[0];
         hb = 'QUALIFYING';
         hs = player.lap < 1 ? 'Your flying lap starts when you cross the line' : `One clean lap sets your grid slot${pole ? ` · pole is <b>${fmtTime(pole.time)}</b>` : ''} · stay inside the white lines`;

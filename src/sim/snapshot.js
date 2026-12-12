@@ -25,7 +25,7 @@ function snap(obj, skip) {
 }
 function put(obj, s) { for (const k in s) { const c = cloneVal(s[k]); obj[k] = c === SKIP ? s[k] : c; } }
 
-const RACE_SKIP = new Set(['T', 'opts', 'profiles', 'entries', 'player', 'order', 'finishOrder', 'bestBy', '_human', '_pa', '_pb', 'boxTeams', 'surf']);
+const RACE_SKIP = new Set(['T', 'opts', 'profiles', 'entries', 'player', 'order', 'finishOrder', 'bestBy', '_human', '_exitLine', '_pa', '_pb', 'boxTeams', 'surf']);
 const ENTRY_SKIP = new Set(['body', 'ai', 'pr', 'input', 'surfF', 'surfR', 'bF', 'bR']);
 const BODY_SKIP = new Set(['p']);
 const AI_SKIP = new Set(['e', 'race', 'prof', 'profLo', 'profHi', 'near', 'ahead', 'corner']);

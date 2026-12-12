@@ -194,7 +194,7 @@ export class Net {
   }
 
   // ------------------------------------------------------------------ race start
-  // host: go = { track, laps, wx, changeAt, pits, limits, time, grid: [{ o: owner id, ai, team, seat, takeover, ... }] }
+  // host: go = { track, laps, wx, changeAt, pits, pitLimit, limits, time, grid: [{ o: owner id, ai, team, seat, takeover, ... }] }
   startRace(go) {
     if (!this.isHost || this.inRace) return;
     this.seq++;
@@ -314,7 +314,7 @@ export class Net {
     dv.setUint16(30, clamp(e.idx, 0, 65535), true);
     dv.setUint8(32, p ? clamp(Math.round(p.stopT * 20), 0, 255) : 0); dv.setUint8(33, p ? clamp(Math.round(p.dur * 20), 0, 255) : 0);
     dv.setUint8(34, Math.round(clamp(b.tyreWear || 0, 0, 1) * 255));
-    dv.setUint8(35, 0);
+    dv.setUint8(35, p?.wait > 0 || p?.jump > 0 ? 1 : 0);
   }
 
   _fastIn(buf, from) {
@@ -338,7 +338,7 @@ export class Net {
         rpm: u8[o + 27] * 60, gear: g & 15, input: { throttle: (g >> 4) / 15, brake: (h & 15) / 15, steer: 0 },
         slideF: ((h >> 4) & 3) / 3, slideR: ((h >> 6) & 3) / 3,
         drs: !!(f1 & 1), lockF: !!(f1 & 2), spinR: !!(f1 & 4), harvest: !!(f1 & 8), deploying: !!(f1 & 16), compound: CODES[(f1 >> 5) & 3],
-        pit: f1 & 128 ? { phase: PHASES[Math.min(2, f2 & 3)], stop: !!(f2 & 4), serviced: !!(f2 & 8), to: CODES[(f2 >> 4) & 3], stopT: u8[o + 32] / 20, dur: Math.max(0.5, u8[o + 33] / 20) } : null,
+        pit: f1 & 128 ? { phase: PHASES[Math.min(2, f2 & 3)], stop: !!(f2 & 4), serviced: !!(f2 & 8), to: CODES[(f2 >> 4) & 3], paused: !!u8[o + 35], stopT: u8[o + 32] / 20, dur: Math.max(0.5, u8[o + 33] / 20) } : null,
         ghost: !!(f2 & 64), lap: u8[o + 3], idx: Math.min(race.T.N - 1, dv.getUint16(o + 30, true)), wear: u8[o + 34] / 255,
       });
       if (this.isHost) (this.latest[i] || (this.latest[i] = new Uint8Array(REC))).set(u8.subarray(o, o + REC)); // passed on to the other players

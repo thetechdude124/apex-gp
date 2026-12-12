@@ -10,8 +10,6 @@ Open **Showroom** on the main menu to review four new [Porsche 911 RSR](https://
 
 In **Play with friends**, new rooms start with **Each driver chooses**. The host can switch **Car class rule** to **Lock to host’s class**. A GT3 lock still lets drivers choose different GT3 makes.
 
-In a multiplayer **Grand Prix**, follow the blue arrows and drive across the white line under **PIT ENTRY**. Pit assist takes over there and limits the car to 80 km/h. The speed sign on the HUD counts down to the handoff. Take the wheel and use the pedals again at **PIT EXIT**, then merge when clear. The same lines apply to drive-throughs.
-
 **Difficulty** sets the pace of the field. At 50, individual rivals can range from 42 to 58. Each keeps their own braking style, preferred line and reaction time through qualifying, the race and restarts. At 110 the field is closer together, and drivers push harder on corner exits and straights.
 
 Press W, the up arrow, or the controller trigger after lights-out to launch. A new throttle press while all five red lights are on earns a drive-through. An earlier press is free, even if held through the fifth light. Release and press again after lights-out to launch from a hold. Follow the blue pit-entry arrows by the end of lap three, or by the finish on a shorter race, to avoid disqualification. The penalty clears at pit exit. A required tyre change needs its own visit.
@@ -30,9 +28,21 @@ Choose low, medium or high downforce before a session. In **Advanced settings �
 
 **Time Trial** starts on the approach to the final turns. At Spa you start 100 m before the first Bus Stop apex. Cross the timing line to start your first flying lap.
 
-Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. The car stops at your box. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and the assisted pit exit. The clock restarts when you finish the out lap. Your best time and ghost carry over.
+Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. Stop in your box to open the garage. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and wait for green. The clock restarts when you finish the out lap. Your best time and ghost carry over.
 
 Enter your driver name and choose a random or custom starting position. With Random weather selected, check the forecasts to include in the draw.
+
+## Pit stops
+
+**Advanced Settings → Driving Aids → Pit assist** is on by default. Follow the blue arrows and steer through the pit approach. The assist brakes as needed, drives from the entry line through your stop and gives you control at the marked exit. Each driver can turn it off, including in multiplayer.
+
+**Advanced Settings → Race → Pit speed limit** defaults to **60 km/h**. The limiter engages at the entry line and releases at the exit line. Cross too fast and the car drops to 60 immediately. You serve three seconds before the crew starts. Choose **Unlimited** to remove the limiter and speeding penalty. The host sets this rule for everyone in a room.
+
+With pit assist off, steer into your numbered box along the blue arrows. Brake at the red bar and stop on the yellow mark. The brake cue adjusts to your speed and grip. A perfect stop takes 2.15 seconds, 0.35 seconds quicker than an assisted stop. Braking early or late and parking off-centre cost time. If you overshoot, hold the brake to reverse and use the throttle to select first again.
+
+Hold the brake while the light is red. Releasing early or pressing the throttle makes the car lurch and adds 1.5 seconds. Accelerate on green and follow the green arrows back to the fast lane. A drive-through skips the box.
+
+## Circuit notes
 
 Imola follows the 4.909 km Grand Prix layout. The [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/it-1953.geojson) was refit against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) and the [circuit plan](https://www.autodromoimola.it/wp-content/uploads/2025/04/mappaTracciatoAUTO.jpg). The [operator’s elevations](https://www.autodromoimola.it/downloads/Presentazione_MICE_Autodromo_2021_EN.pdf) guide the climb to Piratella and the descent into Acque Minerali. Timing and DRS follow the [2024 FIA map](https://www.fia.com/sites/default/files/decision-document/2024%20Imola%20Event%20-%20Circuit%20Map%20Imola%202024.pdf). The kerb paint and trackside details draw on [Piastri’s 2025 pole lap](https://www.formula1.com/en/latest/article/watch-ride-onboard-with-piastri-for-pole-position-at-the-emilia-romagna.7j1NXF0VV3DOa6JlLhg2Gy). Each tyre follows one of seven kerb profiles. Climbing the yellow kerbs at Piratella and Variante Gresini pushes the car back towards the track. Widths, camber, bumps, kerb dimensions and scenery are hand-modelled estimates.
 
@@ -44,7 +54,7 @@ At Spa, one pit exit opens automatically for the whole grid. If every car is F1 
 
 Circuit de Barcelona-Catalunya replaces the earlier Montmeló layout. The 4.657 km Spanish GP circuit has 14 turns, two DRS zones and the fast final sector. The track and tyre contact use the same pavement mesh. Existing Montmeló links still work. [Barcelona survey and sources](src/sim/barcelona/README.md)
 
-At Barcelona, stay right under **PIT ENTRY** and drive through the bend to the **80 km/h** boards. Pit assist takes over at the white line between the boards. You get control back at the white line beside the green **PIT EXIT** light. Follow the exit lane and merge left when clear.
+At Barcelona, stay right under **PIT ENTRY** and drive through the bend to the **60 km/h** boards. If enabled, pit assist takes over at the white line between the boards and releases at the white line beside the green **PIT EXIT** light. Follow the exit lane and merge left when clear.
 
 Bahrain International Circuit uses a [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson) scaled to the 5.412 km Sakhir Grand Prix layout. Choose **Day** or floodlit **Night**. The road widens under braking for Turn 1 and drops away through Turn 10. Each wheel follows the raised kerbs, and grip changes across the painted runoff, artificial turf, gravel and sand. The widths, banking, roughly 18 m of elevation change, bumps and trackside structures are hand-modelled estimates.
 

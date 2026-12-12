@@ -102,7 +102,7 @@ export function buildWorld(scene, renderer, T, opts) {
   const { sun, hemi, sky, envRT } = atmo;
 
   const prof = opts.profile;
-  const surfaces = T.id === 'montmelo' ? buildBarcelona(root, T)
+  const surfaces = T.id === 'montmelo' ? buildBarcelona(root, T, opts.pitLimit)
     : buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silverstone);
 
   // start gantry with lights

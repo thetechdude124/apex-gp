@@ -72,13 +72,13 @@ function signs(kit,speed) {
     picture(q,-.07,1.61,0,1.05,.68,label(String(metres),'#163e78','#fff',1.6),upstream);
   }
 
-  const limit=speedBoard(speed);
+  const limit=speed ? speedBoard(speed) : label('OPEN','#134482','#fff',1);
   for(const [s,d] of [[pit.limit,pit.wall],[pit.limit,verge(pit.limit,1).wall-.28],[pit.release,19.7]]) {
     const q=site(s,d);
     box(q,0,1.62,0,.15,3.26,.15,steel);
     box(q,0,.54,0,.43,1.08,.43,charcoal);
     box(q,-.12,2.35,0,.13,1.44,1.44,charcoal);
-    picture(q,-.193,2.35,0,1.36,1.36,s===pit.limit?limit:speedBoard(speed,true),upstream);
+    picture(q,-.193,2.35,0,1.36,1.36,s===pit.limit?limit:speed?speedBoard(speed,true):label('EXIT','#085742','#fff',1),upstream);
     if(d===pit.wall) {
       box(q,-.1,3.4,0,.18,.65,2.37,charcoal);
       picture(q,-.2,3.4,0,2.31,.59,label('PIT LANE','#134482','#fff',4),upstream);
@@ -249,8 +249,8 @@ function serviceBuildings(kit) {
   }
 }
 
-export function pits(group,kit,lane) {
+export function pits(group,kit,lane,limited=true) {
   serviceAprons(group);
   serviceBuildings(kit);
-  signs(kit,Math.round(lane.speed*3.6));
+  signs(kit,limited ? Math.round(lane.speed*3.6) : null);
 }

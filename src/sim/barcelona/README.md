@@ -8,7 +8,7 @@ Run `node --test tests/barcelona*.test.mjs` from the repository root to check th
 
 The [entry](https://geoserveis.icgc.cat/icc_mapesmultibase/utm/wms/service?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=orto&STYLES=&SRS=EPSG:25831&BBOX=438495,4602560,438645,4602780&WIDTH=1050&HEIGHT=1540&FORMAT=image/jpeg) and [exit](https://geoserveis.icgc.cat/icc_mapesmultibase/utm/wms/service?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=orto&STYLES=&SRS=EPSG:25831&BBOX=438145,4601940,438340,4602210&WIDTH=1170&HEIGHT=1620&FORMAT=image/jpeg) close-ups from ICGC guided the turnoff, divider, merge paint and service yards. The signs, equipment and buildings are visual approximations. The exit signal shows green because the game always releases cars into an open lane.
 
-The lane markings, driver guide and AI use the same path in [surface.js](surface.js). The player drives from the split to the 80 km/h line at 3,829 m. Pit assist releases the car at the 4,149 m stripe, 50 m before the divider ends. The physical divider separates the two roads throughout the manual approach and departure.
+The lane markings, driver guide and AI use the same path in [surface.js](surface.js). The player drives from the split to the 60 km/h line at 3,829 m. Optional pit assist releases the car at the 4,149 m stripe, 50 m before the divider ends. The physical divider separates the two roads throughout the manual approach and departure.
 
 ## Evidence and precision
 
