@@ -69,7 +69,7 @@ const outside = [
 ];
 const inside = [
   [0, 44, 44], [182, 44, 44], [260, 20, 20], [328, 19.5, 19.5],
-  [410, 19.5, 19.5], [494, 16, 4], [560, 15, 1.2], [702, 18, 1.2],
+  [410, 19.5, 19.5], [494, 16, 1.8], [560, 15, 1.2], [702, 18, 1.2],
   [766, 18, 2], [817, 32, 23, 1, 0.9], [894, 35, 26, 1, 1],
   [956, 58, 24, 1, 0.6], [1016, 22, 6, 1], [1066, 23, 2.4, 1],
   [1150, 34, 2, 1], [1200, 37, 3, 1], [1236, 24, 7, 1], [1250, 16, 2.5], [1266, 10, 2.5],
@@ -81,7 +81,7 @@ const inside = [
   [2874, 42, 2, 1], [2918, 55, 1.8, 1], [2960, 48, 1.8, 1],
   [3004, 37, 1.8, 1], [3062, 26, 1.5, 1], [3128, 19, 1.5, 1],
   [3160, 14, 1.4], [3300, 16, 1.1], [3550, 14, 1], [3632, 15, 1.6],
-  [3698, 14, 2], [3730, 13, 8], [3784, 14, 9], [3808, 12, 2],
+  [3698, 14, 2], [3730, 16, 2], [3784, 17, 2.2], [3808, 17, 2.2],
   [3868, 13, 2.2], [3930, 12, 2], [3990, 12, 2], [4040, 14, 7],
   [4092, 44, 44], [4318, 44, 44],
 ];
@@ -235,22 +235,70 @@ function mould(edge, i, profile) {
   return rows;
 }
 
+function ease(s, start, end) {
+  const t = Math.max(0, Math.min(1, (s - start) / (end - start)));
+  return t * t * (3 - 2 * t);
+}
+
+// Use the centre of the actual 20 cm track stripe, including the change
+// of track width on the climb and through the exit of Rindt.
+function whiteLine(T, r) {
+  const row = ((T.length + r) % T.length) / T.ds, i = Math.floor(row);
+  const w = T.halfWidth[i];
+  return w + (T.halfWidth[(i + 1) % T.N] - w) * (row - i) - 0.1;
+}
+
 // Match the main apron to the two edges of the independent Boxenstraße.
 // The fence needs a wider opening than the asphalt. The slanted road
 // normals meet the near and far shoulders at different stations.
 function pitDividers(T) {
   const P = T.pit, bp = P.bypass;
-  const split = (P.entryEnd - P.e0) / (P.e1 - P.e0);
+  const split = bp.split;
   const point = {}, crossfall = new Float32Array(bp.M + 1);
+  const project = (x, y, s) => {
+    for (let k = 0; k < 3; k++) {
+      const p = P.pos(s, 0, point);
+      s += (x - p.x) * T.tx[p.i] + (y - p.y) * T.ty[p.i];
+    }
+    return s;
+  };
+  // Leave the circuit stripe tangentially, then meet each bypass line
+  // at its own station and heading. The outer line starts at the kerb.
+  const join = Math.round(56 * bp.M / bp.len);
+  const guide = (side, start) => {
+    const p = bp.sample(join / bp.M, side * 3.45);
+    const end = project(p.x, p.y, P.e0 + 56);
+    const { x, y, i } = P.pos(end, 0, point);
+    const offset = (x - p.x) * T.nx[i] + (y - p.y) * T.ny[i] - whiteLine(T, end);
+    const slope = -(p.tx * T.nx[i] + p.ty * T.ny[i]) / (p.tx * T.tx[i] + p.ty * T.ty[i]);
+    const line = r => {
+      const t = (r - start) / (end - start);
+      return whiteLine(T, r) + t * t * ((3 - 2 * t) * offset - (1 - t) * (end - start) * slope);
+    };
+    return { start, end, line };
+  };
+  // Lap metres and bypass metres diverge after the fork. Project a car
+  // joining partway along the guide onto the bypass before blending in.
+  const capture = (r, { X: x, Y: y, psi }) => {
+    let u = (r - P.e0) / bp.len;
+    for (let k = 0; k < 4; k++) {
+      const p = bp.sample(u, 0, point);
+      u += ((x - p.x) * p.tx + (y - p.y) * p.ty) / bp.len;
+    }
+    u = Math.max(0, Math.min(1, u));
+    const p = bp.sample(u, 0, point);
+    const off = P.side * ((x - p.x) * p.nx + (y - p.y) * p.ny);
+    const heading = psi - Math.atan2(p.ty, p.tx);
+    const slope = P.side * Math.tan(heading) * bp.len / (P.e1 - P.e0);
+    return { r: P.e0 + u * (P.e1 - P.e0), off, slope: Math.max(-0.4, Math.min(0.4, slope)) };
+  };
+  P.entryGuide = { join, outer: guide(1, P.e0), inner: guide(-1, P.e0 + 28), capture };
+
   // Hold the branch on the sloping asphalt until the painted fork. Blend
   // into its own grade once clear of the island's impact barrels.
   for (let q = 0; q <= bp.M * (split + 0.12); q++) {
     const u = q / bp.M;
-    let s = P.e0 + u * bp.len;
-    for (let k = 0; k < 3; k++) {
-      const { x, y, i } = P.pos(s, 0, point);
-      s += (bp.x[q] - x) * T.tx[i] + (bp.y[q] - y) * T.ty[i];
-    }
+    const s = project(bp.x[q], bp.y[q], P.e0 + u * bp.len);
     const { x, y, i } = P.pos(s, 0, point);
     const d = (bp.x[q] - x) * T.nx[i] + (bp.y[q] - y) * T.ny[i];
     const t = Math.max(0, (u - split) / 0.12);
@@ -268,14 +316,26 @@ function pitDividers(T) {
     return p;
   };
   const station = r => Math.round((T.length + r) / T.ds);
-  P.entryNose = station(P.entryEnd - 4);
+  P.zone.fill(0, station(P.e0 - 32), station(P.e0));
+  P.entryNose = station(P.entryEnd);
   P.entryGap.fill(0);
-  P.entryGap.fill(1, station(P.e0 + 10), P.entryNose);
+  P.entryGap.fill(1, station(P.e0 + 18), P.entryNose);
   P.entryGap.fill(1, station(P.e1 - 54), station(P.e1));
   for (let i = 0; i < T.N; i++) {
-    const r = P.rel(i * T.ds);
-    if (r < P.e0 - 12 || r > P.e1) continue;
-    const start = r < P.entryEnd;
+    const s = i * T.ds, r = P.rel(s);
+    if (s < 3680 || r > P.e1) continue;
+    // End the upstream fence on a gentle outward arc. Across the split
+    // the island runs nearly parallel to the track, clear of both routes.
+    if (s < 3744) {
+      T.wallR[i] = 14.25 + 1.75 * ease(s, 3680, 3724) - 3 * ease(s, 3724, 3744);
+      continue;
+    }
+    if (s >= 3780 && s < 3930) {
+      const island = 17 - 2.6 * ease(s, 3800, 3868);
+      T.wallR[i] = island + (T.wallR[i] - island) * ease(s, 3868, 3930);
+      continue;
+    }
+    const start = s < 3780;
     if (!start && r < P.e1 - 65) continue;
     const lat = start ? bp.halfW : -bp.halfW - 0.5;
     // Monotone on the approach and departure, not around the apex.
@@ -283,14 +343,7 @@ function pitDividers(T) {
       bp.sample(u, lat, point);
       return (point.x - T.x[i]) * T.tx[i] + (point.y - T.y[i]) * T.ty[i];
     };
-    let a = start ? 0.06 : 0.65, b = start ? split : 1;
-    const gap = along(a);
-    if (start && gap > 0) {
-      // Ease the outer edge into the fork.
-      const d = Math.abs((point.x - T.x[i]) * T.nx[i] + (point.y - T.y[i]) * T.ny[i]);
-      T.wallR[i] = Math.min(T.wallR[i], d + gap * 0.08);
-      continue;
-    }
+    let a = start ? 0 : 0.65, b = start ? split : 1;
     if (along(b) < 0) continue;
     for (let k = 0; k < 14; k++) {
       const mid = (a + b) / 2;
@@ -299,14 +352,13 @@ function pitDividers(T) {
     }
     const d = Math.abs((point.x - T.x[i]) * T.nx[i] + (point.y - T.y[i]) * T.ny[i]);
     if (!start && d > T.wallR[i]) continue;
-    T.wallR[i] = d;
+    T.wallR[i] = start ? d + (17 - d) * ease(s, 3762, 3780) : d;
   }
 }
 
 export function finishRoad(T) {
   const P = T.pit;
-  // The bypass and pit slab meet the main surface on flat cross sections.
-  // Bank the exit and its painted lines with the inside of Turn 1.
+  // Bank the entry and exit with the road, including both painted lines.
   const pos = P.pos;
   P.pos = (s, d, out) => {
     const p = pos(s, d, out);
@@ -319,7 +371,14 @@ export function finishRoad(T) {
   pitDividers(T);
   // Keep the race-side impact face at the pit wall offset through Lauda.
   // The outside fence and the assisted lane follow their own wider arcs.
-  P.exitRail = { start: Math.round(P.nose1 / T.ds), end: Math.round(374 / T.ds) };
+  // The left stripe joins the track before the car crosses the white
+  // line. The right stripe follows it through the rest of the merge.
+  const mergeLine = (d, end) => r => d + (whiteLine(T, r) - d) * ease(r, P.x0, end);
+  const innerEnd = P.x0 + 48, outerEnd = P.x1 + 14;
+  P.exitRail = {
+    start: Math.round(P.nose1 / T.ds), end: Math.round(374 / T.ds),
+    innerEnd, outerEnd, inner: mergeLine(P.exitLaneD - P.laneHalf, innerEnd), outer: mergeLine(P.exitLaneD + P.laneHalf, outerEnd),
+  };
   P.wall.fill(1, P.exitRail.start, P.exitRail.end);
   P.island = T.halfWidth.map((w, i) => {
     const s = i * T.ds;
@@ -338,7 +397,16 @@ export function finishRoad(T) {
       // The 2024 T9/10 sequence is kerb, gravel, painted fan, then
       // (at T9 only) a deep outer trap. T4/6 gravel abuts the exit kerb.
       const width = type === 3 ? ridgeWidth : p?.section.at(-1)[0] ?? 0.85;
-      const end = pit ? wall[i] : Math.min(wall[i], w + Math.max(width, paved[i]));
+      let end = pit ? wall[i] : Math.min(wall[i], w + Math.max(width, paved[i]));
+      if (side < 0) {
+        const s = i * T.ds, r = P.rel(s);
+        if (s >= P.x0 && s < 494) end = Math.min(wall[i], P.exitRail.outer(s) + 1.9);
+        if (s >= 3698 && s < 3744) {
+          const line = P.entryGuide.outer.line(Math.max(P.e0, r));
+          end = Math.min(wall[i], line + 2.1 - ease(s, 3706, 3744));
+        }
+        if (s >= 3780 && s < 3836) end = Math.min(wall[i], 17 + (w + 2.2 - 17) * ease(s, 3780, 3836));
+      }
       // Keep the full width to the last kerb row. Pin both boundaries
       // together on the next row so gravel never fans across the apron.
       const narrow = type === 6 || kerb[i - 1] === 6;
@@ -429,7 +497,10 @@ function vergeHeight(T, i, f, d) {
     const x = ad - T.halfWidth[i] * (1 - f) - T.halfWidth[j] * f - ridgeWidth;
     if (x > 0 && x < T.pit.island[i] * (1 - f) + T.pit.island[j] * f) return 0;
   }
-  if (side === T.pit.side && T.pit.zone[i] && ad >= T.width / 2 + 1.4) return -0.012;
+  if (side === T.pit.side && T.pit.zone[i] && ad >= T.width / 2 + 1.4) {
+    const r = T.pit.rel(i * T.ds);
+    if (r >= T.pit.e1 && r < T.pit.exitRail.end * T.ds) return -0.012;
+  }
   const p = T.pit.pos((i + f) * T.ds, d);
   for (const band of T.edges[side].bands) {
     const { a, b, cols } = band;

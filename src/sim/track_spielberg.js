@@ -108,13 +108,16 @@ export const spielberg = {
     { detect: 1228, start: 1368, end: 1948 },
   ],
   pitSpec: {
-    side: R, e0: -588, entryEnd: -522, e1: -270, nose0: -259,
+    side: R, e0: -612, entryEnd: -518, e1: -270, nose0: -259,
     lim0: -205, lim1: 155, nose1: 182, exitLaneD: 14.5, x0: 380, x1: 460,
     boxes: Array.from({ length: 10 }, (_, i) => -128 + 27 * i),
     // Independent Boxenstraße down the inside of the final turn. Trackgen
     // snaps the end points to the lane centres and resamples by arc length.
     bypassPts: [
-      [379, 285], [381, 265], [380, 243], [379, 209], [378, 184],
+      // Follow the last metres of Rindt's inside kerb, then gradually
+      // turn away from the track over the next 55 m.
+      [372.6, 304.8], [376, 295.6], [378.7, 281], [380.3, 262],
+      [380.1, 242.8], [379.5, 221.8], [378.9, 201], [378, 184],
       [375, 167], [368, 152], [357, 138], [341, 124], [320, 111],
       [296, 98], [275, 89], [257, 84],
     ],

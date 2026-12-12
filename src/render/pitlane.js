@@ -228,20 +228,16 @@ function pitApron(root, T, add, venue, outer) {
     const start = P.exitPath ? P.nose0 : P.bypass ? P.e1 + 4 : P.e0 + 20;
     const end = P.exitPath ? P.nose1 - 2 : P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20;
     if (P.exitRail) {
-      // Meet the open entry at full width and taper the exit into the
-      // shoulder, leaving the kerb and grass island on the circuit side.
+      // The banked shoulder carries the asphalt through Spielberg's merge.
       const join = r => THREE.MathUtils.smoothstep(r, P.e1, P.nose0);
-      const merge = r => THREE.MathUtils.smoothstep(r, P.x0, P.x1);
-      const inner = r => THREE.MathUtils.lerp(P.laneD - P.bypass.halfW, P.wallD, join(r))
-        + (w2 - P.wallD) * merge(r);
+      const inner = r => THREE.MathUtils.lerp(P.laneD - P.bypass.halfW, P.wallD, join(r));
       const edge = r => THREE.MathUtils.lerp(P.laneD + P.bypass.halfW, lim(r), join(r));
-      const outerEdge = r => THREE.MathUtils.lerp(edge(r), w2, merge(r));
-      add(strip(T, P.e1, P.x1, inner, outerEdge, -0.012), laneMat);
+      add(strip(T, P.e1, P.exitRail.end * T.ds, inner, edge, -0.012), laneMat);
     } else if (!P.exitPath) add(strip(T, P.bypass ? P.e1 - 16 : P.e0 - 60, P.x1 + 50, () => w2 + 1.4, lim, -.012), laneMat);
     if (end > start + 10) add(strip(T, start, end, lim, r => Math.max(lim(r), outer(r) - .25), P.exitPath ? .009 : -.014, 2, 1 / 5), paddockMat);
   }
   // peel-off apron at the bypass pit entry opening (blends smoothly from track edge into the bypass road)
-  if (P.bypass && P.entryEnd != null) {
+  if (P.bypass && P.entryEnd != null && !P.entryGuide) {
     add(strip(T, P.e0 - 24, P.entryEnd + 8, () => w2 + 0.1, (r) => Math.max(w2 + 1.6, outer(r) - 0.2), -0.012), laneMat);
   }
   return laneMat;
@@ -260,7 +256,7 @@ function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
     pitLegend(root, P, false);
     pitLegend(root, P, true);
   } else {
-    if (P.exitRail) ln(P.e1, P.x1 - 10, r => Math.max(w2 + 0.35, P.lat(r) - P.laneHalf));
+    if (P.exitRail) ln(P.e1, P.exitRail.innerEnd, P.exitRail.inner, 0.2);
     else ln(P.e1 - (P.bypass ? 6 : 20), P.exitLaneD != null ? P.nose1 + 10 : P.x0 + 20, P.laneD - P.laneHalf);
     ln(P.lim0, P.lim1, P.laneD + P.laneHalf, 0.18, yellow);
   }
@@ -268,10 +264,11 @@ function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
     ln(P.e0 + 25, P.e1, r => P.lat(r) + 3.3);
     ln(P.e0 - 40, P.nose0, w2 + 0.35, 0.14);
   }
-  if (!P.exitPath && P.exitLaneD != null) {
-    // continuous solid white pit-exit blend line hugging Turn 1's inside + outer pit-exit edge line
-    if (!P.exitRail) ln(P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
-    ln(P.exitRail ? P.lim1 : P.nose1, P.x1 - 18, (r) => P.lat(r) + P.laneHalf, 0.18, white);
+  if (P.exitRail) {
+    ln(P.lim1, P.exitRail.outerEnd, P.exitRail.outer, 0.2);
+  } else if (!exit && P.exitLaneD != null) {
+    ln(P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
+    ln(P.nose1, P.x1 - 18, r => P.lat(r) + P.laneHalf, 0.18, white);
   } else if (!exit && !apron) {
     ln(P.x0, P.x1 - 25, (r) => P.lat(r) + 3.3);                                                   // outside edge of the exit road
     ln(P.nose1, P.x1 + 40, w2 + 0.35, 0.14);                                                      // pit exit line

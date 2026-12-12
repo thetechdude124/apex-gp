@@ -467,6 +467,10 @@ export class Race {
   // the car at the end of the assisted section.
   enterPit(e, r, dl) {
     const P = this.T.pit;
+    const entry = P.entryGuide && r >= P.e0 && r < P.entryEnd ? P.entryGuide.capture(r, e.body) : null;
+    // A late arrival on the track side of the fork must miss the entry.
+    if (entry && Math.abs(entry.off) > P.bypass.halfW) return;
+    if (entry) r = entry.r;
     const driveThrough = e.driveThroughDue > 0;
     const box = P.boxes[e.box];
     const stop = !driveThrough && this.pitRule !== 'off' && e.finishedAt == null && r < box;
@@ -483,8 +487,10 @@ export class Race {
       const b = e.body;
       b.kinematic(b.X, b.Y, b.psi, Math.min(b.speed(), P.speed), 0);
     }
-    e.pit = { phase: 'in', driveThrough, r, r0: r, off: dl - P.lat(r), blend: atLimit ? 24 : Math.max(12, Math.min(70, P.nose0 - 6 - r)), v: e.body.speed(),
+    const off = entry?.off ?? dl - P.lat(r);
+    e.pit = { phase: 'in', driveThrough, r, r0: r, off, blend: atLimit ? 24 : Math.max(12, Math.min(70, P.nose0 - 6 - r)), v: e.body.speed(),
       box, stop, serviced: !stop, stopT: 0, dur: this.isTimeTrial ? 2.5 : this.stopDuration(e, stop), t: 0, lat: dl, to: stop ? this.nextCompound(e) : null };
+    if (entry) e.pit.entrySlope = entry.slope;
     e.drsAvail = false;
     if (this.pitGates && e.isPlayer && !e.autopilot) e.input = IDLE;
     else if (e.isPlayer) this.events.push({ t: this.time, type: 'radio', text: P.releaseAtLimit ? 'PIT ENTRY · ASSIST ON' : 'PIT LANE: LIMITER ON' });
@@ -519,7 +525,11 @@ export class Race {
       if (!p.serviced) { if (db < 24) lat += (P.boxD - P.laneD) * sm01(1 - db / 24); }
       else lat += (P.boxD - P.laneD) * (1 - sm01(-db / 24));
     }
-    return lat + p.off * (1 - sm01((r - p.r0) / p.blend));
+    // Match the incoming heading as well as the lateral position, then
+    // ease back to the lane tangent over the first part of the approach.
+    const distance = r - p.r0;
+    if (p.entrySlope && distance > 0 && distance < 26) lat += p.entrySlope * distance * (1 - distance / 26) ** 2;
+    return lat + p.off * (1 - sm01(distance / p.blend));
   }
 
   pitStep(e, dt) {
@@ -1001,7 +1011,10 @@ export class Race {
           // With no pit call, a time trial driver must actually cross the pit-side edge.
           const edge = this.isTimeTrial ? (T.halfWidth?.[e.idx] ?? w2) : w2 + 1.2;
           const early = r < P.e0 + 65 && dl > path - 3.5 && (dl > edge || (e.pitReq && dl > w2 - 4.5));
-          if (early || (r >= P.e0 + 65 && dl > P.wallD - 1)) { this.enterPit(e, r, dl); continue; }
+          if (early || (r >= P.e0 + 65 && dl > P.wallD - 1)) {
+            this.enterPit(e, r, dl);
+            if (e.pit) continue;
+          }
         }
         if (!this.pitGates && e.pitReq && e.isPlayer && !e.autopilot && prevIdx !== e.idx) {
           const missed = this.isTimeTrial || manual ? Math.ceil((T.length + maxEnter) / T.ds) : Math.round((T.length + P.e0) / T.ds) + 40;

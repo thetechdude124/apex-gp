@@ -132,9 +132,9 @@ function kerbs(root, T, side, mats) {
 function apronPaint(asp) {
   const mat = material({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.26, 0.26), roughness: 0.87 });
   mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'attribute vec3 aFan, aPaint; varying vec3 vFan, vPaint;\n' + sh.vertexShader
+    sh.vertexShader = 'attribute vec3 aFan; attribute vec4 aPaint; varying vec3 vFan; varying vec4 vPaint;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFan = aFan; vPaint = aPaint;');
-    sh.fragmentShader = 'varying vec3 vFan, vPaint;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.fragmentShader = 'varying vec3 vFan; varying vec4 vPaint;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
       float grain = clamp(diffuseColor.g / .085, .38, 1.65);
       float stain = texture2D(map, vMapUv * .065).r;
@@ -153,7 +153,8 @@ function apronPaint(asp) {
       float green = vPaint.z * (1.-smoothstep(3.-blur,3.+blur,edge));
       float tracer = 1.-smoothstep(.06,.09+blur,abs(edge-2.9));
       base = mix(base,mix(vec3(.015,.235,.147),vec3(.68),tracer),green);
-      diffuseColor.rgb = base * (.57 + .32 * grain + 1.2 * stain);`);
+      vec3 lane = diffuseColor.rgb * vec3(.672, .687, .716);
+      diffuseColor.rgb = mix(base * (.57 + .32 * grain + 1.2 * stain), lane, vPaint.w);`);
   };
   return mat;
 }
@@ -173,7 +174,13 @@ function shoulders(root, T, side, mats) {
       const s = i * T.ds;
       const lauda = side > 0 && s > 329 && s < 455;
       const border = kerb[i] ? 2.24 : (side > 0 || (s > 520 && s < 3640)) ? 1.14 : -1;
-      style.push(border, lauda ? 1 : 0, side > 0 && s > 438 && s < 536 ? 1 : 0);
+      // Carry the lane finish across the shared apron on one banked
+      // surface, fading back to the ordinary shoulder beyond each fork.
+      const fade = THREE.MathUtils.smoothstep;
+      const lane = side > 0 ? 0 : s < 500
+        ? fade(s, 342, 374) * (1 - fade(s, 398, 484))
+        : fade(s, 3706, 3742) * (1 - fade(s, 3776, 3836));
+      style.push(border, lauda ? 1 : 0, side > 0 && s > 438 && s < 536 ? 1 : 0, lane);
       return [Math.abs(d) - w[i], apron[i] - w[i], paint[i]];
     };
     const g = ribbon(T, {
@@ -189,7 +196,7 @@ function shoulders(root, T, side, mats) {
     const { uv, position, color } = g.attributes;
     if (mat === mats.run) {
       g.setAttribute('aFan', color);
-      g.setAttribute('aPaint', new THREE.Float32BufferAttribute(style, 3));
+      g.setAttribute('aPaint', new THREE.Float32BufferAttribute(style, 4));
       g.deleteAttribute('color');
     }
     if (mat === mats.gravel) g.setAttribute('aRake', new THREE.Float32BufferAttribute(style, 1));
@@ -212,29 +219,51 @@ function pitEntry(root, T, asp, verge) {
   const paint = material({ vertexColors: true, roughness: 0.7, normalMap: asp.normal,
     normalScale: new THREE.Vector2(0.24, 0.24), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const white = lin('#f2f1eb'), green = lin('#038757'), red = lin('#d61d38'), blue = lin('#24244b');
-  const dt = bp.len / bp.M, split = (P.entryEnd - P.e0) / (P.e1 - P.e0);
+  const dt = bp.len / bp.M, split = bp.split;
   const at = (q, d, y) => {
     const p = q === bp.M ? P.pos(P.e1, P.side * (P.laneD + d)) : bp.sample(q / bp.M, d);
     return [p.x, p.h + y, -p.y];
   };
   const border = (u, side) => {
     const taper = THREE.MathUtils.smoothstep(u, 0.87, 1);
-    const line = 3.45 - 0.35 * taper;
-    const start = side < 0 ? split : 0.06;
-    const width = (bp.halfW - line - 0.1) * (1 - taper) * THREE.MathUtils.smoothstep(u, start, start + 0.03);
+    const line = THREE.MathUtils.lerp(3.45, P.laneHalf, taper);
+    const flare = side < 0 ? THREE.MathUtils.smoothstep(u, split, split + 0.03) : 1;
+    const width = (bp.halfW - line - 0.1) * (1 - taper) * flare;
     return [line - 0.1, line + 0.1, line + 0.1 + width * 0.82, line + 0.1 + width,
       bp.halfW, bp.halfW + 1.2, bp.halfW + 6].map(d => side * d);
   };
-  for (let q = 0; q < bp.M; q++) {
-    const u = q / bp.M, s = q * dt;
-    // Let the circuit apron carry the first few metres across the racing line.
-    if (u >= 0.11) {
-      const w = bp.halfW;
-      B.quad(road, at(q, -w, -0.012), at(q, w, -0.012), at(q + 1, w, -0.012), at(q + 1, -w, -0.012),
-        { uv: [-w / 7, s / 7, w / 7, (s + dt) / 7] });
+  // Start both lines on the track stripe and share the final vertices
+  // with the independent road so neither line stops short on the descent.
+  const { join, inner, outer } = P.entryGuide;
+  for (const [guide, side] of [[outer, 1], [inner, -1]]) {
+    const { start, end, line } = guide, count = Math.ceil(end - start);
+    const row = k => {
+      if (k === count) return border(join / bp.M, side).map(d => at(join, d, 0.007));
+      const r = start + (end - start) * k / count, d = line(r);
+      const width = (bp.halfW - 3.55) * THREE.MathUtils.smoothstep(r, start + 5, start + 26);
+      return [-0.1, 0.1, 0.1 + width * 0.82, 0.1 + width].map(offset => {
+        const p = P.pos(r, P.side * (d + side * offset));
+        return [p.x, p.h + 0.007, -p.y];
+      });
+    };
+    let a = row(0);
+    for (let k = 1; k <= count; k++) {
+      const b = row(k);
+      if (side < 0) B.quad(paint, a[1], a[0], b[0], b[1], { color: white });
+      else {
+        B.quad(paint, a[0], a[1], b[1], b[0], { color: white });
+        B.quad(paint, a[1], a[2], b[2], b[1], { color: green });
+        B.quad(paint, a[2], a[3], b[3], b[2], { color: blue });
+      }
+      a = b;
     }
+  }
+  for (let q = join; q < bp.M; q++) {
+    const u = q / bp.M, s = q * dt;
+    const w = bp.halfW;
+    B.quad(road, at(q, -w, -0.012), at(q, w, -0.012), at(q + 1, w, -0.012), at(q + 1, -w, -0.012),
+      { uv: [-w / 7, s / 7, w / 7, (s + dt) / 7] });
     for (const side of [-1, 1]) {
-      if (u < (side < 0 ? 0.08 : 0.02)) continue;
       const a = border(u, side), b = border((q + 1) / bp.M, side);
       const strip = (mat, k, color, h, endH = h) => {
         const tile = mat === verge ? 18 : 7;
@@ -245,15 +274,16 @@ function pitEntry(root, T, asp, verge) {
         else B.quad(mat, r, p, v, t, { color, uv: [uv[2], uv[1], uv[0], uv[3]] });
       };
       strip(paint, 0, white, 0.007);
-      if (u < (side < 0 ? split : 0.06)) continue;
+      if (side < 0 && u < split) continue;
       const band = side > 0 && u > 0.31 && u < 0.7 ? (q % 2 ? red : white) : green;
       strip(paint, 1, band, 0.005);
       strip(paint, 2, blue, 0.005);
       // The terrain grid is recessed under the independent road. Span
       // that cut with a gently rolled shoulder and bury its far edge.
-      strip(verge, 4, white, -0.012, -0.085);
+      const lip = side < 0 ? -0.075 + 0.063 * THREE.MathUtils.smoothstep(u, split, split + 0.025) : -0.012;
+      strip(verge, 4, white, lip, -0.085);
       strip(verge, 5, white, -0.085, -3.4);
-      if (q % 8 === 0 && u > 0.26 && u < 0.74) {
+      if (q % 8 === 0 && u > split + 0.025 && u < 0.74) {
         const [x, h, z] = at(q, a[4] + side * 0.7, -0.05);
         B.tube(paint, [x, h - 0.06, z], [x, h + 0.44, z], 0.065, 8, { color: white });
         B.tube(paint, [x, h + 0.44, z], [x, h + 0.64, z], 0.065, 8, { color: red });

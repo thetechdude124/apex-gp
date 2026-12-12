@@ -65,6 +65,67 @@ test('the full pit-entry road clears both ends of the main circuit fence', () =>
   assert.equal(entryGap[at(3980)], 0);
 });
 
+test('both pit-entry stripes leave the track edge smoothly and meet the bypass after Rindt', () => {
+  const P = T.pit, { join, inner, outer } = P.entryGuide;
+  assert.ok(T.length + outer.start <= 3710 && inner.start - outer.start >= 20);
+  for (const [g, side] of [[outer, 1], [inner, -1]]) {
+    const { start, end, line } = g;
+    close(line(start), T.halfWidth[at(T.length + start)] - 0.1, 0.01);
+    assert.ok(Math.abs(line(start + 1) - line(start)) < 0.01);
+    const a = P.pos(end, -line(end)), b = P.bypass.sample(join / P.bypass.M, side * 3.45);
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.h - b.h) < 0.01);
+    const prev = P.pos(end - 1, -line(end - 1));
+    assert.ok(Math.abs((a.x - prev.x) * b.nx + (a.y - prev.y) * b.ny) < 0.02);
+    for (let r = start; r < end; r++) {
+      assert.ok(line(r) < T.edges[-1].paved[at(T.length + r)]);
+      assert.ok(line(r) <= line(r + 1));
+    }
+  }
+  assert.ok(P.entryNose >= at(3800) && T.wallR[P.entryNose] > 16);
+  for (let i = P.entryNose; i < at(3850); i++) {
+    assert.ok(Math.abs(T.wallR[i + 1] - T.wallR[i]) < 0.13);
+  }
+});
+
+test('pit assist picks up from the car at the fork and cannot pull a missed entry across the island', () => {
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }] });
+  const e = race.player, P = T.pit;
+  const nose = P.pos(P.entryNose * T.ds, -T.wallR[P.entryNose]);
+  for (const [s, d] of [[3710, 5.2], [3734, 6.7], [3744, 7.8], [3750, 8]]) {
+    race.place(e, s, -d, 38);
+    const { X, Y, psi } = e.body;
+    race.enterPit(e, P.rel(s), d);
+    assert.ok(e.pit);
+    race.pitStep(e, 1 / 240);
+    close(Math.hypot(e.body.X - X, e.body.Y - Y), 38 / 240, 0.01);
+    assert.ok(Math.abs(e.body.psi - psi) < 0.06);
+    for (let tick = 0; tick < 400 && e.pit.r < P.entryEnd + 30; tick++) {
+      race.pitStep(e, 1 / 60);
+      assert.ok(Math.hypot(e.body.X - nose.x, e.body.Y - nose.y) > 5);
+    }
+    assert.ok(e.pit.r >= P.entryEnd + 30);
+    e.pit = null;
+  }
+  race.place(e, 3794, -10.5, 38);
+  race.enterPit(e, P.rel(3794), 10.5);
+  assert.equal(e.pit, null);
+});
+
+test('the Turn 1 merge follows the paved shoulder and both stripes meet the narrowing circuit', () => {
+  const P = T.pit, { inner, outer, innerEnd, outerEnd } = P.exitRail;
+  assert.ok(innerEnd < P.x1 && P.x1 < outerEnd);
+  for (const [line, end] of [[inner, innerEnd], [outer, outerEnd]]) {
+    close(line(end), T.halfWidth[at(end)] - 0.1, 0.001);
+    assert.ok(Math.abs(line(end) - line(end - 1)) < 0.015);
+  }
+  for (let i = at(P.x0); i < at(outerEnd); i++) {
+    const s = i * T.ds;
+    assert.ok(outer(s) > inner(s));
+    close(T.edges[-1].paved[i] - outer(s), 1.9, 0.01);
+    if (s < innerEnd) assert.ok(inner(s) < P.lat(s) && P.lat(s) < outer(s));
+  }
+});
+
 test('a drive-through stays behind the divider past Turn 1 before merging', () => {
   const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }] });
   const e = race.player, P = T.pit;
