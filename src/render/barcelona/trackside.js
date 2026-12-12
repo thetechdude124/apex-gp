@@ -1,17 +1,17 @@
 import * as T from 'three';
-import {site,canvas,local} from './kit.js';
+import {site,canvas} from './kit.js';
 import {verge, frame, offset} from '../../sim/barcelona/surface.js';
 import {timing} from '../../sim/barcelona/layout.js';
 
 const brands=[
   ['aramco','ocean'],['Globant ›','#151917'],['QATAR AIRWAYS','#662339'],
   ['LOUIS VUITTON','#271e1b'],['DHL','#ffcf16','#d71725'],
-  ['MSC CRUISES','#121e39'],['TAG HEUER','#171c1b'],['Circuit de Barcelona','#cd0e24'],
+  ['MSC CRUISES','#121e39'],['TAG HEUER','#171c1b'],
   ['Heineken    0.0','#007538'],['PIRELLI','#ffd729','#d90b1a'],
 ];
 function sponsor(s) {
-  return s<211?0:s<645?1:s<1000?2:s<1350?3:s<1790?4:s<2040?5:s<2450?6:
-    s<2675?6:s<2910?9:s<3260?3:s<3730?8:0;
+  return s<211?0:s<645?1:s<1000?2:s<1350?3:s<1790?4:s<2040?5:
+    s<2675?6:s<2910?8:s<3260?3:s<3730?7:0;
 }
 
 function weave() {
@@ -45,7 +45,7 @@ export function trackside(group,kit,track) {
     const {pos,uv,idx}=bucket,k=pos.length/3;
     pos.push(a[0],a[1]+bottom,a[2], b[0],b[1]+bottom,b[2],
       a[0],a[1]+top,a[2], b[0],b[1]+top,b[2]);
-    uv.push(-side*u,0,-side*v,0,-side*u,1,-side*v,1);
+    if(mat.map)uv.push(-side*u,0,-side*v,0,-side*u,1,-side*v,1);
     if(side===1)idx.push(k,k+2,k+1,k+2,k+3,k+1);
     else idx.push(k,k+1,k+2,k+2,k+1,k+3);
   }
@@ -89,7 +89,8 @@ export function trackside(group,kit,track) {
   for(const [material,{pos,uv,idx}] of batches) {
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);
+    if(material.map)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);
     g.computeVertexNormals();
     const mesh=new T.Mesh(g,material);
     mesh.receiveShadow=true;

@@ -2,6 +2,7 @@ import * as T from 'three';
 import { land,wood } from '../../sim/barcelona/survey.js';
 import {frame,offset,fade,verge,mix,clamp} from '../../sim/barcelona/surface.js';
 import {length} from '../../sim/barcelona/layout.js';
+import {splitForCulling} from '../batch.js';
 import {trees} from './foliage.js';
 
 function natural(x,z) {
@@ -32,22 +33,30 @@ export function landscape(group,kit,stone) {
       }
     }
   }
-  const vertices=[],colors=[],indices=[], {rng}=kit;
+  const vertices=new T.BufferAttribute(new Float32Array(w*h*3),3);
+  const colors=new T.BufferAttribute(new Float32Array(w*h*3),3);
+  const indices=new Uint32Array((w-1)*(h-1)*6);
+  const dry=new T.Color(0xb59d69),grass=new T.Color(0x77793a),color=new T.Color();
+  const {rng}=kit;
+  let n=0;
   for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
     const x=x0+i*step,z=z0+j*step,k=j*w+i;
     const edge=fade(Math.max(Math.abs(x)/620,Math.abs(z)/720),.98,1.25);
     const y=Math.min(heights[k],natural(x,z)+.28*rng())-edge*35;
     heights[k]=y;
-    vertices.push(x,y,z);
+    vertices.setXYZ(k,x,y,z);
     const green=clamp(.46+.25*Math.sin(x*.083+z*.054)+.3*rng());
-    const color=new T.Color(0xb59d69).lerp(new T.Color(0x77793a),green);
-    colors.push(color.r,color.g,color.b);
-    if(i&&j) indices.push(k-w-1,k-1,k,k-w-1,k,k-w);
+    color.lerpColors(dry,grass,green);
+    colors.setXYZ(k,color.r,color.g,color.b);
+    if(i&&j) {
+      indices[n++]=k-w-1;indices[n++]=k-1;indices[n++]=k;
+      indices[n++]=k-w-1;indices[n++]=k;indices[n++]=k-w;
+    }
   }
   const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  g.setIndex(indices);g.computeVertexNormals();
+  g.setAttribute('position',vertices);
+  g.setAttribute('color',colors);
+  g.setIndex(new T.BufferAttribute(indices,1));g.computeVertexNormals();
   const mat=new T.MeshLambertMaterial({vertexColors:true});
   mat.onBeforeCompile=program=>{
     program.uniforms.stone={value:stone};
@@ -55,7 +64,10 @@ export function landscape(group,kit,stone) {
     program.fragmentShader='uniform sampler2D stone; varying vec2 worldXZ;\n'+program.fragmentShader.replace('#include <color_fragment>',
       '#include <color_fragment>\n diffuseColor.rgb*=.68+.39*texture2D(stone,worldXZ*.041).r+.25*texture2D(stone,worldXZ*.001).b;');
   };
-  const ground=new T.Mesh(g,mat);ground.receiveShadow=true;group.add(ground);
+  const ground=new T.Mesh(g,mat);ground.receiveShadow=true;
+  // Lower bends can see the banks beneath higher sections of pavement.
+  // Keep that continuous surface, but cull out-of-view tiles independently.
+  group.add(splitForCulling(ground,7));
 
   // Mediterranean pines: exposed branching trunks and uneven, broad crowns.
   const tree=trees(kit);
@@ -64,7 +76,12 @@ export function landscape(group,kit,stone) {
     if(clear[k]||rng()<.42) continue;
     const x=gx*step+rng()*4-2,z=gz*step+rng()*4-2;
     if(x>76&&x<400&&z>-260&&z<140) continue;
-    tree(x,heights[k]-1.1,z);
+    // A jittered trunk (radius < .4 m) stays within the six triangles at k.
+    // Bound the drop under its whole base using the furthest possible offset
+    // and the lowest neighbour, leaving closed trunks on steep banks.
+    const low=Math.min(heights[k-1],heights[k+1],heights[k-w],heights[k+w],heights[k-w-1],heights[k+w+1]);
+    const reach=(Math.abs(x-gx*step)+Math.abs(z-gz*step)+.8)/step;
+    tree(x,heights[k]-1.1,z,reach*(heights[k]-low)<1.1);
   }
 }
 // Montseny / coastal foothills beyond the survey.

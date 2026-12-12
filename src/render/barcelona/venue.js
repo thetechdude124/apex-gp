@@ -90,16 +90,23 @@ function seating(kit) {
         box(p,0,roofY-4.7,side*(depth-5),w,.43,12,0xd2d0c8);
         box(p,0,roofY-2.35,side*(depth-8.65),w,.18,.15,0xc5d1d1);
       }
+      const roofZ=depth*.42-1.6, roofPitch=.039;
       if(roof) {
         // Principal's green-tinted cantilever, swept down around the rear.
-        box(p,0,roofY+.5,side*(depth*.42-1.6),w+.25,.48,depth+5.7,0x9aa6a3,-side*-.039);
+        box(p,0,roofY+.5,side*roofZ,w+.25,.48,depth+5.7,0x9aa6a3,side*roofPitch);
         box(p,0,roofY+.97,-side*(depth*.08+4.4),w+.26,.63,.38,main?0x477777:start===2596?0xbf1b22:0x604d46);
         box(p,0,roofY-.04,side*(depth+2),w+.26,.4,6,0x748783,side*.34);
       }
       if(rng()>.53) {
         box(p,0,h+rise+2.5,side*depth,.07,5,.07,0x999895);
-        for(let n=0;n<9;n++)
-          box(p,1.32,h+rise+4.87-n*.18,side*depth,2.64,.185,.036,n%2?0xc61c24:0xffc329);
+        if(main)continue; // The Principal's gallery encloses the flag above the pole.
+        const roofAtFlag=roofY+.5-(depth-roofZ)*Math.tan(roofPitch);
+        for(let n=0;n<9;n++) {
+          const y=h+rise+4.87-n*.18;
+          // Omit only stripes entirely inside the sloping roof at the rear.
+          if(roof && Math.abs(y-roofAtFlag)+.185/2+.018*Math.tan(roofPitch)<.48/2)continue;
+          box(p,1.32,y,side*depth,2.64,.185,.036,n%2?0xc61c24:0xffc329);
+        }
       }
     }
   }
@@ -131,7 +138,11 @@ function paddock(kit) {
     box(p,0,y,11,span+.6,.34,29,0xe2dfd4);
     box(p,0,y+.3,-3.55,span,.65,.23,0xcac9c3);
     box(p,0,y+.83,-3.39,span,.06,.14,0x969991);
-    for(let j=-158;j<=158;j+=3.7)box(p,j,y+.6,-3.42,.054,.65,.068,0x6d7475);
+    for(let j=-158;j<=158;j+=3.7) {
+      // The red tower encloses the lower two railings at this point.
+      if(y<11 && Math.abs(j-135)<2.8)continue;
+      box(p,j,y+.6,-3.42,.054,.65,.068,0x6d7475);
+    }
   }
   for(let i=0;i<6;i++) {
     const x=(i-2.5)*49;
@@ -143,6 +154,7 @@ function paddock(kit) {
   for(let i=0;i<49;i++){
     const x=-span/2+(i+.5)*step;
     picture(p,x,4.16,-.47,1.15,.45,label(String(i).padStart(2,'0'),'#282e35','#fff',2),Math.PI);
+    if(i===0)continue; // Both window trims are inside race control.
     box(p,x,6.9,-.24,step-.35,.072,.11,0xa9b5bc);
     box(p,x,10,-.24,step-.35,.075,.11,0xa9b5bc);
   }

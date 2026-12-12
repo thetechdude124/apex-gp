@@ -7,6 +7,12 @@ import {random} from './pavement.js';
 export function trees(kit) {
   const {place,rng,solid}=kit;
   const bark=new T.CylinderGeometry(.37,1,1,5);
+  // Share the cylinder buffers. The last group is the bottom cap.
+  const rooted=new T.BufferGeometry();
+  rooted.setAttribute('position',bark.attributes.position);
+  rooted.setAttribute('normal',bark.attributes.normal);
+  rooted.setIndex(bark.index);
+  rooted.setDrawRange(0,bark.groups[2].start);
   const plane=new T.PlaneGeometry(1,1);
   const leaves=[0,1,2].map(index=>{
     const rand=random(421+index);
@@ -39,12 +45,13 @@ export function trees(kit) {
     return new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.36});
   });
   const id=new T.Quaternion();
-  return (x,y,z)=>{
+  return (x,y,z,buried)=>{
     const pine=rng()>.31, height=pine?7+rng()*10:4+rng()*5;
     const radius=height*(pine?.28+rng()*.18:.39);
-    const color=new T.Color([0x859377,0xa6af83,0x7d906e,0xa4a582,0x87947f][Math.floor(rng()*5)]);
+    const color=[0x859377,0xa6af83,0x7d906e,0xa4a582,0x87947f][Math.floor(rng()*5)];
     const width=radius*2.6,depth=height*(pine?.85:1.22);
-    place(bark,solid,[x,y+height*.39,z],id,[height*.023,height*.8,height*.023],0x554536);
+    // Use larger tiles for the two trunk batches, keeping crowns independently culled.
+    place(buried?rooted:bark,solid,[x,y+height*.39,z],id,[height*.023,height*.8,height*.023],0x554536,true,240);
     const yaw=rng()*Math.PI;
     const mat=leaves[Math.floor(rng()*3)];
     for(let i=0;i<3;i++) {

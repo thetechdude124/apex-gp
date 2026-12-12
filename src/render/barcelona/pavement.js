@@ -110,8 +110,8 @@ function roadMaterial(stone) {
   mat.onBeforeCompile = program => {
     program.uniforms.stone = {value:stone};
     const vars = 'varying vec4 strip; varying float stripExtra;\n';
-    program.vertexShader = vars+'attribute vec4 road; attribute float extra;\n'+program.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n strip=road; stripExtra=extra;');
+    program.vertexShader = vars+'attribute vec3 road; attribute vec2 band;\n'+program.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n strip=vec4(road,band.x); stripExtra=band.y;');
     program.fragmentShader=vars+'uniform sampler2D stone;\n'+program.fragmentShader
       .replace('#include <color_fragment>',shader);
   };
@@ -123,11 +123,15 @@ function roadMaterial(stone) {
 export function addPavement(group,track,stone) {
   const mat=roadMaterial(stone);
   const {stations,xyz,lateral,indices,surfaces}=track;
+  const grooveAt=stations.map(s=>table(groove,s));
   const perRow=(columns-1)*4;
   for(let start=0;start<stations.length-1;) {
     let end=start+1;
     while(end<stations.length-1 && stations[end]-stations[start]<194) end++;
-    const pos=[],info=[],extra=[],idx=[],cache=new Map();
+    const pos=[],info=[],bands=[],idx=[];
+    // A survey vertex borders at most two strips. Keep their normals separate
+    // and reuse a corner along the strip until its material or kerb changes.
+    const cache=new Int32Array((end-start+1)*stride*2).fill(-1);
     for(let i=start;i<end;i++) {
       const s=stations[i];
       for(const side of [-1,1]) {
@@ -138,23 +142,24 @@ export function addPavement(group,track,stone) {
           const label=kind===2 && j>=5 ? k?.[5]==='double'?1:k?.[5]==='rib'?2:0:0;
           for(let p=faceIndex*3;p<faceIndex*3+6;p++) {
             const vertex=indices[p];
-            const key=((vertex*16+kind)*4+label)*2+(j%2);
-            if(!cache.has(key)) {
-              cache.set(key,pos.length/3);
+            const key=(vertex-start*stride)*2+(j%2);
+            const id=cache[key];
+            if(id<0 || bands[2*id]!==kind || bands[2*id+1]!==label) {
+              cache[key]=pos.length/3;
               pos.push(xyz[vertex*3],xyz[vertex*3+1],xyz[vertex*3+2]);
-              const u=stations[Math.floor(vertex/stride)], d=lateral[vertex];
-              info.push(u,d,d-table(groove,u),kind);
-              extra.push(label);
+              const row=Math.floor(vertex/stride), d=lateral[vertex];
+              info.push(stations[row],d,d-grooveAt[row]);
+              bands.push(kind,label);
             }
-            idx.push(cache.get(key));
+            idx.push(cache[key]);
           }
         }
       }
     }
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-    g.setAttribute('road',new T.Float32BufferAttribute(info,4));
-    g.setAttribute('extra',new T.Float32BufferAttribute(extra,1));
+    g.setAttribute('road',new T.Float32BufferAttribute(info,3));
+    g.setAttribute('band',new T.Uint8BufferAttribute(bands,2));
     g.setIndex(idx);g.computeVertexNormals();
     const mesh=new T.Mesh(g,mat);
     mesh.name='Barcelona pavement '+stations[start]+'–'+stations[end];

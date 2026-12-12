@@ -25,14 +25,16 @@ export function local(p,x,y,z) {
 export function kit(group) {
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry();
   const solid=new T.MeshLambertMaterial(), batches=new Map(), art=new Map();
+  const position=new T.Vector3(), scale=new T.Vector3(), palette=new Map();
   const rng=random(927);
-  function place(geo,mat,at,rot,size,color,shadow=true) {
-    const cell=Math.floor(at[0]/120)+','+Math.floor(at[2]/120);
-    const key=[geo.id,mat.id,shadow,mat===solid||!mat.map||mat.alphaTest>0?cell:'art'].join('_');
+  function place(geo,mat,at,rot,size,color,shadow=true,tile=120) {
+    const cell=shadow?Math.floor(at[0]/tile)+','+Math.floor(at[2]/tile):'art';
+    const key=[geo.id,mat.id,cell].join('_');
     let batch=batches.get(key);
     if(!batch) batches.set(key,batch={geo,mat,shadow,objects:[]});
-    const matrix=new T.Matrix4().compose(new T.Vector3(...at),rot,new T.Vector3(...size));
-    batch.objects.push([matrix,new T.Color(color)]);
+    const matrix=new T.Matrix4().compose(position.fromArray(at),rot,scale.fromArray(size));
+    if(color!==null && !palette.has(color))palette.set(color,new T.Color(color));
+    batch.objects.push([matrix,palette.get(color)]);
   }
   function box(p,x,y,z,w,h,d,color,pitch=0,roll=0) {
     const rot=new T.Quaternion().setFromEuler(new T.Euler(pitch,p.yaw,roll,'YXZ'));
@@ -47,7 +49,7 @@ export function kit(group) {
   }
   function picture(p,x,y,z,w,h,mat,angle=0,pitch=0) {
     const rot=new T.Quaternion().setFromEuler(new T.Euler(pitch,p.yaw+angle,0,'YXZ'));
-    place(plane,mat,local(p,x,y,z),rot,[w,h,1],0xffffff,false);
+    place(plane,mat,local(p,x,y,z),rot,[w,h,1],null,false);
   }
   function label(text,bg,fg='#fff',aspect=5) {
     const key=text+bg+fg+aspect;
@@ -70,7 +72,10 @@ export function kit(group) {
   function finish() {
     for(const {geo,mat,shadow,objects} of batches.values()) {
       const mesh=new T.InstancedMesh(geo,mat,objects.length);
-      objects.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
+      objects.forEach(([matrix,color],i)=>{
+        mesh.setMatrixAt(i,matrix);
+        if(color)mesh.setColorAt(i,color);
+      });
       mesh.castShadow=shadow;mesh.receiveShadow=true;
       group.add(mesh);
     }
