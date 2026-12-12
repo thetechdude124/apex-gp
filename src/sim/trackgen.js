@@ -248,8 +248,11 @@ export function buildTrack(def) {
   T.kappa = smoothClosed(kraw, 6);
   const ksm = smoothClosed(kraw, 60); // broad curvature for walls / kerbs
 
-  // elevation & optional cross-slope camber
-  const elev = def.elev ?? [[0, 0], [0.5, 0]];
+  // Metre marks can count back from the line, so layouts of different
+  // lengths can share the same approach to the finish.
+  const lapMetres = m => m < 0 ? L + m : m;
+  const elev = def.elevMetres?.map(([m, h]) => [lapMetres(m) / L, h])
+    ?? def.elev ?? [[0, 0], [0.5, 0]];
   const h0 = new Float64Array(N);
   for (let i = 0; i < N; i++) h0[i] = periodicCatmull(elev, i / N);
   T.h = smoothClosed(h0, def.elevSmooth ?? 200);
@@ -392,7 +395,9 @@ export function buildTrack(def) {
     const ps = def.pitScale ?? 1;
     const sm = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
     const P = {
-      side, edgeD: w2 - 2.5, wallD: w2 + 4.5, laneD: w2 + 8, boxD: w2 + 13.5, garageD: w2 + 17.5, outerD: w2 + 37,
+      side, edgeD: w2 - 2.5, wallD: w2 + 4.5, outerD: w2 + 37,
+      laneD: sp?.laneD ?? w2 + 8, boxD: sp?.boxD ?? w2 + 13.5, garageD: sp?.garageD ?? w2 + 17.5,
+      releaseAtLimit: !!sp?.releaseAtLimit, followApron: !!sp?.followApron,
       // a circuit with a short pit straight can shrink the whole complex (def.pitScale < 1)
       e0: sp?.e0 ?? (-400 * ps),
       e1: sp?.e1 ?? (-300 * ps),
@@ -561,13 +566,12 @@ export function buildTrack(def) {
     const end = (r.a + r.len - Math.round(100 / ds)) % N;
     return { start, end, detect: (start - Math.round(180 / ds) + N) % N };
   });
-  if (def.sectorMetres) T.sectors = [0, ...def.sectorMetres.map(m => Math.round(m / ds))];
+  const at = m => Math.round(lapMetres(m) / ds) % N;
+  if (def.sectorMetres) T.sectors = [0, ...def.sectorMetres.map(at)];
   if (def.drsMetres) {
     const list = Array.isArray(def.drsMetres) ? def.drsMetres : [def.drsMetres];
     T.drs = list.map(({ detect, start, end }) => ({
-      detect: Math.round(detect / ds) % N,
-      start: Math.round(start / ds) % N,
-      end: Math.round(end / ds) % N,
+      detect: at(detect), start: at(start), end: at(end),
     }));
   }
   T.distBoards = [];

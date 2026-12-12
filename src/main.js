@@ -348,6 +348,10 @@ function vehicleOptions(onlyClass) {
 const diffLabel = (v) => `${+v < 15 ? 'Beginner' : +v < 40 ? 'Easy' : +v < 65 ? 'Medium' : +v < 90 ? 'Hard' : 'Expert'} · ${v}`;
 // Select direct links before drawing the cards so Quit to Menu shows the circuit just driven.
 const AUTO = new URLSearchParams(location.search);
+// Bookmarks shared during the circuit test still point at the selected layout.
+for (const key of ['auto', 'track']) {
+  if (AUTO.get(key) === 'hallberg-c') AUTO.set(key, 'hallberg');
+}
 let selTrack = TRACKS.find(t => t.id === AUTO.get('auto'))?.id ?? TRACKS[0].id;
 function syncGridPosition() {
   const position = $('gridPosition');
@@ -438,6 +442,10 @@ function setupMenu() {
   $('pRestart').onclick = () => { togglePause(false); startSession(settings); };
   $('pMenu').onclick = () => { togglePause(false); if (settings?.net) netQuit(); else toMenu(); };
   $('pReplay').onclick = () => startReplay('pause');
+  $('inspectTrack')?.addEventListener('click', () => {
+    const s = readSettings();
+    startSession({ ...s, mode: 'trial', preview: true }, s.track === 'hallberg' ? 'overview' : '');
+  });
   $('pInspect')?.addEventListener('click', () => inspectTrack());
   $('howto').onclick = () => tutorial.open();
   $('pHelp').onclick = () => tutorial.open();
@@ -758,6 +766,14 @@ function startSession(s, inspectionPose) {
     applyWorldQuality();
     lineOn = s.line;
     world.line.mesh.visible = s.line;
+    hud.setTrack(T);
+    // The picker only needs the venue. A paused driving session keeps its own car and recorder.
+    if (s.preview) {
+      running = paused = true;
+      $('loading').classList.add('hidden');
+      inspectTrack(inspectionPose);
+      return;
+    }
     effects.setSmokeColor(T.def.scenery === 'desert' || T.def.scenery === 'sakhir' ? 0xd9c4a0 : 0xd8d8d8);
     for (const e of race.entries) {
       let team = TEAMS.find((t) => t.name === e.team);
@@ -802,7 +818,6 @@ function startSession(s, inspectionPose) {
       const d = side * (wall + 6);
       tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, T.h[i] + 5 + Math.random() * 4, -(T.y[i] + T.ny[i] * d)) });
     }
-    hud.setTrack(T);
     hud.lastEvt = 0;
     hud.show(true);
     introT = race.mode === 'race' ? 3.0 : 0;
@@ -1054,20 +1069,22 @@ function canInspectSession() {
 function canInspect() { return paused && canInspectSession(); }
 
 function inspectTrack(pose) {
-  if (!canInspect()) return;
+  if (flight || (!settings.preview && !canInspect())) return;
+  $('flightExit').firstChild.textContent = settings.preview ? 'Back to menu ' : 'Back to pause ';
   const line = world.line.mesh.visible, guide = pitFx.guide.visible;
   world.line.mesh.visible = pitFx.guide.visible = false;
   $('pause').style.display = 'none';
   hud.show(false);
   keys.clear(); pressed.clear();
   flight = new BirdsEye({
-    camera, canvas, hud, start: player.idx, pose,
+    camera, canvas, hud, start: settings.preview ? 0 : player.idx, pose,
     time: resolveSessionTime(race.T.def, { ...settings, weather: settings.wx }),
     weather: race.weather, mode: race.mode, vehicle: player.vehicle, mixed: settings.mixed,
     exit() {
       flight.close();
       flight = null;
       keys.clear(); pressed.clear();
+      if (settings.preview) return toMenu();
       // Stay paused. In particular, don't restart the clock for a pending race launch.
       world.line.mesh.visible = line;
       pitFx.guide.visible = guide;
@@ -1236,16 +1253,14 @@ function updateAudio() {
   }
   audio.setTurbo(b.rpm, player.input?.throttle ?? 0, 1 / 60);
   // the two ends of the car sound different: the rear squeals, the front scrubs
-  const onRoad = b.speed() > 6 && player.surfF.drag === 0;
-  audio.setSqueal(onRoad ? Math.max(b.spinR ? 0.8 : 0, b.slideR * 0.9) : 0);
-  audio.setScrub(onRoad ? Math.max(b.lockF ? 1 : 0, b.slideF * 0.9) : 0);
-  const onAnyKerb = (player.surfF?.kerb || 0) > 0 || (player.surfR?.kerb || 0) > 0;
-  audio.setKerb(onAnyKerb ? b.speed() : 0);
+  const rolling = b.speed() > 6;
+  audio.setSqueal(rolling && player.surfR.drag === 0 ? Math.max(b.spinR ? 0.8 : 0, b.slideR * 0.9) : 0);
+  audio.setScrub(rolling && player.surfF.drag === 0 ? Math.max(b.lockF ? 1 : 0, b.slideF * 0.9) : 0);
+  audio.setSurface(race, player, pDist, pPan);
   audio.setScrape(bottoming > 0.3 ? bottoming : 0);
   if (bottoming > 0.6) shake = Math.max(shake, 0.35);
   audio.setWind(b.speed());
   audio.setRain(race.rain > 0.02 ? race.rain * (0.6 + Math.min(0.4, b.speed() / 200)) : 0);
-  audio.setGravel(player.surfR.drag > 0.1 && b.speed() > 3 ? Math.min(1, player.surfR.drag * 1.5) : 0);
   if (player.impact > 2.5) { audio.thump(player.impact / 14); shake = Math.max(2, Math.min(7, player.impact * 0.4)); if (player.impact > 7) audio.crash(Math.min(1, player.impact / 20)); }
   player.impact = 0;
   for (const c of cars) if (!c.e.isPlayer) c.e.impact = 0;
@@ -1667,7 +1682,10 @@ if (AUTO.get('host')) {
     const s = readSettings();
     if (q.get('mode')) s.mode = q.get('mode');
     const pose = q.get('inspect');
-    if (pose != null && !q.has('mode')) s.mode = 'trial';
+    if (pose != null && !q.has('mode')) {
+      s.mode = 'trial';
+      s.preview = !!$('birdsEye');
+    }
     if (q.has('vehicle')) s.vehicle = vehicleId(q.get('vehicle'));
     if (q.has('field')) s.mixed = q.get('field') === 'mixed';
     if (q.get('q')) s.quality = q.get('q');
@@ -1686,6 +1704,7 @@ if (AUTO.get('host')) {
     if (q.get('show')) { const [ang, r, h, fov, ty] = q.get('show').split(',').map(Number); showroom = { ang, r, h, fov: fov || 38, ty: ty || 0.45 }; }
     setTimeout(() => {
       startSession(s, pose);
+      if (s.preview) return;
       if (q.get('at')) setTimeout(() => { const T = race.T, i = +q.get('at') % T.N; race.place(player, i * T.ds, T.rl.alpha[i], 0); }, 300); // test: drop the car at a track index
       if (q.get('autopilot')) setTimeout(() => { player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); if (q.get('box')) player.plan.lap = +q.get('box'); if (q.get('boxnow')) player.pitReq = true; }, 200);
       if (q.get('finish')) setTimeout(() => { race.laps = +q.get('finish'); }, 400); // test: shorten the race

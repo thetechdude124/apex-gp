@@ -263,6 +263,8 @@
   .ofov { display: grid; grid-template-columns: 90px 1fr 46px; gap: 10px; align-items: center; font-size: 13.5px; color: #d3d6dc; margin-bottom: 6px; } .ofov input { accent-color: var(--red); } .ofov b { text-align: right; color: #fff; }
   .obox kbd { font: 800 11px/1 inherit; background: #f4f4f4; color: #000; border-radius: 3px; padding: 2px 6px; } .onote { color: #8b919c; font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
   /* ---------- BIRD'S EYE ---------- */
+  .circuitStep { display: flex; align-items: center; }
+  .circuitStep .inspectBtn { margin-left: auto; padding: 7px 14px; }
   .inspectBtn { background: #1a1d26; color: #fff; border: 1px solid #3a3f4a; border-radius: 6px; padding: 10px 14px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
   .inspectBtn:hover, #birdsEye button:hover { border-color: var(--red); background: var(--red); }
   canvas.flying { cursor: grab; touch-action: none; }
@@ -276,10 +278,14 @@
   .flightReadout { display: flex; justify-content: space-between; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
   #flightActions { position: absolute; top: 0; right: 0; display: flex; gap: 6px; }
   #birdsEye button { color: white; font-weight: 700; font-size: 13px; padding: 9px 12px; border: 1px solid var(--line); pointer-events: auto; }
+  #flightSpots { display: flex; gap: 4px; }
+  #flightSpots button { flex: 1; font-size: 12px; padding: 6px 0; margin-top: 10px; background-color: #ffffff10; }
+  #flightSpots button:hover { background-color: var(--red); }
+  #flightSpots b { display: block; color: #ffda4f; margin-bottom: 3px; }
   #flightKeys { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: max-content; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 9px 16px; padding: 12px 16px; font-size: 12px; }
   #flightKeys span { white-space: nowrap; }
   #birdsEye kbd { background: #e6e8ec; color: #11131a; padding: 2px 5px; border-radius: 3px; font: 800 11px/1 "Helvetica Neue", Arial, sans-serif; }
-  @media (max-width: 450px) { #flightActions { flex-direction: column; } }
+  @media (max-width: 555px) { #flightActions { flex-direction: column; } }
   @media (max-height: 475px) { #flightMap { max-height: 24vh; width: auto; max-width: 100%; margin-inline: auto; } }
   /* ---------- FLASHBACK / REPLAY ---------- */
   #rewind { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 13; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0 2px, rgba(0,0,0,0) 2px 5px), rgba(20,30,60,0.18); }
@@ -340,7 +346,7 @@
   <div class="sub">Formula &amp; endurance racing</div>
   <div class="cols">
     <div>
-      <div class="step"><b>1</b> Pick a circuit</div>
+      <div class="step circuitStep"><b>1</b> Pick a circuit<button class="inspectBtn" id="inspectTrack" title="Fly over the selected circuit">Bird’s eye · Free camera</button></div>
       <div class="tracks" id="tracks"></div>
       <div style="height:18px"></div>
       <div class="help" id="helpkeys"></div>
@@ -431,9 +437,11 @@
     <div id="flightTrack"></div>
     <canvas id="flightMap" width="460" height="380" aria-label="Click the circuit to fly to that point"></canvas>
     <small>Click the map to jump</small>
+    <div id="flightSpots"></div>
     <div class="flightReadout"><span title="Distance around the lap">Lap <b id="flightDistance"></b></span><b id="flightSpeed"></b></div>
   </div>
   <div id="flightActions">
+    <button class="panel" id="flightOverview">Full circuit <kbd>F</kbd></button>
     <button class="panel" id="flightCopy" title="Copy a link to this camera position and angle">Copy view</button>
     <button class="panel" id="flightExit">Back to pause <kbd>ESC</kbd></button>
   </div>

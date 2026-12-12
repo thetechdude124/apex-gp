@@ -8,11 +8,13 @@ import * as TX from './textures.js';
 import { buildWeather } from './weather.js';
 import { buildAtmosphere, TIMES } from './sky.js';
 import { camberY, ribbon } from './ribbons.js';
+import { stripHeight, stripWidths } from '../sim/kerbs.js';
+import { antiCutGeometry } from './kerbs.js';
 import { trackSurface, runoffSurface, grassSurface, gravelSurface, GRAVEL_TILE } from './surface.js';
 import { buildBarriers } from './barriers.js';
 import { tintTerrain } from './terraintint.js';
 import { splitForCulling } from './batch.js';
-import { treeTexture, treeGeometry, crowdTexture } from './nature.js';
+import { crowdTexture } from './nature.js';
 import { buildSpaLandmarks } from './spa_landmarks.js';
 import { buildSpielbergRoad } from './spielberg/road.js';
 import { buildSpielbergVenue } from './spielberg/venue.js';
@@ -23,6 +25,7 @@ import { buildSilverstoneRoad } from './silverstone/road.js';
 import { buildSilverstoneVenue, silverstoneScenery, summerLight } from './silverstone/venue.js';
 import { buildImolaRoad } from './imola/road.js';
 import { buildImolaVenue, imolaLandscape } from './imola/venue.js';
+import { buildHallbergVenue, waldring } from './hallberg.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -40,10 +43,10 @@ function nearestFn(T) {
   }
   const coarse = [];
   for (let i = 0; i < T.N; i += 10) coarse.push(i);
-  return (x, y) => {
+  return (x, y, reach = 2) => {
     const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
     let best = 1e18, bi = -1;
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+    for (let a = -reach; a <= reach; a++) for (let b = -reach; b <= reach; b++) {
       const arr = map.get(key(cx + a, cy + b));
       if (arr) for (const i of arr) { const d = (x - T.x[i]) ** 2 + (y - T.y[i]) ** 2; if (d < best) { best = d; bi = i; } }
     }
@@ -65,6 +68,7 @@ function vnoise(x, y) {
 function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s += a * vnoise(x * f, y * f); a *= 0.5; f *= 2.03; } return s; }
 
 const SCENERY = {
+  waldring,
   silverstone: silverstoneScenery,
   imola: imolaLandscape,
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
@@ -200,6 +204,9 @@ export function buildWorld(scene, renderer, T, opts) {
     dispose() {
       scene.remove(root);
       root.traverse((o) => {
+        // Instance transforms and colours have their own GPU buffers.
+        if (o.isInstancedMesh) o.dispose();
+        o.customDepthMaterial?.dispose();
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         for (const m of mats) {
@@ -300,7 +307,6 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
 
   // ---------- barriers, catch fences and tyre walls (barriers.js)
   if (!T.edges || T.spa) buildBarriers(root, T);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
 
   // ---------- terrain
   let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, havg = 0;
@@ -309,7 +315,9 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const M = 900;
   const X0 = minx - M, X1 = maxx + M, Y0 = miny - M, Y1 = maxy + M;
   const spacing = 7;
-  const nxv = Math.ceil((X1 - X0) / spacing), nyv = Math.ceil((Y1 - Y0) / spacing);
+  const grid = sc.terrainGrid?.(X0, X1, Y0, Y1, spacing, M);
+  const nxv = grid ? grid.x.length - 1 : Math.ceil((X1 - X0) / spacing);
+  const nyv = grid ? grid.y.length - 1 : Math.ceil((Y1 - Y0) / spacing);
   const tpos = new Float32Array((nxv + 1) * (nyv + 1) * 3), tuv = new Float32Array((nxv + 1) * (nyv + 1) * 2), tcol = new Float32Array((nxv + 1) * (nyv + 1) * 3);
   const tout = new Float32Array((nxv + 1) * (nyv + 1)); // metres outside the barrier, per vertex
   const midY = (miny + maxy) / 2;
@@ -353,7 +361,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       : spielberg ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
       : THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
     let h = near * (1 - t) + far(x, y) * t;
-    if (sc.ground && nr.dist > wallHere + 5) h = sc.ground(T, x, y, h);
+    if (sc.ground && nr.dist > wallHere + 5) h = sc.ground(T, x, y, h, nr.dist - wallHere);
     if (bp) {
       // Sink terrain cleanly below the independent pit-entry bypass road so grass never pokes through
       let bBest = 1e18, bIdx = -1;
@@ -369,10 +377,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
         h = bh * (1 - bt) + h * bt;
       }
     }
-    return { h, dist: nr.dist, wl };
+    return { h, dist: nr.dist, wl, lat };
   };
   for (let yv = 0; yv <= nyv; yv++) for (let xv = 0; xv <= nxv; xv++) {
-    const x = X0 + xv * spacing, y = Y0 + yv * spacing;
+    const x = grid ? grid.x[xv] : X0 + xv * spacing, y = grid ? grid.y[yv] : Y0 + yv * spacing;
     const r = heightAt(x, y);
     tpos[p * 3] = x; tpos[p * 3 + 1] = r.h; tpos[p * 3 + 2] = -y;
     tuv[p * 2] = x / 30; tuv[p * 2 + 1] = y / 30;
@@ -409,6 +417,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: 0, vertexColors: true, sandy: !!sc.sandy }));
   terrain.receiveShadow = true;
   root.add(splitForCulling(terrain, 7));
+  if (grid) root.userData.terrainHeight = grid.sampler(tpos);
   {
     // The land carries on past the edge of the detailed terrain, out to the distant ridges: a
     // frame of flat ground around the mesh at the level its rim settles to (open on the seaward side).
@@ -530,7 +539,9 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     }
     root.add(g);
   }
-  if (T.id === 'spa') {
+  if (sc === waldring) {
+    buildHallbergVenue(root, T);
+  } else if (T.id === 'spa') {
     const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night: !!activeTime.night });
     treeClear.push(...lm.clearZones);
   } else if (spielberg) {
@@ -560,6 +571,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       return false;
     };
     sc.treeBelts?.(T, spots, heightAt, clearBlocked);
+    const ordinals = Object.fromEntries(kinds.map(kind => [kind, spots[kind].length]));
     while (placed < sc.count && tries < sc.count * 30) {
       tries++;
       const x = X0 + 200 + rnd() * (X1 - X0 - 400), y = Y0 + 200 + rnd() * (Y1 - Y0 - 400);
@@ -571,32 +583,28 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       if (T.spa && Math.max(Math.abs(x), Math.abs(y)) < 1130 && rnd() > .1 + valleySample(x, -y, true)) continue;
       if (treeClear.length && clearBlocked(x, y)) continue;
       const kind = sc.kinds[Math.floor(rnd() * sc.kinds.length)];
-      spots[kind].push([x, r.h - 0.25, -y, 0.7 + rnd() * 0.75, rnd() * Math.PI]);
+      const scale = 0.7 + rnd() * 0.75, rotation = rnd() * Math.PI;
+      // Count candidates before thinning, so removed trees are never replaced
+      // elsewhere and each retained tree keeps its original scale and colour.
+      const ordinal = ordinals[kind]++;
       placed++;
+      if (sc.keepTree) {
+        // The terrain lookup covers two 40 m cells in each direction. Near
+        // the thinning boundary a closer road may be past that search box.
+        if (r.dist > 120 && r.dist < 180) r.dist = nearest(x, y, 4).dist;
+        if (!sc.keepTree(r, rotation)) continue;
+      }
+      const ground = grid && r.dist > 220 ? root.userData.terrainHeight(x, -y) : r.h;
+      spots[kind].push([x, ground - 0.25, -y, scale, rotation, ordinal]);
     }
     sc.plant?.(T, spots, heightAt, clearBlocked);
-    const e = new THREE.Euler();
-    for (const kind of kinds) {
-      const list = spots[kind];
-      if (!list.length) continue;
-      const tt = treeTexture(kind, 3);
-      const mat = new THREE.MeshBasicMaterial({ map: tt.map, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, color: new THREE.Color(...activeTime.tint) });
-      const mesh = new THREE.InstancedMesh(treeGeometry(tt.w, tt.h), mat, list.length);
-      const col = new THREE.Color();
-      list.forEach(([x, y, z, sc4, rot], k) => {
-        m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, rot, 0)), new THREE.Vector3(sc4, sc4 * (0.9 + (k % 7) * 0.035), sc4));
-        mesh.setMatrixAt(k, m4);
-        const v = 0.78 + ((k * 37) % 23) / 23 * 0.4; // per-tree brightness variation
-        mesh.setColorAt(k, col.setRGB(v, v * (0.96 + (k % 5) * 0.02), v * 0.94));
-      });
-      mesh.castShadow = true;
-      mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tt.map, alphaTest: 0.42 });
-      root.add(mesh);
-    }
+    // The scenery pass knows the final building footprints and shadow ranges.
+    // Hand it the placements directly instead of building a throwaway forest.
+    root.userData.treeSpots = { spots, tint: new THREE.Color(...activeTime.tint) };
   }
 
   // sponsor bridge over the second DRS straight (or mid-lap); skip circuits with their own bridges
-  if (T.id !== 'spa' && T.id !== 'spielberg' && !T.edges) {
+  if (T.id !== 'spa' && T.id !== 'spielberg' && sc !== waldring && !T.edges) {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();
@@ -634,6 +642,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       const side = -Math.sign(T.kappa[j % N]) || 1;
       for (const m of drop >= 18 ? [150, 100, 50] : [100, 50]) {
         const k = (j - Math.round(m / T.ds) + N) % N;
+        if (T.pit.releaseAtLimit && T.pit.zone[k] && side === T.pit.side) continue;
         const wall = side === 1 ? T.wallL : T.wallR;
         const d = side * (Math.min(wall[k], w2 + 8) - 1.2);
         const board = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshStandardMaterial({ map: bmats[m], roughness: 0.6, side: THREE.DoubleSide }));
@@ -675,7 +684,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
 }
 
 function standardEdges(root, T, sc, asp) {
-  const w2 = T.width / 2, N = T.N;
+  const w2 = T.width / 2;
   // kerbs: supports standard kerbs plus multi-type 3D sculpted kerbs, tall stepped kerbs,
   // chicane anti-cut sausage kerbs (baguettes), wide fluted exit kerbs and green astroturf strips.
   const [kc1, kc2] = T.def.kerbColors || ['#b81a1f', '#dcdcd8'];
@@ -684,7 +693,7 @@ function standardEdges(root, T, sc, asp) {
   const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, normalMap: TX.kerbNormal(false), normalScale: kerbRelief, roughness: 0.6 });
   const hasMultiKerb = T.kerbL.some((v) => v > 1) || T.kerbR.some((v) => v > 1);
   const kerbStepMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.kerb(kc1, kc2, true), normalMap: TX.kerbNormal(true), normalScale: kerbRelief, roughness: 0.58 }) : null;
-  const sausageMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.sausageKerb(), roughness: 0.48 }) : null;
+  const sausageMat = T.def.antiCuts ? new THREE.MeshStandardMaterial({ map: TX.sausageKerb(), roughness: 0.59 }) : null;
   const astroMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.astroturf(), roughness: 0.92 }) : null;
   for (const side of [1, -1]) {
     const flags = side === 1 ? T.kerbL : T.kerbR;
@@ -700,60 +709,28 @@ function standardEdges(root, T, sc, asp) {
         mask: (i) => flags[i],
       }), kerbMat, true);
     } else {
-      // Type 1: standard sawtooth FIA apex kerb
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.4), cols: 4, vScale: 2.2, uRepeat: 1,
-        y: (i, t) => 0.015 + Math.sin(t * Math.PI) * 0.045 + t * 0.018 + (t > 0.15 && t < 0.85 ? 0.008 * Math.sin(i * 1.57) : 0),
-        mask: (i) => flags[i] === 1,
-      }), kerbMat, true);
-      // Type 2: tall double-stepped high-load kerb (Eau Rouge / Raidillon / Pouhon T11 / Blanchimont) + green verge
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.55), cols: 5, vScale: 2.0, uRepeat: 1,
-        y: (i, t) => {
-          const base = t <= 0.45 ? 0.018 + t * 0.12 : t <= 0.85 ? 0.072 + (t - 0.45) * 0.085 : 0.106 * (1 - (t - 0.85) / 0.15);
-          return base + (t > 0.15 && t < 0.85 ? 0.009 * Math.sin(i * 1.57) : 0);
-        },
-        mask: (i) => flags[i] === 2,
-      }), kerbStepMat, true);
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 1.52), d1: () => side * (w2 + 2.68), uScale: 1 / 2.2, vScale: 3.5,
-        y: () => -0.004,
-        mask: (i) => flags[i] === 2,
-      }), astroMat);
-      // Type 3: chicane apex kerb + 3D raised yellow/amber anti-cut sausage mound (baguette)
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.25), cols: 4, vScale: 1.9, uRepeat: 1,
-        y: (i, t) => 0.016 + Math.sin(t * Math.PI) * 0.048 + t * 0.015,
-        mask: (i) => flags[i] === 3,
-      }), kerbStepMat, true);
-      const sTaper = (i) => {
-        const p = flags[(i - 1 + N) % N] === 3, n = flags[(i + 1) % N] === 3;
-        if (!p || !n) return 0;
-        const p2 = flags[(i - 2 + N) % N] === 3, n2 = flags[(i + 2) % N] === 3;
-        return p2 && n2 ? 1 : 0.55;
-      };
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 1.32), d1: () => side * (w2 + 2.28), cols: 6, vScale: 2.6, uRepeat: 1,
-        y: (i, t) => 0.008 + Math.sin(t * Math.PI) * 0.165 * sTaper(i),
-        mask: (i) => flags[i] === 3,
-      }), sausageMat, true);
-      // Type 4: wide fluted exit kerb + dark-green astroturf strip
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 2.1), cols: 4, vScale: 2.4, uRepeat: 1,
-        y: (i, t) => 0.014 + Math.sin(t * Math.PI) * 0.032 + (t > 0.12 && t < 0.88 ? 0.006 * Math.sin(i * 1.57) : 0),
-        mask: (i) => flags[i] === 4,
-      }), kerbMat);
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 2.06), d1: () => side * (w2 + 3.65), uScale: 1 / 2.2, vScale: 3.5,
-        y: () => -0.004,
-        mask: (i) => flags[i] === 4,
-      }), astroMat);
-      // Type 5: low-profile flush entry turn-in kerb
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.12), cols: 3, vScale: 2.2, uRepeat: 1,
-        y: (i, t) => 0.01 + Math.sin(t * Math.PI) * 0.016,
-        mask: (i) => flags[i] === 5,
-      }), kerbMat);
+      // Multiple painted profiles can overlap at the ends of an apex.
+      for (const type of [1, 2, 3, 4, 5]) {
+        if (!flags.includes(type)) continue;
+        const width = stripWidths[type];
+        const stepped = type === 2 || type === 3;
+        addKerb(ribbon(T, {
+          d0: () => side * (w2 - 0.05), d1: () => side * (w2 + width),
+          cols: type === 2 ? 5 : type === 5 ? 3 : 4, vScale: [0, 2.2, 2, 1.9, 2.4, 2.2][type], uRepeat: 1,
+          y: (i, t) => stripHeight(type, i, t),
+          mask: i => flags[i] === type,
+        }), stepped ? kerbStepMat : kerbMat, type <= 3);
+        if (type === 2 || type === 4) {
+          addKerb(ribbon(T, {
+            d0: () => side * (w2 + (type === 2 ? 1.52 : 2.06)),
+            d1: () => side * (w2 + (type === 2 ? 2.68 : 3.65)), uScale: 1 / 2.2, vScale: 3.5,
+            y: () => -0.004, mask: i => flags[i] === type,
+          }), astroMat);
+        }
+      }
+      for (const k of T.def.antiCuts ?? []) {
+        if (k.side === side) addKerb(antiCutGeometry(T, k), sausageMat, true);
+      }
     }
   }
 
@@ -772,7 +749,8 @@ function standardEdges(root, T, sc, asp) {
     const ro = side === 1 ? T.runoffL : T.runoffR;
     const wall = side === 1 ? T.wallL : T.wallR;
     const add = (g, mat) => { if (!g.index.count) return; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); };
-    add(ribbon(T, { d0: () => side * (w2 + 0.1), d1: () => side * (w2 + 1.4), mask: (i) => !kerbF[i], uScale: 1 / 7, vScale: 7, y: () => -0.005 }), runMat);
+    // Back the narrow flat strips and the seams of the raised anti-cuts.
+    add(ribbon(T, { d0: () => side * (w2 + 0.1), d1: () => side * (w2 + 1.4), mask: (i) => !kerbF[i] || sc === waldring, uScale: 1 / 7, vScale: 7, y: () => -0.005 }), runMat);
     add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 1, uScale: 1 / 7, vScale: 7, y: () => -0.01 }), runMat);
     add(ribbon(T, { d0: () => side * (w2 + 2.6), d1: () => side * (w2 + 3.2), mask: (i) => ro[i] === 1 && !hasMultiKerb, y: () => 0.0 }), blueMat);
     if (hasStriped) {

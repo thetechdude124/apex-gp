@@ -177,6 +177,7 @@ export function finishRoad(T) {
   T.runoffPose = runoffPose;
   T.surfaceAt = surfaceAt;
   T.contactHeight = contactHeight;
+  T.kerbPitch = type => profiles[type]?.pitch;
 }
 
 export const trapCols = 3;

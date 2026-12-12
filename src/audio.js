@@ -4,6 +4,8 @@
 import { createRig } from './sound/rig.js';
 import { voiceFor, CLOSED } from './sound/voices.js';
 import { carParams } from './sim/vehicles.js';
+import { tyreContacts } from './sound/contacts.js';
+import { SurfaceSynth } from './sound/surface.js';
 export class Audio {
   constructor() {
     this.ctx = null;
@@ -33,14 +35,9 @@ export class Audio {
     // tyre squeal
     this.squeal = this.makeNoise('bandpass', 1500, 6);
     this.wind = this.makeNoise('lowpass', 700, 0.7);
-    this.gravel = this.makeNoise('lowpass', 350, 0.8);
+    this.initSurfaces();
     // front tyres scrubbing (understeer): a higher, hissier note than the rear squeal
     this.scrub = this.makeNoise('bandpass', 2600, 2.2);
-    // kerb rumble: low noise chopped at the rate the ridges pass under the tyre
-    this.kerb = this.makeNoise('lowpass', 190, 2);
-    this.kerbLfo = ctx.createOscillator(); this.kerbLfo.type = 'square'; this.kerbLfo.frequency.value = 30;
-    this.kerbDepth = ctx.createGain(); this.kerbDepth.gain.value = 0;
-    this.kerbLfo.connect(this.kerbDepth).connect(this.kerb.g.gain); this.kerbLfo.start();
     this.spool = 0; this.lastThr = 0; this.popT = 0; this.blipUntil = 0;
     this.turboAir = this.makeNoise('bandpass', 900, 1.1);
     // floor scraping the road when the car bottoms out
@@ -141,13 +138,36 @@ export class Audio {
   setSqueal(a) { if (this.ctx) this.squeal.g.gain.setTargetAtTime(a * 0.18, this.ctx.currentTime, 0.04); }
   setScrub(a) { if (this.ctx) this.scrub.g.gain.setTargetAtTime(a * 0.11, this.ctx.currentTime, 0.05); }
   setRain(a) { if (this.ctx) this.rain.g.gain.setTargetAtTime(a * 0.05, this.ctx.currentTime, 0.3); }
-  // v: speed (m/s) while a wheel is on a kerb, 0 otherwise
-  setKerb(v) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime, a = v > 3 ? Math.min(1, 0.35 + v / 80) : 0;
-    this.kerbLfo.frequency.setTargetAtTime(Math.max(8, Math.min(90, v / 0.9)), t, 0.03);
-    this.kerb.g.gain.setTargetAtTime(a * 0.22, t, 0.02);
-    this.kerbDepth.gain.setTargetAtTime(a * 0.22, t, 0.02);
+  async initSurfaces() {
+    const ctx = this.ctx;
+    if (ctx.audioWorklet) {
+      try {
+        await ctx.audioWorklet.addModule(new URL('./sound/surface-worklet.js', import.meta.url));
+        const node = new AudioWorkletNode(ctx, 'apex-tyres', {
+          numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
+        });
+        node.connect(this.master);
+        this.sendSurface = frame => node.port.postMessage(frame);
+        return;
+      } catch (err) {
+        console.warn('Using main-thread tyre audio', err);
+      }
+    }
+    // Fall back to the same synth on the main thread, e.g. on a plain HTTP LAN.
+    if (!ctx.createScriptProcessor) return;
+    const synth = new SurfaceSynth(ctx.sampleRate);
+    const node = ctx.createScriptProcessor(512, 0, 2);
+    node.onaudioprocess = ({ outputBuffer }) => {
+      synth.render(outputBuffer.getChannelData(0), outputBuffer.getChannelData(1));
+    };
+    node.connect(this.master);
+    this.sendSurface = frame => synth.set(frame);
+  }
+  setSurface(race, car, distance, pan) {
+    if (!this.sendSurface) return;
+    const frame = tyreContacts(race, car, this.camera, distance, pan);
+    if (frame || this.surfaceActive) this.sendSurface(frame);
+    this.surfaceActive = !!frame;
   }
   setScrape(a) { if (this.ctx) this.scrape.g.gain.setTargetAtTime(a * 0.16, this.ctx.currentTime, 0.03); }
   // Turbo and exhaust character for the player's engine. Call every frame.
@@ -215,8 +235,6 @@ export class Audio {
   }
   // (with a modelled engine voice the wind is kept well under it: the voices were chosen without a wall of air noise over them)
   setWind(v) { if (this.ctx) { this.wind.g.gain.setTargetAtTime(Math.min(0.25, (v / 90) ** 2 * 0.25) * (this.player.rig ? 0.2 : 1), this.ctx.currentTime, 0.1); } }
-  setGravel(a) { if (this.ctx) this.gravel.g.gain.setTargetAtTime(a * 0.5, this.ctx.currentTime, 0.05); }
-  // short dry noise burst (impacts, wheel guns)
   // a hard impact: the bang, the crunch of bodywork, and the low thud of the car stopping
   crash(level = 0.6) {
     if (!this.ctx) return;
@@ -298,7 +316,9 @@ export class Audio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     for (const e of [this.player, ...this.rivals]) { e.out.gain.setTargetAtTime(0, t, 0.05); e.rig?.mute(); }
-    this.setSqueal(0); this.setWind(0); this.setGravel(0); this.setScrub(0); this.setKerb(0);
+    this.setSqueal(0); this.setWind(0); this.setScrub(0);
+    this.sendSurface?.({ mute: true });
+    this.surfaceActive = false;
     this.turboAir.g.gain.setTargetAtTime(0, t, 0.05);
     this.setScrape(0); this.setRain(0); this.spool = 0;
   }

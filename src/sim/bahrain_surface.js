@@ -154,6 +154,7 @@ export function finishRoad(T) {
     }
   }
   T.contactHeight = contactHeight;
+  T.kerbPitch = type => profiles[type]?.pitch;
   T.surfaceAt = surfaceAt;
 }
 

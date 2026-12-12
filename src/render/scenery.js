@@ -1,4 +1,4 @@
-// Trackside scenery pass. world.js lays out the circuit and scatters simple trees and stands;
+// Trackside scenery pass. world.js lays out the circuit and places trees and stands;
 // this module (called from buildPitLane, straight after the world is built) turns them into
 // finished scenery: lit, volumetric trees with level of detail and undergrowth along the fences,
 // structured grandstands with a crowd, and the furniture of a race venue (marshal posts, camera
@@ -97,7 +97,7 @@ function footprints(groups) {
 // woods in around the road (and line the desert straights with palms).
 function treeLines(T, ctx, kinds) {
   const sc = T.def.scenery;
-  const dens = { ardennes: 0.85, forest: 0.75, alpine: 0.55, med: 0.42, catalan: 0.42, desert: 0, sakhir: 0 }[sc] ?? 0.4;
+  const dens = { waldring: 0.88, ardennes: 0.85, forest: 0.75, alpine: 0.55, med: 0.42, catalan: 0.42, desert: 0, sakhir: 0 }[sc] ?? 0.4;
   const out = Object.fromEntries(kinds.map((k) => [k, []]));
   const R = rng(31337 + T.N), N = T.N;
   const vn = (x, y) => { // smooth value noise for glades
@@ -143,31 +143,45 @@ function treeLines(T, ctx, kinds) {
 }
 
 function upgradeTrees(root, T, ctx) {
-  const olds = root.children.filter((o) => o.isInstancedMesh && o.geometry.userData.apexTree);
-  if (!olds.length) return;
-  foliageLight.bind(ctx.scene, olds[0].material.color);
+  const layout = root.userData.treeSpots;
+  if (!layout) return;
+  delete root.userData.treeSpots;
+  const { spots, tint } = layout;
+  const kinds = Object.keys(spots).filter(kind => spots[kind].length);
+  if (!kinds.length) return;
+  foliageLight.bind(ctx.scene, tint);
+  const lightHook = renderer => foliageLight.update(renderer);
+  const extra = treeLines(T, ctx, kinds);
   const m = new THREE.Matrix4(), c = new THREE.Color(), pos = new THREE.Vector3();
-  const lightHook = (renderer) => foliageLight.update(renderer);
-  const extra = treeLines(T, ctx, olds.map((o) => o.geometry.userData.apexTree.kind));
-  for (const old of olds) {
-    const { kind, w, h } = old.geometry.userData.apexTree;
-    const cast = [], near = [], far = [], mats = [], cols = [];
-    for (let k = 0; k < old.count; k++) {
-      old.getMatrixAt(k, m);
-      pos.setFromMatrixPosition(m);
-      if (ctx.blocked(pos.x, pos.y, pos.z, 4)) continue; // never growing through a stand or a building
-      const d = ctx.nearest(pos.x, -pos.z, 4).dist;
-      (d < CAST_TREES ? cast : d < ctx.q.near ? near : far).push(mats.length);
-      mats.push(m.clone());
-      if (old.instanceColor) { old.getColorAt(k, c); cols.push(c.clone()); } else cols.push(c.clone().setRGB(1, 1, 1));
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), scale = new THREE.Vector3();
+  for (const kind of kinds) {
+    const cast = [], near = [], far = [];
+    const group = d => d < CAST_TREES ? cast : d < ctx.q.near ? near : far;
+    const trees = spots[kind];
+    for (let i = 0; i < trees.length; i++) {
+      const [x, y, z] = trees[i];
+      if (!ctx.blocked(x, y, z, 4)) group(ctx.nearest(x, -z, 4).dist).push(i);
     }
-    for (const e of extra[kind] || []) { (e.d < CAST_TREES ? cast : e.d < ctx.q.near ? near : far).push(mats.length); mats.push(e.m); cols.push(e.c); }
-    const map = old.material.map;
+    const belt = extra[kind] || [];
+    for (let i = 0; i < belt.length; i++) group(belt[i].d).push(trees.length + i);
+    const { map, w, h } = treeAtlas(kind);
     const mat = foliageMaterial(map, { alphaTest: 0.38 });
     const build = (list, lod, shadow = false) => {
       if (!list.length) return;
       const mesh = new THREE.InstancedMesh(treeGeometry(w, h, kind, lod), mat, list.length);
-      list.forEach((k, j) => { mesh.setMatrixAt(j, mats[k]); mesh.setColorAt(j, cols[k]); });
+      list.forEach((i, j) => {
+        if (i >= trees.length) {
+          const tree = belt[i - trees.length];
+          mesh.setMatrixAt(j, tree.m);
+          mesh.setColorAt(j, tree.c);
+          return;
+        }
+        const [x, y, z, s, rotation, k = i] = trees[i];
+        m.compose(pos.set(x, y, z), q.setFromEuler(e.set(0, rotation, 0)), scale.set(s, s * (0.9 + (k % 7) * 0.035), s));
+        const v = 0.78 + ((k * 37) % 23) / 23 * 0.4;
+        mesh.setMatrixAt(j, m);
+        mesh.setColorAt(j, c.setRGB(v, v * (0.96 + (k % 5) * 0.02), v * 0.94));
+      });
       mesh.onBeforeRender = lightHook;
       if (shadow) {
         mesh.castShadow = true;
@@ -178,8 +192,6 @@ function upgradeTrees(root, T, ctx) {
       root.add(mesh);
     };
     build(cast, 0, true); build(near, 0); build(far, 1);
-    root.remove(old);
-    old.geometry.dispose(); old.material.dispose(); old.customDepthMaterial?.dispose(); old.dispose();
   }
 }
 
@@ -245,7 +257,7 @@ function undergrowth(root, T, ctx) {
 export function upgradeScenery(root, T) {
   const scene = root.parent;
   if (!scene) return;
-  const ctx = { scene, woodland: root.userData.woodland, nearest: nearestFn(T), height: terrainSampler(root), q: sceneryQuality() };
+  const ctx = { scene, woodland: root.userData.woodland, nearest: nearestFn(T), height: root.userData.terrainHeight ?? terrainSampler(root), q: sceneryQuality() };
   // grandstands first: the simple ones world.js built are replaced in place
   new StandBatch(T).adopt(root);
   if (T.pit) buildPaddock(root, T, getVenue(root).mats, ctx.height);

@@ -1,3 +1,5 @@
+import { STRIP } from './sim/kerbs.js';
+
 // Free flight uses the simulation's heading (zero along +X). The world axes are
 // (x, height, -y). Keep heading separate from pitch so steering works straight down.
 const HALF_PI = Math.PI / 2;
@@ -22,7 +24,10 @@ export class FlyCamera {
     camera.fov = 60;
     camera.updateProjectionMatrix();
     this.jump(start);
-    if (pose) {
+    const spot = track.def?.antiCuts?.find(k => 't' + k.turn === pose);
+    if (spot) this.inspectKerb(spot);
+    else if (pose === 'overview') this.overview();
+    else if (pose) {
       const values = pose.split(',').map(n => n.trim() ? Number(n) : NaN);
       if (values.length === 5 && values.every(n => Number.isFinite(n) && Math.abs(n) < 1e6)) {
         camera.position.fromArray(values);
@@ -34,6 +39,29 @@ export class FlyCamera {
   }
 
   get overhead() { return this.pitch <= -HALF_PI + 1e-6; }
+
+  overview() {
+    const { x, y, h } = this.track;
+    const x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y);
+    const span = Math.max((x1 - x0) / this.camera.aspect, y1 - y0);
+    const height = Math.max(...h) + 0.65 * span / Math.tan(this.camera.fov * Math.PI / 360);
+    this.camera.position.set((x0 + x1) / 2, height, -(y0 + y1) / 2);
+    this.heading = HALF_PI;
+    this.pitch = -HALF_PI;
+    this.look(0, 0);
+  }
+
+  inspectKerb({ start, end, side, profile }) {
+    const t = this.track, mid = (start + end) / 2;
+    const offset = t.width / 2 + STRIP + profile.width / 2;
+    const eye = t.pit.pos(mid - 5, side * (offset - 3));
+    const target = t.pit.pos(mid, side * offset);
+    this.camera.position.set(eye.x, eye.h + 2.3, -eye.y);
+    const dx = target.x - eye.x, dy = target.y - eye.y;
+    this.heading = Math.atan2(dy, dx);
+    this.pitch = Math.atan2(target.h + profile.height - this.camera.position.y, Math.hypot(dx, dy));
+    this.look(0, 0);
+  }
 
   toggleOverhead() {
     if (this.overhead) this.pitch = this.previousPitch ?? TILT;
@@ -143,6 +171,18 @@ export class BirdsEye {
       this.fly.jump(nearest(t, (x - hud.mx(0)) / scale, (hud.my(0) - y) / scale), this.fly.overhead);
     });
     on($('flightExit'), 'click', exit);
+    on($('flightOverview'), 'click', () => this.fly.overview());
+    const spots = $('flightSpots');
+    spots.replaceChildren();
+    for (const k of t.def.antiCuts ?? []) {
+      const button = document.createElement('button');
+      const turn = document.createElement('b');
+      turn.textContent = 'T' + k.turn;
+      button.append(turn, k.profile.name);
+      button.title = 'Inspect the raised kerb at turn ' + k.turn;
+      on(button, 'click', () => this.fly.inspectKerb(k));
+      spots.append(button);
+    }
     const copy = $('flightCopy');
     copy.textContent = 'Copy view';
     on(copy, 'click', async () => {
@@ -163,6 +203,7 @@ export class BirdsEye {
   update(dt, keys, pressed) {
     const f = this.fly;
     if (pressed.has('KeyR')) f.jump(f.start);
+    if (pressed.has('KeyF')) f.overview();
     if (pressed.has('KeyT')) f.toggleOverhead();
     if (pressed.has('KeyH')) this.panel.hidden = !this.panel.hidden;
     if (pressed.has('Equal')) f.changeSpeed(1.5);

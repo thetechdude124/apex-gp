@@ -2,12 +2,40 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from '../vendor/three/build/three.module.js';
 import { FlyCamera, supportsBirdsEye } from '../src/birdseye.js';
+import { STRIP } from '../src/sim/kerbs.js';
 import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { Race } from '../src/sim/race.js';
 
 const track = { x: [0, 300], y: [0, 1200], h: [0, 87], tx: [1, 0], ty: [0, 1] };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' != ' + b);
+
+test('the full-circuit view fits Hallberg in both landscape and portrait', () => {
+  const T = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
+  for (const aspect of [16 / 9, 9 / 16]) {
+    const camera = new PerspectiveCamera(60, aspect, 0.1, 30000);
+    const flight = new FlyCamera(camera, T, 0, 'overview');
+    assert.ok(flight.overhead);
+    camera.updateMatrixWorld();
+    for (let i = 0; i < T.N; i++) {
+      const p = new Vector3(T.x[i], T.h[i], -T.y[i]).project(camera);
+      assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y)) < 0.86 && Math.abs(p.z) < 1);
+    }
+  }
+});
+
+test('kerb links point at the crown of each Hallberg profile', () => {
+  const T = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
+  for (const { turn, start, end, side, profile } of T.def.antiCuts) {
+    const camera = new PerspectiveCamera();
+    const flight = new FlyCamera(camera, T, 0, 't' + turn);
+    const p = T.pit.pos((start + end) / 2, side * (T.width / 2 + STRIP + profile.width / 2));
+    const direction = new Vector3(p.x, p.h + profile.height, -p.y).sub(camera.position).normalize();
+    near(camera.getWorldDirection(new Vector3()).dot(direction), 1);
+    flight.overview();
+    assert.ok(flight.overhead);
+  }
+});
 
 test('only local time trials and races can open the inspection camera', () => {
   for (const mode of ['trial', 'race']) {

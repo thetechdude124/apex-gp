@@ -7,6 +7,7 @@ import { spa } from './track_spa.js';
 import { spielberg } from './track_spielberg.js';
 import { bahrain } from './track_bahrain.js';
 import { silverstone } from './track_silverstone.js';
+import { hallberg } from './track_hallberg.js';
 
 export const TRACKS = [
   {
@@ -35,33 +36,7 @@ export const TRACKS = [
     scenery: 'med',
     time: 'day',
   },
-  {
-    id: 'hallberg',
-    name: 'Hallberg Waldring',
-    country: 'Central-European forest',
-    blurb: 'Old-school and narrow. Big elevation, a downhill corkscrew, a slow hairpin and walls close to the road.',
-    width: 12.5,
-    startOffset: 340,
-    wallBase: 14,
-    runoff: 24,
-    poly: [
-      [0, 0, 60],
-      [900, 0, 28],
-      [980, 250, 130],
-      [800, 520, 140],
-      [950, 800, 55],
-      [700, 1000, 26],
-      [620, 900, 30],
-      [300, 950, 250],
-      [-150, 1100, 24],
-      [-100, 700, 90],
-      [-300, 450, 85],
-      [-250, 180, 70],
-    ],
-    elev: [[0, 0], [0.1, -4], [0.2, 6], [0.32, 20], [0.42, 30], [0.5, 14], [0.6, 4], [0.72, -8], [0.86, -6]],
-    scenery: 'forest',
-    time: 'overcast',
-  },
+  hallberg,
   spielberg,
   barcelona,
   imola,

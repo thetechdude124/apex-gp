@@ -12,6 +12,10 @@ Press W, the up arrow, or the controller trigger after lights-out to launch. A n
 
 A/D or the arrow keys steer. S brakes. Space opens DRS on F1 and F2 in eligible zones. Shift deploys electric boost on F1 and hybrid prototypes. C changes camera and H opens the driving guide.
 
+[Drive Hallberg Waldring](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial) or [see the full 4.911 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview). DRS opens out of Turn 6 for the run to the hairpin. The pit exit returns control at the green line.
+
+Select **Bird’s Eye** beside the circuit picker to explore before driving. Press **F** for the full circuit or click the map to jump. On Hallberg, the buttons below the map take you to the slim, wide and low raised kerbs at Turns 5, 13 and 14. **Esc** returns to the picker.
+
 On any circuit, pause a single-player **Time Trial** or **Grand Prix** race with **Esc**. Choose **Options · Controls → View → Open Bird’s Eye**, or use **Bird’s Eye** on the pause menu. The session stays paused while you explore. The camera is unavailable during qualifying, replays and online races.
 
 Click the map to jump to a corner. Move with **WASD**, descend with **Q**, climb with **E**, and hold **Shift** to fly faster. Scroll or press **− / +** to adjust speed. Drag or use the arrow keys to look around. **T** switches between tilted and overhead views, **R** returns to your section of track, and **H** hides the controls for screenshots. **Copy view** links to the same camera position and angle in a new paused session. **Esc** returns to the pause menu.

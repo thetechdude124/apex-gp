@@ -15,18 +15,11 @@ function finish(c) {
 }
 
 // ---------------------------------------------------------------- trees
-// world.js asks for a texture per species and then a geometry for it. The texture is a foliage
+// The scenery pass uses one texture per species. The texture is a foliage
 // atlas (side view + two crown views from above, see scenery_textures.js) and the geometry is a
 // small volume of cards: three upright ones through the trunk and a few tilted ones inside the
 // crown, so a tree has depth from the cockpit and is not a cross from the air. Normals are those
 // of the crown as a rounded mass, which is what lets foliageMaterial() light one side of a tree.
-let lastKind = 'oak';
-export function treeTexture(kind) {
-  const a = treeAtlas(kind);
-  lastKind = a.kind;
-  return { map: a.map, w: a.w, h: a.h };
-}
-
 function crownOf(kind, w, h) {
   const p = treeAtlas(kind).spec;
   if (p.wide) return { c: [0, h * (1 - p.cy), 0], r: [p.rx * w, p.ry * h, p.rx * w], base: h * (1 - p.cy - p.ry) };
@@ -35,7 +28,7 @@ function crownOf(kind, w, h) {
 }
 
 // lod 0: full card volume (near the track). lod 1: two upright cards and a cap (distant forest).
-export function treeGeometry(w, h, kind = lastKind, lod = 0) {
+export function treeGeometry(w, h, kind, lod = 0) {
   const A = treeAtlas(kind), p = A.spec, cr = crownOf(kind, w, h);
   const pos = [], uv = [], nor = [], col = [], idx = [];
   const vert = (x, y, z, u, v, shade) => {
