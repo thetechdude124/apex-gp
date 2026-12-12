@@ -68,7 +68,7 @@ function paddock(root, T, m) {
   // Checco Costa museum. Triangular red supports, recessed glazing and
   // the low photovoltaic canopy facing the grandstand.
   set(115, 32);
-  B.box(m.clad, 99, 12, 20, 0, 4, 0, { color: dark });
+  B.box(m.clad, 99, 12, 20, 0, 4, 0, { color: dark, skip: 'b' });
   B.box(m.glass, 99.2, 5.8, 20.2, 0, 7.4, 0, { uv: 0.09 });
   B.box(m.paint, 103, 0.58, 27, 0, 11, 0, { color: white, rx: -0.085 });
   B.box(m.paint, 99, 0.6, 23, 0, 4, -1.2, { color: red });
@@ -85,7 +85,7 @@ function paddock(root, T, m) {
   B.box(m.glass, 86.2, 2.72, 17.3, 0, 12.6, 0, { uv: 0.09 });
   B.box(m.paint, 88, 0.42, 20, 0, 14.7, 0, { color: white });
   set(-255, 31);
-  B.box(m.clad, 21, 16, 17, 0, 6, 0, { color: white });
+  B.box(m.clad, 21, 16, 17, 0, 6, 0, { color: white, skip: 'b' });
   B.box(m.glass, 22, 3.25, 18.6, 0, 12.15, 0, { uv: 0.11 });
   B.box(m.paint, 23, 0.6, 19, 0, 14, 0, { color: white });
   for (const x of [-6, 3, 6]) B.tube(m.steel, [x, 14, 0], [x, 22 + x * 0.4, 0], 0.081, 6, { color: zinc });
@@ -94,14 +94,14 @@ function paddock(root, T, m) {
 
 function bridges(root, T, m) {
   const B = new Batch();
-  const ad = new THREE.MeshStandardMaterial({ map: signage(), side: THREE.DoubleSide, vertexColors: true });
+  const ad = new THREE.MeshStandardMaterial({ map: signage(root), side: THREE.DoubleSide, vertexColors: true });
   for (const s of [278, 2076, 2990, 3270, 3930, 4628]) {
     const pt = T.pit.pos(s, 0), i = pt.i;
     B.setFrame(frame(Math.atan2(T.ty[i], T.tx[i]), pt.x, pt.h, pt.y));
     const a = -T.wallL[i] - 2, b = T.wallR[i] + 2;
     for (const z of [a, b]) {
       lattice(B, m.steel, 0, z, 1.65, -1, 9, dark, 1.9, 0.12);
-      B.box(m.conc, 2.5, 3.5, 2.5, 0, -1.1, z, { color: zinc });
+      B.box(m.conc, 2.5, 3.5, 2.5, 0, -1.1, z, { color: zinc, skip: 'b' });
     }
     trussZ(B, m.steel, 0, 1.9, 6.63, 9.22, a, b, dark, 2.4, 0.12);
     const [v, w] = panelUV(s);
@@ -124,7 +124,7 @@ function place(root, T, g, s, d, yaw, rise = 0) {
 function stands(root, T, m) {
   // station, signed setback, length, rows, roof, orientation, base offset
   // At the Tosa hairpin the end stand spans several track normals.
-  const tosa = buildStand(m, { len: 96, rows: 17, covered: false, foot: 9, seats: 3, seed: 12 });
+  const tosa = buildStand(m, { len: 96, rows: 17, covered: false, foot: 9, buriedFoot: true, seats: 3, seed: 12 });
   tosa.position.set(-1174, 13, 880);
   root.add(tosa);
   const sites = [
@@ -138,7 +138,7 @@ function stands(root, T, m) {
     [4740, 42, 90, 12], [4838, 40, 91, 13],
   ];
   sites.forEach(([s, d, len, rows, covered = false, yaw, rise], k) => {
-    const g = buildStand(m, { len, rows, covered, seed: 15 + k, seats: 3, foot: 8,
+    const g = buildStand(m, { len, rows, covered, seed: 15 + k, seats: 3, foot: 8, buriedFoot: true,
       accent: '#bd2228', accent2: '#e6e6de', customRoof: !covered && k % 2 === 0 });
     g.userData.apexStand = { len };
     place(root, T, g, s, d, yaw, rise);
@@ -152,7 +152,7 @@ function bank(root, T, m, s, d, length, rows, yaw, rise, grade = 0) {
   const half = length * 0.5, lawn = lin('#47652c');
   const top = rows * 0.49, depth = rows * 0.97;
   B.quad(m.paint, [-half, 0, 0], [-half, top, depth], [half, top, depth], [half, 0, 0], { color: lawn });
-  B.box(m.conc, length, 5, 0.35, 0, -2.5, 0, { color: zinc });
+  B.box(m.conc, length, 5, 0.35, 0, -2.5, 0, { color: zinc, skip: 'b' });
   for (const sign of [1, -1]) {
     const a = half * sign, b = a + 9 * sign;
     B.quad(m.sheet, [b, -4, 0], [a, 0, 0], [a, top, depth], [b, -4, depth], { color: lawn });
@@ -207,6 +207,7 @@ function ferrisWheel(root, T, m) {
 
 export function buildImolaVenue(root, T, heightAt) {
   const { mats } = getVenue(root);
+  for (const mat of [mats.steel, mats.paint, mats.glow]) mat.userData.noUV = true;
   const garages = new THREE.Group();
   paddock(garages, T, mats);
   root.add(garages);
@@ -283,7 +284,7 @@ function houses(root, T, m, heightAt) {
     g.rotation.y = angle;
     const floors = R() < 0.54 ? 3 : 2, h = 3.2 * floors, width = R() < 0.45 ? 12 : 16;
     const color = plaster[Math.floor(R() * plaster.length)], tile = roofs[Math.floor(R() * roofs.length)];
-    B.box(m.paint, width, h + 5, 11, 0, (h - 5) / 2, 0, { color });
+    B.box(m.paint, width, h + 5, 11, 0, (h - 5) / 2, 0, { color, skip: 'b' });
     for (const side of [-1, 1]) {
       B.box(m.sheet, width + 1.2, 0.32, 6.48, 0, h + 0.89, side * 3, { color: tile, rx: side * 0.31, uv: 0.43 });
       const a = [side * width / 2, h, -5.5], b = [a[0], h, 5.5], c = [a[0], h + 1.84, 0];
@@ -325,7 +326,7 @@ function hospitality(root, T, m) {
   const g = new THREE.Group(), B = new Batch();
   for (let i = -3; i <= 3; i++) {
     const x = 9.5 * i;
-    B.box(m.paint, 9.4, 7, 8, x, 0.75, 0, { color: white });
+    B.box(m.paint, 9.4, 7, 8, x, 0.75, 0, { color: white, skip: 'b' });
     B.box(m.glass, 9.3, 2.2, 0.15, x, 2.75, -4);
     const apex = [x, 7.8, 0];
     const corners = [[x - 4.7, 4, -4.6], [x + 4.7, 4, -4.6], [x + 4.7, 4, 4.6], [x - 4.7, 4, 4.6]];

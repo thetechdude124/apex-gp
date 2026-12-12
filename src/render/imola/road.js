@@ -1,7 +1,7 @@
 // Enzo e Dino Ferrari: painted concrete, escape roads and the gravel beds.
 import * as THREE from 'three';
 import { profiles, kerbVertex, peak, trapCols } from '../../sim/imola_surface.js';
-import { Batch } from '../batch.js';
+import { Batch, splitForCulling } from '../batch.js';
 import { camberY, ribbon } from '../ribbons.js';
 import { grassSurface, gravelSurface, GRAVEL_TILE } from '../surface.js';
 import { canvasTex, cnv, rng } from '../scenery_textures.js';
@@ -151,10 +151,10 @@ function planar(g, scale) {
   return g;
 }
 
-function shoulders(root, T, side, mats) {
+export function buildImolaShoulders(root, T, side, mats) {
   const e = T.edges[side], { wall, paved, gravel, green } = e, w = T.halfWidth;
   const strip = (a, b, opts) => ribbon(T, {
-    d0: i => side * a[i], d1: i => side * b[i], mask: i => b[i] - a[i] > 0.0001, ...opts,
+    d0: i => side * a[i], d1: i => side * b[i], mask: i => b[i] - a[i] > 0.0001, compact: true, ...opts,
   });
   // Race.updateTrackPos stops extending the bank 2.5 m outside the
   // white line. Split whichever surface spans that point, including
@@ -180,10 +180,12 @@ function shoulders(root, T, side, mats) {
   }
 
   for (const [a, b] of split(paved, gravel)) {
-    const trap = strip(a, b, { cols: trapCols, uScale: side, y: () => -0.002 });
+    // Keep the original station in V until planar() replaces the UVs. A
+    // compact strip skips whole stretches between the two gravel fans.
+    const trap = strip(a, b, { cols: trapCols, uScale: side, vScale: T.ds, y: () => -0.002 });
     const { position, uv } = trap.attributes, rake = new Float32Array(uv.count);
     for (let k = 0; k < uv.count; k++) {
-      const i = Math.floor(k / (trapCols + 1)) % T.N;
+      const i = uv.getY(k) % T.N;
       if (b === gravel && e.fan?.[i]) {
         const p = e.fan[i][k % (trapCols + 1)];
         position.setXYZ(k, p.x, p.h - 0.002, -p.y);
@@ -225,7 +227,7 @@ function apron(asp) {
 // Paired braking traces straighten as the driver locks a wheel. Scatter
 // coarse stones along the lip and loose rubber outside the clean line.
 function debris(root, T) {
-  const rand = rng(1995), B = new Batch();
+  const rand = rng(1995), B = new Batch({ uv: false });
   const marks = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true,
     blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide });
   const chips = material({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.96 });
@@ -267,6 +269,10 @@ function debris(root, T) {
 
 export function buildImolaRoad(root, T, asp, track, sc) {
   asphalt(track, T);
+  // Split only after adding the tyre attributes. Each section uses the
+  // same vertex buffers and can be culled independently in the mirrors.
+  root.add(...splitForCulling(track, 4).children);
+  root.userData.pitAsphalt = asp;
   const mats = {
     run: apron(asp),
     kerb: material({ map: paint(), vertexColors: true, roughness: 0.64, polygonOffset: true, polygonOffsetFactor: -1 }),
@@ -276,7 +282,7 @@ export function buildImolaRoad(root, T, asp, track, sc) {
   };
   mats.gravel.color.setRGB(0.88, 0.86, 0.83);
   for (const side of [1, -1]) {
-    shoulders(root, T, side, mats);
+    buildImolaShoulders(root, T, side, mats);
     castings(root, T, side, mats);
   }
   debris(root, T);

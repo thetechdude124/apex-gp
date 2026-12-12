@@ -17,7 +17,8 @@ const panels = [
   [4550, '#54132e', '#ffffff', 'QATAR AIRWAYS'], [4910, '#151c27', '#ffffff', 'aws'],
 ];
 
-export function signage() {
+export function signage(root) {
+  if (root.userData.imolaSigns) return root.userData.imolaSigns;
   const [c, g] = cnv(1024, 128 * panels.length);
   panels.forEach(([, bg, fg, label], i) => {
     g.save(); g.translate(0, 128 * i);
@@ -37,7 +38,8 @@ export function signage() {
     g.fillStyle = '#0002'; g.fillRect(0, 0, 3, 128);
     g.restore();
   });
-  return canvasTex(c, { repeat: true });
+  root.userData.imolaSigns = canvasTex(c, { repeat: true });
+  return root.userData.imolaSigns;
 }
 
 export function panelUV(m) {
@@ -96,12 +98,13 @@ export function perimeter(root, T) {
   const mat = opts => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...opts });
   const stone = mat({ map: barrier(), roughness: 0.86 });
   const steel = mat({ color: 0xa1a4a1, metalness: 0.58, roughness: 0.48 });
-  const lime = mat({ color: 0x71aa43, map: barrier(), roughness: 0.8 });
+  const lime = mat({ color: 0x71aa43, map: stone.map, roughness: 0.8 });
   const blocks = mat({ map: cushions(), roughness: 0.75 });
   const rubber = mat({ map: tyreWall(), roughness: 0.97 });
   const cap = mat({ color: 0x222124, roughness: 0.95 });
   const net = mat({ map: fenceFine(), transparent: true, depthWrite: false, roughness: 0.8 });
-  const ad = mat({ map: signage(), roughness: 0.62 });
+  root.userData.pitFenceMap = net.map;
+  const ad = mat({ map: signage(root), roughness: 0.62 });
   const shade = new THREE.MeshBasicMaterial({ color: 0x050504, map: contactStrip(), transparent: true,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const post = mat({ vertexColors: true, metalness: 0.46, roughness: 0.58 });
@@ -116,7 +119,7 @@ export function perimeter(root, T) {
   // The race direction wall is inside the paddock perimeter. Keep
   // its entry and exit ends clear for the game's guide markers.
   const pitFace = ribbonWall(T, () => T.pit.side * (T.pit.wallD - 0.34), 0.04, 1.04, -8, 1,
-    i => T.pit.wall[i] && T.pit.wall[(i + 1) % T.N]);
+    i => T.pit.wall[i] && T.pit.wall[(i + 1) % T.N], true);
   const [bottom, top] = panelUV(0), tex = pitFace.attributes.uv;
   for (let k = 0; k < tex.count; k++) tex.setY(k, k % 2 ? top : bottom);
   add(pitFace, ad);
@@ -130,7 +133,7 @@ export function perimeter(root, T) {
     const rail = i => !pit(i) && !hill(i) && !trap(i) && i * T.ds > 414 && i * T.ds < 4430;
     const d = i => side * wall[i];
     const sweep = (profile, m, mask, uLen = 6, cast = false) =>
-      add(profileStrip(path, { side, d, profile, mask, uLen }), m, cast);
+      add(profileStrip(path, { side, d, profile, mask, uLen, compact: true, uv: !!m.map }), m, cast);
     // Every cross-section starts at the collision face. Bury the back in
     // the bank and sit the debris screen behind the top rail.
     sweep([[0, -0.12, 0], [0.1, 0.5, 0.4], [0.12, 1.12, 1], [0.5, 1.12, 1], [0.5, -4, 0]],
@@ -138,14 +141,15 @@ export function perimeter(root, T) {
     sweep([[0, -0.12, 0], [0, 1.76, 1], [0.54, 1.76, 1], [0.54, -3, 0]], lime, hill, 8, true);
     sweep([[0.42, -3.5, 0], [0.42, 0.24, 1]], stone, rail);
     for (const h of [0.1, 0.44, 0.78]) {
-      sweep([[0.06, h, 0], [0, h + 0.07, 0.2], [0.068, h + 0.17, 0.5],
-        [0, h + 0.255, 0.75], [0.06, h + 0.34, 1]], steel, rail, 4, true);
+      sweep([[0.06, h], [0, h + 0.07], [0.068, h + 0.17],
+        [0, h + 0.255], [0.06, h + 0.34]], steel, rail, 4, true);
     }
     sweep([[0.07, -0.1, 0], [0, 0.08, 0.08], [0, 1.05, 0.96], [0.09, 1.12, 1], [0.68, 1.12, 1]], blocks, trap, 8, true);
     sweep([[0.64, 0.04, 0], [0.64, 1.44, 1]], rubber, trap, 5.4);
-    sweep([[0.63, 1.44, 1], [1.4, 1.44, 1], [1.4, -4, 0]], cap, trap);
+    sweep([[0.63, 1.44], [1.4, 1.44], [1.4, -4]], cap, trap);
     sweep([[0.54, 1, 0], [0.54, 3.6, 2.6], [-0.13, 4.44, 3.69]], net, null, 1.1);
-    for (const [x, y] of [[0.52, 3.57], [-0.14, 4.41]]) sweep([[x, y, 0], [x, y + 0.045, 1]], steel);
+    const wires = [[0.52, 3.57], [-0.14, 4.41]].map(([x, y]) => [[x, y], [x, y + 0.045]]);
+    add(profileStrip(path, { side, d, profiles: wires, uv: false }), steel);
     add(ribbon(path, { d0: d, d1: i => d(i) - side, y: () => 0.002 }), shade);
     const adverts = ribbonWall(path, i => d(i) - side * 0.028, 0.1, 1.1, side * 8, 1,
       i => !hill(i) && !pit(i) && (!trap(i) || wall[i] > 32) && (i * T.ds < 290 || i * T.ds > 518));
@@ -159,7 +163,7 @@ export function perimeter(root, T) {
     boards.receiveShadow = true; root.add(boards);
     adverts.dispose();
 
-    const B = new Batch();
+    const B = new Batch({ uv: false });
     let gap = 0, count = 0;
     const point = (i, x, h) => {
       const u = d(i) + side * x;

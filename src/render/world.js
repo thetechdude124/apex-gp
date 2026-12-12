@@ -230,6 +230,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const w2 = T.width / 2, N = T.N;
   const nearest = nearestFn(T);
   const sakhir = T.id === 'bahrain';
+  const imola = T.id === 'imola';
   const edge = i => T.halfWidth?.[i] ?? w2;
   const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
 
@@ -268,7 +269,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const track = new THREE.Mesh(trackGeo, trackMat);
   track.receiveShadow = true;
   // These circuits split the road after attaching their shader attributes.
-  if (!spielberg && !sakhir && !silverstone) root.add(track);
+  if (!spielberg && !sakhir && !silverstone && !imola) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = T.spa ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -281,7 +282,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const edges = T.spa ? buildSpaRoad(root, T, asp, sc)
     : spielberg ? buildSpielbergRoad(root, T, asp, track, sc)
     : silverstone ? buildSilverstoneRoad(root, T, asp, track, sc)
-    : T.id === 'imola' ? buildImolaRoad(root, T, asp, track, sc)
+    : imola ? buildImolaRoad(root, T, asp, track, sc)
     : sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
@@ -328,7 +329,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const nyv = grid ? grid.y.length - 1 : Math.ceil((Y1 - Y0) / spacing);
   const tpos = new Float32Array((nxv + 1) * (nyv + 1) * 3), tuv = new Float32Array((nxv + 1) * (nyv + 1) * 2), tcol = new Float32Array((nxv + 1) * (nyv + 1) * 3);
   const tout = new Float32Array((nxv + 1) * (nyv + 1)); // metres outside the barrier, per vertex
-  const underPaving = sakhir ? new Uint8Array(tout.length) : null;
+  const underPaving = sakhir || imola ? new Uint8Array(tout.length) : null;
   const midY = (miny + maxy) / 2;
   const seaY = miny - 120; // sea to the "south"
   // the sea surface must sit below the lowest point of the circuit (and its sunk verges),
@@ -405,6 +406,11 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       const edge = T.edges[r.lat > 0 ? 1 : -1];
       underPaving[p] = r.dist + spacing < edge.paved[r.i]
         && Math.abs(T.kappa[r.i]) < 1 / 500 && Math.abs(T.grade[r.i]) < 0.005;
+    } else if (imola) {
+      // Only trim beneath the continuous pit apron. Keep two cells at
+      // the outer wall and all the backing beneath the hillside turns.
+      underPaving[p] = T.pit.wall[r.i] && r.lat * T.pit.side > 0
+        && r.dist + 2 * spacing < T.edges[T.pit.side].wall[r.i];
     }
     tout[p] = r.dist - r.wl;
     p++;
@@ -434,7 +440,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     // Vertex tints for fields, woodland floor, steep ground and beaches.
     tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
-  const ttex = sakhir || silverstone ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
+  const ttex = sakhir || silverstone || imola ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: 0, vertexColors: true, sandy: !!sc.sandy }));
   terrain.receiveShadow = true;
   root.add(splitForCulling(terrain, 7));
@@ -478,7 +484,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const customStands = spielberg || sakhir || silverstone;
+  const customStands = spielberg || sakhir || silverstone || imola;
   const standMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
   const roofMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
   const crowdMat = customStands ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
@@ -571,7 +577,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     buildSpielbergVenue(root, T, heightAt);
   } else if (silverstone) {
     treeClear.push(...buildSilverstoneVenue(root, T, heightAt));
-  } else if (T.id === 'imola') {
+  } else if (imola) {
     treeClear.push(...buildImolaVenue(root, T, heightAt));
   } else if (sakhir) {
     treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night }));

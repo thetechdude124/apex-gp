@@ -61,7 +61,7 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     fascia.emissive.setHex(0xb8b8b8);
   }
   const inner = indoorMaterial(); // garage interiors: lit by their own strip lights
-  if (wing) inner.userData.noUV = true;
+  if (wing || T.id === 'imola') inner.userData.noUV = true;
   const B = new Batch();
   const XL = len / 2 + 12, gh = 5.4, doorH = 3.95, gd = 10; // half length incl. end blocks, ground-floor height, door height, garage depth
   const flags = [];
