@@ -8,14 +8,16 @@ import { wheels } from './wheels.js';
 import { formula } from './formula.js';
 import { prototype } from './prototype.js';
 import { grandTourer } from './gt.js';
+import { STUDIES, validStudy } from './studies/catalog.js';
+import { buildStudy } from './studies/body.js';
 
-export function buildDesign(id, index, { low=false, onboard=false, team, number, compound='#f53039', clay=false }={}) {
-  if (!validPick(id,index)) throw new RangeError('Unknown showroom design');
-  const car=CARS[id], {family}=car, open=family==='formula';
+export function buildDesign(id, index, { study=false, low=false, onboard=false, team, number, compound='#f53039', clay=false }={}) {
+  if (!(study ? validStudy(id,index) : validPick(id,index))) throw new RangeError('Unknown showroom design');
+  const car=study ? STUDIES[id] : CARS[id], {family}=car, open=family==='formula';
   const {a,b}=carParams(id);
   const radius=open ? .36 : id==='lmp2' ? .333 : family==='prototype' ? .347 : .341;
   const track=open ? (id==='f2' ? .917 : .984) : id==='lmp2' ? .94 : family==='prototype' ? .947 : .976;
-  const spec={ id, index:car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
+  const spec={ id, study, index:study ? index : car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
   const colors=car.options[index].slice(1,4);
   if (team) {
     colors[0]=team.color;
@@ -31,7 +33,8 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   for(const material of [m.trim,m.accent]) {
     material.polygonOffset=true; material.polygonOffsetFactor=-1; material.polygonOffsetUnits=-1;
   }
-  if(open) formula(k,spec);
+  if(study) buildStudy(k,spec);
+  else if(open) formula(k,spec);
   else if(family==='prototype') prototype(k,spec);
   else grandTourer(k,spec);
 
@@ -52,7 +55,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   });
   if(family==='gt' && !low) mirrors.push(rearview(body,spec.eye,m.inner,m.chrome,g=>k.own.add(g),spec.mirrorMount));
   body.name=car.name+' / '+car.options[index][0];
-  body.userData={vehicle:id,design:index,mirrors,flapPivot,
+  body.userData={vehicle:id,design:index,modelKey:(study?'study/':'race/')+id+'/'+index,mirrors,flapPivot,
     paint:m.paint,rearLight:meshes.get(m.red),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
   if (low) bakeDistant(body, k, spec, meshes);
@@ -64,7 +67,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
 const shells = new Map();
 const detailMat = new T.MeshStandardMaterial({ vertexColors:true, side:T.DoubleSide, roughness:.6 });
 function bakeDistant(body,k,spec,meshes) {
-  const key = body.name;
+  const key = body.userData.modelKey;
   if (shells.has(key)) return;
   const parts=[];
   const add = (g,color) => {
@@ -84,7 +87,7 @@ function bakeDistant(body,k,spec,meshes) {
   shells.set(key,{ paint:meshes.get(k.m.paint).geometry.clone(), details:mergeGeometries(parts) });
 }
 export function distantDesign(data) {
-  const shell=shells.get(CARS[data.vehicle].name+' / '+CARS[data.vehicle].options[data.design][0]);
+  const shell=shells.get(data.modelKey);
   const far=new T.Group();
   far.add(new T.Mesh(shell.paint,data.paint),new T.Mesh(shell.details,detailMat));
   for(const mesh of far.children) mesh.castShadow=mesh.receiveShadow=true;

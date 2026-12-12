@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <title>Showroom · Apex Grand Prix</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath fill='%23c6ff40' d='M0 30 20 2h10l9 28H14l6-8h8l-3-11L11 30Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./showroom.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="logo" aria-label="Apex Grand Prix">
+      <svg viewBox="0 0 53 34" fill="currentColor" aria-hidden="true"><path d="M0 32 23 2h10L11 32zm15 0L37 2h6l10 30H30l6-8h6l-3-10-13 18z"/></svg>
+      <b>APEX<span>GP</span></b>
+    </div>
+    <span class="section">Showroom</span>
+    <nav id="cars" aria-label="Car selection"></nav>
+    <div class="actions">
+      <button id="export" class="outline" title="Export review" aria-label="Export review"><i data-icon="export"></i><span>Export review</span></button>
+      <a href="../" id="back" class="plain" title="Back to game" aria-label="Back to game"><span>Game</span><i data-icon="arrow"></i></a>
+    </div>
+  </header>
+  <main>
+    <section class="studio" id="studio" aria-label="3D showroom">
+      <div id="stage">
+        <div id="fallback" hidden></div>
+        <canvas id="canvas" tabindex="0" aria-label="Car model. Drag or use the arrow keys to rotate. Scroll or pinch to zoom. Press End for the underside. Double-click to reset."></canvas>
+      </div>
+      <span id="point" hidden></span>
+      <div id="pinInstruction" hidden><span></span><button class="plain" id="stopPin">Cancel</button></div>
+      <div class="title">
+        <h1 id="title"></h1>
+        <div class="sub"><span id="designId"></span><i></i><strong id="name"></strong></div>
+      </div>
+      <div class="tools">
+        <button class="outline" id="compare" aria-pressed="false" title="Compare two designs" aria-label="Compare designs"><i data-icon="compare"></i><span>Compare</span></button>
+        <button class="outline" id="feedback" aria-controls="panel" aria-expanded="false" aria-label="Feedback" title="Feedback"><i data-icon="message"></i><span>Feedback</span><small id="count" hidden></small></button>
+      </div>
+      <div id="pairs" hidden></div>
+      <div id="zoom" class="toolbar">
+        <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+        <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+        <button id="reset" title="Reset camera" aria-label="Reset camera"><i data-icon="reset"></i></button>
+      </div>
+      <div class="hud">
+        <div class="hints"><i data-icon="orbit"></i><b id="gesture">Drag to orbit</b><span></span><i data-icon="mouse"></i>Scroll to zoom</div>
+        <div class="toolbar" id="views" role="group" aria-label="Camera angle">
+          <i data-icon="camera"></i>
+          <button data-view="angle" title="Front three-quarter view">¾</button><button data-view="front">Front</button><button data-view="side">Side</button>
+          <button data-view="quarter" title="Rear three-quarter view">Rear ¾</button><button data-view="rear">Rear</button><button data-view="top">Top</button><button data-view="bottom" title="View the underside and diffuser (End)">Floor</button>
+          <button data-view="cockpit" title="Driver’s eye view">Cockpit</button><button data-view="pod" title="Roof camera">Onboard</button>
+        </div>
+        <div class="utilities">
+          <button class="square" id="spin" aria-label="Auto rotate" title="Auto rotate" aria-pressed="false"><i data-icon="rotate"></i></button>
+          <button class="square" id="clay" aria-label="Neutral paint" title="Neutral paint to compare bodywork" aria-pressed="false"><i data-icon="paint"></i></button>
+          <button class="square" id="expand" aria-label="Expand viewer" title="Expand viewer" aria-pressed="false"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+    </section>
+    <section class="options" aria-label="Design options">
+      <div class="option-head">
+        <h2>Candidates</h2>
+        <p id="feature"></p>
+        <button id="pick" class="primary" aria-pressed="false" title="Use this design with your team colors in races"><i data-icon="flag"></i><span>Use in game</span></button>
+      </div>
+      <div id="cards" role="group" aria-label="Select a design"></div>
+    </section>
+  </main>
+  <aside id="panel" hidden aria-labelledby="panelTitle">
+    <div class="panel-head"><h2 id="panelTitle">Feedback</h2><button class="plain" aria-label="Close feedback" id="close"><i data-icon="close"></i></button></div>
+    <p id="for"></p>
+    <form id="form">
+      <div class="reactions" role="group" aria-label="Feedback type">
+        <button type="button" data-type="Like"><i data-icon="like"></i>Like</button>
+        <button type="button" data-type="Change"><i data-icon="change"></i>Change</button>
+        <button type="button" data-type="Note"><i data-icon="message"></i>Note</button>
+      </div>
+      <label for="part">Aspect</label>
+      <select id="part">
+        <option>Overall shape</option><option>Front end</option><option>Side profile</option><option>Rear end</option>
+        <option>Wings and aero</option><option>Wheels and tires</option><option>Cockpit</option>
+        <option>Hood and grille</option><option>Mirrors</option><option>Suspension</option><option>Floor and diffuser</option><option>Driver visibility</option><option>Headlights</option><option>Taillights</option><option>Paint and graphics</option><option>Other</option>
+      </select>
+      <div class="comment-label">
+        <label for="comment">Comment</label>
+        <button type="button" id="pin" class="plain"><i data-icon="pin"></i>Pin on car</button>
+      </div>
+      <textarea id="comment" rows="4" maxlength="2400" placeholder="What would you keep or change?" required></textarea>
+      <div class="submit-row">
+        <button type="button" class="plain" id="cancel" hidden>Cancel edit</button>
+        <button type="submit" id="submit" class="primary" disabled>Add comment</button>
+      </div>
+    </form>
+    <div class="panel-head"><h3 id="noteTitle">Comments</h3><button class="plain" id="all" aria-pressed="false">View all</button></div>
+    <div id="notes"></div>
+    <footer><span id="storage">Saved in this browser</span><button class="plain" id="save">Export review<i data-icon="export"></i></button></footer>
+  </aside>
+  <dialog id="share" aria-labelledby="shareTitle">
+    <div class="panel-head"><h2 id="shareTitle">Export review</h2><button class="plain" aria-label="Close export" id="dismiss"><i data-icon="close"></i></button></div>
+    <p>The summary covers both cars in Round 6. The JSON file also includes any earlier reviews saved in this browser.</p>
+    <pre id="summary" tabindex="0"></pre>
+    <div class="submit-row"><button id="copy" class="outline"><i data-icon="copy"></i>Copy summary</button><button class="primary" id="download"><i data-icon="export"></i>Download JSON</button></div>
+  </dialog>
+  <div id="status" role="status" aria-live="polite"></div>
+  <script type="module" src="./showroom.js"></script>
+</body>
+</html>

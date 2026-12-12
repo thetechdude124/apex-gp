@@ -72,18 +72,6 @@ export const CARS = {
 // Keep the approved Round 5 mesh indices separate from subsequent showroom studies.
 export const defaultDesign = Object.fromEntries(Object.entries(CARS).map(([id,car])=>[id,car.preferred]));
 
-export const PICK_KEY = 'apex-showroom-picks-v2';
 export function validPick(id, index) {
   return Object.hasOwn(CARS, id) && Number.isInteger(index) && !!CARS[id].options[index];
-}
-export function carryForward(old) {
-  return Object.fromEntries(Object.entries(old || {})
-    .filter(([id,i])=>validPick(id,i) && CARS[id].source===i).map(([id])=>[id,0]));
-}
-export function readPicks() {
-  try {
-    const current=localStorage.getItem(PICK_KEY);
-    if(current==null) return carryForward(JSON.parse(localStorage.getItem('apex-showroom-picks-v1')));
-    return Object.fromEntries(Object.entries(JSON.parse(current) || {}).filter(([id,i])=>validPick(id,i)));
-  } catch { return {}; }
 }

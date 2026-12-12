@@ -6,7 +6,7 @@ const frontEdge=v=>.975-.037*(2*v-1)**6;
 // driver's camera see out without rendering an extra dark surface over the road.
 export function cabin(k,spec,roof,deck) {
   const {surface, tube, rod, oval, loft, m, label}=k;
-  const {id}=spec, proto=spec.family==='prototype';
+  const {id,study}=spec, proto=spec.family==='prototype';
   const [baseFront,front,back,baseRear,belt,height,width,cap]=roof;
   const crown=proto ? .085 : .056, arch=proto ? .078 : .055;
   const top=(u,t,off=0)=>[
@@ -39,6 +39,12 @@ export function cabin(k,spec,roof,deck) {
     ];
   };
   surface(m.paint,32,36,(u,v)=>top(u,v*2-1));
+  if(study) {
+    const w=p?.081:.019;
+    const bands=spec.variant===1 || spec.variant===2 ? [-1,1]:[0];
+    for(const s of bands) surface(m.accent,8,31,(u,t)=>
+      top(t,(s?w*s*(.647+.269*u):w*(2*u-1))/(cap+.021*sin(PI*t)),.002));
+  }
   surface(m.glass,44,20,(u,v)=>window(1,u*2-1,v),true);
   if(!proto && !k.low) {
     const mount=(u,v)=>window(1,-.324+.044*u,.708+.034*v,-.004);
@@ -62,10 +68,20 @@ export function cabin(k,spec,roof,deck) {
     return at;
   };
   const rear=(u,v)=>window(0,2*u-1,v);
-  if(proto) {
+  if(study && p) {
+    // On the RSR the rear screen is replaced by a vented engine cover.
+    surface(m.paint,54,35,rear);
+    const cover=(f,t,d=0)=>window(0,f*(.672-.077*t),.035+.823*t,.005+d);
+    surface(m.carbon,54,24,(u,t)=>cover(2*u-1,t));
+    for(let j=0;j<4;j++) {
+      const vent=(u,t,d=0)=>cover(.947*u,.908-.088*j+.032*t,.006+d);
+      aperture(k,vent,m.mesh,m.black,.036,.252);
+      surface(m.carbon,34,4,(u,t)=>vent((2*u-1)*.96,.462*t,.016*t+.006));
+    }
+  } else if(proto) {
     surface(m.paint,48,28,rear);
   } else {
-    const sill=mid ? .56 : p ? .498:.338;
+    const sill=study?.231:mid ? .56 : p ? .498:.338;
     const margin=v=>(mid ? .213:p ? .191:.132)+.036*(1-v)+.066*((v-.63)**4)*14;
     pane(rear,margin,v=>1-margin(v),sill,p?.903:.948,false,.009);
     // A vented engine cover or a fastback deck continues below the glass.
@@ -86,7 +102,7 @@ export function cabin(k,spec,roof,deck) {
     }
   }
   for(const s of sides) {
-    const aft=v=>(proto ? .394 : p ? .185 : mid ? .262 : .24)+
+    const aft=v=>(study ? (p?.194:.215):proto ? .394 : p ? .185 : mid ? .262 : .24)+
       (proto?.036:.07)*v+.06*(2*v-1)**4;
     const sidePane=pane((u,v)=>side(s,u,v),aft,frontEdge,
       proto?.178:.038,proto?.868:.926,s<0,proto?.014:.012);

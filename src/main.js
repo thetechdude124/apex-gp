@@ -20,6 +20,7 @@ import { Options, view, cfg, resolveSessionTime } from './options.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
+import { STUDIES, readPicks as showroomPicks } from './render/designs/studies/catalog.js';
 import { buildCar, setCompound } from './render/carmodel.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
@@ -455,6 +456,17 @@ function setupMenu() {
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
     el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); });
   }
+  // Keep the selected chassis when returning from the showroom.
+  if (AUTO.has('vehicle') && !AUTO.has('auto')) $('vehicle').value = vehicleId(AUTO.get('vehicle'));
+  const showroomLink = $('showroom');
+  if (showroomLink) {
+    const linkToCar = () => {
+      const id = vehicleId($('vehicle').value);
+      showroomLink.href = './showroom/' + (Object.hasOwn(STUDIES, id) ? '?car=' + id : '');
+    };
+    $('vehicle').addEventListener('change', linkToCar);
+    linkToCar();
+  }
   $('diffv').textContent = diffLabel($('diff').value);
   $('time').addEventListener('input', syncTrackTime);
   $('grid').addEventListener('change', syncGridPosition);
@@ -811,11 +823,13 @@ function startSession(s, inspectionPose) {
       return;
     }
     effects.setSmokeColor(T.def.scenery === 'desert' || T.def.scenery === 'sakhir' ? 0xd9c4a0 : 0xd8d8d8);
+    const picks = showroomPicks();
+    const bodyFor = id => picks[id] == null ? undefined : { study: picks[id] };
     for (const e of race.entries) {
       let team = TEAMS.find((t) => t.name === e.team);
       const paint = race.opts.grid[e.id].custom; // a driver's own colours (the player's, or a friend's online)
       if (paint) team = customTeam(team, paint);
-      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, e.isPlayer ? 0 : 55);
+      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, e.isPlayer ? 0 : 55, bodyFor(e.vehicle));
       scene.add(mesh);
       cars.push({ e, mesh, brakeHeat: 0, sparkT: 0 });
     }
@@ -828,7 +842,7 @@ function startSession(s, inspectionPose) {
     snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
     hud.mapMode = view.map;
     if (s.mode === 'trial') {
-      trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle);
+      trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle, 0, bodyFor(player.vehicle));
       const ghostMaterials = new Map();
       trialGhost.traverse((o) => {
         if (!o.material) return;

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model inspection · Apex GP</title>
+<style>
+  body{margin:0;background:#101114;color:white;font:13px system-ui}
+  nav{display:flex;align-items:center;gap:6px;padding:10px 14px;overflow:auto}
+  button{background:#24262b;border:1px solid #393b40;color:#eee;border-radius:5px;padding:7px 10px;font:inherit;cursor:pointer}
+  button[aria-pressed=true]{color:#111;background:#c2fb40;border-color:#c2fb40;font-weight:700}
+  canvas{display:block;width:100%;max-width:1640px;margin:auto}
+  output{position:absolute;clip-path:inset(50%)}
+</style>
+<script type="importmap">
+  {"imports":{"three":"../../vendor/three/build/three.module.js","three/addons/":"../../vendor/three/examples/jsm/"}}
+</script>
+<nav aria-label="Model views"></nav><canvas aria-label="Candidate inspection views"></canvas><output></output>
+<script type="module">
+import {Studio} from '../../showroom/studio.js';
+import {STUDIES as CARS} from '../../src/render/designs/studies/catalog.js';
+const canvas=document.querySelector('canvas'), sheet=canvas.getContext('2d');
+const studio=new Studio(document.createElement('canvas'));
+const gt=Object.keys(CARS);
+const angles=[[-90,1],[-90,89],[-180,2],[-142,15],[0,2],[-36,14]];
+const labels=['Side','Top','Rear','Rear three-quarter','Front','Front three-quarter'];
+const sets={
+  'Porsche':[['porsche'],angles,labels],
+  'Aston Martin':[['aston'],angles,labels],
+  'Front':[gt,[[0,1],[-32,10]],['Front','Front three-quarter']],
+  'Rear':[gt,[[-180,1],[-148,9]],['Rear','Rear three-quarter']],
+  'Driver':[gt,['cockpit','pod'],['Cockpit','Onboard']],
+  'Cabins':[gt,[[-57,0,1,'cockpit'],[61,5,1,'cockpit']],['Driver side','Passenger side']],
+  'Floor':[gt,['bottom',[-130,-24]],['Floor','Diffuser']],
+};
+for(const [id,car] of Object.entries(CARS)) {
+  sets[car.tab+' options']=[[id],[[-39,10],[-143,10]],['Front','Rear'],[0,1,2,3]];
+}
+for(const [name,[cars,views,labels,variants=[0]]] of Object.entries(sets)){
+  const b=document.createElement('button'); b.textContent=name;
+  document.querySelector('nav').append(b);
+  b.onclick=()=>{
+    for(const btn of document.querySelectorAll('button'))btn.setAttribute('aria-pressed',btn===b);
+    document.querySelector('output').value='Rendering';
+    const w=820,h=380;
+    canvas.width=w*2;canvas.height=h*Math.ceil(cars.length*views.length*variants.length/2);
+    studio.size(w,h,1);
+    let n=0;
+    for(const id of cars) for(const i of variants) for(const [j,view] of views.entries()){
+      const x=n%2*w,y=Math.floor(n/2)*h;
+      studio.preset(typeof view==='string'?view:view[3] || 'angle');
+      if(typeof view!=='string') [studio.yaw,studio.lift,studio.zoom=1]=view;
+      studio.load(id,[i]);studio.draw(true);
+      const g=sheet.createRadialGradient(x+w/2,y+h/2,0,x+w/2,y+h/2,w*.65);
+      g.addColorStop(0,'#868d98');g.addColorStop(1,'#22262d');
+      sheet.fillStyle=g;sheet.fillRect(x,y,w,h);
+      sheet.drawImage(studio.renderer.domElement,x,y);
+      const angle=labels?.[j] ?? (typeof view==='string'?view:view[0]+'° / '+view[1]+'°');
+      sheet.fillStyle='#fff';sheet.font='600 15px system-ui';
+      sheet.fillText(CARS[id].tab+' · Candidate '+(i+1)+' · '+angle,x+15,y+25);n++;
+    }
+    document.querySelector('output').value=name+' ready';
+  };
+}
+document.querySelector('button').click();
+</script>
+</html>

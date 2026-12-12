@@ -4,6 +4,8 @@ A browser racing game with fictional teams and a mix of original and real-world 
 
 [Play Apex Grand Prix](https://thetechdude124.github.io/apex-gp/)
 
+Open **Showroom** on the main menu to review four new [Porsche 911 RSR](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&round=6&view=quarter) and [Aston Martin Vantage GT3](https://thetechdude124.github.io/apex-gp/showroom/?car=aston&round=6&view=front) designs each. Compare two cars from the same angle, pin feedback to the bodywork or try a design in a race. [Showroom controls and approved race models](showroom/README.md)
+
 [Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) has four new engine sounds per car in Round 3, including a [Porsche straight-cut gearbox comparison](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=porsche&cam=1&opt=2). Press **Start engine** and switch with **1–4**. Use **A** or **B** to compare the previous picks. Choose **Use in game** to save a sound for that car in this browser. [Local setup and listening controls](sound/README.md)
 
 In **Play with friends**, new rooms start with **Each driver chooses**. The host can switch **Car class rule** to **Lock to host’s class**. A GT3 lock still lets drivers choose different GT3 makes.

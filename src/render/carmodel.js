@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign } from './designs/index.js';
 import { validPick, defaultDesign } from './designs/catalog.js';
+import { validStudy } from './designs/studies/catalog.js';
 import { sportsShell } from './sportscar.js';
 import { VEHICLES } from '../sim/vehicles.js';
 import { f1 } from './cars/f1.js';
@@ -922,9 +923,9 @@ export function fitShowroomDriver(group, team, display) {
   return driver;
 }
 
-function raceDesign(team, number, compound, vehicle, index, lodDistance) {
+function raceDesign(team, number, compound, vehicle, index, lodDistance, study=false) {
   const rival = lodDistance > 0, own = [];
-  const group = buildDesign(vehicle, index, { low: rival, team, number, compound });
+  const group = buildDesign(vehicle, index, { study, low: rival, team, number, compound });
   const data = group.userData;
   const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(.55), roughness: .92 });
   own.push(suit);
@@ -951,6 +952,7 @@ function raceDesign(team, number, compound, vehicle, index, lodDistance) {
 
 // ------------------------------------------------------------------ assemble a car
 export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1', lodDistance = 0, design = defaultDesign[vehicle]) {
+  if (validStudy(vehicle, design?.study)) return raceDesign(team, number, compoundColor, vehicle, design.study, lodDistance, true);
   if (validPick(vehicle, design)) return raceDesign(team, number, compoundColor, vehicle, design, lodDistance);
   const closed = VEHICLES[vehicle].classId === 'gt3' || vehicle === 'hybrid';
   const G = wheelGeometry(), S = shared(), L = liveryOf(team);
