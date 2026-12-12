@@ -77,6 +77,25 @@ export function runoffSurface(asp) {
   });
 }
 
+// A 20 cm stripe on a metre-wide ribbon. Integrate coverage across one
+// screen pixel so a solid line stays continuous from an aerial camera.
+export function stripeSurface(map = null) {
+  const mat = new THREE.MeshStandardMaterial({ map, vertexColors: !map, roughness: .55,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return patch(mat, 'stripe', sh => {
+    sh.vertexShader = 'varying float across;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      across = uv.x - .5;
+      #ifdef USE_MAP
+        vMapUv.x = across * 5.0 + .5;
+      #endif`);
+    sh.fragmentShader = 'varying float across;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float span = max(fwidth(across), .0001);
+      float coverage = min(.1, across + .5 * span) - max(-.1, across - .5 * span);
+      if (coverage <= 0.0) discard;
+      diffuseColor.a *= min(coverage / span, 1.0);`);
+  });
+}
+
 // ---------------------------------------------------------------- grass
 const lin = (v) => Math.pow(v / 255, 2.2);
 // opts.base: the turf texture's base colour [r,g,b] 0..255 (to normalise its fine detail)

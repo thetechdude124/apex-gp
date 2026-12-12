@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>APEX GRAND PRIX</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23e10600%27/%3E%3C/svg%3E">
+<link rel="icon" href="./assets/apex-gp.svg">
 <style>
   :root { --red: #e10600; --bg: rgba(12, 14, 20, 0.82); --line: rgba(255,255,255,0.12); }
   * { box-sizing: border-box; }
@@ -18,6 +18,7 @@
   #availability .wordmark b { color: var(--red); }
   #hoursTitle { font-size: clamp(32px, 6vw, 52px); margin: 24px 0 12px; }
   #hoursMessage { color: #c4c8d0; line-height: 1.5; }
+  #localGame:not([hidden]) { display: inline-block; padding: 14px 22px; background: var(--red); color: white; border-radius: 6px; font-weight: 800; text-decoration: none; }
 
   /* ---------- MENU ---------- */
   #menu { position: fixed; inset: 0; background: radial-gradient(ellipse at 30% 0%, #26080a 0%, #07080c 55%, #000 100%); display: flex; flex-direction: column; padding: 24px 48px; gap: 16px; overflow: auto; z-index: 20; }
@@ -169,6 +170,7 @@
   /* pit stop panel */
   #pitbox { position: absolute; left: 18px; bottom: 44px; width: 270px; padding: 9px 12px; font-size: 12px; display: none; border-left: 4px solid #3a3f4a; }
   #pitbox.req { border-left-color: #35b6ff; } #pitbox.open { border-left-color: #39ff6a; } #pitbox.late { border-left-color: #ffd400; animation: drsflash .9s steps(2) infinite; }
+  #pitbox.released { border-left-color: #39ff6a; }
   #pitbox .h small { font-style: normal; font-weight: 700; color: #9aa0aa; font-size: 11px; } #pitbox .h .open { color: #39ff6a; } #pitbox .h .ok { color: #39ff6a; } #pitbox .h .need { color: #ffd400; }
   #pitbox .t span { color: #b9bec8; line-height: 1.35; } #pitbox .t i { flex: none; }
   #pitbox .h { font-weight: 900; font-style: italic; letter-spacing: 1px; font-size: 14px; display: flex; justify-content: space-between; }
@@ -336,6 +338,7 @@
     <div class="wordmark">APEX <b>GRAND PRIX</b></div>
     <h1 id="hoursTitle">Loading…</h1>
     <p id="hoursMessage"></p>
+    <a id="localGame" href="http://127.0.0.1:8756/" hidden>Open game</a>
   </section>
 </main>
 <div id="game" hidden>
@@ -462,16 +465,32 @@
 </div>
 
 <script type="module">
-  try {
-    const { finalsBreak } = await import('./src/finals-break.js');
-    await finalsBreak;
-    await import('./src/main.js');
-    document.getElementById('availability').hidden = true;
-    document.getElementById('game').hidden = false;
-  } catch (error) {
-    console.error(error);
-    document.getElementById('hoursTitle').textContent = 'The game could not start';
-    document.getElementById('hoursMessage').textContent = 'Reload the page to try again.';
+  if (location.protocol === 'file:') {
+    // Local files cannot import the game modules. Keep saved track and camera links intact.
+    const link = document.getElementById('localGame');
+    link.search = location.search;
+    link.hash = location.hash;
+    link.hidden = false;
+    document.getElementById('hoursTitle').textContent = 'Play locally';
+    document.getElementById('hoursMessage').textContent =
+      'If the game doesn’t open automatically, double-click “Play Apex Grand Prix.command” in this folder to start the local server.';
+
+    // Check for this game's icon before leaving the launch instructions.
+    const icon = new Image();
+    icon.onload = () => location.replace(link.href);
+    icon.src = new URL('./assets/apex-gp.svg', link.href).href;
+  } else {
+    try {
+      const { finalsBreak } = await import('./src/finals-break.js');
+      await finalsBreak;
+      await import('./src/main.js');
+      document.getElementById('availability').hidden = true;
+      document.getElementById('game').hidden = false;
+    } catch (error) {
+      console.error(error);
+      document.getElementById('hoursTitle').textContent = 'The game could not start';
+      document.getElementById('hoursMessage').textContent = 'Reload the page to try again.';
+    }
   }
 </script>
 </body>

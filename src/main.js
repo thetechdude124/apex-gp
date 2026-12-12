@@ -665,10 +665,11 @@ function buildGrid(s) {
 // One-shot qualifying: every rival's flying lap is driven for real by its AI on an empty track
 // (same rolling start as the player gets), so the times match the pace they will race at.
 const QUALI_ROLL = { rollBack: 280, rollV: 55 };
-function simulateQuali(T, field, weather) {
+function simulateQuali(T, field, weather, vehicle) {
   const idle = { throttle: 0, brake: 0, steer: 0 };
+  const eventField = [...field, { vehicle }];
   return field.map((f) => {
-    const r = new Race(T, { laps: 99, mode: 'trial', grid: [{ ...f, compound: 'S' }], ...QUALI_ROLL, weather });
+    const r = new Race(T, { laps: 99, mode: 'trial', grid: [{ ...f, compound: 'S' }], eventField, ...QUALI_ROLL, weather });
     const e = r.entries[0];
     for (let t = 0; e.lastLap == null && t < 260; t += 1 / 30) r.update(1 / 30, idle);
     return { vehicle: f.vehicle, name: f.name, short: f.short, team: f.team, color: f.color, time: e.lastLap != null ? e.lastLap + Math.random() * 0.12 : 999 };
@@ -725,7 +726,7 @@ function startSession(s, inspectionPose) {
   const isQuali = s.mode === 'race' && !s.net && s.grid === 'quali' && s.field.length > 0 && !s.qualiResult;
   $('loadtxt').textContent = isQuali ? 'QUALIFYING · RIVALS ARE SETTING THEIR TIMES' : 'BUILDING CIRCUIT';
   setTimeout(() => {
-    const T = getTrack(s.track);
+    let T = getTrack(s.track);
     // teardown
     disposeWorldFx();
     if (headlights) { headlights.dispose(); headlights = null; }
@@ -744,13 +745,14 @@ function startSession(s, inspectionPose) {
     const wetStart = weather === 'wet' || weather === 'drying';
     if (isQuali) {
       // qualifying is run in the conditions the race will start in
-      if (!s.qualiBoard) s.qualiBoard = simulateQuali(T, s.field, wetStart ? 'wet' : 'dry');
-      race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', trackLimits: s.limits });
+      if (!s.qualiBoard) s.qualiBoard = simulateQuali(T, s.field, wetStart ? 'wet' : 'dry', s.vehicle);
+      race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], eventField: s.field, ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', trackLimits: s.limits });
       race.quali = { board: s.qualiBoard, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
       race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s), pits: s.pits, weather, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage,
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
+    T = race.T;
     player = race.player;
     $('radio').style.setProperty('--team', player.color || '#35b6ff');
     const prof = race.profileFor(1.0).I.v;
@@ -1080,6 +1082,7 @@ function inspectTrack(pose) {
     camera, canvas, hud, start: settings.preview ? 0 : player.idx, pose,
     time: resolveSessionTime(race.T.def, { ...settings, weather: settings.wx }),
     weather: race.weather, mode: race.mode, vehicle: player.vehicle, mixed: settings.mixed,
+    opponents: race.entries.length - 1,
     exit() {
       flight.close();
       flight = null;
@@ -1619,14 +1622,21 @@ function showResults() {
 function sessionFx(dt) {
   const T = race.T;
   for (const c of cars) if (c.e.tyreChanged) { c.e.tyreChanged = false; setCompound(c.mesh, COMPOUNDS[c.e.body.compound].color); }
-  if (player.pitExit) { player.pitExit = false; inputFilter.wheel = 0; inputFilter.throttle = inputFilter.brake = 0; }
+  if (player.pitExit) {
+    player.pitExit = false;
+    if (!T.pit.exitPath) inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
+  }
   const pitOpen = pitFlow();
   // crews stand ready while their car is due in or being serviced
   for (let k = 0; k < pitFx.crews.length; k++) pitFx.crews[k].visible = false;
   if (!podium) for (const e of race.entries) { const r = T.pit.rel(e.s); if ((e.pit && !e.pit.serviced) || ((e.pitReq || (e === player && pitOpen)) && r < 0 && r > -900)) pitFx.crews[e.box].visible = true; }
   // the racing line and brake assist follow the grip the tyres have left
   const g = Math.floor(player.body.gripMul * tyreGrip(player.body.tyreWear) * 50 + 1e-6) / 50; // rounded down: the line errs on the safe side
-  if (g !== lineGrip) { lineGrip = g; world.line.setProfile(race.humanProfile(g)); }
+  const line = race.drivingLine();
+  if (g !== lineGrip || world.line.path !== line) {
+    lineGrip = g;
+    world.line.setProfile(race.humanProfile(g), line);
+  }
   // DRS tones: two beeps when it becomes available in the zone, one when the flap opens
   const st = player.body.drsOpen ? 'open' : player.drsAvail && race.inDrsZone(player.idx) ? 'avail' : '';
   if (st !== drsWas) {
@@ -1683,11 +1693,16 @@ if (AUTO.get('host')) {
     if (q.get('mode')) s.mode = q.get('mode');
     const pose = q.get('inspect');
     if (pose != null && !q.has('mode')) {
-      s.mode = 'trial';
-      s.preview = !!$('birdsEye');
+      s.mode = q.get('field') === 'mixed' ? 'race' : 'trial';
+      s.preview = s.mode === 'trial' && !!$('birdsEye');
     }
     if (q.has('vehicle')) s.vehicle = vehicleId(q.get('vehicle'));
     if (q.has('field')) s.mixed = q.get('field') === 'mixed';
+    // The actual grid determines Spa's exit. Older mixed views omitted
+    // the count, so include enough rivals to reach a non-Formula class.
+    if (pose != null && s.mode === 'race' && q.get('field') === 'mixed') {
+      s.opps = q.has('opps') ? clamp(parseInt(q.get('opps'), 10) || 0, 0, 19) : Math.max(2, s.opps);
+    }
     if (q.get('q')) s.quality = q.get('q');
     if (q.get('cam')) camMode = +q.get('cam');
     if (q.get('time')) s.time = q.get('time');

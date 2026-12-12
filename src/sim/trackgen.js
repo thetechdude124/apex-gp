@@ -639,6 +639,13 @@ function computeRacingLine(T, lo, hi) {
   }
   const al = smoothClosed(full, 4);
   for (let i = 0; i < N; i++) al[i] = limit(i, al[i]);
+  return lineFromOffsets(T, al);
+}
+
+// A marked pit exit and a free racing line use the same distance and
+// curvature calculations for the speed planner.
+export function lineFromOffsets(T, al) {
+  const { N } = T;
   const rx = new Float64Array(N), ry = new Float64Array(N);
   for (let i = 0; i < N; i++) { rx[i] = T.x[i] + al[i] * T.nx[i]; ry[i] = T.y[i] + al[i] * T.ny[i]; }
   const rds = new Float64Array(N), rk = new Float64Array(N);

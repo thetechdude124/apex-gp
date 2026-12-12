@@ -64,7 +64,9 @@ export function buildBarriers(root, T) {
   for (const side of [1, -1]) {
     const wall = side === 1 ? T.wallL : T.wallR;
     const arm = side === 1 ? T.armcoL : T.armcoR;
-    const isGap = (i) => !!(T.pit && T.pit.entryGap && T.pit.entryGap[i] && side === T.pit.side);
+    // Profiles use a segment mask. Surface ribbons test both endpoints.
+    const open = i => side === T.pit?.side && T.pit.entryGap?.[i];
+    const isGap = i => open(i) && open((i + 1) % N);
     const isArmco = (i) => hasArmco && !!arm[i] && !(T.pit && T.pit.zone[i] && side === T.pit.side) && !isGap(i);
     const line = (i) => side * wall[i];
 
@@ -96,7 +98,7 @@ export function buildBarriers(root, T) {
     root.add(Object.assign(new THREE.Mesh(ribbonWall(T, (i) => side * (wall[i] + 0.33), -0.1, WALL_H, 8, 1, (i) => !isGap(i)), shadowMat), { castShadow: true, renderOrder: -1 }));
 
     // ---- soft contact shadow where the barrier meets the ground
-    root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 0.02), d1: (i) => side * (wall[i] - 1.5), y: () => 0.012, mask: (i) => !isGap(i) }), contactMat), { renderOrder: 1 }));
+    root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 0.02), d1: (i) => side * (wall[i] - 1.5), y: () => 0.012, mask: (i) => !open(i) }), contactMat), { renderOrder: 1 }));
 
     // ---- debris fence and its posts (every 8 m, following the crank at the top)
     root.add(Object.assign(new THREE.Mesh(profileStrip(T, { d: line, side, profile: FENCE, uLen: 1, mask: (i) => !isGap(i) }), fenceMat), { renderOrder: 3, userData: { noAO: true } }));
@@ -108,11 +110,12 @@ export function buildBarriers(root, T) {
 
     // ---- tyre wall in front of the barrier around the run-off areas
     const ro = side === 1 ? T.runoffL : T.runoffR;
-    const tyres = tyreWall(T, side, wall, (i) => !!ro[i] && wall[i] > w2 + 12);
+    const hasTyres = (i) => !open(i) && !!ro[i] && wall[i] > w2 + 12;
+    const tyres = tyreWall(T, side, wall, hasTyres);
     if (tyres) {
       add(tyres.face, tyreMat);
       add(tyres.top, tyreTop);
-      root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 1.02), d1: (i) => side * (wall[i] - 2.4), y: () => 0.0, mask: (i) => !!ro[i] && wall[i] > w2 + 12 }), contactMat), { renderOrder: 1 }));
+      root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 1.02), d1: (i) => side * (wall[i] - 2.4), y: () => 0.0, mask: hasTyres }), contactMat), { renderOrder: 1 }));
     }
   }
   if (postGeos.length) root.add(Object.assign(new THREE.Mesh(mergeGeometries(postGeos), postMat), { castShadow: false }));

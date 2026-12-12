@@ -84,6 +84,37 @@ function signTexture(lines, bg, fg, arrow = 0) {
   });
 }
 
+// Retroreflective double-sided board. Match the sign, pavement legend and
+// green stripe to the exact limiter station, even on the sloping exit.
+function spaExitSign() {
+  const map = canvasTex(1024, 384, (g, w, h) => {
+    g.fillStyle = '#00834b'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 205px Arial'; g.fillText('PIT EXIT', w / 2, 145, 914);
+    g.font = 'bold 76px Arial'; g.fillText('SPEED LIMIT ENDS', w / 2, 301, 900);
+  });
+  return new THREE.MeshBasicMaterial({ map, toneMapped: false });
+}
+
+function spaExitLegend(root, P) {
+  const map = canvasTex(512, 256, (g, w, h) => {
+    g.font = '900 162px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffffff'; g.fillText('PIT EXIT', w / 2, h / 2, w - 10);
+  });
+  const g = new THREE.PlaneGeometry(1, 1, 1, 12), pos = g.attributes.position;
+  // Follow the shortcut's own normals. Progress through the hairpin is
+  // measured along the main track, so one metre on the lane spans several.
+  const end = P.lim1, scale = P.exitPath.long ? 1 : 2.4;
+  for (let i = 0; i < pos.count; i++) {
+    const p = P.lanePos(end - scale * (1 + (0.5 - pos.getY(i)) * 5), 5 * pos.getX(i));
+    pos.setXYZ(i, p.x, p.h + .025, -p.y);
+  }
+  const material = new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  root.add(new THREE.Mesh(g, material));
+}
+
 function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
   board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + y));
@@ -177,11 +208,11 @@ function buildPitStructures(root, T, teams) {
   const laneEdge = P.followApron ? P.laneD + 3.1 : P.garageD + 1.5;
   const lim = (r) => Math.max(w2 + 1.6, Math.min(outer(r) - 0.25, laneEdge));
   const [apronStart, apronEnd] = P.followApron ? [P.e0 - 24, P.x1 + 40]
-    : P.exitPath ? [P.e0 + 32, P.nose1] : [P.bypass ? P.e1 - 16 : P.e0 - 60, P.x1 + 50];
+    : [P.bypass ? P.e1 - 16 : P.e0 - 60, P.x1 + 50];
   const [paddockStart, paddockEnd] = P.followApron ? [P.e1 - 36, P.x0 + 80]
-    : [P.bypass ? P.e1 + 4 : P.e0 + 20, P.exitPath ? P.nose1 - 2 : P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20];
-  add(strip(T, apronStart, apronEnd, () => w2 + 1.4, lim, -0.012), laneMat);
-  if (paddockEnd > paddockStart + 10) add(strip(T, paddockStart, paddockEnd, lim, (r) => Math.max(lim(r), outer(r) - 0.25), -0.014, 2, 1 / 5), paddockMat);
+    : [P.exitPath ? P.nose0 : P.bypass ? P.e1 + 4 : P.e0 + 20, P.exitPath ? P.nose1 - 2 : P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20];
+  if (!P.exitPath) add(strip(T, apronStart, apronEnd, () => w2 + 1.4, lim, -0.012), laneMat);
+  if (paddockEnd > paddockStart + 10) add(strip(T, paddockStart, paddockEnd, lim, (r) => Math.max(lim(r), outer(r) - 0.25), P.exitPath ? .009 : -.014, 2, 1 / 5), paddockMat);
   // peel-off apron at the bypass pit entry opening (blends smoothly from track edge into the bypass road)
   if (P.bypass && P.entryEnd != null) {
     add(strip(T, P.e0 - 24, P.entryEnd + 8, () => w2 + 0.1, (r) => Math.max(w2 + 1.6, outer(r) - 0.2), -0.012), laneMat);
@@ -190,40 +221,61 @@ function buildPitStructures(root, T, teams) {
   // ---------- paint
   const white = new THREE.Color(0.93, 0.93, 0.93), yellow = new THREE.Color(0.95, 0.78, 0.1);
   const paint = [];
-  const lineY = 0.004;
-  const ln = (r0, r1, d, w = 0.18, c = white) => paint.push(strip(T, r0, r1, (r) => (typeof d === 'function' ? d(r) : d) - w / 2, (r) => (typeof d === 'function' ? d(r) : d) + w / 2, lineY, 2, 1, c));
+  const lineY = P.exitPath ? .018 : .004;
+  const ln = (r0, r1, d, w = 0.18, c = white) => paint.push(strip(T, r0, r1, (r) => (typeof d === 'function' ? d(r) : d) - w / 2, (r) => (typeof d === 'function' ? d(r) : d) + w / 2, lineY, P.exitPath ? 1 : 2, 1, c));
   const bar = (r, d0, d1, w = 0.4, c = white) => paint.push(strip(T, r, r + w, () => d0, () => d1, lineY, 1, 1, c));
-  if (P.releaseAtLimit) {
-    // The inner line flows around the splitter and opens into a marked
-    // merge. Both lines and the assist use the same centre at each metre.
-    ln(P.e0 + 42, P.x1 - 60, r => Math.max(w2 + 0.35, P.lat(r) - 3.1), 0.22);
-  } else ln(P.e1 - (P.bypass ? 6 : 20), P.exitLaneD != null ? P.nose1 + 10 : P.x0 + 20, P.laneD - 3.1);
-  ln(P.lim0, P.lim1, P.laneD + 3.1, 0.18, yellow);                                                // fast lane | working lane
-  if (!P.bypass) {
+  const exit = P.exitPath;
+  const gateHalf = exit && (exit.long ? exit.enduranceWidth : exit.width);
+  if (exit) {
+    spaExitLegend(root, P);
+    const d = P.lat(P.lim1);
+    bar(P.lim1, d - gateHalf + .5, d + gateHalf - .5, 1.05, new THREE.Color(0x13df77));
+  } else {
+    if (P.releaseAtLimit) {
+      // The inner line flows around the splitter and opens into a marked
+      // merge. Both lines and the assist use the same centre at each metre.
+      ln(P.e0 + 42, P.x1 - 60, r => Math.max(w2 + 0.35, P.lat(r) - 3.1), 0.22);
+    } else ln(P.e1 - (P.bypass ? 6 : 20), P.exitLaneD != null ? P.nose1 + 10 : P.x0 + 20, P.laneD - 3.1);
+    ln(P.lim0, P.lim1, P.laneD + 3.1, 0.18, yellow);
+  }
+  if (!P.bypass && !P.exitPath) {
     ln(P.e0 + 25, P.releaseAtLimit ? P.lim0 : P.e1, (r) => P.lat(r) + (P.releaseAtLimit ? 3.1 : 3.3));
     ln(P.e0 - (P.releaseAtLimit ? 10 : 40), P.nose0, w2 + 0.35, 0.14);
   }
-  if (P.exitLaneD != null) {
+  if (!P.exitPath && P.exitLaneD != null) {
     // continuous solid white pit-exit blend line hugging Turn 1's inside + outer pit-exit edge line
-    ln(P.exitPath ? P.x0 : P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
-    ln(P.exitPath ? P.x0 : P.nose1, P.x1 - 18, (r) => P.lat(r) + 3.1, 0.18, white);
+    ln(P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
+    ln(P.nose1, P.x1 - 18, (r) => P.lat(r) + 3.1, 0.18, white);
   } else if (P.releaseAtLimit) {
     ln(P.x0, P.x1 - 10, r => P.lat(r) + 3.1, 0.22);
     for (let r = P.nose1 + 6; r < P.x0 + 52; r += 5) {
       ln(r, r + 2.2, d => w2 + 1 + (d - r) * 2.15, 0.55);
     }
-  } else {
+  } else if (!P.exitPath) {
     ln(P.x0, P.x1 - 25, (r) => P.lat(r) + 3.3);                                                   // outside edge of the exit road
     ln(P.nose1, P.x1 + 40, w2 + 0.35, 0.14);                                                      // pit exit line
   }
-  bar(P.lim0, P.laneD - 3.1, P.laneD + 3.1, 0.5);                   // speed limit starts
+  bar(P.lim0, P.laneD - 3.1, P.laneD + 3.1, exit ? .9 : .5);           // speed limit starts
   if (P.releaseAtLimit) bar(P.lim1, P.laneD - 3.1, P.laneD + 3.1, 1.5, new THREE.Color(0x15e684));
-  else bar(P.lim1, P.laneD - 3.1, P.laneD + 3.1, 0.5);
+  else if (!P.exitPath) bar(P.lim1, P.laneD - 3.1, P.laneD + 3.1, 0.5);
   // hatching on the wedge ahead of the pit wall nose
-  const hatchStart = P.bypass ? P.nose0 - 18 : P.nose0 - 34;
+  const hatchStart = P.exitPath ? P.e1 - 10 : P.bypass ? P.nose0 - 18 : P.nose0 - 34;
   for (let r = hatchStart; r < P.nose0 - 3; r += 4.5) {
     const half = 0.25 + ((r - hatchStart) / Math.max(10, P.nose0 - hatchStart)) * 1.4;
     bar(r, P.wallD - half, P.wallD + half, 0.7);
+  }
+  if (T.spa) {
+    // A marked refuge beside each end of the garages, outside the fast lane.
+    for (const [a, b] of [[-219, -191], [115, 143]]) {
+      ln(a, b, 18.6, .16);
+      ln(a, b, 22, .16);
+      bar(a, 18.52, 22.08, .16);
+      bar(b - .16, 18.52, 22.08, .16);
+      for (let r = a + .2; r < b - 2.4; r += 2.8) {
+        const d = x => 18.7 + (x - r) * 3.2 / 2.4;
+        ln(r, r + 2.4, d, .34);
+      }
+    }
   }
   // team boxes
   P.boxes.forEach((rb, k) => {
@@ -369,12 +421,15 @@ function buildPitStructures(root, T, teams) {
     const lim = canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#d0021b'; g.lineWidth = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = '900 56px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('80', 64, 68); });
     const i0 = idxAt(P.lim0), dd = side * (P.releaseAtLimit ? P.boxD + 4 : P.laneD + 5.2);
     const s = new THREE.Mesh(new THREE.CircleGeometry(0.75, 28), new THREE.MeshStandardMaterial({ map: lim, roughness: 0.5, side: THREE.DoubleSide }));
-    s.position.copy(V(T.x[i0] + T.nx[i0] * dd, T.y[i0] + T.ny[i0] * dd, T.h[i0] + 2.6));
+    const base = P.pos(P.lim0, dd);
+    s.position.copy(V(base.x, base.y, base.h + 2.6));
     s.rotation.y = Math.atan2(T.ty[i0], T.tx[i0]) - Math.PI / 2;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), steel);
     pole.position.copy(s.position); pole.position.y -= 1.3;
     root.add(s, pole);
-    // light at the end of the pit lane
+  }
+  // Spa has paired signals on its exit gantry.
+  if (!exit) {
     const iX = idxAt(P.releaseAtLimit ? P.nose1 - 1 : P.lim1 + 6);
     const dx = side * (P.releaseAtLimit ? P.wallD : P.laneD - 3.8);
     const lp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.9, 0.35), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.4 }));
@@ -390,10 +445,15 @@ function buildPitStructures(root, T, teams) {
   {
     const B = new Batch(), m = new THREE.Matrix4(), mats = venue.mats, ST = lin('#3a3f47');
     const lim80 = new THREE.MeshStandardMaterial({ map: signTexture(['80', 'PIT LANE'], '#f4f4f4', '#c8102e'), roughness: 0.5, vertexColors: true });
-    const go = new THREE.MeshStandardMaterial({ map: signTexture(['PIT', 'EXIT'], '#0a8a3c', '#ffffff', 1), roughness: 0.5, vertexColors: true });
-    for (const [r, mat, lamp] of [[P.lim0, lim80, [2.4, 0.2, 0.1]], [P.lim1, go, [0.1, 2.4, 0.5]]]) {
+    const board = exit ? spaExitSign()
+      : new THREE.MeshStandardMaterial({ map: signTexture(['PIT', 'EXIT'], '#0a8a3c', '#ffffff', 1), roughness: 0.5, vertexColors: true });
+    for (const outbound of [false, true]) {
+      const r = outbound ? P.lim1 : P.lim0, mat = outbound ? board : lim80;
+      const lamp = outbound ? [.1, 2.4, .5] : [2.4, .2, .1];
+      const branch = outbound && exit;
       const dA = P.releaseAtLimit ? P.wallD : P.wallD + 0.9, dB = P.boxD + 2.6;
-      const mid = (dA + dB) / 2, half = (dB - dA) / 2;
+      const mid = branch ? P.lat(r) : (dA + dB) / 2;
+      const half = branch ? gateHalf : (dB - dA) / 2;
       P.pos(r, side * mid, o);
       B.setFrame(m.makeRotationY(Math.atan2(T.ty[o.i], T.tx[o.i])).setPosition(o.x, o.h, -o.y));
       // Cantilever the boards so there is no post on the open merge.
@@ -404,13 +464,27 @@ function buildPitStructures(root, T, teams) {
       }
       trussZ(B, mats.steel, 0, 0.7, 5.0, 5.9, -half, half, ST, 1.4, 0.08);
       // board over the fast lane (which runs next to the pit wall), facing the cars coming down the lane
-      const zc = P.releaseAtLimit ? side * (mid - P.laneD) : side * (half - 3.2);
-      B.box(mats.paint, 0.12, 1.5, 3.0, -0.42, 5.45, zc, { color: lin('#15171a') });
-      B.quad(mat, [-0.49, 4.8, zc - 1.35], [-0.49, 4.8, zc + 1.35], [-0.49, 6.1, zc + 1.35], [-0.49, 6.1, zc - 1.35]);
-      for (const dz of [-2.0, 2.0]) B.box(mats.glow, 0.1, 0.36, 0.36, -0.44, 5.45, zc + dz, { color: lamp });
+      const zc = branch ? 0 : P.releaseAtLimit ? side * (mid - P.laneD) : side * (half - 3.2);
+      const z = branch ? 2.68 : 1.35, h = branch ? 1.01 : .65, y = branch ? 5.16 : 5.45;
+      B.box(mats.paint, .12, 2 * h + .2, 2 * z + .3, -.42, y, zc, { color: lin('#15171a') });
+      B.quad(mat, [-.49, y-h, zc-z], [-.49, y-h, zc+z], [-.49, y+h, zc+z], [-.49, y+h, zc-z]);
+      if (branch) {
+        B.box(mats.paint, .12, 2 * h + .2, 2 * z + .3, .42, y, 0, { color: lin('#15171a') });
+        B.quad(mat, [.49, y-h, z], [.49, y-h, -z], [.49, y+h, -z], [.49, y+h, z]);
+      }
+      for (const sign of [-1, 1]) {
+        const dz = sign * (branch ? z + .44 : 2);
+        B.box(mats.glow, .1, P.releaseAtLimit ? .36 : .42, P.releaseAtLimit ? .36 : .42, -.44, y, zc + dz, { color: lamp });
+        if (branch) {
+          B.box(mats.paint, .4, 1.04, .5, 0, 2.1, sign * (half - .32), { color: lin('#111416') });
+          const lens = new THREE.CircleGeometry(.16, 14);
+          for (const dy of [-.22, .22]) B.geo(mats.glow, lens,
+            new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-.21, 2.1 + dy, sign * (half - .32)), lamp);
+        }
+      }
     }
     B.setFrame(null);
-    B.flush(root, (mat) => (mat === lim80 || mat === go ? { cast: false } : venueFlush(mats)(mat)));
+    B.flush(root, (mat) => (mat === lim80 || mat === board ? { cast: false } : venueFlush(mats)(mat)));
   }
 }
 
@@ -427,6 +501,7 @@ function buildPitCrewAndGuide(root, T, teams) {
     const mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x35b6ff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7, side: THREE.DoubleSide }), rs.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), a = {}, b = {};
     const sampleGuide = (r, out) => {
+      if (P.entryTarget && r < P.e0) return P.pos(r, P.entryTarget(r), out);
       if (r < P.e0) return P.pos(r, side * P.edgeD, out);
       if (P.lanePos) return P.lanePos(r, 0, out);
       return P.pos(r, side * P.lat(r), out);

@@ -264,6 +264,7 @@ export function upgradeScenery(root, T) {
   const fpBlocked = footprints(root.children.filter((o) => o.isGroup && o.visible && !o.userData?.apexTerrain));
   const bp = T.pit && T.pit.bypass;
   ctx.blocked = (x, y, z, pad = 3) => {
+    if (T.pit?.clearance?.(x, -z, pad + 3)) return true;
     if (fpBlocked(x, y, z, pad)) return true;
 
     if (root.userData.lightPosts?.some(([mx, mz]) => (x - mx) ** 2 + (z - mz) ** 2 < (pad + 1) ** 2)) return true;

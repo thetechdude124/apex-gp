@@ -550,6 +550,9 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
     const den = k - mu * cdf;
     vlat[i] = den <= 0 ? vTop : Math.min(vTop, Math.sqrt(Math.max(1, mu * G + bankAt(i)) / den));
   }
+  // The pit-exit profile starts accelerating from the limiter at the
+  // marked gate, independent of the flying-lap speed alongside it.
+  if (rl.release) vlat[rl.release.i] = rl.release.speed;
   const v = Float64Array.from(vlat);
   let i0 = 0;
   for (let i = 1; i < N; i++) if (vlat[i] < vlat[i0]) i0 = i;

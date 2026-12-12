@@ -92,7 +92,7 @@ export class AIDriver {
   // predicted lateral for another car at index j
   otherLat(o, j) {
     const T = this.race.T;
-    if (o.pit) return o.d; // on the pit exit road: it is where it is
+    if (o.pit || (o.exitLane && o.s < T.pit.x1)) return o.d; // still merging
     const u = o.ai ? o.ai.u : laneOf(T, o.d, o.idx);
     return laneLat(T, u, j);
   }
@@ -105,7 +105,10 @@ export class AIDriver {
     const P = T.pit;
     for (const o of R.entries) {
       if (o === e || o.dsq || o.gone || o.ghost > 0) continue;
-      if (o.pit && o.pit.r < P.x0) continue; // in the pit lane, behind the wall
+      if (o.pit && o.pit.r < P.x0) continue;
+      // The divider stops at Eau Rouge. A driver crossing the grass can
+      // approach the racing surface before the marked opening on Kemmel.
+      if (o.exitLane && o.s < P.x0 && (o.s < P.lim1 || -o.d > T.halfWidth[o.idx] + 3)) continue;
       let ds = o.s - e.s;
       if (ds > T.length / 2) ds -= T.length;
       if (ds < -T.length / 2) ds += T.length;
@@ -199,7 +202,11 @@ export class AIDriver {
       if (curCost >= 1e9 || (this.uHold <= 0 && bestCost < curCost - 0.4)) { this.uTarget = best; this.uHold = 0.5; }
     }
     if (this.boxed) this.uTarget = leastBad;
-    else if (this.pitting) this.uTarget = P.side; // heading for the pit entry
+    else if (this.pitting) this.uTarget = P.entryTarget ? 0 : P.side;
+    // In clear air at Spa, line up the linked corners as a sequence. The
+    // short passing-lane horizon can otherwise strand a car on the left
+    // of the downhill straight until the first turn-in at Eau Rouge.
+    else if (T.spa && !near.length) this.uTarget = 0;
     this.mode = this.boxed ? 'boxed' : defending ? 'defend' : Math.abs(this.uTarget) > 0.1 ? 'lane' : 'line';
     // battery: good racers save it for attack and defence, weaker ones just burn it when it's full
     this.useErs = this.craft > 0.35
@@ -226,7 +233,10 @@ export class AIDriver {
     if (this.thinkT > 0.1) { this.think(this.thinkT); this.thinkT = 0; }
 
     const v = body.speed();
-    const du = (0.55 + 0.35 * this.aggr) * dt;
+    // Commit to the chosen side at La Source. A full lane change at the
+    // apex runs the outside car off the road as the hairpin opens up.
+    const hairpin = T.spa && e.s > 220 && e.s < 314;
+    const du = (hairpin ? .19 : 0.55 + 0.35 * this.aggr) * dt;
     this.u += clamp(this.uTarget - this.u, -du, du);
 
     // ----- steering: pure pursuit to a point on the blended line
@@ -242,7 +252,10 @@ export class AIDriver {
       const r = P.rel(e.s);
       if (r > P.e0 - 340 && r < P.e0 + 70) {
         this.pitting = true; pitR = r;
-        if (!this.boxed) lat += (P.side * (T.width / 2 - 1.8) - lat) * sm01((r - (P.e0 - 340)) / 230);
+        if (!this.boxed) {
+          const target = P.entryTarget ? P.entryTarget(r + Ld) : P.side * (T.width / 2 - 1.8);
+          lat += (target - lat) * sm01((r - (P.e0 - 340)) / 230);
+        }
       }
     }
     const cx = T.x[j0] * (1 - f) + T.x[j1] * f, cy = T.y[j0] * (1 - f) + T.y[j1] * f;
@@ -277,6 +290,7 @@ export class AIDriver {
     if (e.dirty > 0.05 && kap > 1 / 500) vt *= 1 - 0.075 * e.dirty;
     if (e.dmg > 0 && kap > 1 / 800) vt *= 1 - 0.09 * e.dmg; // a broken wing
     vt *= this.form;
+    if (hairpin && Math.abs(this.u) > .15) vt = Math.min(vt, this.vAt(0, (e.idx + look) % N));
     if (R.wet && T.wetPace) vt *= T.wetPace[e.idx];
     // first lap in the rain, in the pack: nobody can see and nobody can stop, so everyone is careful
     if (R.wet && e.lap <= 1 && this.ahead && this.aheadGap < 40 && kap > 1 / 400) vt *= 0.95;

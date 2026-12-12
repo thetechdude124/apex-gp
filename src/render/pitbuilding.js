@@ -58,6 +58,16 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
   const XL = len / 2 + 12, gh = 5.4, doorH = 3.95, gd = 10; // half length incl. end blocks, ground-floor height, door height, garage depth
   const flags = [];
 
+  if (T.spa) {
+    // Fit the entire facade to the surveyed apron. At Spa the two ends
+    // are almost five metres apart vertically. Carry the sill below grade.
+    const mid = (r0 + r1) / 2, a = P.pos(mid - XL, off), b = P.pos(mid + XL, off);
+    g.position.set((a.x + b.x) / 2, (a.h + b.h) / 2 + .035, -(a.y + b.y) / 2);
+    g.rotation.y = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI;
+    g.rotation.z = -Math.atan2(b.h - a.h, 2 * XL);
+    B.box(mats.conc, 2 * XL, .65, depth, 0, -.325, 0, { color: FLOOR });
+  }
+
   // ---- ground floor shell: back half is solid, end blocks, bay dividers
   B.box(mats.clad, XL * 2, gh, depth - gd, 0, gh / 2, -F + (depth - gd) / 2, { color: CLAD, skip: 'bf' }); // (the lane-side face is wholly behind the garages: drawn, it flickered through their back walls)
   for (const sx of [-1, 1]) {
@@ -163,6 +173,14 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
     buildWing(B, mats);
   } else if (T.id !== 'spielberg' && T.id !== 'imola') {
     const tx = -(len / 2 + 20) * zf;
+    if (T.spa) {
+      // Keep the control tower vertical and sink its foot into its own pad.
+      const floor = P.pos((r0 + r1) / 2 - tx, off).h;
+      B.setFrame(new THREE.Matrix4().makeRotationZ(-g.rotation.z)
+        .setPosition(tx, (floor - g.position.y - tx * Math.sin(g.rotation.z)) / Math.cos(g.rotation.z), 0)
+        .multiply(new THREE.Matrix4().makeTranslation(-tx, 0, 0)));
+      B.box(mats.conc, 12.2, 1, 12.2, tx, -.38, 0, { color: FLOOR });
+    }
     B.box(mats.clad, 11, 20, 11, tx, 10, 0, { color: CLAD, skip: 'b' });
     for (const [nx, nz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { // a glazed stair slot up each face
       const px = tx + nx * 5.62, pz = nz * 5.62;
@@ -177,7 +195,8 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
     B.tube(mats.steel, [tx + 3, 25, 2], [tx + 3, 33, 2], 0.09, 6, { color: STEEL_L, r1: 0.03 });
     B.tube(mats.steel, [tx + 1, 25, -3], [tx + 1, 29.5, -3], 0.05, 5, { color: STEEL_L });
     for (const yy of [28, 30, 31.5]) B.box(mats.steel, 1.1, 0.06, 0.06, tx + 3, yy, 2, { color: STEEL_L });
-    flags.push({ x: tx + 1, y: 29.4, z: -3, w: 2.6, h: 1.6, k: 5 });
+    const pole = new THREE.Vector3(tx + 1, 29.4, -3).applyMatrix4(B.frame);
+    flags.push({ x: pole.x, y: pole.y, z: pole.z, w: 2.6, h: 1.6, k: 5 });
   }
   B.flush(g, (mat) => (mat === inner ? { cast: false, receive: false } : mat === fascia ? { cast: false } : venueFlush(mats)(mat)));
   if (P.followApron) {

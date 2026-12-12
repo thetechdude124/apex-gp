@@ -26,7 +26,9 @@ Enter your driver name and choose a random or custom starting position. With Ran
 
 Imola follows the 4.909 km Grand Prix layout. The [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/it-1953.geojson) was refit against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) and the [circuit plan](https://www.autodromoimola.it/wp-content/uploads/2025/04/mappaTracciatoAUTO.jpg). The [operator’s elevations](https://www.autodromoimola.it/downloads/Presentazione_MICE_Autodromo_2021_EN.pdf) guide the climb to Piratella and the descent into Acque Minerali. Timing and DRS follow the [2024 FIA map](https://www.fia.com/sites/default/files/decision-document/2024%20Imola%20Event%20-%20Circuit%20Map%20Imola%202024.pdf). The five kerb profiles and trackside details draw on [Piastri’s 2025 pole lap](https://www.formula1.com/en/latest/article/watch-ride-onboard-with-piastri-for-pole-position-at-the-emilia-romagna.7j1NXF0VV3DOa6JlLhg2Gy). Each tyre follows the raised kerb faces, including the yellow anti-cuts at Gresini. Widths, camber, bumps, kerb dimensions and scenery are hand-modelled estimates. Run the circuit checks with `node --test tests/imola.test.mjs`.
 
-Spa-Francorchamps follows the 7.004 km 2025 Belgian Grand Prix course. Choose **Day** or **Night**. The road climbs from Eau Rouge through Raidillon, with 102 m of relief across the lap. The tyre model follows six kerb profiles and recessed gravel traps. The pit exit takes its own route inside La Source. [Spa survey and sources](src/sim/spa/README.md)
+Spa-Francorchamps follows the 7.004 km 2025 Belgian Grand Prix course. Choose **Day** or **Night**. The road climbs from Eau Rouge through Raidillon, with 102 m of relief across the lap. The tyre model follows six kerb profiles and recessed gravel traps. [Spa survey and sources](src/sim/spa/README.md)
+
+At Spa, one pit exit opens automatically for the whole grid. If every car is F1 or F2, merge just past La Source. If any other class joins, everyone continues past the downhill garages. **Take the wheel at the green PIT EXIT line.** On the longer route, drive the separate lane up through Eau Rouge and Raidillon, then merge left onto the Kemmel straight when clear.
 
 Circuit de Barcelona-Catalunya replaces the earlier Montmeló layout. The 4.657 km Spanish GP circuit has 14 turns, two DRS zones and the fast final sector. The track and tyre contact use the same pavement mesh. Existing Montmeló links still work. [Barcelona survey and sources](src/sim/barcelona/README.md)
 
@@ -38,6 +40,8 @@ The [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circ
 
 Silverstone Circuit follows the [2025 British Grand Prix](https://www.formula1.com/en/racing/2025/great-britain) layout over 5.891 km. The road climbs from Club to Maggots, then drops into the Vale braking zone after Stowe. The two DRS zones run along Wellington and Hangar straights. Each tyre follows the same kerb ribs and raised blocks visible from the cockpit. [Silverstone sources and modelling notes](src/render/silverstone/README.md)
 
-Run locally with `python3 -m http.server 8000 --bind 127.0.0.1` from the repository and open [the local game](http://localhost:8000/). Run the simulation checks with `node --test tests/*.test.mjs` using Node 22.7 or newer.
+On Mac, double-click **Play Apex Grand Prix.command** and leave its Terminal window open while playing. You can also run `python3 tools/dev/serve.py 8756` from the repository and open [the local game](http://127.0.0.1:8756/). Opening `index.html` directly will take you there when the server is running.
+
+Run the simulation checks with `node --test tests/*.test.mjs` using Node 22.7 or newer.
 
 Built with three.js ([MIT license](vendor/three/LICENSE)).

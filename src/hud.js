@@ -54,8 +54,7 @@ export class HUD {
     this.pitPath = new Path2D();
     const P = T.pit, o = {};
     for (let r = P.e0; r <= P.x1; r += 8) {
-      if (P.lanePos) P.lanePos(r, P.bypass && r < P.e1 ? 0 : 22, o);
-      else P.pos(r, P.side * (P.lat(r) + 22), o);
+      P.lanePos(r, P.exitPath || (P.bypass && r < P.e1) ? 0 : 22, o);
       if (r === P.e0) this.pitPath.moveTo(this.mx(o.x), this.my(o.y)); else this.pitPath.lineTo(this.mx(o.x), this.my(o.y));
     }
     this.drsShown = this.pitHtml = this.bannerHtml = null;
@@ -66,7 +65,7 @@ export class HUD {
     this.wDrs = new Path2D();
     for (const z of T.drs) { const pts = []; const n = (z.end - z.start + T.N) % T.N; for (let q = 0; q <= n; q += 2) { const k = (z.start + q) % T.N; pts.push([T.x[k], T.y[k]]); } wp(this.wDrs, pts); }
     this.wPit = new Path2D();
-    { const pts = []; for (let r = P.e0; r <= P.x1; r += 6) { if (P.lanePos) P.lanePos(r, 0, o); else P.pos(r, P.side * P.lat(r), o); pts.push([o.x, o.y]); } wp(this.wPit, pts); }
+    { const pts = []; for (let r = P.e0; r <= P.x1; r += 6) { P.lanePos(r, 0, o); pts.push([o.x, o.y]); } wp(this.wPit, pts); }
   }
 
   show(on) { this.el.style.display = on ? 'block' : 'none'; }
@@ -268,7 +267,20 @@ export class HUD {
     // pit stop panel + scripted pit lane read-out
     {
       let html = '', cls = '';
-      if (player.driveThroughDue && !player.dsq) {
+      const route = T.pit.exitPath;
+      const outbound = route && player.pit?.serviced && player.pit.phase !== 'stop';
+      const released = route && !player.pit && !player.autopilot && race.time - player.pitOutT < 3;
+      // Keep the overhead sign and the first turn visible through handoff.
+      if (outbound) {
+        const exit = route.long ? 'ENDURANCE' : 'LA SOURCE';
+        const state = player.pit.r < T.pit.lim0 ? 'PIT ENTRY' : player.pit.r < T.pit.lim1 ? '80 KM/H' : 'PIT EXIT';
+        cls = 'req';
+        html = `<div class="h"><span>${exit}</span><small>${state}</small></div><div class="s">${player.autopilot ? 'Autopilot' : 'Take control at the green line.'}</div>`;
+      } else if (released) {
+        cls = 'released';
+        const merge = route.long ? 'Follow the exit lane up Raidillon.' : 'Merge left when clear.';
+        html = `<div class="h"><span class="ok">YOU HAVE CONTROL</span></div><div class="s">${merge}</div>`;
+      } else if (player.driveThroughDue && !player.dsq) {
         cls = 'late';
         html = `<div class="h"><span class="need">FALSE START</span><small>drive-through</small></div><div class="s">${player.pit ? 'Follow the limiter to pit exit to clear the penalty.' : 'Enter the pit lane by the end of lap ' + player.driveThroughDue + ' to avoid disqualification.'}</div>`;
       } else if (race.mode === 'race' && race.pitRule !== 'off' && race.state !== 'grid' && player.finishedAt == null) {
@@ -290,10 +302,11 @@ export class HUD {
       }
       if (html !== this.pitHtml) { this.pitHtml = html; const el = $('pitbox'); el.innerHTML = html; el.style.display = html ? 'block' : 'none'; el.className = 'panel ' + cls; }
       const pn = $('pitnow');
-      if (player.pit) {
+      if (player.pit && !outbound) {
         const p = player.pit;
         pn.style.display = 'block';
         if (p.phase === 'stop') { $('pitnowb').textContent = `TYRE CHANGE  ${p.stopT.toFixed(1)}s`; $('pitnows').textContent = `${COMPOUNDS[p.to].name.toUpperCase()} TYRES GOING ON`; }
+        else if (route && p.r < T.pit.lim0) { $('pitnowb').textContent = 'PIT ENTRY'; $('pitnows').textContent = 'APPROACHING THE LIMITER'; }
         else if (p.r < T.pit.lim1) { $('pitnowb').textContent = 'PIT LIMITER · 80 KM/H'; $('pitnows').textContent = p.serviced && p.stop ? 'HEADING FOR THE PIT EXIT' : 'THE CAR DRIVES ITSELF IN THE PIT LANE'; }
         else { $('pitnowb').textContent = 'PIT EXIT'; $('pitnows').textContent = 'GET READY: YOU HAVE CONTROL AT THE END OF THE EXIT ROAD'; }
       } else pn.style.display = 'none';
@@ -326,7 +339,7 @@ export class HUD {
     if (race.events.length > this.lastEvt) {
       const ev = race.events[race.events.length - 1];
       this.lastEvt = race.events.length;
-      this.toast(ev.text, ev.type);
+      if (!ev.pitRelease) this.toast(ev.text, ev.type);
     }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').classList.remove('show'); }
   }

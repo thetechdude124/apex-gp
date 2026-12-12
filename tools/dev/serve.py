@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Local dev server for the game. Run from the repository root:
 
-    python3 tools/dev/serve.py [port]
+    python3 tools/dev/serve.py [port] [--open]
 
 Files are never cached by the browser."""
+import errno
 import sys
+import webbrowser
+from http.client import HTTPConnection, HTTPException
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-
-ports = [a for a in sys.argv[1:] if a.isdigit()]
+from pathlib import Path
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -19,4 +21,43 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-ThreadingHTTPServer(('127.0.0.1', int(ports[0]) if ports else 8123), Handler).serve_forever()
+def game_is_running(address):
+    """Only reuse a busy port if it serves this copy of the game."""
+    connection = HTTPConnection(*address, timeout=2)
+    try:
+        expected = Path('index.html').read_bytes()
+        connection.request('GET', '/index.html')
+        response = connection.getresponse()
+        return response.status == 200 and response.read(len(expected) + 1) == expected
+    except (OSError, HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def main():
+    port = next((int(arg) for arg in sys.argv[1:] if arg.isdigit()), 8123)
+    launch = '--open' in sys.argv
+    address = ('127.0.0.1', port)
+    url = f'http://127.0.0.1:{port}/'
+    try:
+        server = ThreadingHTTPServer(address, Handler)
+    except OSError as error:
+        if not launch or error.errno != errno.EADDRINUSE:
+            raise
+        if not game_is_running(address):
+            sys.exit(f'Port {port} is in use by another app. Close it or run tools/dev/serve.py with a different port.')
+        webbrowser.open(url)
+        return
+    with server:
+        print(f'Apex Grand Prix is running at {url}  Press Ctrl+C to stop.', flush=True)
+        if launch:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == '__main__':
+    main()

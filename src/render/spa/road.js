@@ -3,7 +3,7 @@ import { BED_X, BED_Y, blockHeight, FLUTE, KERB_X, SURF } from '../../sim/spa/sp
 import { VALLEY } from './spaValley.js';
 import { camberY } from '../ribbons.js';
 import * as TX from '../textures.js';
-import { gravelSurface, grassSurface, runoffSurface } from '../surface.js';
+import { gravelSurface, grassSurface, runoffSurface, stripeSurface } from '../surface.js';
 
 export function valleySample(x, z, cover = false) {
   const u = THREE.MathUtils.clamp(x / 40 + 30, 0, 59.999);
@@ -22,13 +22,12 @@ const red = 2,
 const fans = [
   {side:-1,colours:[red,bare,red,yellow],keys:[[116,0,0],[142,0,5],[175,0,7],[193,0,14],[212,0,5],[244,0,0]]},
   {side:1,colours:[turquoise],keys:[[132,0,0],[185,0,4],[194,0,4],[201,0,0]]},
-  {side:1,colours:[yellow,bare,red],keys:[[231,0,0],[254,1.6,6],[270,4,0]]},
-  {side:-1,colours:[red,bare,red,red,bare,yellow,yellow,bare,yellow],
-    keys:[[1521,0,0],[1540,.05,10],[1566,.1,17],[1592,1.7,19],[1617,.3,17],[1635,0,10],[1665,0,0]]},
+  {side:-1,kerbAt:1581,colours:[red,bare,red,red,bare,yellow,yellow,bare,yellow],
+    keys:[[1526,0,0],[1546,.06,10],[1556,.08,14],[1566,.1,17],[1578,.2,18.5],[1592,.3,19],[1606,.25,18.4],[1617,.18,16.8],[1626,.1,14],[1635,.05,10],[1665,0,0]]},
   {side:-1,colours:[turquoise],
     keys:[[1660,13,0],[1704,7,6],[1742,4,10],[1804,0,10],[1850,0,6],[1895,0,0]]},
-  {side:1,colours:[yellow,bare,yellow,red,red,bare,red],
-    keys:[[1699,0,0],[1732,0,7],[1766,.4,12],[1820,0,14],[1862,.25,11],[1904,.25,4],[1958,0,0]]},
+  {side:1,kerbAt:1765,colours:[yellow,bare,yellow,red,red,bare,red],
+    keys:[[1699,0,0],[1732,.1,6],[1750,.15,8.6],[1766,.2,10.8],[1780,.15,12],[1792,.1,12.5],[1800,.1,12.1],[1810,.08,10.5],[1820,.05,7.6],[1840,0,0]]},
 ];
 
 function paintFan(i, fan, start, end, nextStart, nextEnd, band) {
@@ -55,11 +54,12 @@ function paintFan(i, fan, start, end, nextStart, nextEnd, band) {
 // Each profile row follows the metre survey. The first-to-third diagonal is
 // the same one used by SpaSurface.facet when a wheel crosses a tapered block.
 export function buildSpaRoad(root, T, asp, sc) {
-  const spa = T.spa, book = spa.t;
+  const spa = T.spa, book = spa.t, exit = spa.exit;
   const run = runoffSurface(asp), gravel = gravelSurface(TX.gravel());
   const verge = grassSurface(TX.mowedGrass(sc.grass, sc.dry), { base: sc.grass, dry: sc.dry });
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .74 });
-  const colors = [0x868686, 0xdcded6, 0xcb281e, 0xf3c12b, 0x368b85].map(c => new THREE.Color(c));
+  const stripe = stripeSurface();
+  const colors = [0x989997, 0xf4f4ee, 0xcb281e, 0xf3c12b, 0x368b85].map(c => new THREE.Color(c));
   const batches = new Map();
   function strip(mat, color, rows, cols, point, flip = false) {
     if (!batches.has(mat)) batches.set(mat, { pos: [], uv: [], rgb: [], idx: [] });
@@ -68,8 +68,9 @@ export function buildSpaRoad(root, T, asp, sc) {
     for (const r of rows) for (const c of cols) {
       const p = point(r, c);
       pos.push(p.x, p.y, p.z);
-      uv.push(p.x / 7, p.z / 7);
-      if (mat === paint) colors[color].toArray(rgb, rgb.length);
+      if (mat === stripe) uv.push(c + .5, 0);
+      else uv.push(p.x / 7, p.z / 7);
+      if (mat === paint || mat === stripe) colors[color].toArray(rgb, rgb.length);
     }
     for (let r = 1; r < rows.length; r++) for (let k = 1; k < w; k++) {
       const a = base + (r - 1) * w + k - 1, b = a + 1, c = b + w, d = a + w;
@@ -96,39 +97,137 @@ export function buildSpaRoad(root, T, asp, sc) {
       }, side < 0);
       const start = book.halfWidth[i] + p.kerb[i], end = book.halfWidth[j] + p.kerb[j];
       const band = (a, b, c, d, color, mat = color ? paint : run) => {
+        // Banking stops at the shoulder. A single wide triangle from the
+        // track to the garages would bury parts of the painted lines.
+        if (side === 1 && i >= 201 && i < exit.end && (mat === run || mat === verge)) {
+          const u = Math.min(b, book.halfWidth[i] + 2.5), v = Math.min(d, book.halfWidth[j] + 2.5);
+          if (u > a && v > c && (u < b || v < d)) {
+            strip(mat, color, [0, 1], [0, 1], (f, k) => pos(f, f ? (k ? v : c) : (k ? u : a)));
+            a = u; c = v;
+          }
+        }
         strip(mat, color, [0, 1], [0, 1], (f, k) => pos(f, f ? (k ? d : c) : (k ? b : a)), side < 0);
       };
       const asphalt = p.runoff[i] === SURF.ASPHALT;
       const a = p.paved[i], b = p.paved[next];
       let from = asphalt ? p.bar[i] : a, to = asphalt ? p.bar[j] : b;
+      if (side === 1 && (j === exit.start || (!exit.long && j === exit.join))) to = from;
+      if (side === 1 && j === exit.enduranceGate) to = exit.divider(j);
+      const climb = side === 1 && i >= exit.enduranceGate && i < exit.merge;
+      if (climb) {
+        from = exit.grassStart(i);
+        to = exit.grassStart(j);
+      }
       const fan = fans.find(z => z.side === side && i >= z.keys[0][0] && i < z.keys.at(-1)[0]);
-      if (fan) paintFan(i, fan, start, from, end, to, band);
-      else band(start, from, end, to, 0);
+      if (fan) {
+        // Ease the entire fan around the upcoming kerb. Following the
+        // four-metre kerb tip directly kinks every stripe at once.
+        const shoulder = r => book.halfWidth[r] + (fan.kerbAt
+          ? p.kerb[fan.kerbAt] * THREE.MathUtils.smoothstep(r, fan.kerbAt - 40, fan.kerbAt)
+          : p.kerb[r]);
+        const u = shoulder(i), v = shoulder(j);
+        if (u > start || v > end) band(start, u, end, v, 0);
+        paintFan(i, fan, u, from, v, to, band);
+      } else band(start, from, end, to, 0);
+      if (climb) {
+        // An open island between the two roads, then a narrower verge
+        // outside the white line. The asphalt in between is laid below.
+        if (from < exit.divider(i) || to < exit.divider(j))
+          band(from, exit.divider(i), to, exit.divider(j), 0, verge);
+        band(exit.outer(i), p.bar[i] + .5, exit.outer(j), p.bar[j] + .5, 0, verge);
+      }
       if (p.runoff[i] === SURF.GRAVEL) {
         from = p.gravelEnd[i]; to = p.gravelEnd[next];
         strip(gravel, 0, [0, 1], BED_X, (f, u) =>
           pos(f, f ? b + (to - b) * u : a + (from - a) * u, BED_Y[BED_X.indexOf(u)] * p.bedScale(f ? j : i)), side < 0);
       }
-      band(from, p.bar[i] + .5, to, p.bar[j] + .5, 0, verge);
+      if (!asphalt) band(from, p.bar[i] + .5, to, p.bar[j] + .5, 0, verge);
     }
   }
-  const exit = spa.exit;
-  for (let s = exit.start; s < exit.join; s++) {
-    const w = exit.width;
-    strip(run, 0, [s, s+1], [-w, 0, w], (r, d) => exit.point(r, d));
-    for (const side of [-1, 1]) {
-      const h = side > 0 ? 1.05 : .13, d = side * w;
-      const profile = [[d, -2], [d, h], [d + side*.32, h], [d + side*.32, -2]];
-      strip(paint, 0, [s, s+1], profile, (r, [x, y]) => {
-        const p = exit.point(r, x); p.y += y; return p;
-      }, side < 0);
+  const P = T.pit, w = exit.width;
+  const profile = [[0, -3], [0, 1.05], [.36, 1.05], [.36, -3]];
+  const lineAt = (rows, point, offset, color = 1, width = .2) =>
+    strip(stripe, color, rows, [-.5, .5], (r, u) => point(r, offset(r) + u * width / .2, .018));
+
+  // The main pit wall curls around the island, carrying a single lane.
+  // At the end of the bend one side becomes the downhill debris fence.
+  const bend = (s, d, h = 0) => {
+    const p = exit.point(s, d);
+    p.y += h;
+    return p;
+  };
+  const stations = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const arc = stations(exit.start, exit.join);
+  strip(run, 0, arc, [-w, w], bend);
+  for (const side of [-1, 1]) {
+    strip(paint, 0, arc, profile, (s, [x, y]) => bend(s, side * (w + x), y), side < 0);
+    lineAt(arc, bend, () => side * (w - .55));
+  }
+  // Cover the final two metres at discontinuities in the perimeter mesh.
+  const joinWall = (s, d) => strip(paint, 0, [s - T.ds, s], profile, (r, [x, y]) =>
+    book.point(r, (r === s ? d : book.barrierR[r]) + x, y));
+  joinWall(exit.start, P.laneD + w);
+  if (!exit.long) joinWall(exit.join, exit.gpD - w);
+  joinWall(exit.enduranceGate, exit.divider(exit.enduranceGate));
+
+  const downhill = (r, d, h) => book.point(r, d, h);
+  for (let s = exit.join; s < exit.merge; s++) {
+    const rows = [s, s + 1];
+    const garages = s >= 1110 && s < 1440;
+    strip(run, 0, rows, [0, 1], (r, k) => book.point(r, k ? exit.outer(r) + (garages ? 1 : 0) : exit.divider(r)));
+    if (s < exit.enduranceGate) strip(paint, 0, rows, profile, (r, [x, y]) =>
+      book.point(r, exit.outer(r) + x, garages && y > 0 ? .08 : y));
+    // The old pit straight remains a service road in a Formula session.
+    lineAt(rows, downhill, r => exit.divider(r) + exit.inset(r));
+    lineAt(rows, downhill, r => exit.divider(r) + 2 * exit.downhillWidth(r) - exit.inset(r),
+      s >= 1050 && s < exit.enduranceGate ? yellow : 1);
+  }
+  if (!exit.long) {
+    // Tie the outer wall back to the continuous divider at both ends.
+    for (const s of [exit.join, exit.enduranceGate]) {
+      const d = exit.divider(s), span = exit.outer(s) - d;
+      const inward = s === exit.join ? 1 : -1;
+      strip(paint, 0, [d, d + span + .36], profile,
+        (a, [x, y]) => book.point(s + inward * x, a, y), inward > 0);
+      const cap = [[-.01, .48], [-.01, 1.06], [.37, 1.06], [.37, .48]];
+      for (let i = 0; i < 10; i++) {
+        const panel = [d + span * i / 10, d + span * (i + 1) / 10];
+        strip(paint, i % 2 ? red : 1, panel, cap, (a, [x, y]) => book.point(s + inward * x, a, y), inward > 0);
+      }
     }
+  }
+
+  function pitLine(a, b, offset, color = 1, width = .2) {
+    lineAt(stations(a, b), (r, d, h) => book.point(r + 560, d, h), offset, color, width);
+  }
+  const roadEdge = r => book.halfWidth[r + 560] - .1;
+  const half = w - .55;
+  // Peel away from the existing edge at the tip of the painted runoff.
+  const split = P.e0 + 9;
+  pitLine(split, P.lim0, r => THREE.MathUtils.lerp(roadEdge(r), P.lat(r) + half,
+    THREE.MathUtils.smoothstep(r, split, split + 12)), 1, .32);
+  pitLine(P.lim0, P.nose1, () => P.laneD + half, yellow);
+  const entry = r => THREE.MathUtils.lerp(roadEdge(r), P.laneD - half, THREE.MathUtils.smoothstep(r, P.e1 - 32, P.e1));
+  pitLine(P.e1 - 32, P.lim0, entry, 1, .32);
+  pitLine(P.lim0, P.nose1, () => P.laneD - half);
+
+  // Paint only the open merge. On the downhill straight the outside
+  // stripe follows the actual wall and blends into the track edge.
+  const clearance = exit.long ? exit.downhillWidth(exit.merge) - exit.inset(exit.merge) : half;
+  let opening = P.x0;
+  while (opening < P.x1 && P.lat(opening) - clearance > roadEdge(opening)) opening++;
+  pitLine(P.x0, opening, r => Math.max(roadEdge(r), P.lat(r) - clearance));
+  if (exit.long) {
+    pitLine(P.x0, P.x1, r => THREE.MathUtils.lerp(P.lat(r) + clearance, roadEdge(r),
+      THREE.MathUtils.smoothstep(r, opening, P.x1)));
+  } else {
+    pitLine(P.x0, P.x1, r => exit.divider(r + 560) - .55 - .1 * THREE.MathUtils.smoothstep(r, opening, P.x1));
   }
   for (const [mat, batch] of batches) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(batch.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(batch.uv, 2));
-    if (mat === paint) g.setAttribute('color', new THREE.Float32BufferAttribute(batch.rgb, 3));
+    if (batch.rgb.length) g.setAttribute('color', new THREE.Float32BufferAttribute(batch.rgb, 3));
     g.setIndex(batch.idx);
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, mat);

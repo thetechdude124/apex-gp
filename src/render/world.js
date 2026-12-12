@@ -10,7 +10,7 @@ import { buildAtmosphere, TIMES } from './sky.js';
 import { camberY, ribbon } from './ribbons.js';
 import { stripHeight, stripWidths } from '../sim/kerbs.js';
 import { antiCutGeometry } from './kerbs.js';
-import { trackSurface, runoffSurface, grassSurface, gravelSurface, GRAVEL_TILE } from './surface.js';
+import { trackSurface, runoffSurface, grassSurface, gravelSurface, stripeSurface, GRAVEL_TILE } from './surface.js';
 import { buildBarriers } from './barriers.js';
 import { tintTerrain } from './terraintint.js';
 import { splitForCulling } from './batch.js';
@@ -151,26 +151,32 @@ export function buildWorld(scene, renderer, T, opts) {
     mesh.renderOrder = 2;
     mesh.visible = false;
     root.add(mesh);
-    let lp = opts.lineProfile || prof;
+    let lp, path;
     // where does the line actually constrain you? (braking zones and corners)
     const zone = new Uint8Array(N);
-    if (lp) for (let i = 0; i < N; i++) {
-      const braking = lp[(i + 5) % N] < lp[i] - 0.25;
-      zone[i] = braking || Math.abs(T.rl.kappa[i]) > 1 / 420 ? 1 : 0;
+    function setProfile(profile, line = T.rl) {
+      lp = profile;
+      path = line;
+      if (lp) for (let i = 0; i < N; i++) {
+        const braking = lp[(i + 5) % N] < lp[i] - 0.25;
+        zone[i] = braking || Math.abs(path.kappa[i]) > 1 / 420 ? 1 : 0;
+      }
     }
+    setProfile(opts.lineProfile || prof);
     const GREEN = new THREE.Color(0.05, 0.95, 0.25), YEL = new THREE.Color(1.0, 0.82, 0.05), RED = new THREE.Color(1.0, 0.1, 0.06);
     const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), ee = new THREE.Euler(0, 0, 0, 'YZX'), pp = new THREE.Vector3(), ss = new THREE.Vector3(), cc = new THREE.Color();
     return {
       mesh,
-      setProfile(p) { lp = p; }, // e.g. when the tyres wear and the braking points move
+      setProfile,
+      get path() { return path; },
       update(idx, v) {
         if (!mesh.visible || !lp) return;
         const base = (Math.floor(idx / STEP) + 2) * STEP;
         const react = Math.round((v * 0.3) / T.ds);
         for (let k = 0; k < COUNT; k++) {
           const j = (base + k * STEP) % N, j2 = (j + 1) % N;
-          pp.set(T.rl.x[j], T.h[j] + camberY(T, j, T.rl.alpha[j]) + 0.045, -T.rl.y[j]);
-          ee.set(T.camber ? T.camber[j] : 0, Math.atan2(T.rl.y[j2] - T.rl.y[j], T.rl.x[j2] - T.rl.x[j]), Math.atan(T.grade[j]));
+          pp.set(path.x[j], T.h[j] + camberY(T, j, path.alpha[j]) + 0.045, -path.y[j]);
+          ee.set(T.camber ? T.camber[j] : 0, Math.atan2(path.y[j2] - path.y[j], path.x[j2] - path.x[j]), Math.atan(T.grade[j]));
           const fade = k > COUNT - 16 ? (COUNT - k) / 16 : 1;
           ss.set(0.95 * fade + 0.001, 1, 0.72 * fade + 0.001);
           mm.compose(pp, qq.setFromEuler(ee), ss);
@@ -263,10 +269,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
-  const lineMat = new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
+  const lineMat = T.spa ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
   if (T.edges) lineMat.polygonOffsetUnits = -2;
   for (const side of [1, -1]) {
-    const g = ribbon(T, { d0: i => side * (edge(i) - (T.edges ? 0.2 : 0.3)), d1: i => side * (edge(i) - (T.edges ? 0 : 0.08)), y: () => 0.01, vScale: 12 });
+    const g = ribbon(T, { d0: i => side * (edge(i) - (T.spa ? .6 : T.edges ? .2 : .3)), d1: i => side * (edge(i) + (T.spa ? .4 : T.edges ? 0 : -.08)), y: () => 0.01, vScale: 12 });
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
@@ -377,6 +383,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
         h = bh * (1 - bt) + h * bt;
       }
     }
+    const pit = T.pit?.clearance?.(x, y, 3);
+    // Allow more clearance for the coarse terrain grid on steep climbs.
+    // On the pit straight and island, meet the backs of the low walls.
+    if (pit) h = Math.min(h, pit.h - .55 - Math.min(1.45, spacing * Math.abs(T.grade[pit.i])));
     return { h, dist: nr.dist, wl, lat };
   };
   for (let yv = 0; yv <= nyv; yv++) for (let xv = 0; xv <= nxv; xv++) {
@@ -564,6 +574,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     const edgePad = sc.tightForest ? 5.5 : 9;
     const clumpMin = sc.tightForest ? 0.25 : dense ? 0.36 : 0.47;
     const clearBlocked = (x, y) => {
+      if (T.pit?.clearance?.(x, y, 7)) return true;
       for (let k = 0; k < treeClear.length; k++) {
         const z = treeClear[k];
         if ((x - z.x) ** 2 + (y - z.y) ** 2 < z.r * z.r) return true;

@@ -114,7 +114,7 @@ const STRIPS_L = [
 // prettier-ignore
 const STRIPS_R = [
   [201,263,.85,'asphalt'],[263,805,.75,'asphalt'],[805,1000,1.2,'asphalt'],
-  [1000,1520,.9,'asphalt'],[1699,1958,1.2,'asphalt'],[2822,2916,.8,'gravel'],
+  [1000,2030,.9,'asphalt'],[2822,2916,.8,'gravel'],
   [2916,3070,1.5,'gravel'],[3070,3158,1,'asphalt'],[3718,3882,.75,'asphalt'],
   [4215,4790,11.6,'gravel'],[4790,4901,1.4,'asphalt'],[5005,5241,1.1,'gravel'],
   [5749,5905,.75,'asphalt'],[6256,6912,6.4,'gravel'],
@@ -246,11 +246,12 @@ function undulation(s) {
 }
 
 export class SpaSurface {
-  constructor(t) {
+  constructor(t, shared) {
     this.t = t;
-    this.left = new SpaEdge(t, -1);
     this.right = new SpaEdge(t, 1);
-    this.bumps = undulation(t.n);
+    this.left = shared?.left ?? new SpaEdge(t, -1);
+    this.bumps = shared?.bumps ?? undulation(t.n);
+    if (shared) return;
     fill(t.halfWidth, WIDTH);
     for (let i = 0; i < t.n; i++) {
       t.bank[i] = crossfall(i / t.n);
@@ -264,9 +265,19 @@ export class SpaSurface {
   }
 
   finish() {
-    this.exit = new SpaExit(this.t);
+    this.exit = new SpaExit(this.t, false);
     this.left.finish(this.t);
     this.right.finish(this.t);
+  }
+
+  // Only the right wall and its openings change. The left side, elevation,
+  // racing lines and spatial index can be shared across simultaneous races.
+  withEnduranceExit() {
+    const t = { ...this.t, barrierR: this.right.bar.slice(), kerbR: this.right.kerb.slice(), runoffR: this.right.runoff.slice() };
+    const road = new SpaSurface(t, this);
+    road.exit = new SpaExit(t, true, this.exit.climb);
+    road.right.finish(t);
+    return road;
   }
 
   // A single lookup for surface type, tyre-mark height and wheel contact.
@@ -292,6 +303,10 @@ export class SpaSurface {
       return mode === 'rib' ? y - ramp * 0.001 * sample(KERB_X, CAST[p.shape[i]], u) : y;
     }
     if (mode === 'rib') return 0;
+    if (lateral > 0 && w >= this.exit.enduranceGate && w < this.exit.merge) {
+      const grass = a > this.exit.outer(w) || (a > this.exit.grassStart(w) && a < this.exit.divider(w));
+      return code ? (grass ? SURF.GRASS : SURF.ASPHALT) : 0;
+    }
     const ro = p.runoff[i];
     const same = ro === p.runoff[j];
     const paved = same ? p.paved[i] + f * (p.paved[j] - p.paved[i]) : p.paved[i];

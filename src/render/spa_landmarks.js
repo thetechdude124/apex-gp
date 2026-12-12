@@ -10,6 +10,7 @@ import * as TX from './textures.js';
 import { Batch, lin } from './batch.js';
 import { buildStand, getVenue, venueFlush } from './grandstand.js';
 import { trussZ } from './furniture.js';
+import { addPerson } from './figures.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
 
@@ -77,7 +78,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
   const redAccent = new THREE.MeshStandardMaterial({ color: 0xc2151f, roughness: 0.55 });
 
   // Helper: place a raked covered grandstand anchored deep into sloped terrain
-  const addHillStand = ({ m, side, len, rows = 18, extraD = 8, yLift = 0, covered = true, tiltWithGrade = true, solar = false }) => {
+  const addHillStand = ({ m, side, len, rows = 18, extraD = 8, yLift = 0, covered = true, tiltWithGrade = true, solar = false, heading }) => {
     const i = idxAt(m);
     const wall = side === 1 ? T.wallL[i] : T.wallR[i];
     const base = wall + extraD;
@@ -85,7 +86,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     const g = new THREE.Group();
     g.position.copy(V(wx, wy, T.h[i] + yLift));
     g.rotation.order = 'YZX';
-    g.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
+    g.rotation.y = heading ?? Math.atan2(T.ty[i], T.tx[i]);
     if (tiltWithGrade) g.rotation.z = Math.atan(T.grade[i]) * 0.85;
 
     const out = side === 1 ? -1 : 1;
@@ -114,10 +115,11 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     g.userData.apexStand = { len };
     root.add(g);
     // clear trees across the full length of the stand
+    const tx = Math.cos(g.rotation.y), ty = Math.sin(g.rotation.y);
     for (let s = -L - 10; s <= L + 10; s += 20) {
       clearZones.push({
-        x: wx + T.tx[i] * s + T.nx[i] * side * (depth * 0.55),
-        y: wy + T.ty[i] * s + T.ny[i] * side * (depth * 0.55),
+        x: wx + tx * s - ty * side * (depth * 0.55),
+        y: wy + ty * s + tx * side * (depth * 0.55),
         r: Math.max(depth * 0.8, 18),
       });
     }
@@ -133,18 +135,88 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     [4774, 4863, 1, 12, 8, false], [40, 143, 1, 20, 10, true],
   ]) addHillStand({ m: (a + b) / 2 - 560, side, len: b - a, rows, extraD, covered });
   addHillStand({ m: 1162, side: 1, len: 140, rows: 28, extraD: 12, yLift: 3.5, solar: true });
+  // The small covered stand faces the straight exit road across the grass.
+  const rail = r => T.pit.pos(r, -T.wallR[idxAt(r)]);
+  const lower = rail(956), upper = rail(1000);
+  addHillStand({ m: 978, side: -1, len: 44, rows: 12, extraD: 10, yLift: -1.4, tiltWithGrade: false,
+    heading: Math.atan2(upper.y - lower.y, upper.x - lower.x) });
+
+  // The approaches to the main building follow the grade of the apron.
+  // Keep service vehicles and officials behind the hatched refuges.
+  {
+    const B = new Batch(), white = lin('#ebeeef'), red = lin('#bc192a'), dark = lin('#22272e');
+    const frame = (r, d) => {
+      const p = T.pit.pos(r, -d), i = p.i;
+      B.setFrame(new THREE.Matrix4().makeRotationY(Math.atan2(T.ty[i], T.tx[i]) + Math.PI)
+        .multiply(new THREE.Matrix4().makeRotationZ(-Math.atan(T.grade[i]))).setPosition(p.x, p.h + .01, -p.y));
+    };
+    // Flexible marker on the painted wedge at the Bus Stop split.
+    frame(T.pit.e1 - 12, T.pit.wallD - 1);
+    B.box(mats.paint, .48, .09, .48, 0, .045, 0, { color: dark });
+    const band = new THREE.CylinderGeometry(.15, .15, .22, 12);
+    for (let k = 0; k < 5; k++) B.geo(mats.paint, band, new THREE.Matrix4().makeTranslation(0, .19 + k * .22, 0), k % 2 ? white : red);
+    const wheel = new THREE.CylinderGeometry(.36, .36, .23, 12).rotateX(Math.PI / 2);
+    const hub = new THREE.CylinderGeometry(.18, .18, .24, 10).rotateX(Math.PI / 2);
+    for (const [r, d] of [[-202, 29], [-199, 33], [122, 36]]) {
+      frame(r, d);
+      for (const side of [-1, 1]) {
+        B.box(mats.paint, 7, .025, .12, 0, .024, side * 1.6, { color: white });
+        B.box(mats.paint, .04, .69, .79, 2.61, 1.88, side * .49, { color: dark });
+        B.box(mats.paint, .04, .62, .14, 2.62, .86, side * .93, { color: red });
+        for (const x of [-1.7, 1.7]) {
+          const axle = new THREE.Matrix4().makeTranslation(x, .35, side * 1.01);
+          B.geo(mats.paint, wheel, axle, dark);
+          B.geo(mats.steel, hub, axle, white);
+        }
+      }
+      B.box(mats.paint, .12, .025, 3.3, 3.5, .024, 0, { color: white });
+      B.box(mats.paint, .16, .2, 2.13, 2.58, .44, 0, { color: dark });
+      B.box(mats.paint, .035, 1.84, .035, 2.61, 1.46, 0, { color: dark });
+      B.box(mats.paint, 5.2, 1.1, 2.08, 0, .95, 0, { color: white });
+      B.box(mats.paint, 3.55, 1.1, 2.08, .825, 1.98, 0, { color: white });
+      B.box(mats.paint, 5.23, .25, 2.11, 0, 1.12, 0, { color: red });
+      B.box(mats.paint, 1.46, .84, 2, -1.64, 1.87, 0, { color: lin('#263644') });
+      B.box(mats.paint, 1.55, .12, 2.08, -1.68, 2.3, 0, { color: white });
+      B.box(mats.paint, .26, .16, 1.38, -1.62, 2.44, 0, { color: lin('#f49a13') });
+    }
+    // Glazed marshal cabin and shelter by the last garage.
+    frame(129, 29);
+    B.box(mats.conc, 12, .46, 6.5, 0, -.15, .45, { color: lin('#aaafb3') });
+    B.box(mats.clad, 9.6, 1.2, 4.4, 0, .64, -.3, { color: white });
+    B.box(mats.glass, 9.6, 1.6, 4.4, 0, 2, -.3, { uv: .16 });
+    for (let x = -4.8; x < 4.9; x += 2.4) B.box(mats.steel, .1, 1.6, .15, x, 2, 1.92, { color: dark });
+    B.box(mats.paint, 10.6, .31, 6.1, 0, 2.94, .35, { color: red, topColor: white });
+    for (const side of [-1, 1]) B.box(mats.steel, .12, 2.75, .12, side * 4.8, 1.43, 3.15, { color: dark });
+    addPerson(B, mats.paint, 'hips', -2.2, .08, 2.65, 0, { suit: '#e2601c', lid: '#ffffff' });
+    addPerson(B, mats.paint, 'idle', -1, .08, 2.9, -.8, { suit: '#e2601c', lid: '#e2601c' });
+    B.flush(root, venueFlush(mats));
+  }
 
   // 2. Historic Endurance Pit Complex (stepped downhill from La Source toward Eau Rouge)
   {
     const segLen = 36, depth = 13;
     const CL = lin('#d6d8db'), CD = lin('#9da2a9'), DK = lin('#14161a'), RD = lin('#b91824'), YL = lin('#f0c419'), WH = lin('#eceded'), SL = lin('#b4bac1');
+    // Survey the corners of the service bays on the sloping road, independent
+    // of the stepped garage floors. Leave the yellow fast-lane edge clear.
+    const marks = new Batch();
+    const apron = (r, inset) => {
+      const p = T.pit.pos(r, inset - T.spa.exit.outer(r + 560));
+      return [p.x, p.h + .018, -p.y];
+    };
+    const mark = (a, b, u, v) => marks.quad(mats.paint, apron(a, v), apron(a, u), apron(b, u), apron(b, v), { color: WH });
     for (const [k, m] of [575, 613, 651, 689, 759, 794, 829, 864].entries()) {
+      for (const r of [m - 12, m, m + 12]) {
+        mark(r - 3.6, r + 3.6, 4.75, 4.88);
+        for (const end of [r - 3.6, r + 3.47]) mark(end, end + .13, 1.2, 4.75);
+      }
       const i = idxAt(m);
-      const off = -(T.wallR[i] + 5.5 + depth / 2);
-      const wx = T.x[i] + T.nx[i] * off, wy = T.y[i] + T.ny[i] * off;
+      const off = -(T.spa.exit.outer(m + 560) + depth / 2);
+      const a = T.pit.pos(m - segLen / 2, off), b = T.pit.pos(m + segLen / 2, off);
+      const { x: wx, y: wy, h } = T.pit.pos(m, off);
       const g = new THREE.Group();
-      g.position.copy(V(wx, wy, T.h[i]));
+      g.position.copy(V(wx, wy, h + .035));
       g.rotation.y = Math.atan2(T.ty[i], T.tx[i]) + Math.PI; // +z faces the track
+      g.rotation.z = -Math.atan2(b.h - a.h, segLen);
       const B = new Batch(), F = depth / 2, W = segLen - 0.6, bays = 6, bw = W / bays, dh = 3.6;
       B.box(mats.conc, segLen, 8, depth, 0, -4.0, 0, { color: lin('#a9adb2') });                       // foundation into the hill
       B.box(mats.clad, W, 5.2, depth - 5, 0, 2.6, -2.5, { color: CL, skip: 'b' });                     // solid rear half
@@ -182,21 +254,31 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
       root.add(g);
       clearZones.push({ x: wx, y: wy, r: 24 });
     }
+    marks.flush(root, () => ({ cast: false }));
     // Opposite hillside grandstand (Gold 2) looking down over the Endurance straight toward Eau Rouge
     addHillStand({ m: 638, side: 1, len: 92, rows: 23, extraD: 10, yLift: 1.8, solar: true });
   }
 
   // Octagonal timing booth between the two runs of endurance garages.
   {
-    const i = idxAt(1287 - 560), d = -21;
-    const base = V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] - .4);
+    const m = 724, i = idxAt(m), d = -T.spa.exit.outer(m + 560) - 5;
+    const pad = T.pit.pos(m, d);
+    const base = V(pad.x, pad.y, pad.h);
     const B = new Batch(), frost = lin('#e3e1d9'), iron = lin('#252b30');
     const yaw = Math.atan2(T.ty[i], T.tx[i]);
     B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(base));
+    B.box(mats.conc, 33.2, 6, 11, 0, -3, 0, { color: lin('#94989b') });
     B.box(mats.clad, 12, 10, 10, 0, 1, 0, { color: frost });
-    for (const dir of [-1, 1]) for (let k = 0; k < 16; k++) {
-      B.box(mats.steel, .34, .19, 2, dir * (6 + k * .33), 6 - k * .19, 3, { color: frost });
+    for (const dir of [-1, 1]) for (let k = 0; k < 32; k++) {
+      const y = 6 - k * .19, x = dir * (6 + k * .33);
+      B.box(mats.steel, .34, .19, 2, x, y, 3, { color: frost });
+      if (k % 6 === 0) {
+        B.box(mats.steel, .12, y + 2, 1.9, x, y / 2 - 1.1, 3, { color: iron });
+        for (const z of [2.05, 3.95]) B.box(mats.steel, .06, 1.1, .06, x, y + .55, z, { color: iron });
+      }
     }
+    for (const dir of [-1, 1]) for (const z of [2.05, 3.95])
+      B.beam(mats.steel, [dir * 6, 7.1, z], [dir * 16.23, 1.21, z], .09, { color: iron });
     B.tube(mats.steel, [0, 10, 0], [0, 16, 0], .1, 6, { color: iron });
     B.box(mats.clad, 8.2, .36, 8.2, 0, 9.83, 0, { color: frost });
     for (let k = 0; k < 8; k++) {
@@ -219,10 +301,10 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     g.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
     const stoneMat = new THREE.MeshStandardMaterial({ map: TX.concrete(), color: 0x7b7e82, roughness: 0.95 });
     const streamMat = new THREE.MeshStandardMaterial({ color: 0x3b1f18, roughness: 0.2, metalness: 0.1 }); // iron-rich reddish Eau Rouge stream!
-    for (const side of [1, -1]) {
-      const wall = side === 1 ? T.wallL[i] : T.wallR[i];
-      const zSign = side === 1 ? -1 : 1; // sim +left = three -z
-      const zOff = zSign * (wall + 1.4);
+    // Only the left parapet is exposed. The exit road crosses the stream
+    // on a grass bank with a continuous guardrail on the right.
+    {
+      const zOff = -(T.wallL[i] + 2);
       const head = new THREE.Mesh(new THREE.BoxGeometry(16, 4.8, 1.4), stoneMat);
       head.position.set(0, -1.2, zOff); head.castShadow = true; head.receiveShadow = true; g.add(head);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.35, 1.7), redAccent);
@@ -309,7 +391,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
       const wx = T.x[i] + T.nx[i] * d, wy = T.y[i] + T.ny[i] * d;
       if (!skipDistCheck && minTrackDist(wx, wy) < wall + 1.5) return;
       const gy = heightAt ? heightAt(wx, wy).h : T.h[i] - 0.3;
-      const baseH = Math.max(gy - 0.4, T.h[i] - 2.2);
+      const baseH = skipDistCheck ? T.pit.pos(m, d).h - .08 : gy - .4;
       const yaw = Math.atan2(T.ty[i], T.tx[i]) + (side === 1 ? 0 : Math.PI); // +z faces the track
       const normM = ((m % T.length) + T.length) % T.length;
       const B = batches[Math.min(CH - 1, Math.floor((normM / T.length) * CH))];
@@ -341,7 +423,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     // Main Pit Complex tall masts behind the pit building illuminating Start/Finish & the pit lane
     if (P) {
       for (let k = 0; k < 6; k++) {
-        const r = P.lim0 + 18 + k * ((P.lim1 - P.lim0 - 36) / 5);
+        const r = P.boxes[0] + k * (P.boxes.at(-1) - P.boxes[0]) / 5;
         const i = idxAt(r);
         const wall = P.side === 1 ? T.wallL[i] : T.wallR[i];
         placeMast(r, P.side, P.garageD + 16.5 - wall, 26.5, { cols: 5, headW: 5.0, skipDistCheck: true });
@@ -353,19 +435,19 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
       // Start/Finish & La Source hairpin
       [6830, 1, 3.5, 23],
       [115, 1, 3.5, 23],
-      [200, -1, 3.5, 22],
+      [200, 1, 3.5, 22],
       [255, -1, 3.5, 22],
       [305, 1, 3.5, 22],
       // Endurance Pits & plunge toward Eau Rouge
       [410, -1, 21, 24.5],
       [520, -1, 21, 24.5],
       [650, 1, 3.5, 21],
-      [760, -1, 3.5, 21],
+      [760, -1, 31, 21],
       // Eau Rouge & Raidillon climb
       [845, 1, 3.5, 22],
-      [915, -1, 3.5, 23],
+      [915, -1, 12, 23],
       [985, 1, 3.5, 23],
-      [1085, -1, 3.5, 24],
+      [1085, -1, 12, 24],
       [1185, 1, 3.5, 23],
       // Les Combes chicane
       [2195, 1, 3.5, 21],

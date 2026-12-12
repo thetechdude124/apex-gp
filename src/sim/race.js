@@ -1,6 +1,6 @@
 // Race manager: physics substeps, track surfaces, walls, car-to-car contact,
 // slipstream/dirty air, DRS detection, laps/sectors/gaps, track limits, results.
-import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, warmGrip, WARM } from './physics.js';
+import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, tyreGrip, warmGrip, WARM } from './physics.js';
 import { VEHICLES, vehicleId, carParams } from './vehicles.js';
 import { project } from './trackgen.js';
 import { AIDriver, laneOf } from './ai.js';
@@ -17,6 +17,10 @@ const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Race {
   constructor(T, opts) {
+    if (T.forGrid) {
+      const field = opts.eventField ? opts.grid.concat(opts.eventField) : opts.grid;
+      T = T.forGrid(field.map(g => VEHICLES[vehicleId(g.vehicle)].classId));
+    }
     this.T = T;
     this.opts = opts;
     this.laps = opts.laps ?? 5;
@@ -113,6 +117,13 @@ export class Race {
       e.plan = this.planStop(e);
       if (!e.isPlayer && !e.remote) {
         e.ai = new AIDriver(e, this, g);
+        // The qualifying run-up can begin mid-corner. Give the driver a
+        // speed they can turn in at from the initial straight-wheel pose.
+        if (this.mode === 'trial') {
+          const j = (e.idx + Math.round(15 / T.ds)) % T.N;
+          const limit = Math.min(e.ai.vAt(e.ai.u, e.idx), e.ai.vAt(e.ai.u, j));
+          if (body.vx > limit) this.place(e, e.gridS, side, limit);
+        }
       }
     });
     this.mixed = new Set(this.entries.map((e) => e.classId)).size > 1;
@@ -141,13 +152,28 @@ export class Race {
     return this.profiles.get(key);
   }
 
+  drivingLine() {
+    return this.player?.exitLane ? this.T.pit.exitLine() : this.T.rl;
+  }
+
+  exitSpeed(e, r) {
+    const T = this.T, b = e.body;
+    const grip = Math.round(b.gripMul * tyreGrip(b.tyreWear) * 50) / 50;
+    const skill = Math.min(.97, e.ai?.skill ?? .95);
+    const key = 'exit:' + b.p.profileKey + ':' + grip + ':' + skill;
+    if (!this.profiles.has(key)) this.profiles.set(key, computeProfile(T, T.pit.exitLine(), b.p, skill, grip));
+    const { v } = this.profiles.get(key), u = r / T.ds, i = Math.floor(u);
+    return v[i] + (v[i + 1] - v[i]) * (u - i);
+  }
+
   // What a human on a keyboard can follow: a little under the grip limit and braking at ~60% of
   // the car's maximum, so braking zones start earlier and there is margin for error.
   humanProfile(grip = 1) {
-    const kg = Math.round(grip * 50) / 50;
+    const kg = Math.round(grip * 50) / 50, line = this.drivingLine();
+    const key = line === this.T.rl ? kg : 'exit:' + kg;
     this._human = this._human || new Map();
-    if (!this._human.has(kg)) this._human.set(kg, computeProfile(this.T, this.T.rl, this.player?.body.p ?? CAR, 0.93, kg, 0.6).v);
-    return this._human.get(kg);
+    if (!this._human.has(key)) this._human.set(key, computeProfile(this.T, line, this.player?.body.p ?? CAR, 0.93, kg, 0.6).v);
+    return this._human.get(key);
   }
 
   // ------------------------------------------------------------------ strategy
@@ -257,6 +283,7 @@ export class Race {
 
   place(e, s, d, v = 0) {
     const T = this.T;
+    e.exitLane = false;
     s = ((s % T.length) + T.length) % T.length;
     const fi = s / T.ds;
     const i = Math.floor(fi) % T.N, j = (i + 1) % T.N, f = fi - Math.floor(fi);
@@ -299,6 +326,16 @@ export class Race {
     e.grade = pr.grade; e.camber = cam;
     e.pr = pr;
     if (dc !== pr.d) T.runoffPose?.(T, e);
+    if (e.exitLane) {
+      // Only the downhill paddock has a divider. Beyond the green line
+      // the verge is real grass and the outside rail serves both roads.
+      const lane = T.pit;
+      if (e.s < lane.bendEnd || e.s >= lane.guideEnd || (e.s < lane.x0 && -e.d <= lim - 2.5)) e.exitLane = false;
+      else if (e.s < lane.x0) {
+        if (e.s < lane.lim1) Object.assign(pr, lane.bounds(e.s));
+        e.camber = 0;
+      }
+    }
     return pr;
   }
 
@@ -382,7 +419,7 @@ export class Race {
   // ------------------------------------------------------------------ pit lane
   // Pit lane driving is scripted (like the pit assist in the big racing games): once a car is in
   // the entry road it follows the pit path at the limiter, stops on its marks, gets tyres and is
-  // released at the end of the exit road.
+  // released at the limiter line on tracks with a drivable exit.
   enterPit(e, r, dl) {
     const P = this.T.pit;
     const driveThrough = e.driveThroughDue > 0;
@@ -413,17 +450,23 @@ export class Race {
 
   pitStep(e, dt) {
     const T = this.T, P = T.pit, p = e.pit, b = e.body;
+    const manual = P.exitPath && e.isPlayer && !e.autopilot && e.finishedAt == null;
+    const manualExit = P.releaseAtLimit && e.isPlayer && !e.autopilot;
+    const release = manual || manualExit ? P.lim1 : P.x1;
     p.t += dt;
     let vmax = p.r < P.lim0 ? Math.sqrt(P.speed * P.speed + 2 * 45 * (P.lim0 - p.r)) : p.r < P.lim1 ? P.speed : 110;
-    const posAt = (r, latVal, out) => (P.lanePos ? P.lanePos(r, latVal - P.lat(r), out) : P.pos(r, P.side * latVal, out));
+    const posAt = (r, out) => P.lanePos(r, this.pitLat(p, r) - P.lat(r), out);
     // on curved pit entries/exits (e.g. Red Bull Ring bypass & inside T1 exit), cap speed to realistic cornering grip
-    if (((P.bypass || P.exitPath) && p.r < P.e1) || (P.exitLaneD != null && p.r > P.lim1)) {
+    const onExit = P.exitLine && p.r >= P.lim1;
+    if (onExit) {
+      vmax = this.exitSpeed(e, p.r + p.v * dt);
+    } else if (((P.bypass || P.exitPath) && p.r < P.e1) || (P.exitPath && p.r > P.nose1 - 44) || (P.exitLaneD != null && p.r > P.lim1)) {
       const a0 = this._pc0 || (this._pc0 = {}), a1 = this._pc1 || (this._pc1 = {}), a2 = this._pc2 || (this._pc2 = {});
       for (const ahead of [0, 14, 28, 44]) {
         const rr = Math.min(P.x1, p.r + ahead);
-        posAt(rr - 4, this.pitLat(p, rr - 4), a0);
-        posAt(rr, this.pitLat(p, rr), a1);
-        posAt(rr + 4, this.pitLat(p, rr + 4), a2);
+        posAt(rr - 4, a0);
+        posAt(rr, a1);
+        posAt(rr + 4, a2);
         const ux = a1.x - a0.x, uy = a1.y - a0.y, vx = a2.x - a1.x, vy = a2.y - a1.y;
         const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
         if (lu > 0.5 && lv > 0.5) {
@@ -473,11 +516,12 @@ export class Race {
         vmax = Math.min(vmax, o.pit.v + Math.sqrt(2 * 7 * Math.max(0, g - 8)));
       }
       if (p.phase !== 'stop') {
-        const acc = p.r < P.lim1 ? 7 : Math.max(2, Math.min(12.5, 640e3 / (800 * Math.max(p.v, 10)) - 0.0011 * p.v * p.v));
+        const acc = p.r < P.lim1 ? 7 : onExit ? b.p.P / (b.p.mass * Math.max(p.v, 10))
+          : Math.max(2, Math.min(12.5, 640e3 / (800 * Math.max(p.v, 10)) - 0.0011 * p.v * p.v));
         p.v += Math.max(-70 * dt, Math.min(acc * dt, vmax - p.v));
         if (p.v < 0) p.v = 0;
-        const S0 = posAt(p.r, this.pitLat(p, p.r), this._pa || (this._pa = {}));
-        const S1 = posAt(p.r + 1, this.pitLat(p, p.r + 1), this._pb || (this._pb = {}));
+        const S0 = posAt(p.r, this._pa || (this._pa = {}));
+        const S1 = posAt(p.r + 1, this._pb || (this._pb = {}));
         const stepLen = Math.max(0.25, Math.hypot(S1.x - S0.x, S1.y - S0.y));
         p.r += (p.v * dt) / stepLen;
         // The braking target was sampled at the start of this step.
@@ -486,24 +530,25 @@ export class Race {
     }
     const lat = this.pitLat(p, p.r);
     p.lat = lat;
-    const A = posAt(p.r, lat, this._pa || (this._pa = {}));
-    const B = posAt(p.r + 1, this.pitLat(p, p.r + 1), this._pb || (this._pb = {}));
+    const A = posAt(p.r, this._pa || (this._pa = {}));
+    const B = posAt(p.r + 1, this._pb || (this._pb = {}));
     const stepLen = Math.max(0.25, Math.hypot(B.x - A.x, B.y - A.y));
     p.h = A.h; p.grade = (B.h - A.h) / stepLen;
     const psi = P.followApron && p.phase === 'stop'
       ? Math.atan2(T.ty[A.i], T.tx[A.i]) : Math.atan2(B.y - A.y, B.x - A.x);
-    // On a straight, open exit the driver can steer from the limiter line.
-    // AI cars still follow the marked merge to the end of the exit road.
-    const manualExit = P.releaseAtLimit && e.isPlayer && !e.autopilot;
-    if (p.r >= (manualExit ? P.lim1 : P.x1)) {
+    if (p.r >= release) {
+      // Keep position, direction and speed at the crossing. The very next
+      // physics tick accepts the driver's pedals and steering.
       b.setPose(A.x, A.y, psi, p.v);
       e.pit = null; e.pitOutT = this.time;
+      e.exitLane = !!manual;
       e.idx = A.i;
       if (e.ai) { e.ai.u = laneOf(T, P.side * lat, A.i); e.ai.uTarget = e.ai.u; }
       if (p.driveThrough) { e.driveThroughDue = 0; e.pitReq = false; }
       if (e.isPlayer) {
         e.pitExit = true;
-        this.events.push({ t: this.time, type: 'go', text: p.driveThrough ? 'DRIVE-THROUGH SERVED' : manualExit ? 'LIMITER OFF · YOU HAVE CONTROL' : 'PIT EXIT' });
+        const message = p.driveThrough ? 'DRIVE-THROUGH SERVED' : manualExit ? 'LIMITER OFF · YOU HAVE CONTROL' : 'PIT EXIT';
+        this.events.push({ t: this.time, type: 'go', text: message, pitRelease: manual && !p.driveThrough });
       }
       if (p.finishCross != null) this.finish(e, p.finishCross);
       return;
@@ -793,6 +838,10 @@ export class Race {
         e.surfF = e.surfR = this.surf.track;
         this.updateTrackPos(e);
         if (e.pit && (P.bypass || P.exitPath) && e.pit.h != null) { e.h = e.pit.h; e.grade = e.pit.grade; e.camber = 0; }
+        if (P.exitPath && e.pit && e.pit.r >= P.nose1 && e.pit.r < P.bendEnd) {
+          // Projecting across the island can jump to the other leg of T1.
+          e.s = e.pit.r; e.idx = Math.floor(e.s / T.ds); e.frac = e.s / T.ds - e.idx;
+        }
         this.timing(e, pI, pS);
         continue;
       }
@@ -860,7 +909,7 @@ export class Race {
       // line on a paved surface (a wide exit kept flat), or cutting the inside of a corner. Running
       // wide onto grass or gravel already costs time, so it is not penalised on top of that.
       if (e.limitCool > 0) e.limitCool -= dt;
-      const pitSideApron = P && P.zone[e.idx] && e.d * P.side > 0; // heading for / leaving the pit lane
+      const pitSideApron = (e.exitLane && e.s < P.x1) || (P && P.zone[e.idx] && e.d * P.side > 0);
       if (this.trackLimits === 'on' && Math.abs(e.d) - 1.0 > (T.limitAt?.(e.idx, e.d) ?? T.halfWidth?.[e.idx] ?? w2) + 0.45 && this.racing && e.limitCool <= 0 && v > 15 && !pitSideApron) {
         const k = T.kappa[e.idx];
         const cut = Math.abs(k) > 1 / 400 && Math.sign(k) === Math.sign(e.d); // on the inside of the corner
