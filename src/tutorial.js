@@ -60,7 +60,7 @@ const PAGES = [
         <div>${key('[')} ${key(']')}<span>Field of view of the current camera</span></div>
         <div>${key('ESC', 'w')}<span>Pause: replay, options, this guide</span></div>
       </div>
-      <p class="tnote">These are the defaults. Every key can be changed under Options · Controls, where you can also set the field of view for each camera, the cockpit halo and the track map style.</p>
+      <p class="tnote">These are the defaults. Every key can be changed under Options · Controls, where you can also set the field of view for each camera and the track map style.</p>
       <p class="tnote">A gamepad works too: triggers for pedals, left stick to steer, A for DRS, X for ERS, follow the arrows for pit entry.</p>`,
   },
   {

@@ -62,7 +62,7 @@ export function buildFlagPanels(root, T) {
 // The safety car: a road-going GT with a light bar on the roof. It is not one of the race's cars;
 // the race moves it (race.sc) and this only draws it there.
 export function buildSafetyCar(scene, team) {
-  const mesh = buildCar(team, 0, '#2a2a2a', 'aston', 0);
+  const mesh = buildCar(team, 0, '#2a2a2a', 'aston', 0, null); // Keep the road car under the light bar.
   const bar = new THREE.Group();
   const base = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.9), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }));
   const lampGeo = new THREE.BoxGeometry(0.14, 0.07, 0.36);

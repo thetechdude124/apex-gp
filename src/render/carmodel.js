@@ -5,6 +5,9 @@
 // Everything is built for the car's right-hand side (z >= 0) and mirrored, so the livery
 // texture (projected from the side) reads correctly on both flanks.
 import * as THREE from 'three';
+import { rearview } from './designs/rearview.js';
+import { buildDesign, distantDesign } from './designs/index.js';
+import { validPick, defaultDesign } from './designs/catalog.js';
 import { sportsShell } from './sportscar.js';
 import { VEHICLES } from '../sim/vehicles.js';
 import { f1 } from './cars/f1.js';
@@ -810,8 +813,145 @@ function makeFarCar(vehicle, bodyGeo, paint, axles, own) {
   return far;
 }
 
+// Both generations use the same live steering wheel, driver and animation rig.
+function mountDriver(group, team, sport, suitMat, rival, own) {
+  const G = wheelGeometry(), S = shared(), closed = !!sport;
+  const openEye = group.userData.driverEye;
+  // driver
+  const driver = new THREE.Group();
+  const hTex = helmetTexture(team);
+  const hMat = new THREE.MeshPhysicalMaterial({ map: hTex, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 });
+  own.push(hTex, hMat);
+  const helmet = new THREE.Mesh(G.helmet, hMat);
+  helmet.scale.set(1.12, 1.0, 0.94);
+  if (closed) helmet.position.set(sport.eye[0] - 0.045, sport.eye[1] - 0.025, sport.eye[2]); else if (openEye) helmet.position.set(openEye[0] - .024, openEye[1] - .022, 0);
+  else helmet.position.set(0.30, 0.805, 0);
+  helmet.castShadow = true;
+  driver.add(helmet);
+  group.add(driver);
+
+  // steering wheel (rotates with the front wheels)
+  const sw = new THREE.Group();
+  if (closed && sport.design != null) sw.position.set(sport.eye[0] + .404, sport.eye[1] - .209, sport.eye[2]);
+  else if (closed) sw.position.set(sport.eye[0] + 0.42, sport.eye[1] - 0.235, sport.eye[2]);
+  else if (openEye) sw.position.set(.718, .634, 0);
+  else sw.position.set(0.74, 0.665, 0);
+  const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
+  const swSpin = new THREE.Group(); swTilt.add(swSpin);
+  // the driver's own car has the wheel he looks at all race: plate, grips, buttons, rotaries, paddles
+  let gloveMat = S.glove;
+  if (rival) swSpin.add(new THREE.Mesh(G.wheelBody, S.wheelBody));
+  else {
+    swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
+    [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
+      for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
+    });
+    for (const z of [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
+    for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
+    gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color2 || team.color).multiplyScalar(0.5).lerp(new THREE.Color(0x202126), 0.6), roughness: 0.85, emissive: 0x050506 });
+    own.push(gloveMat);
+  }
+  for (const s of [-1, 1]) {
+    const grip = new THREE.Mesh(G.grip, rival ? S.wheelBody : S.wheelGrip); grip.position.set(0, -0.005, s * 0.135); if (!rival) grip.scale.set(1.15, 1.1, 1.15); swSpin.add(grip);
+    const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(...(rival ? [1.5, 1, 0.9] : [1.3, 0.95, 0.82])); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove);
+    if (!rival) { const th = new THREE.Mesh(G.thumb, gloveMat); th.scale.setScalar(0.8); th.position.set(-0.03, 0.03, s * 0.118); th.rotation.x = s * 0.9; swSpin.add(th); }
+  }
+  const scr = new THREE.Mesh(G.display, S.screen);
+  scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);
+  group.add(sw);
+  // Arms: shoulder to elbow to glove, re-posed as each frame is drawn so they follow the hands
+  // round the wheel instead of being frozen to the body.
+  if (suitMat) {
+    const at = closed ? [sport.eye[0] - 0.1, sport.eye[1] - 0.31, sport.eye[2], 0.2] : [0.31, openEye ? .609 : .665, 0, 0.15];
+    for (const s of [-1, 1]) {
+      let foreMat = suitMat;
+      if (!rival) { foreMat = suitMat.clone(); foreMat.map = sleeveTexture(); foreMat.color.copy(suitMat.color).multiplyScalar(1.25); own.push(foreMat); }
+      const upper = new THREE.Mesh(ARM, suitMat), fore = new THREE.Mesh(rival ? ARM : FOREARM, foreMat), joint = new THREE.Mesh(G.glove, suitMat);
+      const shoulder = new THREE.Vector3(at[0], at[1], at[2] + s * at[3]), elbow = new THREE.Vector3(), hand = new THREE.Vector3();
+      const inv = new THREE.Matrix4(), dir = new THREE.Vector3();
+      const place = (mesh) => { mesh.updateMatrix(); mesh.matrixWorld.multiplyMatrices(mesh.parent.matrixWorld, mesh.matrix); };
+      const span = (mesh, a, b, thick) => {
+        dir.subVectors(b, a);
+        const len = dir.length();
+        mesh.position.copy(a); mesh.scale.set(thick, len, thick); mesh.quaternion.setFromUnitVectors(ARM_UP, dir.divideScalar(len || 1));
+        place(mesh);
+      };
+      upper.onBeforeRender = () => {
+        hand.set(-0.03, 0, s * 0.14).applyMatrix4(swSpin.matrixWorld).applyMatrix4(inv.copy(upper.parent.matrixWorld).invert());
+        elbow.lerpVectors(shoulder, hand, 0.54); elbow.y -= 0.085; elbow.z += s * 0.075; // elbows hang down and out
+        span(upper, shoulder, elbow, 1.15); span(fore, elbow, hand, 0.9);
+        joint.position.copy(elbow); joint.scale.setScalar(1.45); place(joint);
+      };
+      for (const m of [upper, fore, joint]) { m.frustumCulled = false; group.add(m); }
+    }
+  }
+
+  return { driver, helmet, swSpin, scr };
+}
+
+// Park the actual race rig in the showroom. The display is a static sample
+// and the helmet is hidden from the driver's own perspective.
+export function fitShowroomDriver(group, team, display) {
+  const data=group.userData, own=[];
+  const suit=new THREE.MeshStandardMaterial({ color:new THREE.Color(team.color).multiplyScalar(.45), roughness:.88 });
+  const {driver,scr,swSpin}=mountDriver(group,team,data.eye?data:null,suit,false,own);
+  // Gloves are dark through the knuckles with a seam across the back.
+  const G=wheelGeometry();
+  const fabric=new THREE.MeshStandardMaterial({color:0x26282e,roughness:.85});
+  const seam=new THREE.MeshStandardMaterial({color:team.color2,roughness:.71});
+  own.push(fabric,seam);
+  for(const o of swSpin.children) {
+    if(o.geometry===G.glove || o.geometry===G.thumb) o.material=fabric;
+  }
+  for(const side of [-1,1]) {
+    const curve=new THREE.CatmullRomCurve3([[-.063,-.016,.158],[-.079,-.007,.145],
+      [-.079,.008,.133],[-.069,.021,.122]].map(([x,y,z])=>new THREE.Vector3(x,y,z*side)));
+    const thread=new THREE.TubeGeometry(curve,16,.002,6);
+    swSpin.add(new THREE.Mesh(thread,seam)); own.push(thread);
+    for(let j=0;j<3;j++) {
+      const knuckle=new THREE.Mesh(G.glove,fabric);
+      knuckle.position.set(-.031,.024-j*.022,.155*side);
+      knuckle.scale.set(.97,.353,.471);
+      swSpin.add(knuckle);
+    }
+  }
+  scr.material=display;
+  driver.visible=false;
+  const release=data.dispose;
+  data.dispose=()=>{ release(); suit.dispose(); for(const resource of own) resource.dispose(); };
+  return driver;
+}
+
+function raceDesign(team, number, compound, vehicle, index, lodDistance) {
+  const rival = lodDistance > 0, own = [];
+  const group = buildDesign(vehicle, index, { low: rival, team, number, compound });
+  const data = group.userData;
+  const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(.55), roughness: .92 });
+  own.push(suit);
+  const { driver, helmet, swSpin, scr } = mountDriver(group, team, data.eye ? data : null, suit, rival, own);
+  const blob = new THREE.Mesh(wheelGeometry().blob, shared().blob);
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.set(.16,.016,0);
+  blob.scale.set(vehicle === 'f1' ? 1 : .84, 1, 1);
+  blob.renderOrder = 1;
+  group.add(blob);
+  if (rival) {
+    const level = new THREE.LOD(), detail = new THREE.Group();
+    detail.add(...group.children.slice());
+    level.addLevel(detail, 0);
+    level.addLevel(distantDesign(data), lodDistance, .12);
+    group.add(level);
+  }
+  const release = data.dispose;
+  Object.assign(data, { driver, helmet, steeringWheel: swSpin, screen: scr, blob,
+    dispose() { release(); for (const resource of own) resource.dispose(); },
+  });
+  return group;
+}
+
 // ------------------------------------------------------------------ assemble a car
-export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1', lodDistance = 0) {
+export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1', lodDistance = 0, design = defaultDesign[vehicle]) {
+  if (validPick(vehicle, design)) return raceDesign(team, number, compoundColor, vehicle, design, lodDistance);
   const closed = VEHICLES[vehicle].classId === 'gt3' || vehicle === 'hybrid';
   const G = wheelGeometry(), S = shared(), L = liveryOf(team);
   const group = new THREE.Group(), own = [];
@@ -872,6 +1012,10 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
     return { mesh: m, side };
   });
 
+  if (!lodDistance && VEHICLES[vehicle].classId === 'gt3') {
+    mirrors.push(rearview(group, sport.eye, S.black, S.chrome, g => own.push(g)));
+  }
+
   // soft contact shadow under the car (grounds it even where the sun shadow is weak)
   const blob = new THREE.Mesh(G.blob, S.blob);
   blob.rotation.x = -Math.PI / 2;
@@ -929,70 +1073,7 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
     }
   }
 
-  // driver
-  const driver = new THREE.Group();
-  const hTex = helmetTexture(team);
-  const hMat = new THREE.MeshPhysicalMaterial({ map: hTex, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 });
-  own.push(hTex, hMat);
-  const helmet = new THREE.Mesh(G.helmet, hMat);
-  helmet.scale.set(1.12, 1.0, 0.94);
-  if (closed) helmet.position.set(sport.eye[0] - 0.045, sport.eye[1] - 0.025, sport.eye[2]); else helmet.position.set(0.30, 0.805, 0);
-  helmet.castShadow = true;
-  driver.add(helmet);
-  group.add(driver);
-
-  // steering wheel (rotates with the front wheels)
-  const sw = new THREE.Group();
-  if (closed) sw.position.set(sport.eye[0] + 0.42, sport.eye[1] - 0.235, sport.eye[2]); else sw.position.set(0.74, 0.665, 0);
-  const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
-  const swSpin = new THREE.Group(); swTilt.add(swSpin);
-  // the driver's own car has the wheel he looks at all race: plate, grips, buttons, rotaries, paddles
-  let gloveMat = S.glove;
-  if (rival) swSpin.add(new THREE.Mesh(G.wheelBody, S.wheelBody));
-  else {
-    swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
-    [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
-      for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
-    });
-    for (const z of [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
-    for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
-    gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color2 || team.color).multiplyScalar(0.5).lerp(new THREE.Color(0x202126), 0.6), roughness: 0.85, emissive: 0x050506 });
-    own.push(gloveMat);
-  }
-  for (const s of [-1, 1]) {
-    const grip = new THREE.Mesh(G.grip, rival ? S.wheelBody : S.wheelGrip); grip.position.set(0, -0.005, s * 0.135); if (!rival) grip.scale.set(1.15, 1.1, 1.15); swSpin.add(grip);
-    const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(...(rival ? [1.5, 1, 0.9] : [1.3, 0.95, 0.82])); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove);
-    if (!rival) { const th = new THREE.Mesh(G.thumb, gloveMat); th.scale.setScalar(0.8); th.position.set(-0.03, 0.03, s * 0.118); th.rotation.x = s * 0.9; swSpin.add(th); }
-  }
-  const scr = new THREE.Mesh(G.display, S.screen);
-  scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);
-  group.add(sw);
-  // Arms: shoulder to elbow to glove, re-posed as each frame is drawn so they follow the hands
-  // round the wheel instead of being frozen to the body.
-  if (suitMat) {
-    const at = closed ? [sport.eye[0] - 0.1, sport.eye[1] - 0.31, sport.eye[2], 0.2] : [0.31, 0.665, 0, 0.15];
-    for (const s of [-1, 1]) {
-      let foreMat = suitMat;
-      if (!rival) { foreMat = suitMat.clone(); foreMat.map = sleeveTexture(); foreMat.color.copy(suitMat.color).multiplyScalar(1.25); own.push(foreMat); }
-      const upper = new THREE.Mesh(ARM, suitMat), fore = new THREE.Mesh(rival ? ARM : FOREARM, foreMat), joint = new THREE.Mesh(G.glove, suitMat);
-      const shoulder = new THREE.Vector3(at[0], at[1], at[2] + s * at[3]), elbow = new THREE.Vector3(), hand = new THREE.Vector3();
-      const inv = new THREE.Matrix4(), dir = new THREE.Vector3();
-      const place = (mesh) => { mesh.updateMatrix(); mesh.matrixWorld.multiplyMatrices(mesh.parent.matrixWorld, mesh.matrix); };
-      const span = (mesh, a, b, thick) => {
-        dir.subVectors(b, a);
-        const len = dir.length();
-        mesh.position.copy(a); mesh.scale.set(thick, len, thick); mesh.quaternion.setFromUnitVectors(ARM_UP, dir.divideScalar(len || 1));
-        place(mesh);
-      };
-      upper.onBeforeRender = () => {
-        hand.set(-0.03, 0, s * 0.14).applyMatrix4(swSpin.matrixWorld).applyMatrix4(inv.copy(upper.parent.matrixWorld).invert());
-        elbow.lerpVectors(shoulder, hand, 0.54); elbow.y -= 0.085; elbow.z += s * 0.075; // elbows hang down and out
-        span(upper, shoulder, elbow, 1.15); span(fore, elbow, hand, 0.9);
-        joint.position.copy(elbow); joint.scale.setScalar(1.45); place(joint);
-      };
-      for (const m of [upper, fore, joint]) { m.frustumCulled = false; group.add(m); }
-    }
-  }
+  const { driver, helmet, swSpin, scr } = mountDriver(group, team, sport, suitMat, rival, own);
 
   // rain light
   const lightMat = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1010, emissiveIntensity: 0.4 });
@@ -1080,6 +1161,7 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
 }
 
 export function setCompound(car, color) {
+  if (car.userData.setCompound) return car.userData.setCompound(color);
   const m = sidewallMat(color);
   for (const w of car.userData.wheels) for (const r of w.walls) r.material = m;
 }

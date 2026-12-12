@@ -317,7 +317,7 @@ let trialGhost = null, trialRec = [], bestRec = null;
 let pitFx = null, lineGrip = 1, drsWas = '', lineOn = true;
 let podium = null, podiumT = 0, pitCam = false;
 let boosting = false, bottoming = 0;
-let mfd = null, sideGlass = null, fadedHalo = null;
+let mfd = null, sideGlass = null;
 const mirror = new Mirror(renderer);
 const probe = new EnvProbe(renderer, scene);
 let mirrorOn = true, mirrorRect = null;
@@ -884,8 +884,7 @@ function startSession(s, inspectionPose) {
   }, 30);
 }
 
-// The player's own car gets three live parts: the steering-wheel display, the two wing mirrors
-// (showing the rear-view render) and a halo that can be faded out of the cockpit view.
+// The display and mirror glass share the current race instruments and rear camera.
 function setupPlayerCar() {
   const ud = cars.find((c) => c.e === player).mesh.userData;
   if (mfd) { mfd.tex.dispose(); mfd.mat.dispose(); }
@@ -897,12 +896,15 @@ function setupPlayerCar() {
   sideGlass = ud.mirrors.map(({ mesh, side }) => {
     // each mirror shows its own side of the wide rear view: the far edge of the glass looks furthest out
     const geo = mesh.geometry.clone(), uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, side === 1 ? 0.46 * (1 - u) : 1 - 0.46 * u, 0.12 + 0.76 * v); }
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i), v = uv.getY(i);
+      if (side === 0) uv.setX(i, 1 - u);
+      else uv.setXY(i, side === 1 ? 0.46 * (1 - u) : 1 - 0.46 * u, 0.12 + 0.76 * v);
+    }
     const mat = new THREE.MeshBasicMaterial({ map: mirror.rt.texture });
     mesh.geometry = geo; mesh.material = mat;
     return { mesh, geo, mat };
   });
-  if (!fadedHalo) fadedHalo = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.5, transparent: true, opacity: 0.2, depthWrite: false });
 }
 
 function drawMfd() {
@@ -1012,11 +1014,6 @@ function syncCars(dt) {
     // hide own helmet in cockpit cam
     const inCockpit = !flight && e === player && CAMS[camMode] === 'COCKPIT' && !lookBack && !pitCam && !podium;
     ud.driver.visible = !inCockpit;
-    const haloMode = inCockpit ? view.halo : 'solid';
-    if (ud.halo && c.haloMode !== haloMode) {
-      if (!c.haloMat) c.haloMat = ud.halo.material;
-      c.haloMode = haloMode; ud.halo.visible = haloMode !== 'hidden'; ud.halo.material = haloMode === 'faded' ? fadedHalo : c.haloMat;
-    }
     if (!!e.crashed !== !!c.wrecked) { // a wreck has lost a front corner (and gets it back if a flashback undoes the crash)
       c.wrecked = !!e.crashed; const pick = (front) => { const k = ud.wheels.map((w, i) => (w.front === front ? i : -1)).filter((i) => i >= 0); return k[Math.floor(Math.random() * k.length)]; };
       c.lost = c.wrecked ? [pick(true), Math.random() < 0.4 ? pick(false) : -1] : [];
@@ -1229,7 +1226,7 @@ function updateCamera(dt) {
     const { eye, roofHeight, pod: podAt } = m.userData;
     // closed cars carry the camera on the front of the roof; open-wheel cars on the airbox
     const local = pod ? (podAt ? new THREE.Vector3(...podAt) : new THREE.Vector3(-0.38, roofHeight ? roofHeight + 0.23 : 1.17, 0))
-      : eye ? new THREE.Vector3(...eye) : new THREE.Vector3(0.34, 0.80, 0);
+      : new THREE.Vector3(...(eye || m.userData.driverEye || [0.34, 0.80, 0]));
     const lateral = local.z;
     wantNear = pod ? (podAt ? 0.12 : 0.5) : 0.12; // the pod's own housing / airbox is clipped out of view
     camera.position.copy(local.applyMatrix4(camRig.matrix));
@@ -1282,7 +1279,7 @@ function updateAudio() {
     pPan = pMesh.position.clone().sub(camera.position).normalize().dot(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion));
   }
   lastCamDist = pDist ?? null;
-  const hybridCar = (v) => v === 'f1' || v === 'hybrid';
+  const hybridCar = (v) => v === 'f1' || v === 'hybrid' || v === 'lmp1';
   audio.setEngine(audio.player, b.rpm, player.input?.throttle ?? 0, camMode <= 1 ? 0.85 : 0.7, pPan, pPitch, player.vehicle,
     { gear: b.gear, speed: b.speed(), brake: player.input?.brake ?? 0, drs: !!b.drsOpen, hybrid: hybridCar(player.vehicle), dist: pDist });
   if (b.gear !== lastGear) {
@@ -1373,7 +1370,7 @@ function frame(now) {
     redrawStatic = false;
   } else redrawStatic = true;
   updatePost(now);
-  // rear-view image: the strip at the top of the screen and the player's two wing mirrors
+  // rear-view image: the strip at the top of the screen and the player's mirrors
   const driving = !podium && !replay && !showroom && introT <= 0 && !pitCam && !race.quali?.done;
   let mirrorDrew = false;
   const showMirror = driving && mirrorOn && mirrorRect && race.entries.length > 1 && !lookBack && CAMS[camMode] !== 'TRACKSIDE';

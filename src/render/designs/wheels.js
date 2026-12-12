@@ -1,0 +1,177 @@
+import * as T from 'three';
+import { canvasMap, arc, PI, sin, cos, sides } from './surfaces.js';
+
+function lettering(color, open) {
+  return canvasMap(1024,1024,g=>{
+    g.translate(512,512);
+    function line(radius, width, ink, length = PI) {
+      g.strokeStyle=ink; g.lineWidth=width;
+      g.beginPath(); g.arc(0,0,radius,-PI/2-length,-PI/2+length); g.stroke();
+    }
+    function word(text, radius, px, spacing, ink) {
+      g.save(); g.rotate(-(text.length-1)*spacing/2);
+      g.fillStyle=ink; g.font='italic 900 '+px+'px Arial, sans-serif';
+      g.textAlign='center'; g.textBaseline='middle';
+      for (const c of text) { g.fillText(c,0,-radius); g.rotate(spacing); }
+      g.restore();
+    }
+    const gold = open ? color : '#ffd154';
+    line(449, 2, '#4a494b'); line(364, 3, '#333438');
+    for (let i=0;i<2;i++) {
+      word(i ? 'P  ZERO' : 'PIRELLI',408,53,.092,gold);
+      if (!i) {
+        g.save(); g.rotate(.059); line(429,6,gold,.27); g.restore();
+      }
+      g.rotate(PI/2);
+      line(411,open ? 8 : 5,gold,.89);
+      line(426,2,'#767779',.86);
+      word(i ? 'ROTATION   >>>' : '305/720  R18',389,15,.031,'#a9aaae');
+      g.rotate(PI/2);
+    }
+  });
+}
+
+function treadMap() {
+  return canvasMap(512,1024,(g,w,h)=>{
+    let seed = 226;
+    const random = () => ((seed = seed*16807%2147483647)/2147483647);
+    const image = g.createImageData(w,h);
+    for (let x=0;x<w;x++) {
+      const line = 21 + 5*random() + 2*sin(x*.061)**2 - 16*(x/w*2-1)**6;
+      for (let y=0;y<h;y++) {
+        const a=(y*w+x)*4;
+        const v=line+random()*13;
+        image.data[a]=v; image.data[a+1]=v; image.data[a+2]=v+1; image.data[a+3]=255;
+      }
+    }
+    g.putImageData(image,0,0);
+  });
+}
+
+export function tireHalfWidth({open,id}, front) {
+  if (!open) return front ? (id==='lmp2' ? .136 : .15) : .163;
+  return front ? .153 : id==='f1' ? .201 : .185;
+}
+
+export function wheels(k, spec, color) {
+  const {m, body, low, add, surface, rod, plate, flush, own, count} = k;
+  const {open, id, index, a, b, radius:r, track} = spec;
+  const f1 = id==='f1';
+  const rubber = new T.MeshStandardMaterial({color:0x18181a,roughness:.76,metalness:.04,side:T.DoubleSide});
+  const tread = low ? rubber : new T.MeshStandardMaterial({map:treadMap(),roughness:.78,side:T.DoubleSide});
+  const alloy = new T.MeshStandardMaterial({color:id==='ferrari' ? 0x696e79 : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index],metalness:.78,roughness:.29});
+  const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open),transparent:true,depthWrite:false,roughness:.69});
+  const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
+  const caliper = new T.MeshStandardMaterial({color:0xde2815,metalness:.35,roughness:.28});
+  const result = [];
+  // Build one complete wheel for each axle, including its own upright.
+  for (const front of [true,false]) {
+    const half = tireHalfWidth(spec,front);
+    const z = track-half, n = count(96);
+    const shoulder = r-.034;
+    const profile = [[.223,-half+.012],[.239,-half],[shoulder-.024,-half-.003],[shoulder,-half],
+      [r-.019,-half+.005],[r-.008,-half+.015],[r-.002,-half+.025],[r,-half+.045],
+      [r,half-.045],[r-.002,half-.025],[r-.008,half-.015],[r-.019,half-.005],
+      [shoulder,half],[shoulder-.024,half+.003],[.239,half],[.223,half-.012]];
+    const lathe = (mat, pairs) => add(mat, new T.LatheGeometry(pairs.map(([x,y]) => new T.Vector2(x,y)),n).rotateX(PI/2));
+    lathe(rubber,profile);
+    if (!low) {
+      surface(tread,12,96,(u,v)=>{
+        const radius = r+.0007-.003*(u*2-1)**8;
+        return [radius*cos(2*PI*v),radius*sin(2*PI*v),(u*2-1)*(half-.025)];
+      });
+      const ring = new T.RingGeometry(.232,shoulder,n);
+      const {position, uv} = ring.attributes;
+      for(let i=0;i<position.count;i++) uv.setXY(i,.5+position.getX(i)/(2*r),.5+position.getY(i)/(2*r));
+      add(wall,ring.translate(0,0,half+.0037));
+    }
+    lathe(m.inner,[[.232,half],[.219,half],[.214,half-.023],[.214,-half],[.232,-half],[.232,half]]);
+    const band = (mat,radius,thick,depth)=>add(mat,new T.TorusGeometry(radius,thick,low?4 : 8,n).translate(0,0,depth));
+    band(alloy,.226,.006,half);
+    const disk = (mat, radius, depth, thick, seg=n) =>
+      add(mat,new T.CylinderGeometry(radius,radius,thick,seg).rotateX(PI/2).translate(0,0,depth));
+    if(open) {
+      disk(m.inner,.222,-half+.006,.012);
+      if (!low) {
+        band(m.mesh,.203,.007,-half);
+        band(m.rubber,.254,.002,-half);
+      }
+    }
+    disk(discMat,.187,half-.077,.024);
+    disk(m.inner,.089,half-.065,.033,24);
+    if (!low) {
+      band(m.metal,.188,.002,half-.067);
+      for(let i=0;i<24;i++) {
+        const t=arc(i,24);
+        for(const d of [.109,.134,.16]) {
+          const a=t+2*d;
+          rod(m.inner,[d*cos(a),d*sin(a),half-.066],[d*cos(a),d*sin(a),half-.063],.004,.004,6);
+        }
+      }
+    }
+    if (f1) {
+      // Shallow dished wheel cover with a machined vent ring and a deep
+      // centre-lock recess. All radial measurements share the tyre axis.
+      lathe(m.mesh,[[.048,half-.034],[.051,half-.024],[.067,half-.011],
+        [.083,half-.006],[.129,half-.003],[.166,half-.004],[.193,half-.008],
+        [.202,half-.012],[.219,half-.012],[.224,half-.018]]);
+      band(m.inner,.061,.004,half-.014);
+      band(m.metal,.073,.002,half-.008);
+      band(m.inner,.183,.004,half-.006);
+      band(m.metal,.21,.002,half-.009);
+      if(!low) {
+        band(m.carbon,.142,.002,half-.003);
+        for(let i=0;i<24;i++) {
+          const t=arc(i,24);
+          surface(m.black,10,2,(u,v)=>{
+            const a=t+.147*u+.017*v;
+            const d=.191+.01*v+.002*Math.sin(PI*u);
+            return [d*cos(a),d*sin(a),half-.005-.003*v];
+          });
+          if(i%3===0) rod(m.metal,[.097*cos(t),.097*sin(t),half-.009],
+            [.097*cos(t),.097*sin(t),half-.003],.003,.003,6);
+        }
+      }
+    } else {
+      const num=id==='ferrari' ? 10 : [10,7,6,8][index];
+      for (let i=0;i<num;i++) {
+        const t=arc(i,num);
+        const shape = (pts)=>plate(alloy,pts.map(([x,y])=>[x*cos(t)-y*sin(t),x*sin(t)+y*cos(t)]),half-.032,.027,.002);
+        if(index===2 || index===0 || id==='ferrari') {
+          for (const s of sides) shape([[.044,0],[.081,0],[.218,s*.033],[.218,s*.05],[.111,s*.02],[.044,s*.016]]);
+        } else shape([[.04,-.015],[.095,-.014],[.22,.004],[.22,.037],[.18,.022],[.04,.015]]);
+      }
+    }
+    disk(alloy,.059,half-.037,.041,24);
+    disk(m.inner,.046,half-.015,.021,24);
+    disk(f1 ? m.gold : open ? m.metal : m.gold,.035,half-.003,.027,12);
+    disk(m.black,.019,half+.012,.007,20);
+    if (!low) {
+      band(m.metal,.019,.002,half+.015);
+      band(m.chrome,.033,.0015,half+.01);
+      for(let i=0;i<6;i++) {
+        const t=arc(i,6);
+        rod(m.metal,[.05*cos(t),.05*sin(t),half-.02],[.05*cos(t),.05*sin(t),half-.01],.005,.005,6);
+      }
+    }
+    const spin = new T.Group(), meshes = flush(spin);
+    const fixed = new T.Group();
+    plate(caliper,[[-.19,-.027],[-.2,.025],[-.17,.108],[-.127,.142],[-.092,.108],[-.139,.02],[-.146,-.03]],half-.079,.08);
+    flush(fixed);
+    for(const s of sides) {
+      const steer = new T.Group(), rolling = spin.clone();
+      steer.position.set(front?a:-b,r,s*z);
+      if (s<0) rolling.rotation.y=PI;
+      const bracket=fixed.clone(); bracket.scale.z=s;
+      steer.add(rolling,bracket); body.add(steer);
+      const part = mat => rolling.children[spin.children.indexOf(meshes.get(mat))];
+      result.push({steer,spin:rolling,front,disc:part(discMat),walls:low?[]:[part(wall)]});
+    }
+  }
+  function setCompound(hex) {
+    if (!open || !wall) return;
+    wall.map.dispose(); wall.map=lettering(hex,true);
+  }
+  own.add(rubber);
+  return { wheels:result, setCompound };
+}

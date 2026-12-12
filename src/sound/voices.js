@@ -440,7 +440,18 @@ export const PICKS = {
   aston: 'vantage-bank',
 };
 
-export const CLOSED = { porsche: true, mclaren: true, ferrari: true, aston: true };
+// Derive the LMP sounds from the same prototype profiles without changing
+// existing Engine Lab rankings. P2 has a six-speed V8 with no electric boost.
+for (const profiles of Object.values(ROUNDS)) {
+  profiles.lmp1 = profiles.hybrid;
+  profiles.lmp2 = profiles.hybrid.map(v => ({
+    ...v, cyl: flatV8, turbo: undefined, elec: undefined, trans: { ...v.trans, teeth: gt },
+  }));
+}
+PICKS.lmp1 = PICKS.hybrid;
+PICKS.lmp2 = 'v8-sprint';
+
+export const CLOSED = { lmp1: true, lmp2: true, porsche: true, mclaren: true, ferrari: true, aston: true };
 const available = Object.fromEntries(Object.keys(VOICES).map(car =>
   [car, Object.values(ROUNDS).flatMap(set => set[car])]));
 export const PICK_KEY = 'apex-engine-picks-v2';

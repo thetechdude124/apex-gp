@@ -1,7 +1,7 @@
 // Game tuning in SI units. Gear speeds are metres/second at the rev limiter.
 import { CAR } from './physics.js';
 
-export const CLASSES = { f1: 'F1', f2: 'F2', hybrid: 'Hybrid prototype', gt3: 'GT3' };
+export const CLASSES = { f1: 'F1', f2: 'F2', hybrid: 'Hybrid prototype', lmp1: 'LMP1', lmp2: 'LMP2', gt3: 'GT3' };
 export const SETUPS = {
   low: { name: 'Low', detail: 'Straight-line speed', lift: 0.83, drag: 0.91 },
   balanced: { name: 'Medium', detail: 'Balanced', lift: 1, drag: 1 },
@@ -26,6 +26,16 @@ export const VEHICLES = {
     mass: 1030, Iz: 1370, a: 1.68, b: 1.46, h: 0.32, ClA: 3.75, CdA: 1.06, mu: 1.68,
     P: 485e3, ersP: 80e3, ersCap: 3.4e6, drsCd: 0, drsCl: 0, brakeForce: 46500,
     rpmMax: 9600, rpmIdle: 3100, gears: [23, 36, 48, 59, 69, 80, 94],
+  } },
+  lmp1: { name: 'LMP1 Hybrid', classId: 'lmp1', params: {
+    mass: 892, Iz: 1225, a: 1.59, b: 1.36, h: 0.3, ClA: 4.12, CdA: 1.02, mu: 1.7,
+    P: 435e3, ersP: 205e3, ersCap: 5.5e6, drsCd: 0, drsCl: 0, brakeForce: 47000,
+    rpmMax: 9400, rpmIdle: 3000, gears: [24, 36, 49, 61, 72, 83, 96],
+  } },
+  lmp2: { name: 'LMP2 V8', classId: 'lmp2', params: {
+    mass: 955, Iz: 1310, a: 1.61, b: 1.4, h: .33, ClA: 3.14, CdA: 1.07, mu: 1.6,
+    P: 407e3, ersP: 0, ersCap: 0, drsCd: 0, drsCl: 0, brakeForce: 39500,
+    rpmMax: 9000, rpmIdle: 2800, gears: [26, 39, 51, 63, 75, 88],
   } },
   porsche: { name: 'Porsche 911 GT3 R', classId: 'gt3', params: { ...gt3, a: 1.46, b: 1.05, aeroBal: 0.40, rearGrip: 1.10 } },
   mclaren: { name: 'McLaren 720S GT3', classId: 'gt3', params: { ...gt3, a: 1.52, b: 1.18, h: 0.37, Iz: 1490, CdA: 1.15, rpmMax: 7950 } },
@@ -59,7 +69,7 @@ export function carParams(vehicle = 'f1', setup = 'balanced', human = false) {
 
 const gtCars = Object.keys(VEHICLES).filter((id) => VEHICLES[id].classId === 'gt3');
 
-// Start with the other classes so even a four-car mixed race has one of each.
+// Fill the other classes first to maximize variety on short mixed grids.
 export function rivalVehicle(index, playerCar, mixed) {
   const ownClass = VEHICLES[vehicleId(playerCar)].classId;
   const classes = mixed ? [...Object.keys(CLASSES).filter((id) => id !== ownClass), ownClass] : [ownClass];

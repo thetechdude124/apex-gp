@@ -14,7 +14,7 @@ const DEFAULTS = {
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'f1', fieldType: 'single',
   // view
-  quality: 'high', mirror: 'on', halo: 'faded', map: 'full',
+  quality: 'high', mirror: 'on', map: 'full',
   // car
   livery: 'team', color: '#1f4fff', color2: '#ffd400', number: '',
 };
@@ -45,7 +45,6 @@ export function resolveSessionTime(trackDef, { time = '', trackTimes = null, wea
 export const view = {
   fov(cam) { const v = prefs.get('fov', {})[cam]; return typeof v === 'number' ? v : CAM_FOV[cam] ?? 60; },
   setFov(cam, deg) { const f = { ...prefs.get('fov', {}) }; f[cam] = Math.max(35, Math.min(110, Math.round(deg))); prefs.set('fov', f); return f[cam]; },
-  get halo() { return cfg.get('halo'); },
   get map() { return cfg.get('map'); },
   set map(v) { cfg.set('map', v); },
   get ers() { return cfg.get('ers'); },
@@ -74,7 +73,6 @@ const ROWS = [
   ['assists', 'steerSpeed', 'Steering speed', 'range', [60, 160, 5, '%']],
   ['view', 'quality', 'Graphics', 'seg', [['low', 'LOW'], ['med', 'MEDIUM'], ['high', 'ULTRA']]],
   ['view', 'mirror', 'Rear-view mirror strip', 'seg', ONOFF],
-  ['view', 'halo', 'Cockpit halo', 'seg', [['solid', 'SOLID'], ['faded', 'SEE-THROUGH'], ['hidden', 'HIDDEN']]],
   ['view', 'map', 'Track map', 'seg', [['full', 'WHOLE CIRCUIT'], ['follow', 'FOLLOW (HEADING UP)'], ['off', 'OFF']]],
 ];
 const TABS = [['race', 'RACE'], ['assists', 'DRIVING AIDS'], ['controls', 'CONTROLS'], ['view', 'VIEW'], ['car', 'MY CAR']];
