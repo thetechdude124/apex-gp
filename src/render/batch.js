@@ -17,7 +17,12 @@ export class Batch {
   setFrame(m) { if (m) this.frame.copy(m); else this.frame.identity(); this.nrm.getNormalMatrix(this.frame); return this; }
   list(mat) {
     let L = this.lists.get(mat);
-    if (!L) { L = { pos: [], nor: [], uv: this.uv ? [] : null, col: [], idx: [] }; this.lists.set(mat, L); }
+    if (!L) {
+      // Mixed batches can omit UVs just for the untextured materials.
+      const uv = this.uv && !mat.userData?.noUV;
+      L = { pos: [], nor: [], uv: uv ? [] : null, col: [], idx: [] };
+      this.lists.set(mat, L);
+    }
     return L;
   }
   // local matrix `lm` (or null) is applied before the frame

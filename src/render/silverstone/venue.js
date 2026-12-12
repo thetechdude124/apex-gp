@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Batch, lin } from '../batch.js';
 import { buildStand, getVenue, venueFlush } from '../grandstand.js';
 import { lattice, trussZ } from '../furniture.js';
-import { sign } from './perimeter.js';
+import { sign, silverstoneSign } from './perimeter.js';
 import { canvasTex, cnv, rng } from '../scenery_textures.js';
 
 export const silverstoneScenery = {
@@ -69,6 +69,7 @@ function frame(root, name, x, y, h, yaw) {
 
 export function buildSilverstoneVenue(root, T, heightAt) {
   const mats = getVenue(root).mats;
+  for (const mat of [mats.steel, mats.paint, mats.glow]) mat.userData.noUV = true;
   const clear = [{ x: -48, y: 0, r: 70 }, { x: 270, y: 367, r: 204 },
     { x: 172, y: 148, r: 116 }, { x: 395, y: -44, r: 142 }, { x: -187, y: 641, r: 80 }];
   homeFlags(mats);
@@ -80,7 +81,7 @@ export function buildSilverstoneVenue(root, T, heightAt) {
     const h = heightAt(x, y).h, seed = rows + len;
     const g = frame(root, name + ' Grandstand', x, y, h, yaw);
     g.userData.apexStand = { len };
-    g.add(buildStand(mats, { len, rows, y0: 2.3, rowD: 0.8, foot: 8, seed, covered,
+    g.add(buildStand(mats, { len, rows, y0: 2.3, rowD: 0.8, foot: 8, buriedFoot: true, seed, covered,
       accent: '#184768', accent2: '#b9c1c6', seats: 1, fill: covered ? 0.96 : 0.84 }));
     for (let dx = -len / 2; dx <= len / 2; dx += 12) {
       const p = new THREE.Vector3(dx, 0, 9).applyEuler(g.rotation).add(g.position);
@@ -93,7 +94,7 @@ export function buildSilverstoneVenue(root, T, heightAt) {
 function hotel(root, T, m) {
   const B = new Batch(), g = frame(root, 'Hilton Garden Inn', -43, 2, T.h[0] - 0.45, -90);
   const taupe = lin('#baa993');
-  B.box(m.clad, 104, 23.4, 17, 0, 10.1, 8.5, { color: charcoal });
+  B.box(m.clad, 104, 23.4, 17, 0, 10.1, 8.5, { color: charcoal, skip: 'b' });
   B.box(m.glass, 103, 5.3, 15, 0, 2.65, 7.2, { uv: 0.14 });
   B.box(m.glass, 11, 21.7, 17.2, 1, 11, 8, { color: metal, uv: 0.16 });
   for (let x = -49; x <= 49; x += 7) {
@@ -128,7 +129,7 @@ function hotel(root, T, m) {
     }
   }
   for (const z of [-17, 21]) {
-    B.box(m.conc, 1.65, 14, 1.4, 0, 4, z, { color: metal });
+    B.box(m.conc, 1.65, 14, 1.4, 0, 4, z, { color: metal, skip: 'b' });
     for (const k of [-1, 1]) B.beam(m.steel, [0, 7, z], [0, 10.4, z + k * 4], 0.44, { color: white });
   }
   B.flush(walk, venueFlush(m));
@@ -139,7 +140,7 @@ function hotel(root, T, m) {
 function nationalPits(root, m, clear) {
   const B = new Batch(), g = frame(root, 'National pits', -236, 1130, 8.65, 41.3);
   g.rotation.z = Math.atan(0.0074);
-  B.box(m.clad, 318, 8, 16, 0, 2, 8.1, { color: metal });
+  B.box(m.clad, 318, 8, 16, 0, 2, 8.1, { color: metal, skip: 'b' });
   B.box(m.conc, 318, 0.4, 12, 0, -0.32, -5.9, { color: metal });
   B.box(m.glass, 317, 2.55, 13, 0, 7.28, 6, { uv: 0.16 });
   for (const y of [5.8, 8.7]) B.box(m.paint, 320, 0.44, 18, 0, y, 5.1, { color: white });
@@ -150,7 +151,7 @@ function nationalPits(root, m, clear) {
     B.box(m.paint, 0.16, 2.9, 0.2, x, 7.3, -0.6, { color: white });
     if (x % 3 < 0.8) B.box(m.clad, 3, 0.89, 2, x, 9.35, 9, { color: metal });
   }
-  B.box(m.clad, 20, 15, 18, -124, 5.8, 7, { color: metal });
+  B.box(m.clad, 20, 15, 18, -124, 5.8, 7, { color: metal, skip: 'b' });
   for (const y of [9.8, 13.7]) {
     B.box(m.glass, 22, 3.1, 19, -124, y, 5, { uv: 0.17 });
     B.box(m.paint, 24, 0.56, 21, -124, y + 1.8, 5, { color: white });
@@ -165,8 +166,8 @@ function nationalPits(root, m, clear) {
 
 function bridges(root, T, m) {
   const B = new Batch();
-  const panel = (text, bg) => new THREE.MeshStandardMaterial({ map: sign(text, bg), vertexColors: true });
-  const venue = panel('SILVERSTONE'), race = panel('BRITISH GP', '#103d73');
+  const panel = map => new THREE.MeshStandardMaterial({ map, vertexColors: true });
+  const venue = panel(silverstoneSign(root)), race = panel(sign('BRITISH GP', '#103d73'));
   for (const [s, banner, foot] of [[616, race], [1540, venue], [2660, venue],
     [3280, race], [4361, venue, true], [4700, race], [5176, venue]]) {
     const i = Math.round(s / T.ds);
@@ -182,7 +183,7 @@ function bridges(root, T, m) {
       B.box(m.sheet, 3.65, 0.5, b - a + 31, 0, 6.05, (a + b) / 2, { color: metal });
       B.box(m.sheet, 3.4, 2.7, b - a + 31, 0, 7.55, (a + b) / 2, { color: white });
       for (const [z, k] of [[a, -1], [b, 1]]) {
-        B.box(m.clad, 5.5, 11, 6.3, 0, 3.5, z + k * 15, { color: metal });
+        B.box(m.clad, 5.5, 11, 6.3, 0, 3.5, z + k * 15, { color: metal, skip: 'b' });
         B.box(m.sheet, 3, 2.45, 17, 0, 4.5, z + k * 25, { color: white, rx: 0.4 * k });
       }
     }
@@ -223,7 +224,7 @@ function trackside(root, m, heightAt) {
     const g = frame(root, 'Escapade', x, y, heightAt(x, y).h, yaw);
     for (let j = 0; j < count; j++) {
       const u = (j - (count - 1) / 2) * 13.5, z = (j % 2) * 3;
-      B.box(m.clad, 10.9, 5.8, 15, u, 1, z + 7.5, { color: cedar });
+      B.box(m.clad, 10.9, 5.8, 15, u, 1, z + 7.5, { color: cedar, skip: 'b' });
       B.box(m.glass, 9.8, 2.9, 0.2, u, 1.78, z, { uv: 0.18 });
       B.box(m.paint, 11.9, 0.46, 17.8, u, 3.86, z + 4.3, { color: metal });
       B.box(m.glass, 11, 3.65, 13.2, u, 5.9, z + 4.9, { uv: 0.16 });
@@ -243,7 +244,7 @@ function trackside(root, m, heightAt) {
   ]) {
     const g = frame(root, name, x, y, heightAt(x, y).h, yaw);
     const len = bays * 10;
-    B.box(m.clad, len, 6.55, 16, 0, 1.1, 8, { color: white });
+    B.box(m.clad, len, 6.55, 16, 0, 1.1, 8, { color: white, skip: 'b' });
     B.box(m.paint, len + 1, 0.44, 19, 0, 4.45, 6.9, { color: navy });
     B.box(m.glass, len, 3.2, 15, 0, 6.2, 8, { uv: 0.16 });
     B.box(m.glass, len, 1.04, 0.08, 0, 5.18, -2.4, { uv: 0.14, color: metal });

@@ -118,7 +118,8 @@ export function buildStand(mats, spec) {
     }
   }
   // ---- shell: front wall with ad boards, sides, back
-  B.box(mats.conc, len, y0 + foot, 0.3, 0, (y0 - foot) / 2, -0.15, { color: CONC_L });
+  const skip = spec.buriedFoot ? 'b' : '';
+  B.box(mats.conc, len, y0 + foot, 0.3, 0, (y0 - foot) / 2, -0.15, { color: CONC_L, skip });
   B.quad(mats.banner, [L, 0.12, -0.315], [-L, 0.12, -0.315], [-L, y0 - 0.06, -0.315], [L, y0 - 0.06, -0.315], { uv: [0, 0, len / 56, 1] });
   B.box(mats.paint, len, 0.07, 0.34, 0, y0 - 0.02, -0.15, { color: accent });
   for (const sx of [-1, 1]) {
@@ -127,7 +128,7 @@ export function buildStand(mats, spec) {
     if (sx > 0) B.quad(mats.conc, b, a, d, c, { uv: [0, 0, D / 4, (y1 + foot) / 4], color: CONC_D }); else B.quad(mats.conc, a, b, c, d, { uv: [0, 0, D / 4, (y1 + foot) / 4], color: CONC_D });
     B.beam(mats.steel, [x, y0 + 1.1, 0], [x, y1 + 1.2, D + 0.4], 0.07, { color: STEEL_L });
   }
-  B.box(mats.clad, len, y1 + 1.2 + foot, 0.4, 0, (y1 + 1.2 - foot) / 2, D + 0.2, { color: accent2, uv: 0.25 });
+  B.box(mats.clad, len, y1 + 1.2 + foot, 0.4, 0, (y1 + 1.2 - foot) / 2, D + 0.2, { color: accent2, uv: 0.25, skip });
   B.box(mats.paint, len + 0.1, 0.9, 0.44, 0, y1 * 0.62, D + 0.2, { color: accent });
   // front parapet rail and aisle handrails
   B.box(mats.steel, len, 0.06, 0.06, 0, y0 + 1.02, -0.2, { color: STEEL_L });

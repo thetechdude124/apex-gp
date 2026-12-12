@@ -1,7 +1,7 @@
 // The driving surface uses trackgen's banked centreline and per-side limits.
 // Only the castings are sampled more often than the two-metre road mesh.
 import * as THREE from 'three';
-import { Batch } from '../batch.js';
+import { Batch, splitForCulling } from '../batch.js';
 import { ribbon, camberY } from '../ribbons.js';
 import { runoffSurface, gravelSurface, grassSurface, GRAVEL_TILE } from '../surface.js';
 import { rng, canvasTex, cnv } from '../scenery_textures.js';
@@ -68,7 +68,7 @@ function shoulders(root, T, side, mats) {
   function band(start, end, mat, opts) {
     const split = start.map((a, i) => Math.max(a, Math.min(end[i], bank[i])));
     for (const [a, b] of [[start, split], [split, end]]) {
-      const g = ribbon(T, { d0: i => side * a[i], d1: i => side * b[i],
+      const g = ribbon(T, { compact: true, d0: i => side * a[i], d1: i => side * b[i],
         mask: i => b[i] > a[i] + 0.001, ...opts });
       if (mat === mats.gravel) {
         const { uv } = g.attributes, rake = new Float32Array(uv.count);
@@ -88,6 +88,7 @@ function shoulders(root, T, side, mats) {
 
   // Slot drain with individual iron bars and concrete lips at the paved edges.
   lay(root, ribbon(T, {
+    compact: true,
     d0: i => side * (w[i] + 0.06), d1: i => side * (w[i] + 0.3),
     mask: i => !pit(i) && !kerb[i] && !kerb[(i + T.N - 1) % T.N] && !kerb[(i + 1) % T.N]
       && paved[i] - w[i] < 1.2, vScale: 1.28, y: () => 0.002,
@@ -137,11 +138,12 @@ function casts(root, T, side, mats) {
 // Paired braking streaks, with some diverging off the driven line. Laid
 // separately from the asphalt map so they don't repeat along the straights.
 function deposits(root, T) {
-  const B = new Batch(), random = rng(1948);
+  const B = new Batch({ uv: false }), random = rng(1948);
   const rubber = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true,
     blending: THREE.MultiplyBlending, side: THREE.DoubleSide, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -1 });
   const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+  const flush = () => B.flush(root, mat => ({ cast: false, receive: mat === stone }));
   for (const turn of [776, 924, 1860, 2010, 2960, 3770, 3920, 4940, 5400]) {
     for (let k = 0; k < 12; k++) {
       const start = Math.round((turn - 36 - random() * 93) / T.ds);
@@ -164,6 +166,8 @@ function deposits(root, T) {
   for (const side of [1, -1]) {
     const { gravel, paved } = T.edges[side];
     for (let i = 0; i < T.N - 1; i++) {
+      // Local gravel batches can be culled and fit in 16-bit indices.
+      if (i % 512 === 0) flush();
       if (gravel[i] - paved[i] < 2) continue;
       const count = random() ** 2 * 22;
       for (let k = 0; k < count; k++) {
@@ -176,7 +180,7 @@ function deposits(root, T) {
       }
     }
   }
-  B.flush(root, mat => ({ cast: false, receive: mat === stone }));
+  flush();
 }
 
 // One black/white pair every six ribs. The relief and its shadows come
@@ -203,6 +207,7 @@ function markings(root, T, mats) {
   for (const [a, b, side] of [[758, 796, -1], [904, 950, 1], [3454, 3532, 1]]) {
     const outer = i => Math.min(1, Math.max(0, Math.min(i * T.ds - a, b - i * T.ds) / 9));
     lay(root, ribbon(T, {
+      compact: true,
       d0: i => side * (T.halfWidth[i] + 1.5),
       d1: i => side * (T.halfWidth[i] + 1.5 + 1.05 * outer(i)),
       mask: i => outer(i) > 0, y: () => -0.004, vScale: 3,
@@ -214,7 +219,7 @@ function markings(root, T, mats) {
   // Race timing, starts and pit scripts still use the game's common zero.
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -1 });
-  const B = new Batch();
+  const B = new Batch({ uv: false });
   const point = (s, d) => {
     const p = T.pit.pos(s, d);
     return [p.x, p.h + camberY(T, p.i, d) + 0.009, -p.y];
@@ -248,6 +253,9 @@ function drain() {
 
 export function buildSilverstoneRoad(root, T, asp, track, sc) {
   asphalt(track, T);
+  // Share the finished vertices and normals across independently culled tiles.
+  root.add(...splitForCulling(track, 4).children);
+  root.userData.pitAsphalt = asp;
   const painted = opts => new THREE.MeshStandardMaterial({ vertexColors: true,
     roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, ...opts });
   const mats = {

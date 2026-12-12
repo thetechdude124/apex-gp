@@ -267,8 +267,8 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   trackGeo.deleteAttribute('color');
   const track = new THREE.Mesh(trackGeo, trackMat);
   track.receiveShadow = true;
-  // These two circuits split the road after attaching their shader attributes.
-  if (!spielberg && !sakhir) root.add(track);
+  // These circuits split the road after attaching their shader attributes.
+  if (!spielberg && !sakhir && !silverstone) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = T.spa ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -434,7 +434,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     // Vertex tints for fields, woodland floor, steep ground and beaches.
     tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
-  const ttex = sakhir ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
+  const ttex = sakhir || silverstone ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: 0, vertexColors: true, sandy: !!sc.sandy }));
   terrain.receiveShadow = true;
   root.add(splitForCulling(terrain, 7));
@@ -478,7 +478,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const customStands = spielberg || sakhir;
+  const customStands = spielberg || sakhir || silverstone;
   const standMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
   const roofMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
   const crowdMat = customStands ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });

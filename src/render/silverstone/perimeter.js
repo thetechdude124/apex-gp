@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Batch, lin } from '../batch.js';
 import { barrier, fenceFine, contactStrip, tyreWall } from '../detail.js';
 import { ribbon, ribbonWall, profileStrip, camberY } from '../ribbons.js';
@@ -19,6 +20,10 @@ export function sign(text, base = '#131921', ink = '#fafafa') {
   g.fillStyle = ink; g.textAlign = 'center';
   g.fillText(text, 585, 98, 770);
   return canvasTex(c, { repeat: true });
+}
+
+export function silverstoneSign(root) {
+  return root.userData.silverstoneSign ??= sign('SILVERSTONE');
 }
 
 function impactTexture() {
@@ -56,7 +61,7 @@ function markers(root, T, steel) {
       const pt = T.pit.pos(i * T.ds, d);
       B.setFrame(new THREE.Matrix4().makeRotationY(Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2 - side * 0.14)
         .setPosition(pt.x, pt.h + camberY(T, i, d), -pt.y));
-      for (const x of [-0.52, 0.52]) B.box(steel, 0.06, 1.1, 0.06, x, 0.4, -0.09, { color: lin('#54585a') });
+      for (const x of [-0.52, 0.52]) B.box(steel, 0.06, 1.1, 0.06, x, 0.4, -0.09, { color: lin('#54585a'), skip: 'b' });
       B.box(steel, 1.55, 1.1, 0.1, 0, 1.04, -0.06, { color: lin('#1d2024') });
       B.quad(boards.get(n), [-0.74, 0.52, 0], [0.74, 0.52, 0], [0.74, 1.56, 0], [-0.74, 1.56, 0]);
     }
@@ -69,12 +74,14 @@ export function buildPerimeter(root, T) {
   const concrete = mat({ map: barrier(), roughness: 0.87 });
   const rail = mat({ color: 0xb6bbc0, metalness: 0.54, roughness: 0.47 });
   const steel = mat({ vertexColors: true, metalness: 0.44, roughness: 0.58 });
+  steel.userData.noUV = true;
   const net = mat({ map: fenceFine(), transparent: true, depthWrite: false });
+  root.userData.pitFenceMap = net.map;
   const rubber = mat({ map: tyreWall(), roughness: 0.92 });
   const dark = mat({ color: 0x26282b, roughness: 0.91 });
   const blocks = mat({ map: impactTexture(), roughness: 0.64 });
   const banners = [
-    [mat({ map: sign('SILVERSTONE') }), [[0, 160], [2230, 2350], [2620, 2720], [5670, 5891]]],
+    [mat({ map: silverstoneSign(root) }), [[0, 160], [2230, 2350], [2620, 2720], [5670, 5891]]],
     [mat({ map: sign('BRITISH GP', '#143861') }), [[1340, 1520], [2560, 2620], [3190, 3280], [4420, 4590]]],
   ];
   const occlusion = new THREE.MeshBasicMaterial({ map: contactStrip(), color: 0, transparent: true,
@@ -97,27 +104,31 @@ export function buildPerimeter(root, T) {
     const plain = i => closed(i) && !armco(i) && !impact(i);
     // Offset zero is the collision face, including on the red and white
     // absorbers. The tyre packs sit behind, never in front of that face.
-    const strip = (profile, material, mask, uLen, cast) => add(profileStrip(T,
-      { side, d: line, profile, mask, uLen }), material, cast);
+    const sweep = (profile, mask, uLen) => profileStrip(T,
+      { side, d: line, profile, mask, uLen, compact: true, uv: !!uLen });
+    const strip = (profile, material, mask, uLen, cast) => add(sweep(profile, mask, uLen), material, cast);
     strip([[0, -0.1, 0], [0, 0.23, 0.23], [0.1, 1.12, 0.95], [0.49, 1.12, 1], [0.49, -3.6, 0]],
       concrete, plain, 8, true);
     strip([[0, -0.12, 0], [0, 1.02, 0.92], [0.07, 1.1, 1], [0.72, 1.1, 1]], blocks, impact, 8, true);
     strip([[0.72, -0.2, 0], [0.72, 1.42, 1]], rubber, impact, 5.3);
-    strip([[0.72, 1.42, 0], [1.52, 1.42, 1], [1.52, -3.6, 0]], dark, impact, 5);
+    strip([[0.72, 1.42, 0], [1.52, 1.42, 1], [1.52, -3.6, 0]], dark, impact);
     strip([[0.2, -0.1, 0], [0.2, 0.12, 0.2], [0.55, 0.12, 0.25], [0.55, -3.6, 0]], concrete, armco, 6);
-    for (const y of [0.12, 0.46, 0.8]) {
-      strip([[0.08, y, 0], [0, y + 0.07, 0.2], [0.065, y + 0.16, 0.5],
-        [0, y + 0.26, 0.8], [0.08, y + 0.33, 1]], rail, armco, 4, true);
-    }
+    // Merge top to bottom so distant rails retain their draw order when
+    // depth values tie. Keep cables separate as only the rails cast shadows.
+    const rails = [0.8, 0.46, 0.12].map(y => sweep([[0.08, y, 0], [0, y + 0.07, 0.2],
+      [0.065, y + 0.16, 0.5], [0, y + 0.26, 0.8], [0.08, y + 0.33, 1]], armco));
+    add(mergeGeometries(rails), rail, true);
     for (const campaign of banners) {
-      add(ribbonWall(T, line, 0.14, 1.13, side * 8, 1, i => plain(i) && signAt(i) === campaign && !pit(i)), campaign[0]);
+      const visible = i => plain(i) && signAt(i) === campaign && !pit(i);
+      add(ribbonWall(T, line, 0.14, 1.13, side * 8, 1, visible, true), campaign[0]);
     }
     strip([[0.44, 1.08, 0], [0.44, 3.88, 2.8], [-0.21, 4.64, 3.8]], net, closed, 1.12);
-    for (const y of [2.48, 3.88, 4.64]) {
+    const cables = [4.64, 3.88, 2.48].map(y => {
       const x = y > 4 ? -0.21 : 0.44;
-      strip([[x, y - 0.014, 0], [x, y + 0.014, 1]], rail, closed, 4);
-    }
-    add(ribbon(T, { d0: line, d1: i => line(i) - side * 1.3, y: () => 0.006, mask: closed }), occlusion);
+      return sweep([[x, y - 0.014, 0], [x, y + 0.014, 1]], closed);
+    });
+    add(mergeGeometries(cables), rail);
+    add(ribbon(T, { d0: line, d1: i => line(i) - side * 1.3, y: () => 0.006, mask: closed, compact: true }), occlusion);
 
     // Space uprights by actual fence length through the large escape fans.
     const B = new Batch(), zinc = lin('#7a8187'), orange = lin('#fa7928');

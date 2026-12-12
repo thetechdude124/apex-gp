@@ -70,6 +70,7 @@ export function ribbonWall(T, dFn, y0, y1, uLen, vRepeat = 1, mask = null, compa
 // metres behind the line (away from the track), y above the road, v the texture coordinate.
 // Every facet of the section gets its own vertices, so its edges stay crisp under the sun.
 // o: { d(i) signed lateral offset of the line, side (+1 left / -1 right), profile, uLen, mask(i) }
+// Set uv: false for solid colours to skip distance tracking and texture coordinates.
 export function profileStrip(T, o) {
   // Parallel rails with a common material can share one sweep. Each pair
   // is an independent facet, so there are no faces across the gaps.
@@ -77,15 +78,17 @@ export function profileStrip(T, o) {
   for (const profile of o.profiles ?? [o.profile]) {
     for (let k = 1; k < profile.length; k++) facets.push(profile[k - 1], profile[k]);
   }
-  const pos = [], uv = [], idx = [];
+  const pos = [], uv = o.uv === false ? null : [], idx = [];
   const W = facets.length;
   let s = 0, px = 0, py = 0, previous = false;
   for (let r = 0; r <= N; r++) {
     const i = r % N, d = o.d(i);
-    const bx = T.x[i] + T.nx[i] * d, by = T.y[i] + T.ny[i] * d;
-    if (r > 0) s += Math.hypot(bx - px, by - py);
-    px = bx; py = by;
-    // Measure the whole wall, including gaps, so repeated signs keep their phase.
+    if (uv) {
+      // Measure the whole wall, including gaps, so repeated signs keep their phase.
+      const bx = T.x[i] + T.nx[i] * d, by = T.y[i] + T.ny[i] * d;
+      if (r > 0) s += Math.hypot(bx - px, by - py);
+      px = bx; py = by;
+    }
     const draw = r < N && (!o.mask || o.mask(r));
     if (o.compact && !previous && !draw) continue;
     previous = draw;
@@ -93,7 +96,7 @@ export function profileStrip(T, o) {
     for (const [x, y, v] of facets) {
       const dd = d + o.side * x;
       pos.push(T.x[i] + T.nx[i] * dd, T.h[i] + camberY(T, i, dd) + y, -(T.y[i] + T.ny[i] * dd));
-      uv.push(s / o.uLen, v);
+      if (uv) uv.push(s / o.uLen, v);
     }
     if (!draw) continue;
     for (let k = 0; k < W; k += 2) {
@@ -103,7 +106,7 @@ export function profileStrip(T, o) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;

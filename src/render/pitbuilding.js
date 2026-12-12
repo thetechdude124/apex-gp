@@ -40,6 +40,7 @@ const SUITS = ['#3a6ea5', '#d9d9d6', '#2f3338', '#b0413e', '#e0b82e', '#4a7c59',
 
 export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   const P = T.pit, side = P.side;
+  const wing = T.id === 'silverstone';
   const nB = P.boxes.length, bay = P.boxes[1] - P.boxes[0];
   const r0 = P.boxes[0] - bay / 2, r1 = P.boxes[nB - 1] + bay / 2, len = r1 - r0, depth = 15, F = depth / 2;
   const ic = idxAt((r0 + r1) / 2), off = side * (P.garageD + depth / 2);
@@ -60,6 +61,7 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     fascia.emissive.setHex(0xb8b8b8);
   }
   const inner = indoorMaterial(); // garage interiors: lit by their own strip lights
+  if (wing) inner.userData.noUV = true;
   const B = new Batch();
   const XL = len / 2 + 12, gh = 5.4, doorH = 3.95, gd = 10; // half length incl. end blocks, ground-floor height, door height, garage depth
   const flags = [];
@@ -138,8 +140,11 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     B.box(mats.steel, 0.16, 3.5, 0.16, xa, gh + 2.0, F + 0.9, { color: STEEL_L, skip: 'tb' });
     addPerson(B, mats.paint, k % 2 ? 'idle' : 'hips', x0 + ((k * 37) % 9) - 4, gh + 0.3, F + 0.55, 0.2 * ((k % 3) - 1), { suit: SUITS[k % SUITS.length], lid: SUITS[(k + 3) % SUITS.length] });
     if (k % 2 === 0) addPerson(B, mats.paint, 'idle', x0 + ((k * 53) % 7) - 6, gh + 0.3, F + 0.4, 0.3, { suit: SUITS[(k + 2) % SUITS.length], lid: SUITS[(k + 5) % SUITS.length] });
-    B.box(mats.paint, 2.4, 1.2, 1.5, x0 + bay * 0.2, 9.48 + 0.6, -F + 2.2, { color: lin('#b9bdc2'), topColor: lin('#5a5f66'), skip: 'b' });
-    B.box(mats.paint, 1.2, 0.7, 1.2, x0 - bay * 0.25, 9.48 + 0.35, -F + 3.5, { color: lin('#a9adb3'), topColor: lin('#4a4f56'), skip: 'b' });
+    // The Wing's solid slab (9.15–10.75 m) encloses the rooftop plant.
+    if (!wing) {
+      B.box(mats.paint, 2.4, 1.2, 1.5, x0 + bay * 0.2, 9.48 + 0.6, -F + 2.2, { color: lin('#b9bdc2'), topColor: lin('#5a5f66'), skip: 'b' });
+      B.box(mats.paint, 1.2, 0.7, 1.2, x0 - bay * 0.25, 9.48 + 0.35, -F + 3.5, { color: lin('#a9adb3'), topColor: lin('#4a4f56'), skip: 'b' });
+    }
     B.tube(mats.steel, [xa, 9.5, F + 1.3], [xa, 13.2, F + 1.3], 0.05, 5, { color: STEEL_L });
     flags.push({ x: xa, y: 13.1, z: F + 1.3, w: 2.3, h: 1.4, k });
   }
@@ -161,7 +166,7 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   B.quad(mats.sheet, [-XL - 1.7, 9.72, F + 3.3], [XL + 1.7, 9.72, F + 3.3], [XL + 1.7, 9.72, -F - 0.7], [-XL - 1.7, 9.72, -F - 0.7], { uv: [0, 0, (XL * 2 + 3.4) / 4, (depth + 4) / 4], color: lin('#c3c7cb') });
   B.box(mats.paint, XL * 2 + 4, 0.5, 0.25, 0, 9.85, F + 3.5, { color: WHITE }); B.box(mats.paint, XL * 2 + 4, 0.5, 0.25, 0, 9.85, -F - 0.9, { color: WHITE });
   for (const sx of [-1, 1]) B.box(mats.paint, 0.25, 0.5, depth + 4.6, sx * (XL + 1.9), 9.85, 1.3, { color: WHITE });
-  B.box(mats.paint, XL * 2, 0.06, 1.2, 0, 9.7, -F + 0.4, { color: lin('#7d838a') });
+  if (!wing) B.box(mats.paint, XL * 2, 0.06, 1.2, 0, 9.7, -F + 0.4, { color: lin('#7d838a') });
   if (T.id === 'spielberg') {
     spielbergPits(B, mats, XL);
   } else {
@@ -174,7 +179,7 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     }
   }
   // Silverstone's Wing includes race control and follows the sloping garage apron.
-  if (T.id === 'silverstone') {
+  if (wing) {
     g.rotation.z = side * Math.atan(T.grade[ic]);
     buildWing(B, mats);
   } else if (T.id !== 'spielberg' && T.id !== 'imola') {
