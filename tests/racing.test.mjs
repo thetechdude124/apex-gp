@@ -232,7 +232,7 @@ test('mixed and single-class grids, AI profiles and online vehicle selection', (
 });
 
 test('DRS still needs the zone and eligibility, and braking closes the flap', () => {
-  for (const vehicle of ['f1', 'f2', 'hybrid', 'porsche']) {
+  for (const vehicle of ['f1', 'f2', 'lmp1', 'porsche']) {
     const r = raceWith({mode:'trial', grid:[{isPlayer:true, vehicle}]}), e = r.player;
     const z = T.drs[0], idx = (z.start + 4) % T.N;
     r.place(e, idx * T.ds, 0, 60);

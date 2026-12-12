@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as nodeModule from 'node:module';
 import { CARS, defaultDesign } from '../src/render/designs/catalog.js';
-import { carParams, roomVehicle, rivalVehicle } from '../src/sim/vehicles.js';
+import { CLASSES, VEHICLES, carParams, roomVehicle, rivalVehicle, vehicleId } from '../src/sim/vehicles.js';
 import { voiceFor } from '../src/sound/voices.js';
 
 test('the racing models load with the game import map', {
@@ -135,7 +135,11 @@ test('the approved race models keep their Round 5 identities', () => {
 
 test('prototype classes race separately and appear together in mixed grids', () => {
   const field = new Set(Array.from({ length: 12 }, (_, i) => rivalVehicle(i, 'f1', true)));
-  for (const id of ['hybrid', 'lmp1', 'lmp2']) {
+  assert.ok(!Object.hasOwn(CLASSES, 'hybrid') && !Object.hasOwn(VEHICLES, 'hybrid'));
+  assert.ok(!field.has('hybrid'));
+  assert.equal(vehicleId('hybrid'), 'lmp1');
+  assert.equal(roomVehicle('hybrid', 'f1', 'mixed'), 'lmp1');
+  for (const id of ['lmp1', 'lmp2']) {
     assert.ok(field.has(id));
     assert.equal(rivalVehicle(0, id, false), id);
     assert.ok(voiceFor(id, {}));

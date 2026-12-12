@@ -1,7 +1,7 @@
 // Game tuning in SI units. Gear speeds are metres/second at the rev limiter.
 import { CAR } from './physics.js';
 
-export const CLASSES = { f1: 'F1', f2: 'F2', hybrid: 'Hybrid prototype', lmp1: 'LMP1', lmp2: 'LMP2', gt3: 'GT3' };
+export const CLASSES = { f1: 'F1', f2: 'F2', lmp1: 'LMP1', lmp2: 'LMP2', gt3: 'GT3' };
 export const SETUPS = {
   low: { name: 'Low', detail: 'Straight-line speed', lift: 0.83, drag: 0.91 },
   balanced: { name: 'Medium', detail: 'Balanced', lift: 1, drag: 1 },
@@ -22,11 +22,6 @@ export const VEHICLES = {
     P: 465e3, ersP: 0, ersCap: 0, drsCd: 0.23, drsCl: 0.57, brakeForce: 41500,
     rpmMax: 8750, rpmIdle: 3000, gears: [25, 39, 52, 64, 77, 92],
   } },
-  hybrid: { name: 'Hybrid prototype', classId: 'hybrid', params: {
-    mass: 1030, Iz: 1370, a: 1.68, b: 1.46, h: 0.32, ClA: 3.75, CdA: 1.06, mu: 1.68,
-    P: 485e3, ersP: 80e3, ersCap: 3.4e6, drsCd: 0, drsCl: 0, brakeForce: 46500,
-    rpmMax: 9600, rpmIdle: 3100, gears: [23, 36, 48, 59, 69, 80, 94],
-  } },
   lmp1: { name: 'LMP1 Hybrid', classId: 'lmp1', params: {
     mass: 892, Iz: 1225, a: 1.59, b: 1.36, h: 0.3, ClA: 4.12, CdA: 1.02, mu: 1.7,
     P: 435e3, ersP: 205e3, ersCap: 5.5e6, drsCd: 0, drsCl: 0, brakeForce: 47000,
@@ -43,7 +38,11 @@ export const VEHICLES = {
   aston: { name: 'Aston Martin Vantage GT3', classId: 'gt3', params: { ...gt3, a: 1.39, b: 1.32, mass: 1320, Iz: 1850, brakeBias: 0.62, P: 425e3, rpmMax: 7200 } },
 };
 
-export function vehicleId(id) { return Object.hasOwn(VEHICLES, id) ? id : 'f1'; }
+export function vehicleId(id) {
+  // Old links, saved grids and rooms used the retired prototype ID.
+  if (id === 'hybrid') return 'lmp1';
+  return Object.hasOwn(VEHICLES, id) ? id : 'f1';
+}
 
 // A class lock still allows different models within the host's class (e.g. two GT3 makes).
 export function roomVehicle(requested, hostVehicle, fieldType) {

@@ -1,4 +1,4 @@
-import { VEHICLES, carParams } from '../src/sim/vehicles.js';
+import { VEHICLES, carParams, vehicleId } from '../src/sim/vehicles.js';
 import { ROUNDS, RANKINGS, REFERENCES, CLOSED, PICK_KEY, readPicks, voiceFor } from '../src/sound/voices.js';
 import { createRig, CAMS } from '../src/sound/rig.js';
 import { createDrive } from './drive.js';
@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const cars = {
   f1: ['Formula One', '2023–25  ·  1.6 L turbo V6 hybrid'],
   f2: ['Formula Two', '2024  ·  3.4 L Mecachrome V6  ·  Single turbo'],
-  hybrid: ['Prototype', 'Hybrid  ·  7-speed sequential'],
+  lmp1: ['LMP1', 'Hybrid  ·  7-speed sequential'],
   porsche: ['Porsche', 'GT3  ·  4.2 L flat-six  ·  Naturally aspirated'],
   mclaren: ['McLaren', 'GT3  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
   ferrari: ['Ferrari', 'GT3  ·  3.0 L twin-turbo V6'],
@@ -15,7 +15,8 @@ const cars = {
 };
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);
-const first = Object.hasOwn(cars, query.get('car')) ? query.get('car') : 'f1';
+const requestedCar = vehicleId(query.get('car'));
+const first = Object.hasOwn(cars, requestedCar) ? requestedCar : 'f1';
 // Links shared before round two already contain a numbered option.
 const legacyLink = query.has('opt') && !query.has('round');
 const requested = Number(query.get('round'));
@@ -30,6 +31,9 @@ if (!review || typeof review !== 'object') review = {};
 review.notes ||= {};
 review.round2 ||= {};
 review.round3 ||= {};
+for (const group of [review.notes, review.round2, review.round3]) {
+  if (group.hybrid && !group.lmp1) group.lmp1 = group.hybrid;
+}
 let carId, voice, rig, drive, params, ctx, volume, analyser;
 let cam = CAMS[Number(query.get('cam'))] || CAMS[0];
 let mode = [...$('modes').children].find(b => b.dataset.mode === query.get('mode'))?.dataset.mode || 'auto';
@@ -59,7 +63,7 @@ function ranks(car = carId) {
   return review['round' + round][car] || [null, null];
 }
 function rankingSummary() {
-  const short = { f1: 'f1', f2: 'f2', hybrid: 'pro', porsche: 'por', mclaren: 'mcl', ferrari: 'fer', aston: 'am' };
+  const short = { f1: 'f1', f2: 'f2', lmp1: 'lmp1', porsche: 'por', mclaren: 'mcl', ferrari: 'fer', aston: 'am' };
   return Object.keys(cars).map(car => {
     const keys = ranks(car).map(id => ROUNDS[round][car].findIndex(v => v.id === id) + 1 || '–');
     return short[car] + ': ' + (keys[1] && keys[1] !== '–' ? keys.join(', ') : keys[0] || '–');
@@ -102,7 +106,7 @@ function render() {
   $('dyno').hidden = mode !== 'hold';
   $('pedals').hidden = mode !== 'manual' && mode !== 'rev';
   $('brake').hidden = mode === 'rev';
-  $('spec').textContent = (carId === 'hybrid' ? voice.name + '  ·  ' : '') + cars[carId][1];
+  $('spec').textContent = (carId === 'lmp1' ? voice.name + '  ·  ' : '') + cars[carId][1];
   // Preserve the active numbered profile while auditioning a reference.
   const url = new URL(location.href);
   for (const [key, val] of Object.entries({ car: carId, round, opt: selected + 1, cam: CAMS.indexOf(cam), mode })) url.searchParams.set(key, val);

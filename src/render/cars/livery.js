@@ -282,7 +282,6 @@ const PLACE = {
   mclaren: { bonnet: 1.95, roof: 0.15, deck: -1.55, doorY: 0.52, wordY: 0.215, lowSize: 0.075, sill: false }, // deep door scallop: lettering sits under it
   ferrari: { bonnet: 1.9, roof: 0.1, deck: -1.6, doorY: 0.52, wordY: 0.3 },
   aston: { bonnet: 1.55, roof: -0.55, deck: -1.95, doorY: 0.54, wordY: 0.31 },
-  hybrid: { bonnet: 2.05, roof: 0.05, deck: -1.3, doorY: 0.44, wordY: 0.26, narrow: true },
 };
 
 function paint(team, number, vehicle, car, size) {
@@ -305,7 +304,7 @@ function paint(team, number, vehicle, car, size) {
   const font = L.font || '800 {px}px "Helvetica Neue", Arial, sans-serif';
   const numFont = '900 {px}px "Helvetica Neue", "Arial Narrow", Arial, sans-serif';
   const driver = (team.drivers || []).find((d) => d[2] === number);
-  const cls = vehicle === 'hybrid' ? 'HYBRID' : 'GT3', clsCol = vehicle === 'hybrid' ? '#d8232a' : '#ff8a00';
+  const cls = 'GT3', clsCol = '#ff8a00';
   const doorY = place.doorY ?? 0.52, wordY = place.wordY ?? 0.3;
   const panelInk = ink(D.panel);
 
@@ -357,21 +356,18 @@ function paint(team, number, vehicle, car, size) {
   top((p) => {
     // read from the front: partner across the bonnet, number just behind the nose
     const front = { along: [0, -1], up: [-1, 0] };
-    const narrow = place.narrow;
-    p.text(L.partner, C.bonnet - (narrow ? 0.1 : 0), 0, narrow ? 0.085 : 0.13, D.mark, { ...front, font, spacing: L.spacing || 0, maxW: narrow ? 0.5 : 0.85, stroke: rgba(L.deep, 0.9), strokeW: 0.01 });
-    if (!narrow) {
-      p.rect(C.bonnet + 0.24, -0.17, C.bonnet + 0.52, 0.17, D.panel);
-      p.text(String(number), C.bonnet + 0.375, 0, 0.2, panelInk, { ...front, font: numFont, maxW: 0.3 });
-    }
+    p.text(L.partner, C.bonnet, 0, 0.13, D.mark, { ...front, font, spacing: L.spacing || 0, maxW: 0.85, stroke: rgba(L.deep, 0.9), strokeW: 0.01 });
+    p.rect(C.bonnet + 0.24, -0.17, C.bonnet + 0.52, 0.17, D.panel);
+    p.text(String(number), C.bonnet + 0.375, 0, 0.2, panelInk, { ...front, font: numFont, maxW: 0.3 });
     // roof: number read from the car's left, as the timing cameras see it, driver flags strip
     const left = { along: [1, 0], up: [0, -1] };
-    const rw = narrow ? 0.2 : 0.26, rh = narrow ? 0.17 : 0.22;
+    const rw = 0.26, rh = 0.22;
     p.rect(C.roof - rw, -rh, C.roof + rw, rh, D.panel);
     p.rect(C.roof - rw, rh - 0.05, C.roof + rw, rh, clsCol);
-    p.text(String(number), C.roof, 0.02, narrow ? 0.2 : 0.27, panelInk, { ...left, font: numFont, maxW: rw * 1.7 });
+    p.text(String(number), C.roof, 0.02, 0.27, panelInk, { ...left, font: numFont, maxW: rw * 1.7 });
     // rear deck: team word read from behind, partner marks on the rear wings
     const back = { along: [0, 1], up: [1, 0] };
-    if (D.word) p.text(D.word, C.deck, 0, narrow ? 0.07 : 0.1, D.roofInk && L.style === 'kestrel' ? D.roofInk : D.markRear || D.wordInk, { ...back, font, spacing: 0.2, maxW: narrow ? 0.4 : 0.8 });
+    if (D.word) p.text(D.word, C.deck, 0, 0.1, D.roofInk && L.style === 'kestrel' ? D.roofInk : D.markRear || D.wordInk, { ...back, font, spacing: 0.2, maxW: 0.8 });
     for (const s of [-1, 1]) p.text(MARKS[((team.pace || 0) + (s > 0 ? 2 : 6)) % MARKS.length], C.a + 0.05, s * 0.78, 0.035, D.sill, { along: [s, 0], up: [0, -s], font, maxW: 0.3 });
   });
 

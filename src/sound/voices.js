@@ -89,7 +89,7 @@ export const ORIGINALS = {
       pipes: [2.75, 3.35], bank: .54, peaks: [242, 605, 1210, 2390], airbox: 495,
       bite: .64, body: 1.27, rasp: .79, lift: .21, intake: 1.04, spread: .57, boost: 1.66 }),
   ],
-  hybrid: [
+  lmp1: [
     tune(prototype, 'v8-race', '5.5 L V8 · Cross-plane', 'An uneven, naturally aspirated rumble with a hard top end.', {
       pipes: [3.68, 4.31], bank: .74, peaks: [151, 388, 978, 2230], airbox: 388,
       bite: .76, body: 1.67, rasp: 1.04, lift: .76, intake: .73 }),
@@ -165,11 +165,11 @@ export const ORIGINALS = {
 // sounds even when a listener subsequently changes their own rankings.
 export const RANKINGS = {
   1: {
-    f1: [4, 2], f2: [4, 3], hybrid: [2, 3], porsche: [4, 2],
+    f1: [4, 2], f2: [4, 3], lmp1: [2, 3], porsche: [4, 2],
     mclaren: [3], ferrari: [3], aston: [4, 1],
   },
   2: {
-    f1: [3, 2], f2: [3, 4], hybrid: [2, 3], porsche: [4, 1],
+    f1: [3, 2], f2: [3, 4], lmp1: [2, 3], porsche: [4, 1],
     mclaren: [1, 2], ferrari: [1, 2], aston: [2, 4],
   },
 };
@@ -205,7 +205,7 @@ function revise(source, id, name, note, {
 
 const [air, mercedes] = firstPicks.f1;
 const [inlet, headers] = firstPicks.f2;
-const [proto6, proto8] = firstPicks.hybrid;
+const [proto6, proto8] = firstPicks.lmp1;
 const [touring, trumpets] = firstPicks.porsche;
 const [primaries] = firstPicks.mclaren;
 const [split] = firstPicks.ferrari;
@@ -238,7 +238,7 @@ const roundTwo = {
       returnMs: 2.91, fullness: .74, response: .85, pipes: [4.34, 5.19], airbox: 344,
       bank: .69, lift: 1.18, intake: 1.18, length: .96, boost: .77 }),
   ],
-  hybrid: [
+  lmp1: [
     revise(proto6, 'proto6-charge', 'V6 · Fast boost', 'A full intake pulse on corner exit and a short lift between gears.', {
       returnMs: 1.94, fullness: 1.08, response: 1.04, pipes: [2.28, 3.18], airbox: 496, intake: 1.21, bank: .38, boost: .86, level: .95 }),
     revise(proto6, 'proto6-distance', 'V6 · Endurance', 'Longer pipes pull the V6 down into a smoother, bassier register.', {
@@ -308,7 +308,7 @@ const roundTwo = {
 export const REFERENCES = { 1: firstPicks, 2: references(2, roundTwo) };
 const [longInlet, paired] = REFERENCES[2].f1;
 const [longMeca, overrun] = REFERENCES[2].f2;
-const [endurance6, lowBoost8] = REFERENCES[2].hybrid;
+const [endurance6, lowBoost8] = REFERENCES[2].lmp1;
 const [howl, boxerBass] = REFERENCES[2].porsche;
 const [pulse8, bass8] = REFERENCES[2].mclaren;
 const [pulse6, bass6] = REFERENCES[2].ferrari;
@@ -360,7 +360,7 @@ export const VOICES = {
       outlet: [3.74, 1950, .52, .93], pipes: [3.61, 4.69], bank: .83, response: 1.25, airbox: 457,
       peaks: [204, 477, 1220, 2320], length: .9, lift: .78, level: 1.04 }),
   ],
-  hybrid: [
+  lmp1: [
     evolve(endurance6, 'proto6-stint', 'V6 · Long stint', 'A broad low note that builds through the gears with a soft lift.', {
       outlet: [4.16, 1680, .53, .65], pipes: [3.07, 4.21], bank: .59, returnMs: 3.38, intake: 1.12, lift: .74, boost: .7 }),
     evolve(endurance6, 'proto6-exit', 'V6 · Corner exit', 'A harder pulse as the boost returns, with a higher intake note.', {
@@ -433,7 +433,7 @@ export const ROUNDS = { 1: ORIGINALS, 2: roundTwo, 3: VOICES };
 export const PICKS = {
   f1: 'am-sweep',
   f2: 'meca-punch',
-  hybrid: 'proto6-stint',
+  lmp1: 'proto6-stint',
   porsche: 'boxer-crown',
   mclaren: 'long-beat',
   ferrari: 'split-lift',
@@ -443,12 +443,10 @@ export const PICKS = {
 // Derive the LMP sounds from the same prototype profiles without changing
 // existing Engine Lab rankings. P2 has a six-speed V8 with no electric boost.
 for (const profiles of Object.values(ROUNDS)) {
-  profiles.lmp1 = profiles.hybrid;
-  profiles.lmp2 = profiles.hybrid.map(v => ({
+  profiles.lmp2 = profiles.lmp1.map(v => ({
     ...v, cyl: flatV8, turbo: undefined, elec: undefined, trans: { ...v.trans, teeth: gt },
   }));
 }
-PICKS.lmp1 = PICKS.hybrid;
 PICKS.lmp2 = 'v8-sprint';
 
 export const CLOSED = { lmp1: true, lmp2: true, porsche: true, mclaren: true, ferrari: true, aston: true };
@@ -458,6 +456,7 @@ export const PICK_KEY = 'apex-engine-picks-v2';
 export function readPicks() {
   try {
     const picks = JSON.parse(localStorage.getItem(PICK_KEY));
+    if (picks?.hybrid && !picks.lmp1) picks.lmp1 = picks.hybrid;
     return Object.fromEntries(Object.keys(available).filter(car => available[car].some(v => v.id === picks?.[car]))
       .map(car => [car, picks[car]]));
   } catch { return {}; }

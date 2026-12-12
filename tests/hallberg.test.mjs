@@ -297,7 +297,7 @@ test('all ten Hallberg pit boxes and drive-throughs release the player at 60 km/
 test('Hallberg AI completes the pit entry and follows the marked merge in the dry and wet', t => {
   t.mock.method(Math, 'random', () => .5);
   const T = circuit;
-  for (const vehicle of ['f1', 'f2', 'hybrid', 'porsche']) for (const weather of ['dry', 'wet']) {
+  for (const vehicle of ['f1', 'f2', 'lmp1', 'porsche']) for (const weather of ['dry', 'wet']) {
     const race = pitRace(vehicle, weather), e = race.player;
     race.place(e, T.length - 1050, 0, 40);
     e.ai = new AIDriver(e, race, { skill: .98, consistency: 1, aggression: .5 });

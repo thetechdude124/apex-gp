@@ -34,7 +34,7 @@ cam.position.set(6.1, 2.52, -13);
 cam.lookAt(0, 0, 0);
 cam.updateMatrixWorld();
 const box = new THREE.Box3(), point = new THREE.Vector3();
-for (const [car, index] of Object.entries({ f1: 2, f2: 3, hybrid: 4, porsche: 5, mclaren: 2, ferrari: 8, aston: 0 })) {
+for (const [car, index] of Object.entries({ f1: 2, f2: 3, lmp1: 4, porsche: 5, mclaren: 2, ferrari: 8, aston: 0 })) {
   const team = TEAMS[index];
   const model = buildCar(team, team.drivers[0][2], '#ffd400', car);
   if (model.userData.blob) model.userData.blob.visible = false;

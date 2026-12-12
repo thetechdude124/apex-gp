@@ -7,19 +7,19 @@
 //   measure.html?car=porsche&opt=1&cam=COCKPIT&secs=16        the scripted lap, as a spectrogram
 //   measure.html?car=porsche&opt=1&steady=7000,1,4            held rpm, throttle, gear: level of each engine order
 // Results are also left in window.__out. opt counts from 1 (the first candidate).
-import { carParams } from '../../src/sim/vehicles.js';
+import { carParams, vehicleId } from '../../src/sim/vehicles.js';
 import { ROUNDS, CLOSED } from '../../src/sound/voices.js';
 import { createRig, meshHz } from '../../src/sound/rig.js';
 import { createDrive } from '../drive.js';
 
-const Q = new URLSearchParams(location.search), car = Q.get('car') || 'porsche', opt = (+Q.get('opt') || 1) - 1, cam = Q.get('cam') || 'COCKPIT';
+const Q = new URLSearchParams(location.search), car = vehicleId(Q.get('car') || 'porsche'), opt = (+Q.get('opt') || 1) - 1, cam = Q.get('cam') || 'COCKPIT';
 const secs = +Q.get('secs') || 16, SR = 48000, steady = Q.get('steady')?.split(',').map(Number);
 const voice = (ROUNDS[+Q.get('round')] || ROUNDS[3])[car][opt], p = carParams(car);
 const ctx = new OfflineAudioContext(2, SR * (steady ? 2 : secs), SR);
 const rig = await createRig(ctx, { voice, car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[car] }, out: ctx.destination });
 rig.camera(cam);
 if (Q.has('solo')) rig.solo(+Q.get('solo'));
-const drive = createDrive(p, { hybrid: car === 'f1' || car === 'hybrid', drs: p.drsCd > 0, seamless: car === 'f1' });
+const drive = createDrive(p, { hybrid: p.ersP > 0, drs: p.drsCd > 0, seamless: car === 'f1' });
 drive.onShift = (d) => rig.shift(d);
 const log = [];
 if (steady) {

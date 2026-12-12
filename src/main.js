@@ -452,7 +452,7 @@ function setupMenu() {
     // remembered lap count from the short-lived 10-lap default is dropped once)
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
     if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
-    if (id !== 'weather') el.value = cfg.get(id);
+    if (id !== 'weather') el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
     el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); });
   }
@@ -1300,9 +1300,8 @@ function updateAudio() {
     pPan = pMesh.position.clone().sub(camera.position).normalize().dot(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion));
   }
   lastCamDist = pDist ?? null;
-  const hybridCar = (v) => v === 'f1' || v === 'hybrid' || v === 'lmp1';
   audio.setEngine(audio.player, b.rpm, player.input?.throttle ?? 0, camMode <= 1 ? 0.85 : 0.7, pPan, pPitch, player.vehicle,
-    { gear: b.gear, speed: b.speed(), brake: player.input?.brake ?? 0, drs: !!b.drsOpen, hybrid: hybridCar(player.vehicle), dist: pDist });
+    { gear: b.gear, speed: b.speed(), brake: player.input?.brake ?? 0, drs: !!b.drsOpen, hybrid: b.p.ersP > 0, dist: pDist });
   if (b.gear !== lastGear) {
     if (b.gear > lastGear && lastGear >= 1) audio.upshift(0.2);
     else if (b.gear < lastGear && b.gear >= 1) audio.downshift(0.3);
@@ -1342,7 +1341,7 @@ function updateAudio() {
     const radial = rel.clone().normalize().dot(ov.clone().sub(pv));
     const doppler = clamp(1 - radial / 343, 0.8, 1.25);
     const g = 1 / Math.pow(1 + n.d / 12, 1.3);
-    audio.setEngine(eng, ob.rpm, n.c.e.input?.throttle ?? 0.5, g * 1.4, pan, doppler, n.c.e.vehicle, { gear: ob.gear, speed: ob.speed(), brake: n.c.e.input?.brake ?? 0, hybrid: hybridCar(n.c.e.vehicle) });
+    audio.setEngine(eng, ob.rpm, n.c.e.input?.throttle ?? 0.5, g * 1.4, pan, doppler, n.c.e.vehicle, { gear: ob.gear, speed: ob.speed(), brake: n.c.e.input?.brake ?? 0, hybrid: ob.p.ersP > 0 });
   });
 }
 

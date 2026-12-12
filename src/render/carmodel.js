@@ -954,7 +954,7 @@ function raceDesign(team, number, compound, vehicle, index, lodDistance, study=f
 export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1', lodDistance = 0, design = defaultDesign[vehicle]) {
   if (validStudy(vehicle, design?.study)) return raceDesign(team, number, compoundColor, vehicle, design.study, lodDistance, true);
   if (validPick(vehicle, design)) return raceDesign(team, number, compoundColor, vehicle, design, lodDistance);
-  const closed = VEHICLES[vehicle].classId === 'gt3' || vehicle === 'hybrid';
+  const closed = VEHICLES[vehicle].classId === 'gt3';
   const G = wheelGeometry(), S = shared(), L = liveryOf(team);
   const group = new THREE.Group(), own = [];
   const add = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; group.add(m); return m; };
