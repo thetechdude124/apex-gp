@@ -69,7 +69,7 @@ test('Silverstone shortcut is paved across the whole fast lane with no wall or p
   const { buildSilverstonePit } = await import('../src/render/silverstone/pit.js');
   const root = new THREE.Group(), P = T.pit;
   const asphalt = new THREE.MeshBasicMaterial(), concrete = new THREE.MeshBasicMaterial();
-  const lane = buildSilverstonePit(root, T, asphalt, concrete);
+  const lane = buildSilverstonePit(root, T, asphalt, concrete, new THREE.MeshBasicMaterial());
   const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   for (const offset of [-2.8, 0, 2.8]) {
     for (let r = P.entryEnd + 1; r < P.e1; r += 1.5) {
@@ -78,6 +78,33 @@ test('Silverstone shortcut is paved across the whole fast lane with no wall or p
       const [hit] = ray.intersectObjects(root.children);
       assert.equal(hit?.object, lane, 'obstruction or gap at ' + r);
       assert.ok(Math.abs(hit.point.y - p.h) < .04, 'vertical step at ' + r);
+    }
+  }
+});
+
+test('pit grass meets the road on each side from the fork to the Wing', async () => {
+  const { buildSilverstonePit } = await import('../src/render/silverstone/pit.js');
+  const root = new THREE.Group(), bp = T.pit.bypass;
+  const asphalt = new THREE.MeshBasicMaterial(), grass = new THREE.MeshBasicMaterial();
+  buildSilverstonePit(root, T, asphalt, new THREE.MeshBasicMaterial(), grass);
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  // Probe just inside and outside the joint, including the tight bend.
+  for (let k = 0; k < bp.rows.length - 1; k++) {
+    const a = bp.rows[k], b = bp.rows[k + 1];
+    for (const side of [-1, 1]) {
+      if (side === -1 && k >= bp.wallStart) continue;
+      const edge = side === -1 ? 'left' : 'right';
+      // The two roads are less than 45 cm apart at the tip.
+      for (const offset of k === 0 ? [-.06, .06] : [-.06, .06, .45]) {
+        const d = p => p[edge] + side * offset;
+        const x = p => p.x - p.nx * d(p), y = p => p.y - p.ny * d(p);
+        const h = (a.h + b.h) / 2 - .007;
+        ray.ray.origin.set((x(a) + x(b)) / 2, h + 2, -(y(a) + y(b)) / 2);
+        const [hit] = ray.intersectObjects(root.children);
+        const where = edge + ' edge at ' + a.s;
+        assert.ok(hit?.object.material === (offset < 0 ? asphalt : grass), where);
+        assert.ok(Math.abs(hit.point.y - h) < .01, 'step at ' + where);
+      }
     }
   }
 });

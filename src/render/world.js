@@ -390,7 +390,8 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
         if (d2 < bBest) { bBest = d2; bIdx = q; }
       }
       const bd = Math.sqrt(bBest);
-      if (bd < 28) {
+      if (sc.entryGround) h = sc.entryGround(T, x, y, h, i, lat, bd, bIdx);
+      else if (bd < 28) {
         const bDrop = 2.4 - 2.0 * THREE.MathUtils.smoothstep(bd, bp.halfW + 0.5, bp.halfW + 4.5);
         const bh = bp.h[bIdx] - bDrop;
         const bt = THREE.MathUtils.smoothstep(bd, bp.halfW + 1.5, 28);
@@ -451,7 +452,11 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
   const ttex = sakhir || silverstone || imola ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
-  const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: spielberg ? 0.048 : 0, stripeW: spielberg ? 8 : 2.6, vertexColors: true, sandy: !!sc.sandy }));
+  const terrain = new THREE.Mesh(tg, grassSurface(ttex, {
+    base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, vertexColors: true, sandy: !!sc.sandy,
+    stripe: spielberg ? 0.048 : silverstone ? .05 : 0, stripeW: spielberg ? 8 : silverstone ? 6 : 2.6,
+  }));
+  sc.paintTerrain?.(terrain.material);
   terrain.receiveShadow = true;
   root.add(splitForCulling(terrain, 7));
   if (grid) root.userData.terrainHeight = grid.sampler(tpos);

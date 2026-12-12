@@ -648,13 +648,15 @@ function computeRacingLine(T, lo, hi) {
 
 // At Spielberg and Silverstone the approach leaves the main circuit.
 // Follow the nearest segment of the actual bypass, retaining the equivalent
-// lap distance for timing. Both faces of the island are solid after the fork.
+// lap distance for timing. Open approaches supply their own verge limits.
 function projectBypass(T, x, y, road, hint) {
   const P = T.pit, bp = P.bypass, r = P.rel(road.s);
-  if (hint == null && (r < P.e0 || r > P.entryEnd || road.d * P.side <= T.width / 2)) return null;
+  // A driver can leave an open approach and rejoin it further along.
+  // Enclosed approaches still accept cars only at the fork.
+  if (hint == null && (r < P.e0 || r > (bp.bounds ? P.e1 : P.entryEnd) || road.d * P.side <= T.width / 2)) return null;
   const mid = Math.round(hint * bp.M);
   const first = hint == null ? 0 : Math.max(0, mid - 4);
-  const last = hint == null ? Math.ceil(bp.M * bp.split) : Math.min(bp.M, mid + 4);
+  const last = hint == null ? (bp.bounds ? bp.M : Math.ceil(bp.M * bp.split)) : Math.min(bp.M, mid + 4);
   let best = Infinity, u = 0, grade = 0;
   for (let i = first; i < last; i++) {
     const dx = bp.x[i + 1] - bp.x[i], dy = bp.y[i + 1] - bp.y[i];
@@ -669,6 +671,7 @@ function projectBypass(T, x, y, road, hint) {
   if (u < .06 || u >= 1 || (hint == null && best > bp.halfW ** 2)) return null;
   const p = bp.sample(u), offset = ((x - p.x) * p.nx + (y - p.y) * p.ny) * P.side;
   if (u < bp.split && offset < -bp.halfW) return null;
+  if (bp.bounds && best > Math.min(road.d ** 2, (bp.halfW + 6) ** 2)) return null;
   // The bypass is shorter than the racing line. Blend timing distance
   // across the open fork so the standings don't jump on the first step.
   const t = Math.min(1, (u - .06) / (bp.split - .06));
@@ -676,9 +679,11 @@ function projectBypass(T, x, y, road, hint) {
   const centre = P.lat(station);
   bp.sample(u, offset, p); // include the crossfall on a banked fork
   const inner = u < bp.split ? Infinity : bp.halfW - centre, outer = centre + bp.halfW;
+  const bounds = bp.bounds?.(u, centre) ?? {
+    wallL: P.side > 0 ? outer : inner, wallR: P.side < 0 ? outer : inner,
+  };
   const s = T.length + station, i = Math.floor(s / T.ds);
-  return { ...p, u, grade, s, i, f: s / T.ds - i, d: P.side * (centre + offset),
-    wallL: P.side > 0 ? outer : inner, wallR: P.side < 0 ? outer : inner };
+  return { ...p, ...bounds, u, grade, s, i, f: s / T.ds - i, d: P.side * (centre + offset) };
 }
 
 // A marked pit exit and a free racing line use the same distance and

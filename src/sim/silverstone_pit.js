@@ -26,7 +26,7 @@ function departure(P) {
 
 // Cross sections of the road from the split to the Wing. Blend the
 // normals into the track at both ends so even the outside edges match.
-function shortcut(T, split, apron) {
+function shortcut(T, apron) {
   const { pit: P } = T, bp = P.bypass;
   const length = bp.len * (1 - bp.split), count = Math.ceil(length / 1.25);
   bp.rows = Array.from({ length: count + 1 }, (_, k) => {
@@ -36,9 +36,9 @@ function shortcut(T, split, apron) {
     const blend = 1 - ease(0, 10, Math.min(s, length - s));
     if (blend > 0) {
       const a = P.pos(join, -P.lat(join)), b = P.pos(join, -P.lat(join) - 1);
-      p.x += blend * (a.x - p.x);
-      p.y += blend * (a.y - p.y);
-      p.h += blend * (a.h - p.h);
+      // Snap just the joint. Pulling neighbouring rows towards the same
+      // point folds the inner edge as the cross section rotates.
+      if (k === 0 || k === count) Object.assign(p, a);
       p.nx += blend * (a.x - b.x - p.nx);
       p.ny += blend * (a.y - b.y - p.ny);
     }
@@ -47,13 +47,25 @@ function shortcut(T, split, apron) {
     return { x: p.x, y: p.y, h: p.h, nx: p.nx, ny: p.ny, left, right, s };
   });
 
-  // The first solid object beyond the grass at Club is the back of the
-  // pit divider. Intersect it with each road normal once at build time.
+  // Open verges all the way to the Wing. Only the last part of the
+  // turn has a divider, where the two roads come alongside each other.
+  bp.wallStart = count - Math.round(20 / length * count);
+  bp.bounds = (u, centre) => {
+    const row = Math.max(0, (u - bp.split) / (1 - bp.split) * count);
+    const k = Math.min(count - 1, Math.floor(row)), f = row - k;
+    const a = bp.rows[k], b = bp.rows[k + 1];
+    const left = -centre - a.left - f * (b.left - a.left);
+    const right = centre + a.right + f * (b.right - a.right);
+    return { wallL: k < bp.wallStart ? Infinity : left, wallR: Infinity,
+      pavedL: u < bp.split ? Infinity : left, pavedR: right };
+  };
+
+  // Project just that return onto the racing side of the pit wall.
   const edge = T.edges[P.side], divider = edge.divider = new Float64Array(T.N);
-  const face = bp.rows.map(p => [p.x - (p.left - 2 * P.wallHalf) * p.nx, p.y - (p.left - 2 * P.wallHalf) * p.ny]);
-  divider[split] = P.lat(P.entryEnd) - bp.halfW - 2 * P.wallHalf;
+  const face = bp.rows.slice(bp.wallStart).map(p =>
+    [p.x - (p.left - 2 * P.wallHalf) * p.nx, p.y - (p.left - 2 * P.wallHalf) * p.ny]);
   divider[apron] = P.wallD - P.wallHalf;
-  for (let i = split + 1; i < apron; i++) {
+  for (let i = apron - Math.ceil(30 / T.ds); i < apron; i++) {
     const along = ([x, y]) => (x - T.x[i]) * T.tx[i] + (y - T.y[i]) * T.ty[i];
     let prev = along(face[0]);
     for (let j = 1; j < face.length; j++) {
@@ -76,6 +88,8 @@ export function pitJunctions(T) {
   const apronIndex = Math.round((length + P.e1) / ds);
   const apron = apronIndex * ds - length;
   P.entryEnd = split * ds - length;
+  bp.first = split;
+  bp.last = apronIndex;
   P.mergeStart = 436;
   P.guideEnd = P.x1;
   P.wallHalf = .28;
@@ -88,10 +102,16 @@ export function pitJunctions(T) {
   let hint = join;
   for (let q = 0; q <= bp.M; q++) {
     const s = bp.len * q / bp.M;
-    if (s > 167) break;
+    if (s > 365) break;
+    // Keep the entry on the same gentle downslope as the Vale escape.
+    // A single Hermite arc between the endpoints dips below this field.
+    const slope = bp.h[bp.M] + .0096 * (370 - s);
+    if (s >= 170) {
+      bp.h[q] = slope + ease(235, 365, s) * (bp.h[q] - slope);
+      continue;
+    }
     const road = project(T, bp.x[q], bp.y[q], hint);
-    const t = ease(83, 167, s);
-    bp.h[q] = road.h + t * (bp.h[q] - road.h);
+    bp.h[q] = road.h + ease(95, 170, s) * (slope - road.h);
     while (hint <= split && hint * ds <= road.s) {
       const dx = bp.x[q] - T.x[hint], dy = bp.y[q] - T.y[hint];
       const back = (dx * T.tx[hint] + dy * T.ty[hint]) / (bp.tx[q] * T.tx[hint] + bp.ty[q] * T.ty[hint]);
@@ -100,7 +120,7 @@ export function pitJunctions(T) {
       hint++;
     }
   }
-  // Online drivers steer the shortcut themselves. Invert the same
+  // Drivers steer the shortcut themselves. Invert the same
   // distance mapping used by lanePos when projecting them for timing.
   bp.station = (u, r) => u <= bp.split ? r
     : P.entryEnd + (P.e1 - P.entryEnd) * (u - bp.split) / (1 - bp.split);
@@ -129,25 +149,25 @@ export function pitJunctions(T) {
     return p;
   };
 
-  shortcut(T, split, apronIndex);
+  shortcut(T, apronIndex);
   // The exit stays clear of furniture, but it is a separate road. A car on
   // a flying lap must still respect the right edge all the way around Abbey.
   P.apronZone = P.zone.slice();
   P.apronZone.fill(0, Math.ceil(P.nose1 / ds), Math.floor(T.N / 2));
 
-  // The track-side verge ends at the bypass. At the Wing its concrete
-  // divider continues as the pit wall. No second fence across either join.
+  // The fork opens at the first diverging line. Keep the near shoulder
+  // short so it cannot extend through the grass onto the entry road.
   for (let i = 0; i < T.N; i++) {
     const r = P.rel(i * ds);
-    P.entryGap[i] = r >= P.entryEnd && r < P.lim1;
+    P.entryGap[i] = r >= P.e0 - 26 && r < P.lim1;
     if (r > P.mergeStart) P.zone[i] = 0;
     if (r >= apron && r <= P.nose1) P.wall[i] = 1;
     if (r >= P.e0 - 42 && r <= P.entryEnd) {
       const margin = 3 * (1 - ease(P.e0, P.e0 + 42, r));
       const d = P.lat(r) + bp.halfW + margin;
       T.wallR[i] += (d - T.wallR[i]) * ease(P.e0 - 42, P.e0, r);
-    } else if (r > P.entryEnd && r < P.entryEnd + 35) {
-      T.wallR[i] = 11 + 7 * ease(P.entryEnd, P.entryEnd + 35, r);
+    } else if (r > P.entryEnd && r < P.entryEnd + 55) {
+      T.wallR[i] = 12 + 5 * ease(P.entryEnd, P.entryEnd + 55, r);
     } else if (r >= -224 && r < apron) {
       const base = P.wallD + 3 * (1 - ease(-224, -152, r));
       const face = T.edges[P.side].divider[i];

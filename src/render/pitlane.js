@@ -93,7 +93,7 @@ function signTexture(lines, bg, fg, arrow = 0) {
     g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
     const big = lines.length === 1;
     g.font = `900 ${big ? 78 : 60}px Arial`;
-    g.fillText(lines[0], arrow ? 108 : 128, big ? 68 : 46, arrow ? 190 : 230);
+    g.fillText(lines[0], arrow ? 108 : 128, big ? 68 : 46, arrow ? (big ? 161 : 190) : 230);
     if (!big) { g.font = '700 26px Arial'; g.fillText(lines[1], 128, 98, 230); }
     if (arrow) { g.beginPath(); const x = 214, y = big ? 64 : 46; g.moveTo(x - arrow * 18, y - 26); g.lineTo(x + arrow * 20, y); g.lineTo(x - arrow * 18, y + 26); g.closePath(); g.fill(); }
   });
@@ -111,7 +111,7 @@ function pitGateSign(P, outbound, limited) {
   return new THREE.MeshBasicMaterial({ map, toneMapped: false });
 }
 
-function pitLegend(root, P, outbound) {
+function pitLegend(root, P, outbound, end = outbound ? P.lim1 : P.lim0) {
   const map = canvasTex(512, 256, (g, w, h) => {
     g.font = '900 162px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#ffffff'; g.fillText(outbound ? 'PIT EXIT' : 'PIT IN', w / 2, h / 2, w - 10);
@@ -119,7 +119,7 @@ function pitLegend(root, P, outbound) {
   const g = new THREE.PlaneGeometry(1, 1, 1, 12), pos = g.attributes.position;
   // Follow the shortcut's own normals. Progress through the hairpin is
   // measured along the main track, so one metre on the lane spans several.
-  const end = outbound ? P.lim1 : P.lim0, scale = P.exitPath && !P.exitPath.long ? 2.4 : 1;
+  const scale = P.exitPath && !P.exitPath.long ? 2.4 : 1;
   for (let i = 0; i < pos.count; i++) {
     const p = P.lanePos(end - scale * (1 + (0.5 - pos.getY(i)) * 5), -P.side * 5 * pos.getX(i));
     pos.setXYZ(i, p.x, p.h + .025, -p.y);
@@ -133,12 +133,14 @@ function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
   board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + y));
   board.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2;
+  if (T.id === 'silverstone') board.translateZ(.06); // Keep the posts behind the face.
   board.castShadow = true;
   const legMat = new THREE.MeshStandardMaterial({ color: 0x70767c, metalness: 0.6, roughness: 0.45 });
   for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, y, 6), legMat);
+    const foot = T.id === 'silverstone' ? .6 : 0;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, y + foot, 6), legMat);
     const dd = d + s * w * 0.36;
-    leg.position.copy(V(T.x[i] + T.nx[i] * dd, T.y[i] + T.ny[i] * dd, T.h[i] + y / 2));
+    leg.position.copy(V(T.x[i] + T.nx[i] * dd, T.y[i] + T.ny[i] * dd, T.h[i] + (y - foot) / 2));
     root.add(leg);
   }
   root.add(board);
@@ -470,6 +472,11 @@ function buildPitStructures(root, T, teams, limited) {
     const first = idxAt(P.e0 - (P.releaseAtLimit ? 200 : 220));
     addSign(root, T, first, dOut(first), signTexture(['PIT', '200 m'], '#0a3d91', '#ffffff', arrow));
     addSign(root, T, idxAt(P.e0 - 90), dOut(idxAt(P.e0 - 90)), signTexture(['PIT', 'ENTRY'], '#0a3d91', '#ffffff', arrow));
+    if (silverstone) {
+      const fork = idxAt(P.e0 + 32);
+      addSign(root, T, fork, -(T.wallR[fork] + 2.5), signTexture(['PIT IN'], '#104791', '#fff', 1), 3, 1.5, 1.65);
+      pitLegend(root, P, false, P.entryEnd + 24);
+    }
   }
   if (limited) {
     const lim = canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#d0021b'; g.lineWidth = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = '900 56px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.round(P.speed * 3.6), 64, 68); });

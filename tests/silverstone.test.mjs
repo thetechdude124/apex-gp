@@ -64,7 +64,10 @@ test('Silverstone wheel contacts distinguish ribs, gaps in the red blocks and ru
     assert.equal(r.surfaceAt(at(3110), -12), S.grass);
     assert.equal(r.surfaceAt(at(5644), -8), S.kerb); // Club has no anti-cut block
     assert.equal(r.surfaceAt(at(5420), -46), S.gravel);
-    assert.equal(r.surfaceAt(at(5420), -16), S.grass);
+    assert.equal(r.surfaceAt(at(5420), -16), S.gravel);
+    assert.equal(r.surfaceAt(at(5420), -10), S.runoff);
+    assert.equal(r.surfaceAt(at(5420), -54), S.grass);
+    assert.equal(r.surfaceAt(at(5471), -16), S.grass);
     assert.equal(r.surfaceAt(0, -T.pit.laneD), S.runoff);
     const i = at(3030), { paved } = T.edges[1], edge = (paved[i] + paved[i + 1]) / 2;
     assert.equal(r.surfaceAt(i, edge - 0.01, 0.5), S.runoff);
@@ -109,6 +112,60 @@ test('open Silverstone infields have no hidden collision, while the pit wall and
   assert.ok(correction(0, -1, T.pit.wallD) > .9);
   assert.equal(correction(5713, -1, 12), 0);
   assert.ok(correction(5713, -1, T.edges[-1].divider[at(5713)]) > .9);
+});
+
+test('Vale is open to grass on both sides until the curved return at the Wing', () => {
+  const P = T.pit, bp = P.bypass;
+  for (const [weather, S] of [['dry', SURF], ['wet', SURF_WET]]) {
+    const r = new Race(T, { mode: 'trial', weather, grid }), e = r.player;
+    r.place(e, P.e0, P.side * P.edgeD, 20);
+    for (let s = P.e0; s < P.e1 - 2; s += 1) {
+      const a = P.lanePos(s);
+      e.body.setPose(a.x, a.y, 0, 20);
+      const pr = r.updateTrackPos(e);
+      if (s < P.entryEnd + 4) continue;
+      assert.ok(e.bypassU != null);
+      const atWall = (pr.u - bp.split) * bp.len >= bp.rows[bp.wallStart].s;
+      assert.equal(Number.isFinite(pr.wallL), atWall);
+      assert.equal(pr.wallR, Infinity);
+      assert.equal(r.axleSurface(e, 'bF', pr.i, e.d), S.runoff);
+      if (atWall) continue;
+      for (const side of [-1, 1]) {
+        // The left edge flares out towards the pit wall as the lane bends.
+        const d = side > 0 ? pr.pavedL : -pr.pavedR;
+        if (s < P.e1 - 55) assert.ok(Math.abs(d - e.d - side * bp.halfW) < .02);
+        const grip = r.axleSurface(e, 'bF', pr.i, d).mu;
+        assert.ok(grip > S.grass.mu && grip < S.runoff.mu);
+        assert.equal(r.axleSurface(e, 'bF', pr.i, d + side), S.grass);
+        const centre = e.d;
+        e.d = d + side;
+        r.walls(e, pr, 0);
+        assert.equal(e.d, d + side, 'hidden collision at ' + s);
+        e.d = centre;
+      }
+    }
+  }
+});
+
+test('a driver who runs wide can rejoin the Vale shortcut from the grass', () => {
+  const r = new Race(T, { mode: 'trial', grid }), e = r.player, P = T.pit;
+  for (const side of [-1, 1]) {
+    const s = -410;
+    const move = (station, distance) => {
+      const a = P.lanePos(station, side * distance);
+      e.body.setPose(a.x, a.y, 0, 20);
+      r.updateTrackPos(e);
+    };
+    r.place(e, s, 0);
+    move(s, 0);
+    assert.ok(e.bypassU != null);
+    move(s + 1, 12);
+    assert.ok(e.bypassU == null);
+    move(s + 25, 2);
+    assert.ok(e.bypassU != null);
+    assert.ok(Math.abs(P.rel(e.s) - (s + 25)) < .1);
+    assert.equal(r.axleSurface(e, 'bF', e.idx, e.d), SURF.runoff);
+  }
 });
 
 test('Silverstone pit lane has continuous joins, a round bend and a paved exit either side of the Abbey island', () => {

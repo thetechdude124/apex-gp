@@ -1,7 +1,7 @@
 // Northamptonshire airfield. The building frames below use local x along
 // the frontage, y up, +z back from the first row towards the concourse.
 import * as THREE from 'three';
-import { clubTrap } from '../../sim/silverstone_surface.js';
+import { buildAirfield, paintAirfield, airfieldGround } from './airfield.js';
 import { Batch, lin } from '../batch.js';
 import { buildStand, getVenue, venueFlush } from '../grandstand.js';
 import { lattice, trussZ } from '../furniture.js';
@@ -10,11 +10,14 @@ import { canvasTex, cnv, rng } from '../scenery_textures.js';
 
 export const silverstoneScenery = {
   grass: [100, 114, 69], terrain: [98, 110, 68], dry: 0.46, hills: 7,
-  ground(T, x, y, height) {
-    if (Math.abs(x - clubTrap.x) > 56 || Math.abs(y - clubTrap.y) > 56) return height;
-    const margin = clubTrap.margin(x, y);
-    if (margin > 15) return height;
-    return THREE.MathUtils.lerp(clubTrap.height(x, y) - .06, height, THREE.MathUtils.smoothstep(margin, 6, 15));
+  ground: airfieldGround, paintTerrain: paintAirfield,
+  entryGround(T, x, y, h, i, lat, distance, k) {
+    const bp = T.pit.bypass;
+    // The grass between Club and the shortcut is a continuous fitted
+    // surface. Keep the coarse grid underneath it, including at the crest.
+    const left = (x - bp.x[k]) * bp.nx[k] + (y - bp.y[k]) * bp.ny[k];
+    if (i >= bp.first && i < bp.last && lat < 0 && left > 9) return Math.min(h, bp.h[k]) - 1;
+    return THREE.MathUtils.lerp(bp.h[k] - .14, h, THREE.MathUtils.smoothstep(distance, 12, 32));
   },
   // Only the wooded perimeter has trees. Leave the old airfield open.
   kinds: ['oak', 'beech'], count: 0, treeBelts, fields: 0.85, town: false,
@@ -60,7 +63,7 @@ const stands = [
   ['Stowe A', 729, -219, 95, 82, 17, false],
   ['Stowe B', 733, -313, 76, 80, 17, false],
   ['Stowe C', 684, -397, 36, 94, 17, false],
-  ['Vale', 256, -199, 167, 111, 16],
+  ['Vale', 258, -180, 164, 111, 16],
   ['Club A', 77, -359, 354, 79, 22],
   ['Club B', 3, -311, 318, 83, 24],
   ['Club C', -40, -244, 278, 65, 24],
@@ -85,6 +88,7 @@ export function buildSilverstoneVenue(root, T, heightAt) {
   nationalPits(root, mats, clear);
   bridges(root, T, mats);
   trackside(root, mats, heightAt);
+  buildAirfield(root, mats, heightAt);
   for (const [name, x, y, yaw, len, rows, covered = true] of stands) {
     const h = heightAt(x, y).h, seed = rows + len;
     const g = frame(root, name + ' Grandstand', x, y, h, yaw);

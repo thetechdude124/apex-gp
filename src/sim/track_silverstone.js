@@ -151,7 +151,7 @@ export const silverstone = {
     lim0: -146, lim1: 172, x0: 372, x1: 474, exitLaneD: 27.5,
     boxes: Array.from({ length: 10 }, (_, i) => -116 + 28 * i),
     // Vale to the Wing. Equal-angle stations on the 24 m right-hander
-    // keep the inside wall round and lead tangentially into the fast lane.
+    // lead tangentially into the fast lane beside race control.
     bypassPts: [[390, -269], [370, -263], [349, -254], [324, -243],
       [293, -230], [258, -218], [218, -209], [176, -202], [134, -196],
       [96, -191], [72, -188], [57, -186.5], [47, -186],

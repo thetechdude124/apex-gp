@@ -1,18 +1,5 @@
 import { pitJunctions, exitBands } from './silverstone_pit.js';
 
-// The gravel bed on the inside of Club is set back from both the
-// track and the pit shortcut. Its long side runs alongside the shortcut.
-export const clubTrap = {
-  x: 132, y: -244, halfX: 29, halfY: 28, angle: .17, radius: 2,
-  margin(x, y) {
-    const dx = x - this.x, dy = y - this.y, c = Math.cos(this.angle), s = Math.sin(this.angle);
-    const u = Math.abs(c * dx - s * dy) - this.halfX + this.radius;
-    const v = Math.abs(s * dx + c * dy) - this.halfY + this.radius;
-    return Math.hypot(Math.max(0, u), Math.max(0, v)) - this.radius;
-  },
-  height(x, y) { return 2.42 + .006 * (x - this.x) - .009 * (y - this.y); },
-};
-
 // Cross-sections from the white lines outwards. All lengths are in metres.
 // [station, wall from centre, hard shoulder from edge, gravel depth beyond
 // shoulder]. Beyond the trap is mown grass. Final extents respect the shared
@@ -61,7 +48,13 @@ const right = [
   [4020, 43, 22], [4100, 43, 18, 12], [4200, 28, 4],
   [4310, 18, 0.3], [4580, 18, 0.35], [4740, 22, 0.4], [4860, 25, 0.25],
   [4960, 24, 2], [5060, 25, 0.4], [5160, 21, 1],
-  [5220, 20, 13], [5300, 18, 11], [5370, 19, 2], [5410, 24, 7],
+  [5220, 20, 6], [5263, 18, 4.16], [5288, 18, .8], [5300, 18, .4], [5370, 19, 2],
+  // The Vale escape fans out from the paved edge, then closes before
+  // Club's inside kerb. Keep the gravel and the tyres on the same rows.
+  [5384, 21, 4], [5392, 24, 6, 2], [5400, 27, 7, 9], [5406, 34, 7, 16],
+  [5412, 45, 6, 26], [5418, 54, 5, 36], [5424, 59, 4, 43],
+  [5428, 59, 4, 44], [5432, 57, 4, 42], [5438, 49, 3, 35],
+  [5444, 34, 2, 22], [5450, 23, 1, 8], [5456, 17, 1],
   [5460, 16, 1], [5530, 22, 0.35], [5610, 25, 0.3], [5660, 14, 1],
   [5700, 18, 9], [5740, 45, 40], [5891, 45, 40],
 ];
@@ -159,7 +152,7 @@ export function finishRoad(T) {
     for (const [a, b] of openings[side]) e.open.fill(1, Math.round(a / T.ds), Math.round(b / T.ds));
     if (side === T.pit.side) {
       const at = r => Math.round((T.length + r) / T.ds);
-      e.open.fill(1, at(T.pit.entryEnd), at(T.pit.e1));
+      e.open.fill(1, at(T.pit.e0 - 26), at(T.pit.e1));
     }
     let previous = 0;
     for (let i = 0; i < T.N; i++) {
@@ -215,11 +208,6 @@ function surfaceAt(T, S, i, d, f) {
   if (e.inner) {
     if (ad < mix(e.inner, i, j, f)) return S.grass;
     if (ad <= mix(e.outer, i, j, f)) return S.runoff;
-  }
-  if (d < 0 && i * T.ds > 5330 && i * T.ds < 5620 && ad > 15) {
-    const px = mix(T.x, i, j, f) + d * mix(T.nx, i, j, f);
-    const py = mix(T.y, i, j, f) + d * mix(T.ny, i, j, f);
-    if (clubTrap.margin(px, py) <= 0) return S.gravel;
   }
   return ad <= mix(e.gravel, i, j, f) ? S.gravel : S.grass;
 }

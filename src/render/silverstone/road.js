@@ -6,7 +6,7 @@ import { ribbon, camberY } from '../ribbons.js';
 import { runoffSurface, gravelSurface, grassSurface, GRAVEL_TILE } from '../surface.js';
 import { rng, canvasTex, cnv } from '../scenery_textures.js';
 import * as TX from '../textures.js';
-import { profiles, pad, clubTrap } from '../../sim/silverstone_surface.js';
+import { profiles, pad } from '../../sim/silverstone_surface.js';
 import { buildSilverstonePit } from './pit.js';
 import { buildPerimeter } from './perimeter.js';
 
@@ -60,27 +60,12 @@ function planar(g, size) {
   return g;
 }
 
-function clubGravel(root, mat) {
-  const { x, y, halfX, halfY, angle, radius } = clubTrap;
-  const bed = new THREE.Shape();
-  for (let j = 0; j < 4; j++) {
-    const u = j === 0 || j === 3 ? 1 : -1, v = j < 2 ? 1 : -1;
-    bed.absarc(u * (halfX - radius), v * (halfY - radius), radius, j * Math.PI / 2, (j + 1) * Math.PI / 2);
-  }
-  const g = new THREE.ShapeGeometry(bed, 5), pos = g.attributes.position;
-  const rake = new Float32Array(pos.count);
-  for (let k = 0; k < pos.count; k++) rake[k] = pos.getX(k);
-  g.setAttribute('aRake', new THREE.BufferAttribute(rake, 1));
-  g.rotateX(-Math.PI / 2).rotateY(-angle).translate(x, 0, -y);
-  for (let k = 0; k < pos.count; k++) pos.setY(k, clubTrap.height(pos.getX(k), -pos.getZ(k)));
-  g.computeVertexNormals();
-  lay(root, planar(g, GRAVEL_TILE), mat);
-}
-
 function shoulders(root, T, side, mats) {
   const { wall, paved, inner, outer, gravel, kerb, open } = T.edges[side], w = T.halfWidth;
   const bank = w.map(v => v + 2.5);
   const pit = i => side === T.pit.side && T.pit.zone[i];
+  const bp = T.pit.bypass;
+  const club = i => side === T.pit.side && i >= bp.first && i < bp.last;
   // Split every material at the end of the crossfall. This also handles
   // short, grass-only shoulders, where even the sod slopes with the road.
   function band(start, end, mat, opts) {
@@ -98,18 +83,21 @@ function shoulders(root, T, side, mats) {
     }
   }
   const paving = { cols: 3, y: (i, t, d) => -0.01 * Math.min(1, (Math.abs(d) - w[i]) * 2) };
-  band(w, paved, mats.run, paving);
+  // The final triangle of the fork is part of the pit mesh, so its
+  // left-hand vertex can also be the tip of the continuous grass island.
+  const edge = paved.slice();
+  if (side === T.pit.side) edge[bp.first] = T.pit.lat(T.pit.entryEnd) - bp.halfW;
+  band(w, edge, mats.run, paving);
   if (inner) {
     band(paved, inner, mats.verge, { cols: 3, uScale: side / 20, vScale: 20, y: () => -0.01 });
     band(inner, outer, mats.run, paving);
   }
   band(outer ?? paved, gravel, mats.gravel, { cols: 6, uScale: side,
     y: (i, t) => -0.01 - 0.02 * Math.sin(t * Math.PI) });
-  band(gravel, wall, mats.verge, { cols: 3, uScale: side / 20, vScale: 20,
+  band(gravel, wall.map((v, i) => club(i) ? gravel[i] : v), mats.verge, { cols: 3, uScale: side / 20, vScale: 20,
     y: (i, t, d) => -0.01 - 0.02 * (Math.abs(d) - gravel[i]) / Math.max(1, wall[i] - gravel[i]) });
-  // Skirt the open grass into the coarser terrain, including the narrow
-  // island at the Loop. The last row is buried even under the pit approach.
-  const skirt = ribbon(T, { compact: true, mask: i => open[i] && (!pit(i) || T.pit.rel(i * T.ds) < T.pit.e1 - 8), cols: 4,
+  // The pit entry has its own fitted verges. Only skirt the open infields.
+  const skirt = ribbon(T, { compact: true, mask: i => open[i] && !club(i) && !pit(i), cols: 4,
     d0: i => side * wall[i], d1: i => side * (wall[i] + 2.8),
     uScale: side / 20, vScale: 20, y: (i, t) => -0.03 - 2.7 * t ** 4 });
   // The buried lip follows the lighting of the turf, even where it drops
@@ -307,9 +295,9 @@ export function buildSilverstoneRoad(root, T, asp, track, sc) {
   }
   const apron = new THREE.MeshStandardMaterial({ map: mats.sausage.map, color: 0xb9bcc0,
     roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  const bypass = buildSilverstonePit(root, T, mats.run, apron);
+  const field = grassSurface(mats.verge.map, { base: sc.grass, dry: sc.dry, stripe: .05, stripeW: 6 });
+  const bypass = buildSilverstonePit(root, T, mats.run, apron, field);
   planar(bypass.geometry, 7);
-  clubGravel(root, mats.gravel);
   markings(root, T, mats);
   deposits(root, T);
   buildPerimeter(root, T);

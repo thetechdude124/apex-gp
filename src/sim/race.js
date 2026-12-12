@@ -19,6 +19,10 @@ const WRECK = { throttle: 0, brake: 1, steer: 0, ers: false, drs: false };
 const sm01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+function laneSurface(surf, pr, d) {
+  return d > pr.pavedL || -d > pr.pavedR ? surf.grass : surf.runoff;
+}
+
 export class Race {
   constructor(T, opts) {
     if (T.forGrid) {
@@ -396,8 +400,11 @@ export class Race {
       i = Math.floor(station);
       fraction = station - i;
     }
-    const a = this.surfaceAt(i, d + 0.8, fraction), b = this.surfaceAt(i, d - 0.8, fraction);
-    const profiled = T.contactHeight && (a.kerb || b.kerb || (T.contactIncludesVerge && (a.h || b.h)));
+    // An independent pit road has its own grass edges at this station.
+    const lane = e.bypassU != null && e.pr.pavedL != null;
+    const a = lane ? laneSurface(this.surf, e.pr, d + .8) : this.surfaceAt(i, d + .8, fraction);
+    const b = lane ? laneSurface(this.surf, e.pr, d - .8) : this.surfaceAt(i, d - .8, fraction);
+    const profiled = !lane && T.contactHeight && (a.kerb || b.kerb || (T.contactIncludesVerge && (a.h || b.h)));
     if (a === b && !profiled) return a;
     const o = e[key] || (e[key] = { mu: 1, drag: 0, bump: 0, kerb: 0, h: 0 });
     o.mu = (a.mu + b.mu) / 2; o.drag = (a.drag + b.drag) / 2;
@@ -1137,7 +1144,7 @@ export class Race {
       const dF = e.d + b.p.a * sh, dR = e.d - b.p.b * sh;
       // each axle's grip is the average of its left and right wheel: dropping two wheels on the
       // grass costs grip on both axles evenly (catchable), instead of one whole axle letting go
-      if (e.bypassU != null) e.surfF = e.surfR = this.surf.runoff;
+      if (e.bypassU != null && e.pr.pavedL == null) e.surfF = e.surfR = this.surf.runoff;
       else {
         e.surfF = this.axleSurface(e, 'bF', e.idx, dF, b.p.a * Math.cos(herr));
         e.surfR = this.axleSurface(e, 'bR', e.idx, dR, -b.p.b * Math.cos(herr));

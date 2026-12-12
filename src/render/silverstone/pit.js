@@ -13,7 +13,41 @@ export function markSilverstoneLane(T, ln, bar, yellow) {
   for (const r of [P.lim0, P.lim1]) bar(r, left, right, .5);
 }
 
-export function buildSilverstonePit(root, T, lane, concrete) {
+function clubInfield(T, rows, road) {
+  // Stitch the whole infield to the outside of the Vale gravel and the
+  // edge of the Club runoff. Cross sections break up long triangles on
+  // the slope. Each pair is a circuit station and metres from the fork.
+  const { pit: P } = T, bp = P.bypass;
+  const { gravel, paved } = T.edges[P.side];
+  const count = rows.length - 1, length = bp.rows[count].s;
+  const positions = [], indices = [];
+  const knots = [[5300, 38], [5350, 93], [5394, 144], [5422, 202],
+    [5530, 254], [5610, 310], [5700, 321], [T.length + P.e1, length]];
+  let i0 = bp.first + 1, k0 = 0;
+  for (const [s, m] of knots) {
+    const i1 = Math.min(bp.last - 1, Math.round(s / T.ds)), k1 = Math.round(m / length * count);
+    const points = [];
+    for (let i = i0; i <= i1; i++) {
+      const edge = road(i * T.ds - T.length);
+      points.push(edge(gravel[i], gravel[i] > paved[i] ? -.01 : -.01 * Math.min(1, (paved[i] - T.halfWidth[i]) * 2)));
+    }
+    for (let k = k1; k >= k0; k--) points.push(rows[k].grass);
+    const outline = points.map(([x, , z]) => new THREE.Vector2(x, -z));
+    const start = positions.length / 3;
+    for (const p of points) positions.push(...p);
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(outline, [])) {
+      indices.push(start + i, start + j, start + k);
+    }
+    i0 = i1;
+    k0 = k1;
+  }
+  const patch = new THREE.BufferGeometry();
+  patch.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  patch.setIndex(indices);
+  return patch;
+}
+
+export function buildSilverstonePit(root, T, lane, concrete, verge) {
   const B = new Batch(), P = T.pit, bp = P.bypass;
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68,
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -55,51 +89,54 @@ export function buildSilverstonePit(root, T, lane, concrete) {
     if (span > .6 && end < P.entryEnd) stripe(road(r), road(end), trackEdge(r) + .16, P.lat(end) - 3.26, .38);
   }
 
-  // Continue the concrete divider into the pit wall without a projecting
-  // nose. Turn the opposite wall back towards race control.
   const count = bp.rows.length - 1, length = bp.rows[count].s;
   function row(p) {
     const at = (d, h) => [p.x - p.nx * d, p.h + h, -p.y + p.ny * d];
-    return { at, left: p.left, right: p.right, s: p.s };
+    const margin = Math.min(2, p.s * .12, (length - p.s) * .08);
+    return { at, left: p.left, right: p.right, grass: at(p.left - margin, -.007) };
   }
-  let a = row(bp.rows[0]);
-  for (let k = 1; k <= count; k++) {
-    const b = row(bp.rows[k]);
-    B.quad(lane, a.at(a.left, -.007), a.at(a.right, -.007), b.at(b.right, -.007), b.at(b.left, -.007));
-    for (const side of [-1, 1]) {
-      const x = side < 0 ? a.left : a.right, y = side < 0 ? b.left : b.right;
-      const u = x + side * 2 * P.wallHalf, v = y + side * 2 * P.wallHalf;
-      const uv = [a.s / 5, 0, b.s / 5, 1];
-      B.quad(wall, a.at(x, -.12), b.at(y, -.12), b.at(y, 1.05), a.at(x, 1.05), { uv });
-      B.quad(wall, b.at(v, -2.7), a.at(u, -2.7), a.at(u, 1.05), b.at(v, 1.05), { uv });
-      B.quad(wall, a.at(x, 1.05), b.at(y, 1.05), b.at(v, 1.05), a.at(u, 1.05), { uv });
-      if (k === 1 || (side === 1 && k === count)) {
-        const end = k === 1 ? a : b, d = k === 1 ? x : y, e = k === 1 ? u : v;
-        B.quad(wall, end.at(d, -.12), end.at(e, -.12), end.at(e, 1.05), end.at(d, 1.05));
-      }
-      stripe(a.at, b.at, side * 3.1, side * 3.1);
-      // A low red and white strip picks out the inside radius. Keep the
-      // top of the barrier visible from the grandstand and overhead.
-      if (side === 1 && b.s > length - 62) {
-        B.quad(paint, a.at(x - .01, .72), b.at(y - .01, .72), b.at(y - .01, 1.01), a.at(x - .01, 1.01),
-          { color: k % 2 ? lin('#c62231') : white });
-      }
-      // Reflective tabs on the outside of the bend.
-      if (side === -1 && b.s > length - 50 && k % 3 === 0) {
-        const tag = a.at(x + .035, .78);
-        B.box(paint, .12, .22, .12, ...tag, { color: amber });
-      }
+  // Use the same metre scale and orientation as the surrounding field.
+  // The near edge shares vertices with the asphalt, even on the bend.
+  function vergeRight(a, b) {
+    const h = [-.007, -.01, -.03, -.08, -.22];
+    for (let i = 1; i < h.length; i++) {
+      const l = 2 * (i - 1), r = 2 * i;
+      B.quad(verge, a.at(a.right + l, h[i-1]), a.at(a.right + r, h[i]),
+        b.at(b.right + r, h[i]), b.at(b.right + l, h[i-1]));
     }
-    a = b;
+  }
+  const fork = i => ({ at: road(i * T.ds - T.length), right: T.wallR[i] });
+  for (let i = Math.round((T.length + P.e0 - 26) / T.ds); i < bp.first; i++) {
+    vergeRight(fork(i), fork(i + 1));
+  }
+  const rows = bp.rows.map(row), tip = rows[0], last = fork(bp.first - 1);
+  const corner = last.at(last.right, -.01);
+  B.quad(lane, corner, tip.at(tip.right, -.007), tip.at(tip.left, -.007), corner, { normal: [0, 1, 0] });
+  const blue = lin('#1151aa');
+  for (let k = 1; k <= count; k++) {
+    const a = rows[k - 1], b = rows[k];
+    B.quad(lane, a.at(a.left, -.007), a.at(a.right, -.007), b.at(b.right, -.007), b.at(b.left, -.007));
+    for (const d of [-3.1, 3.1]) stripe(a.at, b.at, d, d);
+    vergeRight(a, b);
+    B.quad(verge, a.grass, a.at(a.left, -.007), b.at(b.left, -.007), b.grass, { normal: [0, 1, 0] });
+    // Low flexible posts mark the divide, set out in the grass.
+    if (k <= 18 && k % 6 === 0) {
+      const post = h => b.at(b.left - 1, h);
+      B.tube(paint, post(-.1), post(.88), .09, 8, { color: white });
+      B.tube(paint, post(.46), post(.73), .092, 8, { color: blue });
+    }
+    // Club has a short return into the main pit wall at the Wing.
+    if (k <= bp.wallStart) continue;
+    const x = a.left, y = b.left, u = x - 2 * P.wallHalf, v = y - 2 * P.wallHalf;
+    const uv = [bp.rows[k-1].s / 5, 0, bp.rows[k].s / 5, 1];
+    B.quad(wall, a.at(x, -.12), b.at(y, -.12), b.at(y, 1.05), a.at(x, 1.05), { uv });
+    B.quad(wall, b.at(v, -.4), a.at(u, -.4), a.at(u, 1.05), b.at(v, 1.05), { uv });
+    B.quad(wall, a.at(x, 1.05), b.at(y, 1.05), b.at(v, 1.05), a.at(u, 1.05), { uv });
+    if (k === bp.wallStart + 1) B.quad(wall, a.at(x, -.12), a.at(u, -.12), a.at(u, 1.05), a.at(x, 1.05));
+    if (k % 3 === 0) B.box(paint, .12, .22, .12, ...a.at(x + .035, .78), { color: amber });
   }
 
-  // Return the wall into the race control plinth at the same grade as
-  // the entrance. This also closes the back of the apron above the bank.
-  const back = road(P.e1), d = P.apronD;
-  B.quad(wall, back(d, -2.7), back(d + 18, -2.7), back(d + 18, 1.05), back(d, 1.05), { uv: [0, 0, 4, 1] });
-  const cap = road(P.e1 + .55);
-  B.quad(wall, back(d, 1.05), back(d + 18, 1.05), cap(d + 18, 1.05), cap(d, 1.05), { uv: [0, 0, 4, .12] });
-  B.quad(wall, cap(d, 0), cap(d + 18, 0), cap(d + 18, 1.05), cap(d, 1.05), { uv: [0, 0, 4, 1] });
+  B.geo(verge, clubInfield(T, rows, road));
 
   // Concrete working strip. Widen it around the garage doors, leaving a
   // continuous black fast lane from the bend through both limiter lines.
@@ -136,8 +173,9 @@ export function buildSilverstonePit(root, T, lane, concrete) {
         { color: k % 2 ? amber : dark });
     }
   }
-  panel(P.entryEnd - .02, P.lat(P.entryEnd) - bp.halfW - P.wallHalf);
   panel(P.nose1 + .02, P.wallD);
   const meshes = B.flush(root, mat => ({ cast: mat === wall }));
+  const { position, uv } = meshes.find(mesh => mesh.material === verge).geometry.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i) / 30, -position.getZ(i) / 30);
   return meshes.find(mesh => mesh.material === lane);
 }
