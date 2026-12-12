@@ -4,15 +4,57 @@ import { CARS, validPick } from './catalog.js';
 import { carParams } from '../../sim/vehicles.js';
 import { workshop, sides } from './surfaces.js';
 import { rearview } from './rearview.js';
-import { wheels } from './wheels.js';
+import { fixedWheels, wheels } from './wheels.js';
 import { formula } from './formula.js';
 import { prototype } from './prototype.js';
 import { grandTourer } from './gt.js';
 import { STUDIES, validStudy } from './studies/catalog.js';
 import { buildStudy } from './studies/body.js';
 
+export const hasRivalShells = id => id !== 'porsche' && id !== 'aston';
+
+// Race rivals use the same unlettered geometry. Keep one unposed rig per
+// design and give each entrant its own moving parts, colours and lights.
+const rigs = new Map();
+function copyRig({body, data, accent}, team) {
+  const materials = new Map();
+  for (const mat of [data.paint, accent, data.rearLight.material, data.wheels[0].disc.material]) {
+    materials.set(mat,mat.clone());
+  }
+  const paint = materials.get(data.paint);
+  paint.color.set(team.color);
+  materials.get(accent).color.set(team.color2 || '#fff');
+  const finish = shellMaterial(paint,materials.get(accent));
+
+  const copies = new Map();
+  function copy(node) {
+    const part = node.clone(false);
+    copies.set(node, part);
+    if (materials.has(node.material)) part.material = materials.get(node.material);
+    for (const child of node.children) part.add(copy(child));
+    return part;
+  }
+  const car = copy(body);
+  car.userData = {
+    ...data, paint, shellMaterial:finish, rearLight:copies.get(data.rearLight),
+    flapPivot:copies.get(data.flapPivot) ?? null,
+    mirrors:data.mirrors.map(({mesh,side})=>({mesh:copies.get(mesh),side})),
+    wheels:data.wheels.map(w=>({...w,steer:copies.get(w.steer),spin:copies.get(w.spin),disc:copies.get(w.disc)})),
+    dispose() {
+      for (const mat of materials.values()) mat.dispose();
+      finish.map.dispose();
+      finish.dispose();
+    },
+  };
+  return car;
+}
+
 export function buildDesign(id, index, { study=false, low=false, onboard=false, team, number, compound='#f53039', clay=false }={}) {
   if (!(study ? validStudy(id,index) : validPick(id,index))) throw new RangeError('Unknown showroom design');
+  const modelKey = (study?'study/':'race/')+id+'/'+index;
+  // Here low selects the rival rig on every graphics preset.
+  const share = low && team && !clay && !onboard && hasRivalShells(id);
+  if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team);
   const car=study ? STUDIES[id] : CARS[id], {family}=car, open=family==='formula';
   const {a,b}=carParams(id);
   const radius=open ? .36 : id==='lmp2' ? .333 : family==='prototype' ? .347 : .341;
@@ -33,10 +75,8 @@ export function buildDesign(id, index, { study=false, low=false, onboard=false, 
   for(const material of [m.trim,m.accent]) {
     material.polygonOffset=true; material.polygonOffsetFactor=-1; material.polygonOffsetUnits=-1;
   }
-  if(study) buildStudy(k,spec);
-  else if(open) formula(k,spec);
-  else if(family==='prototype') prototype(k,spec);
-  else grandTourer(k,spec);
+  const build = study ? buildStudy : open ? formula : family==='prototype' ? prototype : grandTourer;
+  build(k,spec);
 
   const meshes=k.flush();
   let flapPivot=null;
@@ -55,41 +95,109 @@ export function buildDesign(id, index, { study=false, low=false, onboard=false, 
   });
   if(family==='gt' && !low) mirrors.push(rearview(body,spec.eye,m.inner,m.chrome,g=>k.own.add(g),spec.mirrorMount));
   body.name=car.name+' / '+car.options[index][0];
-  body.userData={vehicle:id,design:index,modelKey:(study?'study/':'race/')+id+'/'+index,mirrors,flapPivot,
+  body.userData={vehicle:id,design:index,modelKey,mirrors,flapPivot,
     paint:m.paint,rearLight:meshes.get(m.red),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
-  if (low) bakeDistant(body, k, spec, meshes);
+  if (!low) return body;
+  if (!hasRivalShells(id)) {
+    bakeDistant(body,k,meshes);
+    return body;
+  }
+  const data = body.userData;
+  if (!shells.has(modelKey)) {
+    shells.set(modelKey, {
+      mid: sampleShell(build, spec, k, data.wheels, false),
+      far: sampleShell(build, spec, k, data.wheels, true),
+    });
+  }
+  if (share) {
+    const rig = {body, data, accent:m.accent};
+    body.userData = {}; // Keep references to the rig's nodes out of Three's JSON clone.
+    rigs.set(modelKey,rig);
+    return copyRig(rig,team);
+  }
+  data.shellMaterial = shellMaterial(m.paint,m.accent);
+  k.own.add(data.shellMaterial);
   return body;
 }
 
-// Distant rivals share a static shell and four simple tyres. Only the main
-// paint changes with team. No transparent parts or moving assemblies at this LOD.
+// Only geometry is cached per design. Paint and brake lights belong to the driver.
 const shells = new Map();
 const detailMat = new T.MeshStandardMaterial({ vertexColors:true, side:T.DoubleSide, roughness:.6 });
-function bakeDistant(body,k,spec,meshes) {
+function colored(g,color) {
+  const colors = new Float32Array(g.attributes.position.count*3);
+  for(let i=0;i<colors.length;i+=3) color.toArray(colors,i);
+  g.setAttribute('color',new T.BufferAttribute(colors,3));
+  return g;
+}
+
+// A three-pixel palette lets each driver keep both team colours in a
+// single draw. Fixed finishes use white multiplied by their vertex colours.
+function shellMaterial(paint,accent) {
+  const pixels = new Uint8Array(12).fill(255);
+  for (const [index,mat] of [paint,accent].entries()) {
+    const rgb = mat.color.getHex();
+    pixels.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255], index*4);
+  }
+  const map = new T.DataTexture(pixels,3,1);
+  map.colorSpace = T.SRGBColorSpace;
+  map.needsUpdate = true;
+  return new T.MeshStandardMaterial({map, vertexColors:true, side:T.DoubleSide, roughness:.43, metalness:.24});
+}
+
+function sampleShell(build, spec, source, wheels, far) {
+  const k = workshop(source.colors, true, source.number, source.partner, far ? .065 : .15);
+  k.racing = true;
+  build(k, {...spec});
+  const {m} = k, parts = [], white = new T.Color(0xffffff);
+  fixedWheels(k, spec, wheels, far);
+  if (spec.open) {
+    const [x,y] = spec.driverEye;
+    k.add(m.accent, new T.SphereGeometry(.14,8,5).translate(x-.024,y-.022,0));
+    k.add(m.inner, new T.SphereGeometry(1,8,4).scale(.09,.04,.135).translate(x+.045,y,0));
+  }
+  const meshes = k.flush();
+  const red = meshes.get(m.red).geometry;
+  k.own.delete(red);
+  for (const [mat, mesh] of meshes) {
+    if (mat === m.red || mat === m.chrome || mat === m.metal || mat === m.mesh) continue;
+    const geo = mesh.geometry;
+    const slot = mat === m.paint ? 0 : mat === m.accent ? 1 : 2;
+    const uv = geo.attributes.uv;
+    for (let i=0; i<uv.count; i++) uv.setXY(i,(slot+.5)/3,.5);
+    parts.push(colored(geo, slot < 2 ? white : mat.color.clone().add(mat.emissive.clone().multiplyScalar(mat.emissiveIntensity))));
+  }
+  const body = mergeGeometries(parts);
+  k.dispose();
+  return {body,red};
+}
+
+// Keep the original two-draw shell for the 911 and Vantage, including studies.
+function bakeDistant(body,k,meshes) {
   const key = body.userData.modelKey;
   if (shells.has(key)) return;
   const parts=[];
-  const add = (g,color) => {
-    const colors = new Float32Array(g.attributes.position.count*3);
-    for(let i=0;i<colors.length;i+=3) color.toArray(colors,i);
-    g.setAttribute('color',new T.BufferAttribute(colors,3));
-    parts.push(g);
-  };
   for(const [mat,mesh] of meshes) {
     if(mat===k.m.paint || mat===k.m.metal || mat===k.m.chrome || mat===k.m.mesh) continue;
-    add(mesh.geometry.clone(),mat===k.m.accent ? new T.Color(0x888888) : mat.color);
+    parts.push(colored(mesh.geometry.clone(),mat===k.m.accent ? new T.Color(0x888888) : mat.color));
   }
   for (const w of body.userData.wheels) {
     const {x,y,z} = w.steer.position;
-    add(new T.CylinderGeometry(y,y,w.front ? .3 : spec.open ? .39 : .32,16).rotateX(Math.PI/2).translate(x,y,z),k.m.rubber.color);
+    parts.push(colored(new T.CylinderGeometry(y,y,w.front ? .3 : .32,16).rotateX(Math.PI/2).translate(x,y,z),k.m.rubber.color));
   }
-  shells.set(key,{ paint:meshes.get(k.m.paint).geometry.clone(), details:mergeGeometries(parts) });
+  shells.set(key,{ far:{ paint:meshes.get(k.m.paint).geometry.clone(), details:mergeGeometries(parts) } });
 }
-export function distantDesign(data) {
-  const shell=shells.get(data.modelKey);
-  const far=new T.Group();
-  far.add(new T.Mesh(shell.paint,data.paint),new T.Mesh(shell.details,detailMat));
-  for(const mesh of far.children) mesh.castShadow=mesh.receiveShadow=true;
-  return far;
+export function distantDesign(data, level='far') {
+  const shell=shells.get(data.modelKey)[level];
+  const group=new T.Group();
+  if (shell.body) {
+    const body = new T.Mesh(shell.body, data.shellMaterial);
+    body.castShadow = level === 'mid';
+    body.receiveShadow = true;
+    group.add(body, new T.Mesh(shell.red, data.rearLight.material));
+  } else {
+    group.add(new T.Mesh(shell.paint,data.paint),new T.Mesh(shell.details,detailMat));
+    for (const mesh of group.children) mesh.castShadow = mesh.receiveShadow = true;
+  }
+  return group;
 }

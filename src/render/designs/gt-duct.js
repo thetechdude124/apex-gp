@@ -7,8 +7,9 @@ export function intake(k,map,shape,frame,aspect,edge=.087) {
   const wall=(mat,a,b,h0,h1)=>k.surface(mat,88,4,(u,v)=>ring(u,mix(a,b,v),mix(h0,h1,v)));
   wall(frame,1.022,1,-.014,depth*.74);
   wall(frame,1,1-edge*.42,depth*.74,depth);
-  wall(k.m.inner,1-edge*.42,1-edge,depth,.004);
-  k.surface(k.m.black,80,17,(u,v)=>ring(u,(1-edge)*(1-v),.004));
+  const inset=k.distant ? .019 : .004;
+  wall(k.m.inner,1-edge*.42,1-edge,depth,inset);
+  k.surface(k.m.black,80,17,(u,v)=>ring(u,(1-edge)*(1-v),inset));
   if (!k.low) {
     // Clip the honeycomb to the same superellipse as the raised surround.
     k.graphic((g,w,h)=>{

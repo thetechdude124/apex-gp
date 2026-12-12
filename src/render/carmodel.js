@@ -6,7 +6,8 @@
 // texture (projected from the side) reads correctly on both flanks.
 import * as THREE from 'three';
 import { rearview } from './designs/rearview.js';
-import { buildDesign, distantDesign } from './designs/index.js';
+import { buildDesign, distantDesign, hasRivalShells } from './designs/index.js';
+import { fitRival } from './rivals.js';
 import { validPick, defaultDesign } from './designs/catalog.js';
 import { validStudy } from './designs/studies/catalog.js';
 import { sportsShell } from './sportscar.js';
@@ -935,14 +936,17 @@ function raceDesign(team, number, compound, vehicle, index, lodDistance, study=f
   blob.position.set(.16,.016,0);
   blob.scale.set(vehicle === 'f1' ? 1 : .84, 1, 1);
   blob.renderOrder = 1;
-  group.add(blob);
-  if (rival) {
+  if (rival && hasRivalShells(vehicle)) {
+    fitRival(group, distantDesign(data, 'mid'), distantDesign(data));
+    data.rival.group.add(blob);
+  } else if (rival) {
+    group.add(blob);
     const level = new THREE.LOD(), detail = new THREE.Group();
     detail.add(...group.children.slice());
     level.addLevel(detail, 0);
     level.addLevel(distantDesign(data), lodDistance, .12);
     group.add(level);
-  }
+  } else group.add(blob);
   const release = data.dispose;
   Object.assign(data, { driver, helmet, steeringWheel: swSpin, screen: scr, blob,
     dispose() { release(); for (const resource of own) resource.dispose(); },

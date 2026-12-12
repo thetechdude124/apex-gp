@@ -82,7 +82,7 @@ export function finish(colors, low) {
 
 // One mesh per finish per moving assembly. All details use the game's +X nose,
 // +Y up, +/-Z flanks, with origin at ground level below the centre of gravity.
-export function workshop(colors, low, number, partner) {
+export function workshop(colors, low, number, partner, density = 0) {
   const m = finish(colors, low);
   const batches = new Map(), own = new Set(Object.values(m));
   const body = new T.Group();
@@ -111,9 +111,14 @@ export function workshop(colors, low, number, partner) {
     for (const o of own) { if (o.map) maps.add(o.map); o.dispose(); }
     for (const map of maps) map.dispose();
   }
-  const count = n => low && n > 2 ? Math.max(2, Math.round(n*.36)) : n;
+  // Distant shells sample the same curves as the race car. The larger
+  // grids include closed outlines like vents and the edges of wheel arches.
+  const count = n => density ? Math.max(n >= 48 ? 8 : n >= 16 ? 3 : 1, Math.round(n*density))
+    : low && n > 2 ? Math.max(2, Math.round(n*.36)) : n;
   function surface(mat, nx, ny, evalPoint, reverse = false) {
-    nx = count(nx); ny = count(ny);
+    return grid(mat, count(nx), count(ny), evalPoint, reverse);
+  }
+  function grid(mat, nx, ny, evalPoint, reverse) {
     const points = [], uv = [], indices = [];
     for (let j=0; j<=ny; j++) for (let i=0; i<=nx; i++) {
       const u = i/nx, v = j/ny;
@@ -140,28 +145,34 @@ export function workshop(colors, low, number, partner) {
       return [x,inset ? inset(x,y,offset) : y,offset];
     }
     const x0 = rows[0][0], x1 = rows.at(-1)[0];
-    surface(mat, nx, ny, (u,v) => point(mix(x0,x1,u), v*2*PI));
+    // Sample all four cardinal points even on a coarse oval.
+    const ring = density ? Math.max(4, Math.round(count(ny)/4)*4) : count(ny);
+    grid(mat, count(nx), ring, (u,v) => point(mix(x0,x1,u), v*2*PI));
     for (const x of [x0,x1]) {
       const [lo,hi,,z=0] = station(x);
-      surface(mat, 1, ny, (u,v) => u ? point(x,v*2*PI) : [x,(lo+hi)*.5,z*side]);
+      grid(mat, 1, ring, (u,v) => u ? point(x,v*2*PI) : [x,(lo+hi)*.5,z*side]);
     }
     return point;
   }
   const box = (mat, p, size, rot = 0) => add(mat,new T.BoxGeometry(...size).rotateZ(rot).translate(...p));
   const oval = (mat,p,scale,rot=0) => add(mat, new T.SphereGeometry(1,count(32),count(20)).scale(...scale).rotateZ(rot).translate(...p));
   function rod(mat, a, b, r, end = r, steps = 12) {
+    if (density && r < .012 && mat !== m.red) return;
     const v = vec(b).sub(vec(a)), mid = vec(a).lerp(vec(b),.5);
     const g = new T.CylinderGeometry(end,r,v.length(),Math.max(5,count(steps)));
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0), v.normalize()));
     return add(mat, g.translate(mid.x,mid.y,mid.z));
   }
   function tube(mat, pts, radius=.005, close=false, n=32) {
+    if (density && radius < .012 && mat !== m.red && mat !== m.light) return;
     const curve = new T.CatmullRomCurve3(pts.map(vec),close);
-    return add(mat,new T.TubeGeometry(curve,Math.max(pts.length,count(n)),radius,low?4 : 8,close));
+    const segments = density ? count(Math.max(pts.length,n)) : Math.max(pts.length,count(n));
+    return add(mat,new T.TubeGeometry(curve,segments,radius,low?4 : 8,close));
   }
   // A flat plate with a bevel on its perimeter, extruded along Z.
   function plate(mat, pts, z, depth=.014, bevel=.003) {
     const path = new T.Shape(pts.map(p => new T.Vector2(...p)));
+    if (density && depth < .05) return add(mat,new T.ShapeGeometry(path).translate(0,0,z));
     return add(mat,new T.ExtrudeGeometry(path,{depth,bevelEnabled:!low && bevel>0,bevelSegments:2,
       bevelThickness:bevel,bevelSize:bevel}).translate(0,0,z-depth/2));
   }
@@ -183,5 +194,5 @@ export function workshop(colors, low, number, partner) {
   }
   const ink=new T.Color(colors[0]);
   const contrast=ink.r*.21+ink.g*.72+ink.b*.07>.47 ? '#101725' : '#fff';
-  return { body, m, low, colors, contrast, number, partner, surface, loft, box, oval, rod, tube, plate, graphic, label, add, count, flush, dispose, own };
+  return { body, m, low, distant: !!density, colors, contrast, number, partner, surface, loft, box, oval, rod, tube, plate, graphic, label, add, count, flush, dispose, own };
 }

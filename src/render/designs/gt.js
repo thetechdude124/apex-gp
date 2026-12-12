@@ -159,7 +159,8 @@ function bodywork(k,spec) {
   }
   for (const front of [true,false]) {
     const x=front?nose:tail, w=top(x,1)[2];
-    surface(m.paint,118,24,(u,t)=>{
+    // Keep the recessed bumpers behind the grilles at coarse resolutions.
+    surface(m.paint,118,k.distant ? 48 : 24,(u,t)=>{
       const z=sin((u-.5)*PI)*w;
       return face(front,z,mix(lower(x),top(x,z/w)[1],t));
     });

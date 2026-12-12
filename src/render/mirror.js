@@ -23,12 +23,13 @@ export class Mirror {
   }
 
   // pos: car position (three coords), psi: heading, grade: road gradient
-  update(scene, pos, psi, grade = 0) {
+  update(scene, pos, psi, grade = 0, prepare) {
     if (this.tick++ % this.every && this.ready) return;
     const r = this.renderer, c = this.cam;
     const fx = Math.cos(psi), fz = -Math.sin(psi);
     c.position.set(pos.x - fx * 2.95, pos.y + 0.98 - grade * 2.95, pos.z - fz * 2.95);
     c.lookAt(this._v.set(pos.x - fx * 40, pos.y + 0.55 - grade * 40, pos.z - fz * 40));
+    prepare?.(c);
     const auto = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false; // reuse this frame's shadow map
     r.setRenderTarget(this.rt);

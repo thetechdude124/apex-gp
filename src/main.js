@@ -22,6 +22,7 @@ import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
 import { STUDIES, readPicks as showroomPicks } from './render/designs/studies/catalog.js';
 import { buildCar, setCompound } from './render/carmodel.js';
+import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
 import { Audio } from './audio.js';
@@ -60,9 +61,9 @@ let composer, post = null, sunShadows = null, frameNo = 0;
 // far / farEvery: wide cascade (map size, frames between redraws). ao: resolution divisor + samples.
 // blurTaps / blurMask: motion blur quality. probe: seconds between reflection captures (0 = static sky map).
 const QUALITY = {
-  low: { pr: 1, samples: 0, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: { div: 3, samples: 6, radius: 1.0, intensity: 0.9 }, contact: false, bloom: false, blurTaps: 4, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrorEvery: 3 },
-  med: { pr: Math.min(1.5, devicePixelRatio), samples: 4, shadow: 2048, shadowHalf: 45, far: 2048, farEvery: 4, ao: { div: 3, samples: 6 }, contact: true, bloom: true, blurTaps: 6, blurMask: false, rainLens: true, heat: true, wetRefl: 3, probe: 1.6, mirrorEvery: 2 },
-  high: { pr: Math.min(2, devicePixelRatio), samples: 4, shadow: 4096, shadowHalf: 45, far: 2048, farEvery: 3, ao: { div: 3, samples: 9 }, contact: true, bloom: true, blurTaps: 8, blurMask: true, rainLens: true, heat: true, wetRefl: 2, probe: 0.6, mirrorEvery: 2 },
+  low: { rivals: RIVAL_RANGES.low, pr: 1, samples: 0, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: { div: 3, samples: 6, radius: 1.0, intensity: 0.9 }, contact: false, bloom: false, blurTaps: 4, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrorEvery: 3 },
+  med: { rivals: RIVAL_RANGES.med, pr: Math.min(1.5, devicePixelRatio), samples: 4, shadow: 2048, shadowHalf: 45, far: 2048, farEvery: 4, ao: { div: 3, samples: 6 }, contact: true, bloom: true, blurTaps: 6, blurMask: false, rainLens: true, heat: true, wetRefl: 3, probe: 1.6, mirrorEvery: 2 },
+  high: { rivals: RIVAL_RANGES.high, pr: Math.min(2, devicePixelRatio), samples: 4, shadow: 4096, shadowHalf: 45, far: 2048, farEvery: 3, ao: { div: 3, samples: 9 }, contact: true, bloom: true, blurTaps: 8, blurMask: true, rainLens: true, heat: true, wetRefl: 2, probe: 0.6, mirrorEvery: 2 },
 };
 let quality = QUALITY.high;
 const FXQ = new URLSearchParams(location.search); // rendering test hooks: ?rs= ?fxspeed= ?fx= ?bench= (see the end of this file)
@@ -159,6 +160,7 @@ const GRADE = { sat: 1.0, con: 1.12, tintLo: [0.975, 0.99, 1.03], tintHi: [1.02,
 const fxFake = +FXQ.get('fxspeed') || 0; // test hook: motion blur as if travelling at this speed (m/s) while standing still
 const fxDemo = FXQ.get('fxdemo'); // test hook: ?fxdemo=smoke|dust|sparks|spray keeps the player's car emitting that effect
 function updatePost(now) {
+  prepareRivals(cars, camera, quality.rivals, false, replay ? player : null);
   const v = player.body.speed();
   const mode = CAMS[camMode], onboard = mode === 'TV POD' || mode === 'COCKPIT';
   const frozen = paused || podium || rewind || (replay && !replay.playing);
@@ -166,7 +168,7 @@ function updatePost(now) {
   fxCars.length = 0;
   const dry = !world.weather, far = mode === 'TRACKSIDE' || !!showroom; // (a long lens: the cars it follows are far away)
   for (const c of cars) {
-    if (!c.mesh.visible) continue;
+    if (!c.mesh.visible || c.mesh.userData.rival?.group.visible === false) continue;
     const d = c.mesh.position.distanceToSquared(camera.position);
     if (d > (far ? 600 * 600 : 90 * 90) && c.e !== player) continue;
     const cv = c.e.body.speed();
@@ -320,6 +322,7 @@ let podium = null, podiumT = 0, pitCam = false;
 let boosting = false, bottoming = 0;
 let mfd = null, sideGlass = null;
 const mirror = new Mirror(renderer);
+const prepareMirror = cam => prepareRivals(cars, cam, quality.rivals, true);
 const probe = new EnvProbe(renderer, scene);
 let mirrorOn = true, mirrorRect = null;
 const tutorial = new Tutorial();
@@ -830,6 +833,7 @@ function startSession(s, inspectionPose) {
       let team = TEAMS.find((t) => t.name === e.team);
       const paint = race.opts.grid[e.id].custom; // a driver's own colours (the player's, or a friend's online)
       if (paint) team = customTeam(team, paint);
+      // 55 m is the original LOD switch for Porsche and Aston Martin. Other rivals follow the active preset.
       const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, e.isPlayer ? 0 : 55, bodyFor(e.vehicle));
       scene.add(mesh);
       cars.push({ e, mesh, brakeHeat: 0, sparkT: 0 });
@@ -1389,7 +1393,6 @@ function frame(now) {
     if (!redrawStatic) { pressed.clear(); padFlash = false; return; }
     redrawStatic = false;
   } else redrawStatic = true;
-  updatePost(now);
   // rear-view image: the strip at the top of the screen and the player's mirrors
   const driving = !podium && !replay && !showroom && introT <= 0 && !pitCam && !race.quali?.done;
   let mirrorDrew = false;
@@ -1399,10 +1402,11 @@ function frame(now) {
     const pm = cars.find((c) => c.e === race.player).mesh;
     mirrorDrew = !mirror.ready || mirror.tick % mirror.every === 0;
     for (const g of sideGlass) g.mesh.visible = false; // never draw the mirror into itself
-    mirror.update(scene, pm.position, race.player.rPsi ?? race.player.body.psi, camGrade);
+    mirror.update(scene, pm.position, race.player.rPsi ?? race.player.body.psi, camGrade, prepareMirror);
     for (const g of sideGlass) g.mesh.visible = true;
   }
   updateProbe(dt, !mirrorDrew);
+  updatePost(now);
   composer.render();
   if (fifthLightShownAt == null && race.state === 'lights' && race.lightsOn === 5) fifthLightShownAt = performance.now();
   if (greenShownAt == null && race.mode === 'race' && race.racing && race.player.launchPending) greenShownAt = performance.now();

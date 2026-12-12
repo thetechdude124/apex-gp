@@ -53,13 +53,42 @@ export function tireHalfWidth({open,id}, front) {
   return front ? .153 : id==='f1' ? .201 : .185;
 }
 
+function alloyColor({id,index}) {
+  return id==='ferrari' ? 0x696e79 : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
+}
+
+// Fixed wheels for the two smaller shells. Preserve the axle positions,
+// tyre shoulders, rim colour and centre locks without the brake assemblies.
+export function fixedWheels(k, spec, wheels, far) {
+  const {add,m} = k, n = far ? 12 : 16;
+  const alloy = new T.MeshStandardMaterial({color:alloyColor(spec)});
+  const spokes = far ? 6 : 8;
+  for (const w of wheels) {
+    const {x,y:r,z} = w.steer.position, half = tireHalfWidth(spec,w.front);
+    const face = z + Math.sign(z)*half;
+    const tyre = far ? new T.CylinderGeometry(r,r,2*half,n) : new T.LatheGeometry([
+      [0,-half],[r-.035,-half],[r,-half+.033],[r,half-.033],[r-.035,half],[0,half],
+    ].map(([u,v])=>new T.Vector2(u,v)),n);
+    add(m.rubber,tyre.rotateX(PI/2).translate(x,r,z));
+    const disk = (mat,radius,d) => add(mat,new T.CircleGeometry(radius,n).translate(x,r,face+Math.sign(z)*d));
+    disk(alloy,.224,.002);
+    if (spec.id !== 'f1') {
+      disk(m.inner,.201,.004);
+      for(let i=0;i<spokes;i++) add(alloy,new T.PlaneGeometry(.194,.024)
+        .translate(.113,0,0).rotateZ(arc(i,spokes)).translate(x,r,face+Math.sign(z)*.006));
+    }
+    disk(m.inner,.056,.008);
+    disk(m.gold,.025,.01);
+  }
+}
+
 export function wheels(k, spec, color) {
   const {m, body, low, add, surface, rod, plate, flush, own, count} = k;
   const {open, id, index, a, b, radius:r, track} = spec;
   const f1 = id==='f1';
   const rubber = new T.MeshStandardMaterial({color:0x18181a,roughness:.76,metalness:.04,side:T.DoubleSide});
   const tread = low ? rubber : new T.MeshStandardMaterial({map:treadMap(),roughness:.78,side:T.DoubleSide});
-  const alloy = new T.MeshStandardMaterial({color:id==='ferrari' ? 0x696e79 : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index],metalness:.78,roughness:.29});
+  const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
   const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open),transparent:true,depthWrite:false,roughness:.69});
   const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
   const caliper = new T.MeshStandardMaterial({color:0xde2815,metalness:.35,roughness:.28});

@@ -45,7 +45,7 @@ export function buildHeadlights(scene, cars, { pool = 4, floodlit = false } = {}
       const sp = new THREE.Sprite(mat);
       sp.position.set(at[0] + 0.03, at[1], s * at[2]);
       sp.renderOrder = 6;
-      c.mesh.add(sp);
+      (c.mesh.userData.rival?.group ?? c.mesh).add(sp);
       return sp;
     });
     return { c, at, closed, mat, sprites, d: 0, k: 0 };

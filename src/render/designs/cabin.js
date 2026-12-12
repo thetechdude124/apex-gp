@@ -169,6 +169,8 @@ export function cabin(k,spec,roof,deck) {
       return [x+(f ? .071:-.076)*v,y-.146*v,z];
     });
   }
+  // The distant shell has opaque glazing. Omit the wiper, aerial and interior.
+  if (k.distant) return;
   // One parked wiper, its linkage and the radio aerial.
   {
     const blade=Array.from({length:14},(_,j)=>window(1,(proto?.36:.019)+.517*j/13,.028+(proto?.231:.432)*j/13,.008));
