@@ -90,7 +90,7 @@ export class Options {
     this.el.addEventListener('input', (ev) => this.input(ev));
   }
 
-  open(tab) { if (tab) this.tab = tab; this.isOpen = true; this.capture = null; this.el.style.display = 'flex'; this.render(); }
+  open(tab, inspect) { if (tab) this.tab = tab; this.inspect = inspect; this.isOpen = true; this.capture = null; this.el.style.display = 'flex'; this.render(); }
   close() { this.isOpen = false; this.capture = null; this.el.style.display = 'none'; this.onChange(); }
 
   // called for every keydown while the overlay is open
@@ -113,6 +113,7 @@ export class Options {
     if (!t) return;
     const act = t.dataset.act;
     if (act === 'close') this.close();
+    else if (act === 'inspect' && this.inspect) { this.close(); this.inspect(); }
     else if (act === 'tab') { this.tab = t.dataset.tab; this.capture = null; this.render(); }
     else if (act === 'bind') { this.capture = { id: t.dataset.id, slot: +t.dataset.slot }; this.render(); }
     else if (act === 'resetkeys') { bindings.reset(); this.render(); }
@@ -166,6 +167,8 @@ export class Options {
     } else {
       body = ROWS.filter((r) => r[0] === this.tab).map(row).join('');
       if (this.tab === 'view') {
+        if (this.inspect) body = `<div class="oset"><div class="olab">Bird’s eye<small>Fly freely around the circuit with the mouse and keyboard.</small></div>
+          <button class="inspectBtn" data-act="inspect">Open free camera</button></div>` + body;
         const fovRow = (cam, label) => `<div class="oset"><div class="olab">${label} field of view</div><div class="orange"><input type="range" min="35" max="110" step="1" value="${view.fov(cam)}" data-fov="${cam}"><b>${view.fov(cam)}°</b></div></div>`;
         body += fovRow('COCKPIT', 'Cockpit') + fovRow('TV POD', 'TV pod') + fovRow('CHASE', 'Chase') + fovRow('FAR CHASE', 'Far chase')
           + `<button class="olink" data-act="resetfov">Reset field of view</button><p class="onote">While driving, <kbd>${bindings.text('fovDown')}</kbd> and <kbd>${bindings.text('fovUp')}</kbd> change the current camera's field of view.</p>`;

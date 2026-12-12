@@ -346,7 +346,7 @@ export class Race {
     }
     if (kerb === 3) {
       if (ad <= w2 + 1.25) return S.kerb;
-      if (ad <= w2 + 2.3) return S.sausage;
+      if (T.antiCutHeight ? T.antiCutHeight(T, i, fraction, d) > 0 : ad <= w2 + 2.3) return S.sausage;
     }
     if (kerb === 4) {
       if (ad <= w2 + 2.1) return S.kerbExit;

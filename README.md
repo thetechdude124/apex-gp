@@ -25,6 +25,10 @@ Press the throttle to release the rolling start. Press **4** to repeat the appro
 
 The timer restarts at the sector 3 line. Your split appears in the third sector box at the finish, where a full timed lap begins. The shortcuts and special starts apply only to solo Time Trials on A, B and C until midnight Eastern at the start of Monday, December 14. All three layouts stay available afterward.
 
+[Fly over Hallberg C](http://127.0.0.1:8136/?auto=hallberg-c&inspect=overview&time=overcast) or choose **Bird’s eye** in the circuit picker or solo pause menu. Click the map to jump, drag to look, fly with **WASD** and change height with **Q/E**. Press **F** for the full circuit, **T** to look straight down and **Esc** to return. **Copy view** saves a link to the current camera angle.
+
+Use the buttons below the map for [T5 · Slim](http://127.0.0.1:8136/?auto=hallberg-c&inspect=t5&time=overcast), [T13 · Wide](http://127.0.0.1:8136/?auto=hallberg-c&inspect=t13&time=overcast) and [T14 · Low](http://127.0.0.1:8136/?auto=hallberg-c&inspect=t14&time=overcast). In the car, try riding just the red and white strip first, then clipping the yellow shoulder. Listen in stereo for the front and rear tyres hitting it in turn.
+
 ## Game guide
 
 A browser racing game with fictional teams and a mix of original and real-world circuits. Race F1, F2, hybrid prototypes, or a GT3 from Porsche, McLaren, Ferrari, or Aston Martin. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.

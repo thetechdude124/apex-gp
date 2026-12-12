@@ -86,6 +86,7 @@ function finishRoad(T) {
     return shape === 'saw' ? S.kerbHigh : shape === 'entry' ? S.kerbFlat : shape === 'exit' ? S.kerbExit : S.kerb;
   };
   T.contactHeight = (T, i, f, d) => road.at(station(T, i, f), -d, 'lift');
+  T.kerbPitch = () => 1; // one flute per metre of the survey
   T.contactIncludesVerge = true;
   const exit = road.exit, lat = P.lat, lane = P.lanePos;
   P.wallD = 9.5;

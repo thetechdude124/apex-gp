@@ -1,3 +1,5 @@
+import { slim, wide, low, kerbContactHeight, antiCutHeight } from './kerbs.js';
+
 export const hallberg = {
   id: 'hallberg',
   name: 'Hallberg Waldring',
@@ -79,21 +81,31 @@ infield.elevMetres = [
 const flat = 5, exit = 4, sausage = 3, stepped = 2, standard = 1;
 const left = 1, right = -1;
 infield.kerbColors = ['#b7212c', '#eeeae0'];
+infield.antiCuts = [
+  { turn: 5, side: left, start: 1740, end: 1758, profile: slim },
+  { turn: 13, side: right, start: 4098, end: 4122, profile: wide },
+  { turn: 14, side: left, start: 4368, end: 4386, profile: low },
+];
+infield.finishRoad = T => {
+  T.antiCutHeight = antiCutHeight;
+  T.contactHeight = kerbContactHeight;
+};
 infield.kerbZones = [
   [right, 434, 535, flat], [left, 548, 608, stepped], [right, 601, 704, exit],
   [left, 768, 906, flat], [right, 879, 997, exit],
   [right, 1060, 1224, flat], [left, 1192, 1316, exit],
   [right, 1324, 1390, flat], [left, 1404, 1482, standard], [right, 1470, 1556, exit],
-  [right, 1600, 1712, flat], [left, 1718, 1782, standard], [left, 1740, 1758, sausage],
+  [right, 1600, 1712, flat], [left, 1718, 1782, standard],
   [right, 1838, 1894, standard], [left, 1880, 1984, exit],
   [right, 2146, 2230, flat], [left, 2228, 2294, flat],
   [right, 2640, 2756, flat], [left, 2766, 2836, stepped], [right, 2828, 2940, exit],
   [right, 3200, 3308, flat], [left, 3296, 3384, flat],
   [left, 3452, 3556, flat], [right, 3538, 3600, flat],
   [left, 3590, 3764, standard], [right, 3824, 3950, standard], [left, 3932, 4048, exit],
-  [right, 4060, 4166, standard], [right, 4098, 4122, sausage], [left, 4156, 4234, exit],
-  [right, 4252, 4324, flat], [left, 4336, 4420, standard], [left, 4368, 4386, sausage],
+  [right, 4060, 4166, standard], [left, 4156, 4234, exit],
+  [right, 4252, 4324, flat], [left, 4336, 4420, standard],
   [right, 4408, 4478, exit], [right, 4610, 4700, exit], // clear the left for pit entry
+  ...infield.antiCuts.map(k => [k.side, k.start, k.end, sausage]),
 ];
 
 infield.pitSpec = {

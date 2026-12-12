@@ -337,25 +337,49 @@ export function paintLine() {
   return t;
 }
 
-// Raised anti-cut chicane "sausage" (baguette) kerb: bold amber-yellow with dark hazard ridges & scuffs
+// One moulded panel. Recessed fixings, abraded paint and rubber transfer
+// stay in UV space so the pattern follows the rounded nose and shoulders.
 export function sausageKerb() {
-  const [c, g] = canvas(128, 256);
+  const [c, g] = canvas(256, 512);
   let seed = 83;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const grd = g.createLinearGradient(0, 0, 128, 0);
-  grd.addColorStop(0, '#8a5d04'); grd.addColorStop(0.25, '#e8a80c');
-  grd.addColorStop(0.5, '#f6c921'); grd.addColorStop(0.75, '#e29e0a'); grd.addColorStop(1, '#7a5204');
-  g.fillStyle = grd; g.fillRect(0, 0, 128, 256);
-  // dark alternating bolt/rib sections along the sausage length
-  for (let y = 0; y < 256; y += 64) {
-    g.fillStyle = 'rgba(18,16,14,0.68)'; g.fillRect(0, y, 128, 12);
-    g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, y + 12, 128, 3);
+  const paint = g.createLinearGradient(0, 0, 256, 0);
+  for (const [x, colour] of [[0, '#7d5521'], [.055, '#da9213'], [.25, '#f1b60d'],
+    [.52, '#ffcf27'], [.84, '#f5b81a'], [.96, '#d89713'], [1, '#845e20']]) {
+    paint.addColorStop(x, colour);
   }
-  for (let i = 0; i < 1200; i++) {
-    g.fillStyle = `rgba(15,15,15,${rnd() * 0.18})`;
-    g.fillRect(rnd() * 128, rnd() * 256, 2 + rnd() * 4, 2 + rnd() * 8);
+  g.fillStyle = paint;
+  g.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 9600; i++) {
+    g.fillStyle = rnd() > 0.48 ? 'rgba(55,41,22,.13)' : 'rgba(255,251,219,.22)';
+    g.fillRect(rnd() * 256, rnd() * 512, 0.6 + rnd() * 2, 0.6 + rnd() * 2);
   }
-  return tex(c);
+  for (let i = 0; i < 38; i++) {
+    const x = 13 + rnd() * 230, y = rnd() * 512, lean = rnd() * 34 - 17;
+    g.strokeStyle = 'rgba(46,39,34,' + (0.025 + rnd() * 0.16) + ')';
+    for (let j = 0; j < 12; j++) {
+      const a = x + rnd() * 17, b = y + rnd() * 24, length = 12 + rnd() * 59;
+      g.beginPath();
+      g.moveTo(a, b);
+      g.lineTo(a + lean * length / 60, b + length);
+      g.lineWidth = 0.4 + rnd() * 1.9;
+      g.stroke();
+    }
+  }
+  for (const x of [51, 205]) for (const y of [52, 460]) {
+    for (const [r, dy, colour] of [[8, 1, '#ffdc62'], [7, 0, '#7d591e'], [5.5, 0, '#392e22'],
+      [4, -1, '#aba89b'], [2, -1, '#514e45']]) {
+      g.fillStyle = colour;
+      g.beginPath(); g.arc(x, y + dy, r, 0, 2 * Math.PI); g.fill();
+    }
+  }
+  g.fillStyle = '#604921';
+  g.fillRect(0, 0, 256, 2);
+  g.fillStyle = '#ffe175';
+  g.fillRect(0, 2, 256, 2);
+  const t = tex(c);
+  t.anisotropy = 16;
+  return t;
 }
 
 // Dark-emerald green painted verge / synthetic astroturf strip behind Spa exit kerbs

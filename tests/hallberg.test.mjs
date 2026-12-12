@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
+import { STRIP } from '../src/sim/kerbs.js';
 import { Race, SUBSTEP } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
 import { hallbergPracticeEnabled, startHallbergRun, updateHallbergRun } from '../src/sim/hallbergPractice.js';
@@ -11,6 +12,32 @@ const original = track('hallberg');
 const layouts = ['hallberg-a', 'hallberg-b', 'hallberg-c'].map(track);
 const infield = layouts[2];
 const extra = T => T === infield ? 50 : 0;
+
+test('moulded Hallberg kerbs taper at both ends and have no invisible raised edges', () => {
+  const T = infield, w = T.width / 2;
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }] });
+  const [slim, wide, low] = T.def.antiCuts.map(k => k.profile);
+  assert.ok(wide.width > low.width && low.width > slim.width);
+  assert.ok(wide.height > slim.height && slim.height > low.height);
+  for (const k of T.def.antiCuts) {
+    const centre = STRIP + k.profile.width / 2;
+    function sample(s, offset = 0) {
+      const station = s / T.ds, i = Math.floor(station), f = station - i;
+      const d = k.side * (w + centre + offset);
+      const h = T.contactHeight(T, i, f, d);
+      assert.equal(race.surfaceAt(i, d, f) === race.surf.sausage, h > 0);
+      return h;
+    }
+    const crown = sample(k.start + 3);
+    assert.ok(Math.abs(crown - k.profile.height) < 1e-6);
+    assert.ok(sample(k.start + 2) < crown);
+    assert.ok(sample(k.start + 0.25) < crown * 0.25);
+    assert.ok(sample(k.end - 0.25) < crown * 0.25);
+    assert.equal(sample(k.start + 3, k.profile.width / 2 + 0.02), 0);
+    assert.equal(sample(k.start + 0.25, k.profile.width * 0.35), 0);
+    assert.equal(sample(k.end + 0.25), 0);
+  }
+});
 
 test('weekend starts are confined to solo Hallberg variant trials and expire Monday in New York', () => {
   const grid = [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }];

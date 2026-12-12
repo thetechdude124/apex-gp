@@ -8,6 +8,8 @@ import * as TX from './textures.js';
 import { buildWeather } from './weather.js';
 import { buildAtmosphere, TIMES } from './sky.js';
 import { camberY, ribbon } from './ribbons.js';
+import { stripHeight, stripWidths } from '../sim/kerbs.js';
+import { antiCutGeometry } from './kerbs.js';
 import { trackSurface, runoffSurface, grassSurface, gravelSurface, GRAVEL_TILE } from './surface.js';
 import { buildBarriers } from './barriers.js';
 import { tintTerrain } from './terraintint.js';
@@ -680,7 +682,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
 }
 
 function standardEdges(root, T, sc, asp) {
-  const w2 = T.width / 2, N = T.N;
+  const w2 = T.width / 2;
   // kerbs: supports standard kerbs plus multi-type 3D sculpted kerbs, tall stepped kerbs,
   // chicane anti-cut sausage kerbs (baguettes), wide fluted exit kerbs and green astroturf strips.
   const [kc1, kc2] = T.def.kerbColors || ['#b81a1f', '#dcdcd8'];
@@ -689,7 +691,7 @@ function standardEdges(root, T, sc, asp) {
   const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex, normalMap: TX.kerbNormal(false), normalScale: kerbRelief, roughness: 0.6 });
   const hasMultiKerb = T.kerbL.some((v) => v > 1) || T.kerbR.some((v) => v > 1);
   const kerbStepMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.kerb(kc1, kc2, true), normalMap: TX.kerbNormal(true), normalScale: kerbRelief, roughness: 0.58 }) : null;
-  const sausageMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.sausageKerb(), roughness: 0.48 }) : null;
+  const sausageMat = T.def.antiCuts ? new THREE.MeshStandardMaterial({ map: TX.sausageKerb(), roughness: 0.59 }) : null;
   const astroMat = hasMultiKerb ? new THREE.MeshStandardMaterial({ map: TX.astroturf(), roughness: 0.92 }) : null;
   for (const side of [1, -1]) {
     const flags = side === 1 ? T.kerbL : T.kerbR;
@@ -705,60 +707,28 @@ function standardEdges(root, T, sc, asp) {
         mask: (i) => flags[i],
       }), kerbMat, true);
     } else {
-      // Type 1: standard sawtooth FIA apex kerb
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.4), cols: 4, vScale: 2.2, uRepeat: 1,
-        y: (i, t) => 0.015 + Math.sin(t * Math.PI) * 0.045 + t * 0.018 + (t > 0.15 && t < 0.85 ? 0.008 * Math.sin(i * 1.57) : 0),
-        mask: (i) => flags[i] === 1,
-      }), kerbMat, true);
-      // Type 2: tall double-stepped high-load kerb (Eau Rouge / Raidillon / Pouhon T11 / Blanchimont) + green verge
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.55), cols: 5, vScale: 2.0, uRepeat: 1,
-        y: (i, t) => {
-          const base = t <= 0.45 ? 0.018 + t * 0.12 : t <= 0.85 ? 0.072 + (t - 0.45) * 0.085 : 0.106 * (1 - (t - 0.85) / 0.15);
-          return base + (t > 0.15 && t < 0.85 ? 0.009 * Math.sin(i * 1.57) : 0);
-        },
-        mask: (i) => flags[i] === 2,
-      }), kerbStepMat, true);
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 1.52), d1: () => side * (w2 + 2.68), uScale: 1 / 2.2, vScale: 3.5,
-        y: () => -0.004,
-        mask: (i) => flags[i] === 2,
-      }), astroMat);
-      // Type 3: chicane apex kerb + 3D raised yellow/amber anti-cut sausage mound (baguette)
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.25), cols: 4, vScale: 1.9, uRepeat: 1,
-        y: (i, t) => 0.016 + Math.sin(t * Math.PI) * 0.048 + t * 0.015,
-        mask: (i) => flags[i] === 3,
-      }), kerbStepMat, true);
-      const sTaper = (i) => {
-        const p = flags[(i - 1 + N) % N] === 3, n = flags[(i + 1) % N] === 3;
-        if (!p || !n) return 0;
-        const p2 = flags[(i - 2 + N) % N] === 3, n2 = flags[(i + 2) % N] === 3;
-        return p2 && n2 ? 1 : 0.55;
-      };
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 1.32), d1: () => side * (w2 + 2.28), cols: 6, vScale: 2.6, uRepeat: 1,
-        y: (i, t) => 0.008 + Math.sin(t * Math.PI) * 0.165 * sTaper(i),
-        mask: (i) => flags[i] === 3,
-      }), sausageMat, true);
-      // Type 4: wide fluted exit kerb + dark-green astroturf strip
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 2.1), cols: 4, vScale: 2.4, uRepeat: 1,
-        y: (i, t) => 0.014 + Math.sin(t * Math.PI) * 0.032 + (t > 0.12 && t < 0.88 ? 0.006 * Math.sin(i * 1.57) : 0),
-        mask: (i) => flags[i] === 4,
-      }), kerbMat);
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 + 2.06), d1: () => side * (w2 + 3.65), uScale: 1 / 2.2, vScale: 3.5,
-        y: () => -0.004,
-        mask: (i) => flags[i] === 4,
-      }), astroMat);
-      // Type 5: low-profile flush entry turn-in kerb
-      addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.12), cols: 3, vScale: 2.2, uRepeat: 1,
-        y: (i, t) => 0.01 + Math.sin(t * Math.PI) * 0.016,
-        mask: (i) => flags[i] === 5,
-      }), kerbMat);
+      // Multiple painted profiles can overlap at the ends of an apex.
+      for (const type of [1, 2, 3, 4, 5]) {
+        if (!flags.includes(type)) continue;
+        const width = stripWidths[type];
+        const stepped = type === 2 || type === 3;
+        addKerb(ribbon(T, {
+          d0: () => side * (w2 - 0.05), d1: () => side * (w2 + width),
+          cols: type === 2 ? 5 : type === 5 ? 3 : 4, vScale: [0, 2.2, 2, 1.9, 2.4, 2.2][type], uRepeat: 1,
+          y: (i, t) => stripHeight(type, i, t),
+          mask: i => flags[i] === type,
+        }), stepped ? kerbStepMat : kerbMat, type <= 3);
+        if (type === 2 || type === 4) {
+          addKerb(ribbon(T, {
+            d0: () => side * (w2 + (type === 2 ? 1.52 : 2.06)),
+            d1: () => side * (w2 + (type === 2 ? 2.68 : 3.65)), uScale: 1 / 2.2, vScale: 3.5,
+            y: () => -0.004, mask: i => flags[i] === type,
+          }), astroMat);
+        }
+      }
+      for (const k of T.def.antiCuts ?? []) {
+        if (k.side === side) addKerb(antiCutGeometry(T, k), sausageMat, true);
+      }
     }
   }
 
