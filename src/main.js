@@ -311,7 +311,15 @@ const mirror = new Mirror(renderer);
 const probe = new EnvProbe(renderer, scene);
 let mirrorOn = true, mirrorRect = null;
 const tutorial = new Tutorial();
-const options = new Options(() => { syncGridPosition(); applyLive(); $('quality').value = cfg.get('quality'); $('time').value = cfg.get('time'); });
+const options = new Options(() => {
+  syncGridPosition();
+  applyLive();
+  $('quality').value = cfg.get('quality');
+  if ($('time').value !== cfg.get('time')) {
+    $('time').value = cfg.get('time');
+    syncTrackTime();
+  }
+});
 
 // ---------------------------------------------------------------- menu
 function drawTrackPreview(cv, T) {
@@ -375,8 +383,8 @@ function syncTrackTime() {
   if (!opts || !opts.length) { field.classList.add('hidden'); return; }
   field.classList.remove('hidden');
   $('trackTimeLegend').textContent = `${def.timeLabel || def.name.split(' ')[0]} lighting`;
-  const saved = cfg.get('trackTimes') || {};
-  const active = opts.some((o) => o.value === saved[def.id]) ? saved[def.id] : (def.time || opts[0].value);
+  // While a global override is in use, either circuit preset can be selected again.
+  const active = cfg.get('time') ? '' : resolveSessionTime(def, { trackTimes: cfg.get('trackTimes') });
   box.innerHTML = opts.map((o) => {
     const id = `trackTime-${def.id}-${o.value}`;
     const chk = o.value === active ? ' checked' : '';
@@ -388,6 +396,7 @@ function syncTrackTime() {
     cfg.set('trackTimes', { ...(cfg.get('trackTimes') || {}), [def.id]: val });
     // Clear any stale global time override so the chosen circuit lighting always applies immediately.
     if (cfg.get('time')) cfg.set('time', '');
+    $('time').value = '';
   };
 }
 
@@ -427,6 +436,7 @@ function setupMenu() {
     el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); });
   }
   $('diffv').textContent = diffLabel($('diff').value);
+  $('time').addEventListener('input', syncTrackTime);
   $('grid').addEventListener('change', syncGridPosition);
   $('gridPosition').onchange = () => cfg.set('gridPosition', +$('gridPosition').value);
   $('weather').onchange = () => $('weatherPool').hidden = $('weather').value !== 'random';
@@ -1431,6 +1441,7 @@ function followSun() {
     _v.set(pm.x + Math.cos(pb.psi) * 30, pm.y, pm.z - Math.sin(pb.psi) * 30);
   }
   world.followSun(_v);
+  world.updateFloodlights?.(flight ? flight.index * race.T.ds : player.s);
   sunShadows?.update(frameNo++);
   headlights?.update(camera, cars.find((c) => c.e === player).mesh);
 }

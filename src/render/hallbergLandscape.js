@@ -50,3 +50,39 @@ export function keepTree({ dist, lat, h }, rotation) {
   if (lat > 0) return dist <= 120 + variation * 25;
   return dist <= 180 + variation * 100 || h > (dist - 160) * .11 + variation * 14;
 }
+
+export const bridgeMetres = 2392;
+
+// Lap distance and side (+1 left). The pit roof and the main stand carry
+// their own lamps between the two rows of free-standing masts.
+export const mainPosts = [
+  [-284, -1], [-232, -1], [112, -1], [158, -1], [204, -1],
+  [244, 1], [282, -1], [320, 1], [358, -1], [396, 1], [440, -1], [476, 1], [510, -1],
+];
+export const forestPosts = [
+  [1950, -1], [2060, 1], [2170, -1], [2290, 1], [2496, -1], [2570, 1],
+  [2640, -1], [2710, -1], [2860, -1],
+];
+
+// Keep the whole main straight lit. Beyond it the light falls off between
+// fixtures and reaches zero in the woods, even as the lap wraps at the grid.
+export function roadLight(T, s) {
+  const pool = (centre, radius, halfWidth = 0) => {
+    const d = Math.abs(T.pit.rel(s - centre)) - halfWidth;
+    if (d <= 0) return 1;
+    if (d >= radius) return 0;
+    return .5 + .5 * Math.cos(Math.PI * d / radius);
+  };
+  let light = 3.35 * pool(110, 72, 390);
+  for (const [m] of mainPosts) light += .95 * pool(m, 38);
+  for (const box of T.pit.boxes) light += .62 * pool(box, 30);
+  for (const { m, len } of T.def.stands) {
+    const d = T.pit.rel(s - m);
+    const strength = m < 0 ? .65 : 1.72;
+    light += pool(m, 50, len / 2 - 12) * (strength + .16 * Math.cos(d * Math.PI / 18));
+  }
+  for (const [m] of forestPosts) light += .95 * pool(m, 78);
+  light += 2.1 * pool(bridgeMetres, 60);
+  light += .62 * pool(2740, 94, 90);
+  return light;
+}

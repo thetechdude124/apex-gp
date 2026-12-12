@@ -167,6 +167,13 @@ export function buildStand(mats, spec) {
       B.beam(mats.steel, [x, yb - 2.5, D + 0.6], [x, top(1 / P)[1], top(1 / P)[0]], 0.08, { color: STEEL });
       // floodlight bar under the front edge
       if (k % 2 === 0) { B.box(mats.paint, 1.3, 0.22, 0.3, x, yf - 0.55, zf + 0.9, { color: DARK }); B.quad(mats.glow, [x + 0.6, yf - 0.67, zf + 0.78], [x - 0.6, yf - 0.67, zf + 0.78], [x - 0.6, yf - 0.67, zf + 1.02], [x + 0.6, yf - 0.67, zf + 1.02], { color: [1.6, 1.55, 1.4] }); }
+      if (spec.floodlights && k % 4 === 0) {
+        B.box(mats.steel, .14, .75, .14, x, yf - .52, zf, { color: STEEL });
+        B.box(mats.paint, 3.6, .9, .35, x, yf - 1, zf, { color: DARK, rx: -.55 });
+        for (const dx of [-1.26, -.42, .42, 1.26]) {
+          B.box(mats.glow, .74, .65, .08, x + dx, yf - 1.12, zf - .19, { color: [4.4, 4.2, 3.9], rx: -.55 });
+        }
+      }
       if (k % 2 === 1 || nT < 4) flags.push({ x, y: yf + 3.6, z: zf + 0.1, w: 2.2, h: 1.35, k: k + seed });
       if (k % 2 === 1 || nT < 4) B.tube(mats.steel, [x, yf, zf + 0.1], [x, yf + 3.7, zf + 0.1], 0.045, 5, { color: STEEL_L });
     }
@@ -207,13 +214,13 @@ export class StandBatch {
   adopt(root) {
     const olds = root.children.filter((o) => o.isGroup && o.children.some((m) => m.isMesh && m.material?.map?.userData?.apexCrowd));
     if (!olds.length) return;
-    const mats = getVenue(root).mats;
+    const { mats, floodlights } = getVenue(root);
     olds.forEach((old, k) => {
       const deck = old.children.find((m) => m.material?.map?.userData?.apexCrowd);
       const p = deck.geometry.attributes.position.array;
       const len = Math.abs(p[3] - p[0]), y0 = p[1], y1 = p[7], out = Math.sign(p[8]) || 1, depth = Math.abs(p[8]);
       const rows = Math.max(6, Math.round(depth / 0.85));
-      const st = buildStand(mats, { len, rows, rowD: depth / rows, rowH: (y1 - y0) / rows, y0, covered: true, foot: this.T.def.stands ? 8 : 3.5, seed: k + 1, accent: ['#b3262c', '#1f4a8c', '#b3262c', '#2c6e49'][k % 4] });
+      const st = buildStand(mats, { len, rows, rowD: depth / rows, rowH: (y1 - y0) / rows, y0, covered: true, floodlights, foot: this.T.def.stands ? 8 : 3.5, seed: k + 1, accent: ['#b3262c', '#1f4a8c', '#b3262c', '#2c6e49'][k % 4] });
       const holder = new THREE.Group();
       holder.position.copy(old.position); holder.quaternion.copy(old.quaternion);
       if (out < 0) st.rotation.y = Math.PI;

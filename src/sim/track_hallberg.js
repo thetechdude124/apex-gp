@@ -1,5 +1,7 @@
 import { slim, wide, low, kerbContactHeight, antiCutHeight } from './kerbs.js';
 
+const left = 1, right = -1;
+
 export const hallberg = {
   id: 'hallberg',
   name: 'Hallberg Waldring',
@@ -32,17 +34,20 @@ export const hallberg = {
   ],
   sectorMetres: [1416, 2982],
   drsMetres: [
-    { detect: -404, start: -224, end: 434 }, // pit straight
+    { detect: -404, start: -224, end: 434, endBoardSide: left }, // leave the T1 braking boards clear
     { detect: 1660, start: 1908, end: 2580 }, // T6 exit through the kink to T8 braking
   ],
   scenery: 'waldring',
   time: 'overcast',
+  timeOptions: [
+    { value: 'overcast', label: 'Day', detail: 'Overcast', icon: '☁' },
+    { value: 'night', label: 'Night', detail: 'Moonlit forest', icon: '☽' },
+  ],
 };
 
 // Inside and outside strips are independent. Keep the fast changes of
 // direction flush. Only the backs of selected slow apexes have anti-cuts.
 const flat = 5, exit = 4, sausage = 3, stepped = 2, standard = 1;
-const left = 1, right = -1;
 hallberg.kerbColors = ['#b7212c', '#eeeae0'];
 hallberg.antiCuts = [
   { turn: 5, side: left, start: 1740, end: 1758, profile: slim },
@@ -82,6 +87,21 @@ hallberg.stands = [
   { m: -52, side: right, len: 278 }, { m: 576, side: right, len: 110 },
   { m: 1436, side: right, len: 92 }, { m: 2800, side: right, len: 102 },
   { m: 4110, side: left, len: 76 },
+];
+// Fixed distance references in metres. Keep the existing major stops and
+// count down to turn-in in sector three. The two lefts at T10–11 share
+// one run of boards, starting before the faster first bend.
+hallberg.brakingBoards = [
+  { turn: 1, at: 578, side: right, max: 150 },
+  { turn: 4, at: 1448, side: right, max: 150 },
+  { turn: 5, at: 1752, side: right, max: 150 },
+  { turn: 6, at: 1870, side: left, max: 100 },
+  { turn: 8, at: 2802, side: right, max: 150 },
+  { turn: 9, at: 3208, side: left, max: 100 },
+  { turn: 11, at: 3580, side: right, max: 200 },
+  { turn: 12, at: 3824, side: left, max: 100 },
+  { turn: 13, at: 4058, side: left, max: 150 },
+  { turn: 14, at: 4330, side: right, max: 150 },
 ];
 hallberg.armcoZones = [
   [left, 416, 960], [right, 716, 1370], [left, 1180, 1660],

@@ -218,7 +218,7 @@ export function buildFurniture(root, T, ctx) {
 
   // ---- floodlight masts along the pit straight (outside the circuit, clear of the stands;
   // skip circuits with dedicated lighting)
-  if (P && !T.edges && T.id !== 'spa') for (let k = 0; k < 6; k++) {
+  if (P && !T.edges && T.id !== 'spa' && !root.userData.lightPosts) for (let k = 0; k < 6; k++) {
     const i = idxAt(P.e0 + 40 + k * ((P.x1 - P.e0 - 80) / 5)), side = P.side;
     const B = place(i, side, wallAt(i, side) + 3.5);
     if (!B) continue;

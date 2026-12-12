@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { STRIP } from '../src/sim/kerbs.js';
-import { terrainGrid, keepTree } from '../src/render/hallbergLandscape.js';
+import { terrainGrid, keepTree, roadLight } from '../src/render/hallbergLandscape.js';
 import { Race, SUBSTEP } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
+import { resolveSessionTime } from '../src/options.js';
 
 const circuit = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
 
@@ -56,6 +57,29 @@ test('the circuit picker has one Hallberg with the selected route, timing and ov
   assert.deepEqual(T.sectors, [0, 1416, 2982].map(s => Math.round(s / T.ds)));
 });
 
+test('Hallberg keeps its overcast default and remembers night lighting through rain', () => {
+  const { def } = circuit;
+  assert.deepEqual(def.timeOptions.map(o => o.value), ['overcast', 'night']);
+  assert.equal(resolveSessionTime(def), 'overcast');
+  assert.equal(resolveSessionTime(def, { trackTimes: { spa: 'night' } }), 'overcast');
+  const trackTimes = { hallberg: 'night' };
+  for (const weather of ['dry', 'wet', 'raining', 'drying']) {
+    assert.equal(resolveSessionTime(def, { trackTimes, weather }), 'night');
+  }
+  assert.equal(resolveSessionTime(def, { trackTimes, time: 'sunset' }), 'sunset');
+});
+
+test('Hallberg floodlights cover the main straight and fade to dark between spectator areas', () => {
+  const light = s => roadLight(circuit, s);
+  assert.equal(light(0), light(circuit.length));
+  for (let s = -280; s <= 520; s += 5) assert.ok(light(s) > 3, s);
+  for (const s of [576, 1436, 2392, 2680, 2800, 4110]) {
+    assert.ok(light(s) > 1 && light(s) < 3, s);
+  }
+  assert.ok(light(2170) > light(2230) && light(2170) < light(2800));
+  for (const s of [800, 1150, 1750, 3040, 3610, 4400, 4540]) assert.equal(light(s), 0);
+});
+
 test('moulded Hallberg kerbs taper at both ends and have no invisible raised edges', () => {
   const T = circuit, w = T.width / 2;
   const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }] });
@@ -91,6 +115,37 @@ test('Hallberg DRS opens at T6 exit, spans the kink and preserves the pit straig
   ]);
   assert.ok(T.kappa[at(1870)] < -1 / 40 && Math.abs(T.kappa[at(1908)]) < 1 / 1000);
   assert.ok(T.kappa[at(2192)] < -1 / 300 && T.kappa[at(2800)] > 1 / 30);
+  assert.equal(T.def.drsMetres[0].endBoardSide, 1);
+  assert.equal(T.def.drsMetres[1].endBoardSide, undefined);
+});
+
+test('sector three has one outside countdown for each braking approach, clear of pit entry', () => {
+  const T = circuit;
+  const zones = T.def.brakingBoards.filter(b => b.at > T.def.sectorMetres[1]);
+  assert.deepEqual(zones.map(b => b.turn), [9, 11, 12, 13, 14]);
+  const markers = [];
+  let previous = T.def.sectorMetres[1];
+  for (const { at, max, side } of zones) {
+    assert.ok(at - max > previous);
+    assert.equal(side, -Math.sign(T.kappa[Math.round((at + 12) / T.ds)]));
+    for (let n = max; n >= 50; n -= 50) {
+      const i = Math.round((at - n) / T.ds);
+      assert.ok(!T.pit.zone[i] || side !== T.pit.side);
+      markers.push(at - n);
+    }
+    previous = at;
+  }
+  // At each onset of braking the driver should have just passed a marker.
+  for (const vehicle of ['f1', 'porsche']) {
+    const grid = [{ isPlayer: true, team: 'Apex', vehicle }];
+    const race = new Race(T, { mode: 'trial', grid, weather: 'dry' });
+    const v = race.profileFor(1).I.v;
+    for (let i = T.sectors[2]; i < T.N - 1; i++) {
+      if (v[i - 1] > v[i] + 1e-6 || v[i + 1] >= v[i] - .02) continue;
+      const s = i * T.ds;
+      assert.ok(markers.some(m => m <= s && s - m <= 65), vehicle + ' braking at ' + Math.round(s));
+    }
+  }
 });
 
 test('Hallberg time trials use DRS and mix fast, medium and slow turns in the last sector', t => {

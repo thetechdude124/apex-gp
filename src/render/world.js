@@ -207,6 +207,7 @@ export function buildWorld(scene, renderer, T, opts) {
       gantry.userData.lamps.forEach((mats, k) => mats.forEach((m) => { m.emissiveIntensity = !out && k < n ? 6 : 0; }));
     },
     followSun(target) { atmo.followSun(target); },
+    updateFloodlights: root.userData.updateFloodlights,
     dispose() {
       scene.remove(root);
       root.traverse((o) => {
@@ -216,7 +217,7 @@ export function buildWorld(scene, renderer, T, opts) {
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         for (const m of mats) {
-          for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap']) if (m[k]) m[k].dispose();
+          for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap', 'lightMap']) if (m[k]) m[k].dispose();
           m.dispose();
         }
       });
@@ -549,8 +550,9 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     }
     root.add(g);
   }
+  const surfaces = { track: trackMat, line: lineMat, ...edges };
   if (sc === waldring) {
-    buildHallbergVenue(root, T);
+    buildHallbergVenue(root, T, { night: activeTime.night, surfaces, grid: gridMat, finish: sf.material });
   } else if (T.id === 'spa') {
     const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night: !!activeTime.night });
     treeClear.push(...lm.clearZones);
@@ -638,7 +640,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   }
 
   // braking marker boards (150 / 100 / 50) before the big stops
-  if (prof && !T.edges) {
+  if (prof && !T.edges && !T.def.brakingBoards) {
     const bmats = { 150: TX.boardNumber('150'), 100: TX.boardNumber('100'), 50: TX.boardNumber('50') };
     for (let i = 0; i < N; i++) {
       const a = prof[i], b = prof[(i + 1) % N], c = prof[(i - 1 + N) % N];
@@ -691,7 +693,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   // ---------- distant ridges for depth (clouds are part of the sky dome)
   if (!silverstone) atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
 
-  return { track: trackMat, line: lineMat, ...edges };
+  return surfaces;
 }
 
 function standardEdges(root, T, sc, asp) {

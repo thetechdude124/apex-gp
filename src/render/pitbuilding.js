@@ -38,7 +38,7 @@ function fasciaTexture(teams, numbered) {
 const WHITE = lin('#e9eaec'), CLAD = lin('#d9dcdf'), CLAD_D = lin('#9aa0a7'), DARK = lin('#14161a'), STEEL = lin('#3a3f47'), STEEL_L = lin('#b4bac1'), FLOOR = lin('#8f949b'), RUB = lin('#0d0d0e');
 const SUITS = ['#3a6ea5', '#d9d9d6', '#2f3338', '#b0413e', '#e0b82e', '#4a7c59', '#7a5c99'];
 
-export function buildPitBuilding(root, T, teams, mats, idxAt) {
+export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   const P = T.pit, side = P.side;
   const nB = P.boxes.length, bay = P.boxes[1] - P.boxes[0];
   const r0 = P.boxes[0] - bay / 2, r1 = P.boxes[nB - 1] + bay / 2, len = r1 - r0, depth = 15, F = depth / 2;
@@ -53,6 +53,12 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
   const zf = side === 1 ? 1 : -1; // along-track direction in this frame
   const list = P.boxes.map((_, k) => teams[k] || { name: 'GARAGE', color: '#444a52', color2: '#888888' });
   const fascia = new THREE.MeshStandardMaterial({ map: fasciaTexture(list, P.followApron), roughness: 0.5, vertexColors: true });
+  // Only windows looking into the building get the warm interior light.
+  const exteriorGlass = mats.exteriorGlass ?? mats.glass;
+  if (floodlights) {
+    fascia.emissiveMap = fascia.map;
+    fascia.emissive.setHex(0xb8b8b8);
+  }
   const inner = indoorMaterial(); // garage interiors: lit by their own strip lights
   const B = new Batch();
   const XL = len / 2 + 12, gh = 5.4, doorH = 3.95, gd = 10; // half length incl. end blocks, ground-floor height, door height, garage depth
@@ -146,7 +152,7 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
   B.box(mats.clad, XL * 2, uh, depth - 2.0, 0, gh + 0.3 + uh / 2, -1.0, { color: CLAD, skip: 'bf' });
   B.quad(mats.glass, [-XL, gh + 0.3, zg], [XL, gh + 0.3, zg], [XL, gh + 0.3 + uh, zg], [-XL, gh + 0.3 + uh, zg], { uv: [0, 0.22, (XL * 2) / 8, 0.985] });
   B.quad(mats.glass, [XL, gh + 1.2, -F - 0.1], [-XL, gh + 1.2, -F - 0.1], [-XL, gh + 2.9, -F - 0.1], [XL, gh + 2.9, -F - 0.1], { uv: [0, 0.3, (XL * 2) / 8, 0.9] });
-  B.quad(mats.glass, [-XL, gh + 0.32, F + 3.3], [XL, gh + 0.32, F + 3.3], [XL, gh + 1.35, F + 3.3], [-XL, gh + 1.35, F + 3.3], { uv: [0, 0.3, (XL * 2) / 8, 0.75], color: lin('#aab6c2') });
+  B.quad(exteriorGlass, [-XL, gh + 0.32, F + 3.3], [XL, gh + 0.32, F + 3.3], [XL, gh + 1.35, F + 3.3], [-XL, gh + 1.35, F + 3.3], { uv: [0, 0.3, (XL * 2) / 8, 0.75], color: lin('#aab6c2') });
   B.box(mats.steel, XL * 2, 0.07, 0.09, 0, gh + 1.38, F + 3.3, { color: STEEL_L });
   // ---- roof: overhanging slab on the balcony posts, accent fascia
   B.box(mats.paint, XL * 2 + 4, 0.35, depth + 4.6, 0, 9.3 + 0.17, 1.3, { color: WHITE, botColor: lin('#aeb2b7') });
@@ -162,7 +168,7 @@ export function buildPitBuilding(root, T, teams, mats, idxAt) {
     for (let k = 0; k < nB; k++) {
       const x0 = (P.boxes[k] - (r0 + r1) / 2) * zf;
       for (const dx of [-bay * 0.22, bay * 0.22]) {
-        B.box(mats.glass, bay * 0.36, 0.08, 4.4, x0 + dx, 10.15, 3.2, { rx: -0.2, uv: 0.4, color: lin('#3b5a8c') });
+        B.box(exteriorGlass, bay * 0.36, 0.08, 4.4, x0 + dx, 10.15, 3.2, { rx: -0.2, uv: 0.4, color: lin('#3b5a8c') });
         B.box(mats.steel, bay * 0.36, 0.5, 0.08, x0 + dx, 9.95, 1.15, { color: STEEL_L });
       }
     }

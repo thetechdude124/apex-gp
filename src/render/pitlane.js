@@ -205,6 +205,9 @@ function buildPitStructures(root, T, teams) {
   const laneMat = new THREE.MeshStandardMaterial({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.28, 0.28), color: 0xd6d8dc, roughness: 0.93, ...po });
   const conc = TX.concrete(); conc.repeat.set(1, 1);
   const paddockMat = new THREE.MeshStandardMaterial({ map: conc, color: 0xb9bcc0, roughness: 0.95, ...po });
+  const venue = getVenue(root);
+  venue.lightPavement?.(laneMat, 7);
+  venue.lightPavement?.(paddockMat, 5);
   const laneEdge = P.followApron ? P.laneD + 3.1 : P.garageD + 1.5;
   const lim = (r) => Math.max(w2 + 1.6, Math.min(outer(r) - 0.25, laneEdge));
   const [apronStart, apronEnd] = P.followApron ? [P.e0 - 24, P.x1 + 40]
@@ -298,7 +301,9 @@ function buildPitStructures(root, T, teams) {
     } else bar(b, d0 - .4, d1 + .4, .3, white);
     for (const rr of [rb + FRONT_X, rb + REAR_X]) for (const dd of [-1, 1]) bar(rr - 0.35, P.boxD + dd * 0.8 - 0.25, P.boxD + dd * 0.8 + 0.25, 0.7, yellow);
   });
-  add(mergeGeometries(paint), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const paintMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  venue.lightPavement?.(paintMat, 1);
+  add(mergeGeometries(paint), paintMat);
 
   // ---------- pit wall with debris fence, timing stands and nose markers
   const wallMat = new THREE.MeshStandardMaterial({ map: TX.concrete(), color: 0xe8e8e6, roughness: 0.85, side: THREE.DoubleSide });
@@ -407,9 +412,8 @@ function buildPitStructures(root, T, teams) {
     }
   }
   // pit-wall timing stands (one per team), then the pit building: garages, hospitality, race control
-  const venue = getVenue(root);
   buildPitWallStands(root, T, teams, venue.mats);
-  buildPitBuilding(root, T, teams, venue.mats, idxAt);
+  buildPitBuilding(root, T, teams, venue, idxAt);
 
   // ---------- signs
   {
@@ -628,9 +632,11 @@ export function buildDrsMarkers(root, T) {
   });
   const paintMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const sides = (i) => [1, -1].filter((s) => !(P && P.zone[i] && s === P.side));
-  T.drs.forEach((z) => {
+  T.drs.forEach((z, index) => {
+    const endSide = T.def.drsMetres?.[index]?.endBoardSide;
     for (const [i, tex] of [[z.detect, det], [z.start, act], [z.end, end]]) {
       for (const s of sides(i)) {
+        if (i === z.end && endSide && s !== endSide) continue;
         const wall = s === 1 ? T.wallL[i] : T.wallR[i];
         addSign(root, T, i, s * (Math.min(wall, w2 + 7) - 1.1), tex, 2.6, 1.3, 2.4);
       }

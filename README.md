@@ -14,7 +14,7 @@ Press W, the up arrow, or the controller trigger after lights-out to launch. A n
 
 A/D or the arrow keys steer. S brakes. Space opens DRS on F1 and F2 in eligible zones. Shift deploys electric boost on F1 and hybrid prototypes. C changes camera and H opens the driving guide.
 
-[Drive Hallberg Waldring](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial) or [see the full 4.911 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview). DRS opens out of Turn 6 for the run to the hairpin. The pit exit returns control at the green line.
+Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=overcast) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). **Hallberg lighting** defaults to an overcast day. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.911 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
 
 Select **Bird’s Eye** beside the circuit picker to explore before driving. Press **F** for the full circuit or click the map to jump. On Hallberg, the buttons below the map take you to the slim, wide and low raised kerbs at Turns 5, 13 and 14. **Esc** returns to the picker.
 
