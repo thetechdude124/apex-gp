@@ -1,4 +1,4 @@
-import { slim, wide, low, kerbContactHeight, antiCutHeight } from './kerbs.js';
+import { raised, wide, low, kerbContactHeight, antiCutHeight } from './kerbs.js';
 
 const left = 1, right = -1;
 
@@ -51,13 +51,14 @@ export const hallberg = {
 const flat = 5, exit = 4, sausage = 3, stepped = 2, standard = 1;
 hallberg.kerbColors = ['#b7212c', '#eeeae0'];
 hallberg.antiCuts = [
-  { turn: 5, side: left, start: 1740, end: 1758, profile: slim },
+  { turn: 5, side: left, start: 1740, end: 1758, profile: raised },
   { turn: 13, side: right, start: 4098, end: 4122, profile: wide },
   { turn: 14, side: left, start: 4368, end: 4386, profile: low },
 ];
 hallberg.finishRoad = T => {
   T.antiCutHeight = antiCutHeight;
   T.contactHeight = kerbContactHeight;
+  T.pit.apron = hallbergApron(T);
 };
 hallberg.kerbZones = [
   [right, 434, 535, flat], [left, 548, 608, stepped], [right, 601, 704, exit],
@@ -78,11 +79,42 @@ hallberg.kerbZones = [
 ];
 
 hallberg.pitSpec = {
-  side: left, e0: -462, entryEnd: -392, e1: -370, lim0: -366, nose0: -356,
-  nose1: 82, lim1: 96, x0: 96, x1: 242,
+  side: left, e0: -462, entryEnd: -392, e1: -370, lim0: -366, nose0: -384,
+  nose1: 90, lim1: 96, x0: 96, x1: 242,
   laneD: 16.25, boxD: 21.75, garageD: 25.75,
   releaseAtLimit: true, followApron: true,
+  // Keep the full paddock depth behind race control and the garages only.
+  // Bring the fence back alongside the lane at both limiter gantries.
+  outerWall(r, P, smooth) {
+    const lane = smooth((r - P.e0) / (P.e1 - P.e0)) * smooth((P.x1 - r) / (P.x1 - P.x0));
+    const garages = (.3 * smooth((r - P.lim0) / 40) + .7 * smooth((r + 311) / 65)) * smooth((111 - r) / 47);
+    const shoulder = hallberg.wallBase + (P.laneD + 7.5 - hallberg.wallBase) * lane;
+    return shoulder + (P.outerD - shoulder) * garages;
+  },
 };
+
+// Share the tapered pit pavement between the renderer and the tyres.
+// Both white lines meet the centre of the 22 cm track edge at the tips.
+function hallbergApron(T) {
+  const P = T.pit, edge = T.width / 2 - .19, verge = T.width / 2 + 1.4;
+  const open = r => (P.lat(r) - P.edgeD) / (P.laneD - P.edgeD);
+  const outside = r => edge + (P.laneD + P.laneHalf - edge) * open(r);
+  const inside = r => {
+    // Ease the last metre into the track line with a common tangent.
+    const gap = Math.max(0, P.lat(r) - P.laneHalf - edge);
+    return edge + (gap < 1 ? gap * gap * (2 - gap) : gap);
+  };
+  const asphalt = r => verge + (P.laneD + P.laneHalf - verge) * open(r);
+  const concrete = r => {
+    const fi = ((r + T.length) % T.length) / T.ds, i = Math.floor(fi);
+    const wall = T.wallL[i] + (T.wallL[(i + 1) % T.N] - T.wallL[i]) * (fi - i);
+    const d = asphalt(r);
+    return d + (wall + .1 - d) * open(r);
+  };
+  // Two response bays clear of the garages, race control and the walkway.
+  const bays = [{ r: -271, d: 30 }, { r: 73, d: 31 }];
+  return { edge, verge, inside, outside, asphalt, concrete, bays };
+}
 
 hallberg.stands = [
   { m: -52, side: right, len: 278 }, { m: 576, side: right, len: 110 },
@@ -100,7 +132,7 @@ hallberg.brakingBoards = [
   { turn: 8, at: 2802, side: right, max: 150 },
   { turn: 9, at: 3208, side: left, max: 100 },
   { turn: 11, at: 3580, side: right, max: 200 },
-  { turn: 12, at: 3824, side: left, max: 100 },
+  { turn: 12, at: 3824, side: left, max: 100, bridgestone: [100, 75, 50] },
   { turn: 13, at: 4058, side: left, max: 150 },
   { turn: 14, at: 4330, side: right, max: 150 },
 ];

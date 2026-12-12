@@ -1,7 +1,7 @@
 // Hallberg's moulded anti-cuts sit behind a painted strip. Distances and
 // heights in metres. Rendering, tyre contact and inspection share the profiles.
 export const STRIP = 1.25;
-export const slim = { name: 'Slim', width: 0.68, height: 0.112, cap: 1.1, shoulder: 0.43 };
+export const raised = { name: 'Raised', width: 1.04, height: 0.19, cap: 1.5, shoulder: 0.27 };
 export const wide = { name: 'Wide', width: 1.16, height: 0.16, cap: 1.65, shoulder: 0.30 };
 export const low = { name: 'Low', width: 0.90, height: 0.072, cap: 1.8, shoulder: 0.39 };
 

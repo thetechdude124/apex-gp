@@ -10,6 +10,8 @@ Open **Showroom** on the main menu to review four new [Porsche 911 RSR](https://
 
 In **Play with friends**, new rooms start with **Each driver chooses**. The host can switch **Car class rule** to **Lock to host’s class**. A GT3 lock still lets drivers choose different GT3 makes.
 
+In a multiplayer **Grand Prix**, follow the blue arrows and drive across the white line under **PIT ENTRY**. Pit assist takes over there and limits the car to 80 km/h. The speed sign on the HUD counts down to the handoff. Take the wheel and use the pedals again at **PIT EXIT**, then merge when clear. The same lines apply to drive-throughs.
+
 **Difficulty** sets the pace of the field. At 50, individual rivals can range from 42 to 58. Each keeps their own braking style, preferred line and reaction time through qualifying, the race and restarts. At 110 the field is closer together, and drivers push harder on corner exits and straights.
 
 Press W, the up arrow, or the controller trigger after lights-out to launch. A new throttle press while all five red lights are on earns a drive-through. An earlier press is free, even if held through the fifth light. Release and press again after lights-out to launch from a hold. Follow the blue pit-entry arrows by the end of lap three, or by the finish on a shorter race, to avoid disqualification. The penalty clears at pit exit. A required tyre change needs its own visit.
@@ -18,7 +20,7 @@ A/D or the arrow keys steer. S brakes. Space opens DRS on F1 and F2 in eligible 
 
 Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=overcast) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). **Hallberg lighting** defaults to an overcast day. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.911 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
 
-Select **Bird’s Eye** beside the circuit picker to explore before driving. Press **F** for the full circuit or click the map to jump. On Hallberg, the buttons below the map take you to the slim, wide and low raised kerbs at Turns 5, 13 and 14. **Esc** returns to the picker.
+Select **Bird’s Eye** beside the circuit picker to explore before driving. Press **F** for the full circuit or click the map to jump. On Hallberg, use the buttons below the map to inspect the raised yellow kerb at Turn 5, the wide one at Turn 13 and the low one at Turn 14. Look for the Bridgestone boards on the right at 100, 75 and 50 m before Turn 12. **Esc** returns to the picker.
 
 On any circuit, pause a single-player **Time Trial** or **Grand Prix** race with **Esc**. Choose **Options · Controls → View → Open Bird’s Eye**, or use **Bird’s Eye** on the pause menu. The session stays paused while you explore. The camera is unavailable during qualifying, replays and online races.
 

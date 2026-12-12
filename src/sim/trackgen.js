@@ -395,7 +395,7 @@ export function buildTrack(def) {
     const ps = def.pitScale ?? 1;
     const sm = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
     const P = {
-      side, edgeD: w2 - 2.5, wallD: w2 + 4.5, outerD: w2 + 37,
+      side, edgeD: w2 - 2.5, wallD: w2 + 4.5, outerD: w2 + 37, laneHalf: 3.1,
       laneD: sp?.laneD ?? w2 + 8, boxD: sp?.boxD ?? w2 + 13.5, garageD: sp?.garageD ?? w2 + 17.5,
       releaseAtLimit: !!sp?.releaseAtLimit, followApron: !!sp?.followApron,
       // a circuit with a short pit straight can shrink the whole complex (def.pitScale < 1)
@@ -481,6 +481,8 @@ export function buildTrack(def) {
       }
       P.bypass = {
         M, len: bLen, x: bx, y: by, h: bh, tx: btx, ty: bty, nx: bnx, ny: bny, halfW: 4.5,
+        split: Math.min(.45, Math.max(.18, (P.entryEnd - P.e0) / (P.e1 - P.e0))),
+        project(px, py, road, hint) { return projectBypass(T, px, py, road, hint); },
         sample(u, extraLat = 0, out = {}) {
           const uc = u < 0 ? 0 : u > 1 ? 1 : u;
           const fi = uc * M, i = Math.min(M - 1, Math.floor(fi)), f = fi - i;
@@ -518,7 +520,9 @@ export function buildTrack(def) {
       }
       if (r >= P.nose0 && r <= P.nose1) P.wall[i] = 1;
       // the outer barrier swings out around the whole pit complex
-      if (P.bypass) {
+      if (sp?.outerWall && r >= P.e0 && r <= P.x1) {
+        arr[i] = sp.outerWall(r, P, sm);
+      } else if (P.bypass) {
         // swing out cleanly for the pit building on the straight, then narrow to hug Turn 1's inside pit exit
         const wStraight = sm((r - (P.e1 - 24)) / 42) * (1 - sm((r - (P.nose1 + 2)) / 58));
         if (wStraight > 0) arr[i] = Math.max(arr[i], arr[i] + (P.outerD - arr[i]) * wStraight);
@@ -640,6 +644,41 @@ function computeRacingLine(T, lo, hi) {
   const al = smoothClosed(full, 4);
   for (let i = 0; i < N; i++) al[i] = limit(i, al[i]);
   return lineFromOffsets(T, al);
+}
+
+// At Spielberg and Silverstone the approach leaves the main circuit.
+// Follow the nearest segment of the actual bypass, retaining the equivalent
+// lap distance for timing. Both faces of the island are solid after the fork.
+function projectBypass(T, x, y, road, hint) {
+  const P = T.pit, bp = P.bypass, r = P.rel(road.s);
+  if (hint == null && (r < P.e0 || r > P.entryEnd || road.d * P.side <= T.width / 2)) return null;
+  const mid = Math.round(hint * bp.M);
+  const first = hint == null ? 0 : Math.max(0, mid - 4);
+  const last = hint == null ? Math.ceil(bp.M * bp.split) : Math.min(bp.M, mid + 4);
+  let best = Infinity, u = 0, grade = 0;
+  for (let i = first; i < last; i++) {
+    const dx = bp.x[i + 1] - bp.x[i], dy = bp.y[i + 1] - bp.y[i];
+    const ax = x - bp.x[i], ay = y - bp.y[i], len2 = dx * dx + dy * dy;
+    const f = Math.max(0, Math.min(1, (ax * dx + ay * dy) / len2));
+    const dist = (ax - f * dx) ** 2 + (ay - f * dy) ** 2;
+    if (dist >= best) continue;
+    best = dist;
+    u = (i + f) / bp.M;
+    grade = (bp.h[i + 1] - bp.h[i]) / Math.sqrt(len2);
+  }
+  if (u < .06 || u >= 1 || (hint == null && best > bp.halfW ** 2)) return null;
+  const p = bp.sample(u), offset = ((x - p.x) * p.nx + (y - p.y) * p.ny) * P.side;
+  if (u < bp.split && offset < -bp.halfW) return null;
+  // The bypass is shorter than the racing line. Blend timing distance
+  // across the open fork so the standings don't jump on the first step.
+  const t = Math.min(1, (u - .06) / (bp.split - .06));
+  const station = r + (P.e0 + (P.e1 - P.e0) * u - r) * t * t * (3 - 2 * t);
+  const centre = P.lat(station);
+  bp.sample(u, offset, p); // include the crossfall on a banked fork
+  const inner = u < bp.split ? Infinity : bp.halfW - centre, outer = centre + bp.halfW;
+  const s = T.length + station, i = Math.floor(s / T.ds);
+  return { ...p, u, grade, s, i, f: s / T.ds - i, d: P.side * (centre + offset),
+    wallL: P.side > 0 ? outer : inner, wallR: P.side < 0 ? outer : inner };
 }
 
 // A marked pit exit and a free racing line use the same distance and

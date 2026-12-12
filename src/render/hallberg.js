@@ -27,30 +27,47 @@ export const waldring = {
 const green = lin('#113f39'), cream = lin('#f0eee4'), timber = lin('#975736');
 const charcoal = lin('#283132'), concrete = lin('#c7c4b8'), red = lin('#ce3829');
 
+function bridgestoneBoard(n) {
+  const [canvas, g] = cnv(640, 400);
+  g.fillStyle = '#fafaf8'; g.fillRect(0, 0, 640, 400);
+  g.strokeStyle = '#151619'; g.lineWidth = 14; g.strokeRect(0, 0, 640, 400);
+  g.fillStyle = '#151619'; g.textAlign = 'center'; g.font = '900 290px Arial';
+  g.fillText(n, 320, 244, 585);
+  g.fillRect(0, 268, 640, 5);
+  g.font = 'italic 900 74px Arial';
+  g.fillText('BRIDGESTONE', 320, 361, 576);
+  g.fillStyle = '#df1534';
+  g.beginPath(); g.moveTo(34, 307); g.lineTo(65, 307); g.lineTo(26, 342); g.fill();
+  return canvasTex(canvas);
+}
+
 function brakingBoards(root, T, m, night) {
   const B = new Batch(), faces = new Map();
-  for (const { at, side, max } of T.def.brakingBoards) {
-    for (let n = 50; n <= max; n += 50) {
-      if (!faces.has(n)) {
-        const map = boardNumber(String(n));
-        const face = new THREE.MeshStandardMaterial({ map, vertexColors: true });
-        if (night) {
-          face.emissiveMap = map;
-          face.emissive.setHex(0xaaaaa4);
-        }
-        faces.set(n, face);
+  function place(s, side, n, branded = false) {
+    const key = branded ? 'B' + n : n;
+    if (!faces.has(key)) {
+      const map = branded ? bridgestoneBoard(n) : boardNumber(String(n));
+      const face = new THREE.MeshStandardMaterial({ map, vertexColors: true });
+      if (night) {
+        face.emissiveMap = map;
+        face.emissive.setHex(0xaaaaa4);
       }
-      const s = at - n, i = Math.round(s / T.ds);
-      const wall = side === 1 ? T.wallL[i] : T.wallR[i];
-      const d = side * Math.min(T.width / 2 + 4, wall - 1.2);
-      // On the linked bends the driver approaches from around the previous corner.
-      const o = T.pit.pos(s, d), approach = T.pit.pos(s - 40, 0);
-      const yaw = Math.atan2(approach.x - o.x, o.y - approach.y);
-      B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(o.x, o.h + camberY(T, i, d), -o.y));
-      for (const x of [-.48, .48]) B.box(m.steel, .06, 1.3, .06, x, .5, -.09, { color: concrete });
-      B.box(m.paint, 1.52, 1.28, .09, 0, 1.4, -.045, { color: charcoal, skip: 'f' });
-      B.quad(faces.get(n), [-.76, .76, 0], [.76, .76, 0], [.76, 2.04, 0], [-.76, 2.04, 0]);
+      faces.set(key, face);
     }
+    const i = Math.round(s / T.ds), wall = side === 1 ? T.wallL[i] : T.wallR[i];
+    const d = side * Math.min(T.width / 2 + (branded ? 5.5 : 4), wall - 1.2);
+    // On the linked bends the driver approaches from around the previous corner.
+    const o = T.pit.pos(s, d), approach = T.pit.pos(s - 40, 0);
+    const yaw = Math.atan2(approach.x - o.x, o.y - approach.y);
+    B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(o.x, o.h + camberY(T, i, d), -o.y));
+    const w = branded ? 1.28 : .76, h = branded ? .8 : .64;
+    for (const x of [-w * .63, w * .63]) B.box(m.steel, .06, 1.3, .06, x, .5, -.09, { color: concrete });
+    B.box(m.paint, 2*w, 2*h, .09, 0, 1.4, -.045, { color: charcoal, skip: 'f' });
+    B.quad(faces.get(key), [-w, 1.4-h, 0], [w, 1.4-h, 0], [w, 1.4+h, 0], [-w, 1.4+h, 0]);
+  }
+  for (const { at, side, max, bridgestone } of T.def.brakingBoards) {
+    for (let n = 50; n <= max; n += 50) place(at - n, side, n);
+    for (const n of bridgestone ?? []) place(at - n, -side, n, true);
   }
   B.flush(root, venueFlush(m));
 }
@@ -226,6 +243,46 @@ function lodge(B, m, board, bays) {
   }
 }
 
+// Glazed marshal posts on the service side of the two limiter lines.
+function pitPost(B, m) {
+  B.box(m.conc, 6.4, .34, 4.7, 0, -.05, .45, { color: concrete });
+  B.box(m.clad, 5.2, 1.05, 3, 0, .63, 0, { color: cream });
+  B.box(m.glass, 5.14, 1.26, 2.96, 0, 1.77, 0);
+  for (const x of [-2.56, -.86, .86, 2.56]) {
+    B.box(m.paint, .09, 1.36, 3.04, x, 1.78, 0, { color: charcoal });
+  }
+  B.box(m.paint, 5.34, .15, 3.14, 0, 1.1, 0, { color: green });
+  B.box(m.paint, 5.9, .23, 4.3, 0, 2.51, .39, { color: green });
+  B.box(m.sheet, 6, .12, 4.4, 0, 2.68, .39, { color: cream });
+  B.box(m.glow, 3.8, .05, .12, 0, 2.38, 2.1, { color: [1, .98, .8] });
+  for (const x of [-2.2, 1.7]) {
+    addPerson(B, m.paint, x < 0 ? 'idle' : 'hips', x, .12, 2.12, -.65, { suit: '#ff6518', lid: '#eeeeea' });
+  }
+  for (let i = -3; i <= 3; i++) {
+    B.box(m.paint, 1, .77, .48, i, .35, 3.24, { color: i % 2 ? red : cream });
+  }
+}
+
+function responseVan(B, m) {
+  const tyre = lin('#121419'), amber = lin('#ffab17');
+  B.box(m.paint, 4.1, 2.14, 2.18, -.86, 1.49, 0, { color: cream });
+  B.box(m.paint, 4.12, .35, 2.2, -.86, 1.25, 0, { color: red });
+  B.box(m.paint, 1.8, 1.02, 2.02, 2, .93, 0, { color: red });
+  B.box(m.glass, 1.2, .82, 2, 1.77, 1.83, 0);
+  B.box(m.paint, 1.32, .13, 2.08, 1.77, 2.26, 0, { color: cream });
+  B.box(m.paint, .26, .18, 1.66, 1.94, 2.41, 0, { color: amber });
+  B.box(m.paint, .12, .29, 1.98, 2.92, .6, 0, { color: charcoal });
+  B.box(m.paint, .05, .43, 1.04, 2.91, 1, 0, { color: tyre });
+  for (const side of [-1, 1]) {
+    B.box(m.paint, .1, .25, .34, 2.94, 1.1, side * .8, { color: cream });
+    B.box(m.paint, .09, .48, .18, -2.93, .79, side * .94, { color: red });
+    for (const x of [-1.91, 2.08]) {
+      B.tube(m.paint, [x, .42, side * .78], [x, .42, side * 1.12], .43, 14, { color: tyre });
+      B.tube(m.paint, [x, .42, side * 1.12], [x, .42, side * 1.14], .24, 10, { color: concrete });
+    }
+  }
+}
+
 export function buildHallbergVenue(root, T, options) {
   const venue = getVenue(root), m = venue.mats, board = circuitBoard();
   brakingBoards(root, T, m, options.night);
@@ -241,6 +298,9 @@ export function buildHallbergVenue(root, T, options) {
     B.flush(g, venueFlush(m));
     root.add(g);
   };
+  place(T.pit.lim0 + 40, 1, T.pit.laneD + 9.5, B => pitPost(B, m));
+  place(T.pit.lim1 - 14, 1, T.pit.laneD + 9.5, B => pitPost(B, m));
+  for (const { r, d } of T.pit.apron.bays) place(r, 1, d, B => responseVan(B, m));
   place(bridgeMetres, 1, 0, B => footbridge(B, m, board, 40));
   place(1316, 1, 36, B => lodge(B, m, board, 7));
   place(2946, -1, 40, B => lodge(B, m, board, 4));

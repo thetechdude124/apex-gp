@@ -6,6 +6,29 @@ import { COMPOUNDS } from './sim/physics.js';
 
 const $ = (id) => document.getElementById(id);
 
+// Keep the speed roundel beside the pit instructions so neither the
+// entry sign nor traffic on the merge disappears behind a centre toast.
+export function pitGateStatus(race, player) {
+  const P = race.T.pit, p = player.pit;
+  if (player.autopilot || player.finishedAt != null) return null;
+  const distance = race.pitEntryDistance(player);
+  if (distance != null) return ['approach', 'PIT ENTRY', `Assist in ${Math.ceil(distance)} m`];
+  if (p && race.pitGates) {
+    if (p.phase === 'stop') return ['req', 'PIT ASSIST ON', 'Tyre change'];
+    const remaining = Math.ceil(P.lim1 - p.r);
+    if (p.serviced && remaining <= 110) return ['req', `CONTROL IN ${remaining} M`, P.takeoverAtLimit ? 'At the exit signal' : 'At the green exit sign'];
+    const action = p.driveThrough ? 'Drive-through' : p.serviced ? 'Heading to pit exit' : `Box in ${Math.ceil(p.box - p.r)} m`;
+    return ['req', 'PIT ASSIST ON', action];
+  }
+  if (!p && (race.pitGates || P.apron) && race.time - player.pitOutT < 3) {
+    const divided = P.wall[Math.round(P.lim1 / race.T.ds)];
+    const merge = P.exitPath?.long ? 'Follow the lane up Raidillon.'
+      : divided ? 'Stay in lane until the wall ends.' : `Merge ${P.side > 0 ? 'right' : 'left'} when clear.`;
+    return ['released', 'YOU HAVE CONTROL', merge];
+  }
+  return null;
+}
+
 export function fmtTime(t, plus = false) {
   if (t == null || !isFinite(t)) return '--:--.---';
   const neg = t < 0; t = Math.abs(t);
@@ -267,18 +290,25 @@ export class HUD {
     // pit stop panel + scripted pit lane read-out
     {
       let html = '', cls = '';
+      const gate = pitGateStatus(race, player);
       const P = T.pit, route = P.exitPath, markedExit = !!P.exitLine, r = P.rel(player.s);
       const entering = !player.pit && !player.autopilot && P.onEntry?.(r, player.d * P.side);
       const outbound = markedExit && player.pit?.serviced && player.pit.phase !== 'stop'
         && (route || player.pit.r > T.pit.lim1 - 145);
       const released = markedExit && !player.pit && !player.autopilot && race.time - player.pitOutT < 3;
       // Keep the overhead sign and the first turn visible through handoff.
-      if (entering) {
+      if (gate) {
+        const [state, title, hint] = gate;
+        cls = 'gate ' + state;
+        const limit = Math.round(T.pit.speed * 3.6);
+        const label = state === 'released' ? 'Speed limit ends' : `${limit} kilometres per hour`;
+        html = `<div class="roundel" role="img" aria-label="${label}">${limit}</div><div><div class="h">${title}</div><div class="s">${hint}</div></div>`;
+      } else if (entering) {
         cls = 'req';
         html = `<div class="h"><span>PIT ENTRY</span><small>${Math.ceil(P.lim0 - r)} m</small></div><div class="s">Drive to the 80 km/h board. Pit assist starts at the white line.</div>`;
       } else if (outbound) {
         const exit = !route ? 'PIT EXIT' : route.long ? 'ENDURANCE' : 'LA SOURCE';
-        const state = player.pit.r < T.pit.lim0 ? 'PIT ENTRY' : player.pit.r < T.pit.lim1 ? '80 KM/H' : 'PIT EXIT';
+        const state = player.pit.r < T.pit.lim0 ? 'PIT ENTRY' : player.pit.r < T.pit.lim1 ? `${Math.round(T.pit.speed * 3.6)} KM/H` : 'PIT EXIT';
         cls = 'req';
         const cue = P.takeoverAtLimit ? 'Take control at the white line by the signal.' : 'Take control at the green line.';
         html = `<div class="h"><span>${exit}</span><small>${state}</small></div><div class="s">${player.autopilot ? 'Autopilot' : cue}</div>`;
@@ -314,14 +344,20 @@ export class HUD {
         else if (lap > w1) { cls = 'late'; html = `<div class="h"><span class="need">PIT NOW</span><small>overdue</small></div><div class="s">${lap >= race.laps ? 'Too late to stop: +20s at the flag.' : how}</div>${tyre}`; }
         else { cls = 'open'; html = `<div class="h"><span class="open">PIT WINDOW OPEN</span><small>${win}</small></div><div class="s">${how}</div>${tyre}`; }
       }
-      if (html !== this.pitHtml) { this.pitHtml = html; const el = $('pitbox'); el.innerHTML = html; el.style.display = html ? 'block' : 'none'; el.className = 'panel ' + cls; }
+      if (html !== this.pitHtml) {
+        this.pitHtml = html;
+        const el = $('pitbox');
+        el.innerHTML = html;
+        el.style.display = gate ? 'flex' : html ? 'block' : 'none';
+        el.className = 'panel ' + cls;
+      }
       const pn = $('pitnow');
-      if (player.pit && !outbound) {
+      if (player.pit && !outbound && (!gate || player.pit.phase === 'stop')) {
         const p = player.pit;
         pn.style.display = 'block';
         if (p.phase === 'stop') { $('pitnowb').textContent = `TYRE CHANGE  ${p.stopT.toFixed(1)}s`; $('pitnows').textContent = `${COMPOUNDS[p.to].name.toUpperCase()} TYRES GOING ON`; }
-        else if (markedExit && p.r < T.pit.lim0) { $('pitnowb').textContent = 'PIT ENTRY'; $('pitnows').textContent = 'APPROACHING THE LIMITER'; }
-        else if (p.r < T.pit.lim1) { $('pitnowb').textContent = 'PIT LIMITER · 80 KM/H'; $('pitnows').textContent = p.serviced && p.stop ? 'HEADING FOR THE PIT EXIT' : 'THE CAR DRIVES ITSELF IN THE PIT LANE'; }
+        else if (p.r < T.pit.lim0) { $('pitnowb').textContent = 'PIT ENTRY'; $('pitnows').textContent = 'APPROACHING THE LIMITER'; }
+        else if (p.r < T.pit.lim1) { $('pitnowb').textContent = `PIT LIMITER · ${Math.round(T.pit.speed * 3.6)} KM/H`; $('pitnows').textContent = p.serviced && p.stop ? 'HEADING FOR THE PIT EXIT' : 'THE CAR DRIVES ITSELF IN THE PIT LANE'; }
         else { $('pitnowb').textContent = 'PIT EXIT'; $('pitnows').textContent = 'GET READY: YOU HAVE CONTROL AT THE END OF THE EXIT ROAD'; }
       } else pn.style.display = 'none';
     }

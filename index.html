@@ -171,6 +171,15 @@
   #pitbox { position: absolute; left: 18px; bottom: 44px; width: 270px; padding: 9px 12px; font-size: 12px; display: none; border-left: 4px solid #3a3f4a; }
   #pitbox.req { border-left-color: #35b6ff; } #pitbox.open { border-left-color: #39ff6a; } #pitbox.late { border-left-color: #ffd400; animation: drsflash .9s steps(2) infinite; }
   #pitbox.released { border-left-color: #39ff6a; }
+  #pitbox.gate { align-items: center; gap: 12px; width: 280px; }
+  #pitbox.gate.approach { color: #ffdc46; border-left-color: currentColor; }
+  #pitbox.gate.released { color: #39ff6a; }
+  #pitbox.gate .s { color: #f1f2f5; font-size: 13px; font-weight: 600; }
+  #pitbox .roundel { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: #fff; color: #14161a; border: 5px solid #df1534; box-shadow: 0 0 0 1px white; font: 900 25px/1 Arial, sans-serif; letter-spacing: -1px; }
+  #pitbox.gate:not(.released) .roundel { padding-bottom: 6px; font-size: 23px; }
+  #pitbox.gate:not(.released) .roundel::after { content: 'km/h'; position: absolute; bottom: 5px; font-size: 9px; letter-spacing: 0; }
+  #pitbox.released .roundel { border-color: #ccc; color: #888; }
+  #pitbox.released .roundel::after { content: ''; position: absolute; width: 48px; height: 5px; background: #222; transform: rotate(-45deg); }
   #pitbox .h small { font-style: normal; font-weight: 700; color: #9aa0aa; font-size: 11px; } #pitbox .h .open { color: #39ff6a; } #pitbox .h .ok { color: #39ff6a; } #pitbox .h .need { color: #ffd400; }
   #pitbox .t span { color: #b9bec8; line-height: 1.35; } #pitbox .t i { flex: none; }
   #pitbox .h { font-weight: 900; font-style: italic; letter-spacing: 1px; font-size: 14px; display: flex; justify-content: space-between; }

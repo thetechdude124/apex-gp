@@ -806,7 +806,7 @@ function startSession(s, inspectionPose) {
     const baseTime = resolveSessionTime(T.def, { time: s.time, trackTimes: s.trackTimes, weather });
     const sessionTime = baseTime === 'night' && weather !== 'dry' ? 'nightrain' : baseTime;
     world = buildWorld(scene, renderer, T, { time: sessionTime, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide() });
-    pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)) });
+    pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)), pitGates: race.pitGates });
     buildDrsMarkers(world.root, T);
     flagFx = buildFlagPanels(world.root, T);
     if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#0d5c4a', color2: '#d6ff3d' }));
@@ -984,7 +984,7 @@ function syncCars(dt) {
       for (const w of mesh.userData.wheels) if (w.front) w.steer.rotation.y = 0;
       continue;
     }
-    let herr = b.psi - Math.atan2(T.ty[e.idx], T.tx[e.idx]);
+    const herr = b.psi - (e.bypassU != null ? Math.atan2(e.pr.ty, e.pr.tx) : Math.atan2(T.ty[e.idx], T.tx[e.idx]));
     const grade = (e.grade || 0) * Math.cos(herr);
     const camber = (e.camber || 0) * Math.cos(herr);
     // ride height follows the surface the car is on: raised kerbs and anti-cut sausages lift the
@@ -1437,7 +1437,7 @@ function liveFrame(dt, hit, handsOff = false) {
   syncCars(dt); flagFx?.update(race, performance.now() / 1000); scCar?.update(race, dt, performance.now() / 1000);
   drawMfd();
   const pitGuide = pitFx.guide.visible && (race.isTimeTrial || (race.T.pit.takeoverAtLimit && player.pitReq));
-  world.line.mesh.visible = lineOn && !player.pit && !podium && !pitGuide;
+  world.line.mesh.visible = lineOn && !player.pit && !podium && !pitGuide && race.pitEntryDistance(player) == null;
   if (world.line.mesh.visible) world.line.update(player.idx, player.body.speed());
   emitEffects(dt);
   world.weather?.setState(race.wetness, race.rain);
@@ -1606,8 +1606,8 @@ let snapSoon = false;
 function pitFlow() {
   const T = race.T, P = T.pit;
   const r = P.rel(player.s), dl = player.d * P.side;
-  const entering = !!P.onEntry?.(r, dl);
-  const approach = r < (P.entryEnd ?? P.nose0) || entering;
+  const entering = race.pitEntryDistance(player) != null || !!P.onEntry?.(r, dl);
+  const approach = r < (race.pitGates ? P.lim0 : P.entryEnd ?? P.nose0) || entering;
   if (race.isTimeTrial) {
     hud.pitBanner = null;
     pitFx.guide.visible = player.pitReq && !player.pit && r > P.e0 - 260 && approach;
@@ -1618,18 +1618,19 @@ function pitFlow() {
   const lap = Math.max(1, player.lap), [w0, w1] = player.plan.window;
   const penalty = player.driveThroughDue && player.finishedAt == null;
   const open = !!penalty || due && (wrong || lap >= w0);
-  if (!player.autopilot && !player.pit) player.pitReq = open && r > P.e0 - 30 && approach && dl > T.width / 2 - 1.3;
-  pitFx.guide.visible = open;
+  if (!player.autopilot && !player.pit) player.pitReq = open && r > P.e0 - 30 && approach && (entering || dl > T.width / 2 - 1.3);
+  pitFx.guide.visible = !player.pit && (open || (race.pitGates && entering));
   // banner: when the window opens, and again on the approach to the pit entry
   const side = P.side === 1 ? 'LEFT' : 'RIGHT';
   const win = w1 > w0 ? `LAPS ${w0}–${w1}` : `LAP ${w0}`;
   let b = null;
   const wxWhat = wrong ? (race.wantWets() ? 'RAIN · PIT FOR WET TYRES' : 'TRACK IS DRY · PIT FOR SLICK TYRES') : null;
-  const instructions = P.takeoverAtLimit ? `Keep <b>${side}</b> and drive to the 80 km/h board.` : `Keep <b>${side}</b> and follow the blue arrows into the pit lane. The car does the rest.`;
+  const guide = race.pitGates || P.takeoverAtLimit ? `Keep <b>${side}</b> and follow the arrows. Drive to the ${Math.round(P.speed * 3.6)} km/h sign.`
+    : `Keep <b>${side}</b> and follow the blue arrows into the pit lane. The car does the rest.`;
   if (penalty && race.racing && !player.pit) b = ['DRIVE-THROUGH · BY END OF LAP ' + player.driveThroughDue, `Keep <b>${side}</b> at pit entry and follow the blue arrows. Missing the deadline means disqualification.`];
-  else if (wrong && due && r > P.e0 - 750 && r < P.e0 + 40) b = [`${wxWhat} · ENTRY AHEAD`, instructions];
+  else if (wrong && due && r > P.e0 - 750 && r < P.e0 + 40) b = [`${wxWhat} · ENTRY AHEAD`, guide];
   else if (wrong && due && (race.time % 14) < 7) b = [wxWhat, `These tyres do not suit the track any more. At the end of the lap keep <b>${side}</b> and follow the blue arrows.`];
-  else if (open && r > P.e0 - 750 && r < P.e0 + 40) b = [lap > w1 ? 'PIT NOW · ENTRY AHEAD' : 'PIT ENTRY AHEAD', instructions];
+  else if (open && r > P.e0 - 750 && r < P.e0 + 40) b = [lap > w1 ? 'PIT NOW · ENTRY AHEAD' : 'PIT ENTRY AHEAD', guide];
   else if (open && lap === w0 && race.time - (player.lapStart ?? race.time) < 8) b = [`PIT STOP DUE · ${win}`, `At the end of the lap keep <b>${side}</b> and follow the blue arrows into the pit lane.`];
   else if (due && lap > w1 && race.time - (player.lapStart ?? race.time) < 6) b = ['YOU STILL NEED TO PIT', `Head for the pit lane at the end of this lap: keep <b>${side}</b>, follow the blue arrows.`];
   hud.pitBanner = entering ? null : b;
@@ -1682,7 +1683,7 @@ function sessionFx(dt) {
   for (const c of cars) if (c.e.tyreChanged) { c.e.tyreChanged = false; setCompound(c.mesh, COMPOUNDS[c.e.body.compound].color); }
   if (player.pitExit) {
     player.pitExit = false;
-    if (!T.pit.exitLine) inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
+    if (!T.pit.exitLine && !race.pitGates) inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
   }
   const pitOpen = pitFlow();
   // crews stand ready while their car is due in or being serviced
