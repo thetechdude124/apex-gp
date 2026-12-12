@@ -78,12 +78,18 @@ function paint() {
   return canvasTex(c, { repeat: true });
 }
 
-// Black transfer on top of the two Gresini anti-cuts. The leading edge
-// remains bright yellow, with more scuffing over the crown.
+// Yellow mouldings have darker recessed edges and a sunlit, worn crown.
 function yellowPaint() {
   const [c, g] = cnv(384, 1024), rand = rng(1994);
-  g.fillStyle = '#ffbb09';
+  const yellow = g.createLinearGradient(0, 0, c.width, 0);
+  for (const [at, tone] of [[0, '#784115'], [.055, '#d37f07'], [.35, '#ffbb09'],
+    [.48, '#ffcd27'], [.68, '#ffbb09'], [.95, '#c17509'], [1, '#66370f']]) yellow.addColorStop(at, tone);
+  g.fillStyle = yellow;
   g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < 1024; y += 512) {
+    g.fillStyle = '#391b09b0'; g.fillRect(0, y, c.width, 5);
+    g.fillStyle = '#fff3aa99'; g.fillRect(0, y + 5, c.width, 3);
+  }
   for (let k = 0; k < 9500; k++) {
     g.fillStyle = rand() < 0.5 ? '#fce39852' : '#351e171a';
     g.fillRect(rand() * 384, rand() * 1024, 2.5, 6);
@@ -100,12 +106,43 @@ function yellowPaint() {
   return canvasTex(c, { repeat: true });
 }
 
-function castings(root, T, side, mats) {
+// The casting's three vertex channels carry face shade, distance from the
+// white line and progress along the whole kerb. Sweep tyre-width streaks
+// over the actual teeth and yellow humps without floating decal planes.
+function kerbMaterial(map, grain, roughness) {
+  const mat = material({ map, vertexColors: true, roughness, polygonOffset: true, polygonOffsetFactor: -1 });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uGrain = { value: grain };
+    sh.fragmentShader = 'uniform sampler2D uGrain;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `
+        float t = vColor.b;
+        float x = vColor.g + .021 * sin(45.*t);
+        float passA = x - .48 + 5.4*(t-.46)*(t-.46);
+        float passB = x - 1.13 + 8.3*(t-.59)*(t-.59);
+        float rubber = max(.69*(1.-smoothstep(.05,.30,abs(passA))),
+                           .52*(1.-smoothstep(.04,.31,abs(passB))));
+        float scuff = texture2D(uGrain, vec2(.34*min(abs(passA),abs(passB)), .03*vMapUv.y)).g;
+        float wear = rubber * clamp(.45+5.*scuff,.5,1.16) * smoothstep(.03,.26,min(t,1.-t));
+        diffuseColor.rgb *= vColor.r * (1. - wear);
+      `);
+  };
+  return mat;
+}
+
+export function castings(root, T, side, mats) {
   const e = T.edges[side], batch = new Batch();
+  const shadows = mat => ({ cast: mat === mats.sausage });
+  let first, last;
   for (let i = 0; i < T.N - 1; i++) {
-    if (i % 420 === 0) batch.flush(root, () => ({ cast: false }));
+    if (i % 420 === 0) batch.flush(root, shadows);
     const type = e.kerb[i], p = profiles[type];
     if (!p) continue;
+    if (type !== e.kerb[i - 1]) {
+      first = e.distance[i];
+      let j = i;
+      while (e.kerb[j] === type) j++;
+      last = e.distance[j];
+    }
     const a = e.distance[i], b = e.distance[i + 1], rows = [a];
     for (let n = Math.floor(a / p.pitch); n * p.pitch < b; n++) {
       for (const phase of [n, n + peak]) {
@@ -123,25 +160,28 @@ function castings(root, T, side, mats) {
       });
     };
     const width = p.yellow ?? p.section.at(-1)[0];
-    const u = x => (type === 4 ? 0.501 : 0.001) + 0.498 * Math.min(1, x / width);
+    const u = x => (p.exit ? 0.501 : 0.001) + 0.498 * Math.min(1, x / width);
     const raisedU = x => (x - p.yellow) / (p.section.at(-1)[0] - p.yellow);
-    let last = row(a);
+    let previous = row(a);
     for (let k = 1; k < rows.length; k++) {
       const m = rows[k - 1], n = rows[k], next = row(n);
       const dark = ((m + n) / (2 * p.pitch)) % 1 > peak;
-      const start = side > 0 ? next : last, end = side > 0 ? last : next;
+      const start = side > 0 ? next : previous, end = side > 0 ? previous : next;
       const v = (side > 0 ? n : m) / (8 * p.pitch), w = (side > 0 ? m : n) / (8 * p.pitch);
+      const t0 = ((side > 0 ? n : m) - first) / (last - first);
+      const t1 = ((side > 0 ? m : n) - first) / (last - first);
       for (let q = 1; q < p.section.length; q++) {
         const x = p.section[q - 1][0], y = p.section[q][0], yellow = p.yellow && x >= p.yellow;
-        const shade = dark && !yellow ? 0.69 : 1;
+        const shade = dark && !yellow ? .51 : 1;
         batch.quad(yellow ? mats.sausage : mats.kerb, start[q - 1], start[q], end[q], end[q - 1], {
-          uv: [yellow ? raisedU(x) : u(x), v, yellow ? raisedU(y) : u(y), w], color: [shade, shade, shade],
+          uv: [yellow ? raisedU(x) : u(x), v, yellow ? raisedU(y) : u(y), w],
+          colors: [[shade, x, t0], [shade, y, t0], [shade, y, t1], [shade, x, t1]],
         });
       }
-      last = next;
+      previous = next;
     }
   }
-  batch.flush(root, () => ({ cast: false }));
+  batch.flush(root, shadows);
 }
 
 // Planar projection avoids stretching gravel aggregate across the fans.
@@ -163,17 +203,23 @@ export function buildImolaShoulders(root, T, side, mats) {
     const limit = a.map((v, i) => Math.max(v, Math.min(w[i] + 2.5, b[i])));
     return [[a, limit], [limit, b]];
   };
-  const pit = i => side === T.pit.side && T.pit.zone[i];
-  const drop = (i, t, d) => -(pit(i) ? 0.03 : 0.002) * Math.min(1, (Math.abs(d) - w[i]) * 3);
+  const P = T.pit;
   for (const [a, b] of split(w, paved)) {
     const g = strip(a, b, {
-      y: drop, cols: 3,
-      color: (i, t, d) => {
-        const r = T.pit.rel(i * T.ds);
-        const apron = pit(i) && r > T.pit.nose0 && r < T.pit.nose1;
-        return [Math.abs(d) - w[i], apron ? T.pit.wallD - w[i] : green[i], i * T.ds * side];
-      },
+      y: (i, t, d) => -.002 * Math.min(1, (Math.abs(d) - w[i]) * 3),
+      cols: 3, uScale: side, vScale: T.ds,
+      color: (i, t, d) => [Math.abs(d) - w[i], green[i], i * T.ds * side],
     });
+    // One pavement across the bank break, including the fast lane and
+    // service apron. The grass meets this exact edge at both tapers.
+    const uv = g.attributes.uv, lane = new THREE.BufferAttribute(new Float32Array(uv.count * 4), 4);
+    if (side === P.side) for (let k = 0; k < uv.count; k++) {
+      const i = uv.getY(k) % T.N, r = P.rel(i * T.ds);
+      if (!P.zone[i]) continue;
+      const d = uv.getX(k), fade = THREE.MathUtils.smoothstep(Math.min(r - P.e0, P.x1 - r), 0, 28);
+      lane.setXYZW(k, d - P.lat(r), r, d - P.outerLine(r, w[i]), fade);
+    }
+    g.setAttribute('aLane', lane);
     g.setAttribute('aApron', g.attributes.color);
     g.deleteAttribute('color');
     add(root, planar(g, 7), mats.run);
@@ -206,9 +252,10 @@ export function buildImolaShoulders(root, T, side, mats) {
 function apron(asp) {
   const mat = material({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.24, 0.24), roughness: 0.82 });
   mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'attribute vec3 aApron; varying vec3 vApron;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vApron = aApron;');
-    sh.fragmentShader = 'varying vec3 vApron;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    const varyings = 'varying vec3 vApron; varying vec4 vLane;\n';
+    sh.vertexShader = varyings + 'attribute vec3 aApron; attribute vec4 aLane;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vApron = aApron; vLane = aLane;');
+    sh.fragmentShader = varyings + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       float x = vApron.x;
       float aa = max(.005, fwidth(x)*.55);
       float paint = 1.-smoothstep(vApron.y-aa,vApron.y+aa,x);
@@ -216,10 +263,22 @@ function apron(asp) {
       vec3 ink = vec3(.008,.335,.135);
       // Acque Minerali's flag wraps around the lip of the outer gravel.
       if (s>2780. && s<2930.) ink = s<2840. ? vec3(.83,.81,.75) : vec3(.65,.017,.034);
-      float pitting = smoothstep(2.2,2.35,x)*smoothstep(-4600.,-4550.,s)*(1.-smoothstep(-4400.,-4380.,s));
-      ink = mix(ink,vec3(.22,.032,.067),pitting);
       float grain = clamp(diffuseColor.g/.085,.38,1.6);
-      diffuseColor.rgb = mix(vec3(.1,.097,.095),ink,max(paint,pitting))*(.56+.44*grain);`);
+      vec3 paving = vec3(.1,.097,.095);
+      if (vLane.w > 0.) {
+        float tyre = abs(abs(vLane.x + .10*sin(vLane.y*.13)) - .81);
+        vec3 fast = vec3(.065,.066,.069) * (.72+.28*smoothstep(.07,.48,tyre));
+        // Sawn joints in the service bays and a grated channel outside
+        // the painted line, with a narrow sealed shoulder at the grass.
+        vec2 cell = abs(fract(vec2(vLane.z/3.,vLane.y/6.5)+.5)-.5)*vec2(3.,6.5);
+        float joint = 1.-smoothstep(.004,.02+aa,min(cell.x,cell.y));
+        vec3 pad = vec3(.155,.151,.142) * (1.-.44*joint*min(1.,.045/aa));
+        vec3 road = mix(fast,pad,smoothstep(.04,.12,vLane.z));
+        float drain = 1.-smoothstep(.058,.082+aa,abs(vLane.z-.29));
+        road *= 1.-drain*(.59+.16*cos(vLane.y*61.))*min(1.,.18/aa);
+        paving = mix(paving,road,vLane.w);
+      }
+      diffuseColor.rgb = mix(paving,ink,paint)*(.56+.44*grain);`);
   };
   return mat;
 }
@@ -272,11 +331,10 @@ export function buildImolaRoad(root, T, asp, track, sc) {
   // Split only after adding the tyre attributes. Each section uses the
   // same vertex buffers and can be culled independently in the mirrors.
   root.add(...splitForCulling(track, 4).children);
-  root.userData.pitAsphalt = asp;
   const mats = {
     run: apron(asp),
-    kerb: material({ map: paint(), vertexColors: true, roughness: 0.64, polygonOffset: true, polygonOffsetFactor: -1 }),
-    sausage: material({ map: yellowPaint(), vertexColors: true, roughness: 0.57 }),
+    kerb: kerbMaterial(paint(), asp.map, .64),
+    sausage: kerbMaterial(yellowPaint(), asp.map, .57),
     gravel: gravelSurface(TX.gravel(), true),
     verge: grassSurface(TX.grass(sc.grass, sc.dry), { base: sc.grass, dry: sc.dry, stripe: 0.065, verge: { edge: 6.1 } }),
   };

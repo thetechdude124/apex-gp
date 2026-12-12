@@ -112,15 +112,15 @@ const camber = [
 ].map(([m, degrees]) => [m / 4909, degrees]);
 
 // Longitudinal tricolore bands at entry/apex, castellated green & white
-// second rows at track-out, yellow anti-cuts only at Variante Gresini.
+// second rows at track-out, yellow anti-cuts at Piratella and Gresini.
 const L = 1, R = -1;
 const kerbZones = [
-  [L, 254, 408, 5], // Tamburello approach
-  [R, 568, 674, 5], [L, 678, 724, 2], [R, 734, 790, 2],
-  [L, 776, 836, 5], [L, 856, 922, 1], [R, 916, 1018, 4],
+  [L, 254, 408, 2], // Tamburello approach
+  [R, 568, 674, 5], [L, 678, 724, 7], [R, 734, 790, 7],
+  [L, 776, 836, 5], [L, 856, 922, 2], [R, 916, 1018, 6],
   [R, 1212, 1308, 5], [L, 1304, 1356, 1], [R, 1396, 1444, 2], // Villeneuve
-  [L, 1436, 1534, 4], [L, 1666, 1756, 1], [R, 1746, 1838, 4], // Tosa
-  [L, 1946, 2072, 5], [L, 2302, 2372, 1], [R, 2358, 2476, 4], // Piratella
+  [L, 1436, 1534, 4], [L, 1666, 1756, 1], [R, 1746, 1838, 6], // Tosa
+  [L, 1946, 2072, 1], [L, 2302, 2372, 3], [R, 2358, 2476, 4], // Piratella
   [L, 2496, 2564, 5], [L, 2628, 2718, 5], [R, 2714, 2764, 1],
   [L, 2760, 2838, 4], [R, 2830, 2878, 2], [L, 2844, 2928, 4],
   [R, 2920, 3004, 5], [L, 3252, 3340, 5], [R, 3344, 3370, 3],
@@ -137,7 +137,8 @@ export const imola = {
   elev, elevSmooth: 62, camber, kerbZones, shapeRoad, finishRoad,
   pitSpec: {
     side: R, e0: -512, e1: -366, nose0: -378, lim0: -286, lim1: 202,
-    nose1: 222, x0: 270, x1: 392,
+    laneD: 15.4, nose1: 344, x0: 352, x1: 462,
+    releaseAtLimit: true, followApron: true, customWalls: true,
     boxes: Array.from({ length: 10 }, (_, i) => -212 + i * 26),
   },
   // FIA 2024: 115 m before T7, 190 m before T14. Single DRS across the line.

@@ -1,3 +1,5 @@
+import { lineFromOffsets } from './trackgen.js';
+
 // Sections read outwards from the white line. Distances in metres, heights
 // in mm. Each column is [offset, trough, crest]. Paint follows the casting:
 // the steep back edge of each tooth is a separate face, not a normal map.
@@ -9,17 +11,25 @@ export const profiles = {
     [0, 0, 0], [0.4, 15, 19], [0.85, 33, 48], [1.12, 38, 61],
     [1.23, 57, 84], [1.51, 62, 95], [1.64, 0, 0],
   ] },
-  3: { surface: 'kerb', pitch: 0.5, yellow: 1.12, section: [
-    [0, 0, 0], [0.37, 18, 21], [0.81, 34, 43], [1.12, 45, 53],
-    [1.24, 88, 88], [1.46, 132, 132], [1.64, 148, 148], [1.86, 143, 143],
-    [2.09, 100, 100], [2.25, 43, 43], [2.34, 0, 0],
+  3: { surface: 'kerb', pitch: 0.5, yellow: 1.04, section: [
+    [0, 0, 0], [0.35, 19, 32], [0.7, 42, 72], [0.95, 56, 91], [1.04, 53, 53],
+    [1.18, 121, 121], [1.36, 201, 201], [1.5, 231, 231], [1.64, 240, 240],
+    [1.79, 231, 231], [1.98, 180, 180], [2.2, 66, 66], [2.34, 0, 0],
   ] },
-  4: { surface: 'kerbExit', pitch: 0.6, section: [
+  4: { surface: 'kerbExit', pitch: 0.6, exit: true, section: [
     [0, 0, 0], [0.42, 12, 19], [0.83, 19, 30], [0.94, 15, 25],
     [1.06, 19, 41], [1.85, 25, 55], [2.02, 0, 0],
   ] },
   5: { surface: 'kerbFlat', pitch: 0.75, section: [
     [0, 0, 0], [0.25, 7, 9], [0.86, 13, 18], [0.98, 0, 0],
+  ] },
+  6: { surface: 'kerbExit', pitch: 0.6, exit: true, section: [
+    [0, 0, 0], [0.38, 17, 30], [0.91, 38, 65], [1.04, 27, 45],
+    [1.19, 42, 78], [1.97, 59, 104], [2.12, 40, 75], [2.21, 0, 0],
+  ] },
+  7: { surface: 'kerbHigh', pitch: 0.55, section: [
+    [0, 0, 0], [0.4, 21, 32], [0.87, 43, 72], [1.14, 53, 86],
+    [1.29, 78, 115], [1.59, 86, 132], [1.73, 61, 98], [1.82, 0, 0],
   ] },
 };
 
@@ -41,8 +51,11 @@ const left = [
   [2734, 22, 3.6, 0.94, 3.6], [2770, 38, 4.1, 0.98, 4.1], [2820, 41, 5.5, 0.98, 5.5],
   [2852, 54, 8.7, 0.97, 8.7], [2880, 47, 7.8, 0.97, 7.8], [2920, 34, 2.6, 0.97, 2.6],
   [2980, 18, 1.2, 0.94, 1.2], [3000, 13, 0.3], [3160, 11, 0.3], [3310, 12, 1.4],
-  [3358, 42, 15, 0, 2], [3374, 17, 5, 0, 4], [3390, 10, 3.6, 0, 3.6],
-  [3420, 26, 4.2, 0, 4.2], [3460, 23, 0.6], [3580, 13, 0.35], [3750, 12, 0.4],
+  // Hold the inside fence close through the second apex. Opening it
+  // mid-turn sends the outgoing posts back through the approach fence.
+  [3358, 31, 15, 0, 2], [3374, 10.5, 5, 0, 4], [3380, 9.5, 4, 0, 4],
+  [3390, 9.5, 3.6, 0, 3.6], [3404, 9.5, 4, 0, 4], [3420, 14, 4.2, 0, 4.2],
+  [3460, 23, 0.6], [3580, 13, 0.35], [3750, 12, 0.4],
   [3925, 13, 1.3], [3990, 16, 1.1, 0.91], [4050, 36, 0.7, 0.96],
   [4106, 27, 0.6, 0.86], [4126, 19, 1.8, 0, 1.8], [4150, 15, 3.8, 0, 3.8],
   [4205, 34, 0.5], [4260, 14, 4, 0, 4], [4288, 12, 4, 0, 4],
@@ -50,7 +63,8 @@ const left = [
   [4770, 34, 1, 0.92], [4830, 32, 5, 0.89, 2], [4885, 22, 2.8, 0, 1.6], [4909, 17, 0.4],
 ];
 const right = [
-  [0, 45], [180, 45], [250, 34], [356, 21], [435, 15, 1], [546, 14, 0.3],
+  [0, 45], [198, 45], [230, 23], [251, 20.6], [352, 20.6],
+  [382, 19], [424, 14.2], [462, 13, 0.5], [546, 14, 0.3],
   [623, 20, 1.3], [652, 22, 1.3, 0.87], [676, 24, 3.1, 0.92, 3.1],
   [704, 48, 3.5, 0.96, 3.5], [724, 43, 3, 0.97, 3], [760, 24, 3, 0.94, 3],
   [796, 53, 0.6, 0.96], [839, 53, 0.5, 0.96], [892, 36, 0.5, 0.96],
@@ -72,7 +86,8 @@ const right = [
   [4105, 16, 1.4], [4128, 25, 0.5, 0.94], [4150, 69, 0.65, 0.94],
   [4184, 64, 2.5, 0.94], [4220, 43, 2.4, 0.94], [4254, 22, 1.3, 0.8],
   [4274, 21, 0.45, 0.93], [4312, 26, 2.4, 0.95], [4352, 21, 2.3, 0.94],
-  [4368, 14, 2, 0, 2], [4400, 15, 5], [4505, 24], [4600, 45], [4909, 45],
+  [4368, 12, 2, 0, 2], [4397, 10, 0.5], [4425, 10.5], [4469, 15.4],
+  [4509, 19.4], [4543, 20.6], [4600, 20.6], [4623, 27], [4641, 45], [4909, 45],
 ];
 
 const widths = [
@@ -144,7 +159,42 @@ export function shapeRoad(T) {
   }
 }
 
+function ease(x) {
+  const f = Math.max(0, Math.min(1, x));
+  return f * f * (3 - 2 * f);
+}
+
+function configurePits(T) {
+  const P = T.pit;
+  // Both ends of the lane taper into the actual edge stripe. Use the same
+  // offsets for the road mesh, the paint and the grass contact boundary.
+  P.laneHalf = 3.1;
+  P.wallHalf = .28;
+  P.outerLine = (r, w) => {
+    const t = ease(Math.min((r - P.e0) / 26, (P.x1 - r) / 28));
+    return w - 0.1 + (P.lat(r) + P.laneHalf - w + 0.1) * t;
+  };
+  // The driving aid stays inside the divider until the end of the wall.
+  // Build after racing-line optimisation, only when a car uses this exit.
+  P.guideEnd = P.x1 + 80;
+  let guide;
+  P.exitLine = () => {
+    if (guide) return guide;
+    const offsets = T.rl.alpha.slice();
+    for (let i = Math.floor((P.lim1 - 65) / T.ds); i * T.ds < P.guideEnd; i++) {
+      const r = i * T.ds;
+      const f = ease((r - P.lim1 + 65) / 55) * ease((P.guideEnd - r) / (P.guideEnd - P.x1));
+      offsets[i] += (P.side * P.lat(r) - offsets[i]) * f;
+    }
+    guide = lineFromOffsets(T, offsets);
+    guide.release = { i: Math.round(P.lim1 / T.ds), speed: P.speed };
+    return guide;
+  };
+}
+
 export function finishRoad(T) {
+  configurePits(T);
+  const P = T.pit;
   for (const side of [1, -1]) {
     const edge = T.edges[side];
     edge.wall = side > 0 ? T.wallL : T.wallR;
@@ -157,9 +207,17 @@ export function finishRoad(T) {
       // subsides. The wall has already been trimmed for inside curvature.
       const p = profiles[kerb[i] || kerb[prev]];
       const toe = p ? p.section.at(-1)[0] + 0.08 : 0;
-      paved[i] = pit ? wall[i] : Math.min(wall[i], w + Math.max(toe, paved[i]));
-      green[i] = pit ? 0 : Math.min(green[i], paved[i] - w);
-      gravel[i] = pit ? wall[i] : paved[i] + gravel[i] * (wall[i] - paved[i]);
+      if (pit) {
+        const r = P.rel(i * T.ds);
+        const service = ease(Math.min((r - P.lim0 + 26) / 36, (P.lim1 + 28 - r) / 32));
+        const shoulder = Math.max(w + Math.max(toe, paved[i]), P.outerLine(r, w) + .65);
+        paved[i] = Math.min(wall[i], shoulder + (wall[i] - shoulder) * service);
+        green[i] = Math.max(0, (P.wall[i] ? P.wallD : P.lat(r) - P.laneHalf) - w);
+      } else {
+        paved[i] = Math.min(wall[i], w + Math.max(toe, paved[i]));
+        green[i] = Math.min(green[i], paved[i] - w);
+      }
+      gravel[i] = pit ? paved[i] : paved[i] + gravel[i] * (wall[i] - paved[i]);
       runoff[i] = pit ? 0 : gravel[i] > paved[i] + 0.1 ? 1 : paved[i] > w + 4 ? 3 : 0;
       // The inside and outside castings have very different arc lengths.
       if (j) {
@@ -177,7 +235,17 @@ export function finishRoad(T) {
   T.runoffPose = runoffPose;
   T.surfaceAt = surfaceAt;
   T.contactHeight = contactHeight;
+  T.kerbSlope = kerbSlope;
   T.kerbPitch = type => profiles[type]?.pitch;
+}
+
+// The loaded tyre bears on the road-facing flank of the yellow hump.
+// Average over a tyre width to round off the facet joints. The force fades
+// over the crown and cannot pull the car deeper into the cut on descent.
+function kerbSlope(T, i, f, d, height) {
+  const side = Math.sign(d);
+  const rise = height - contactHeight(T, i, f, d - side * .34);
+  return side * Math.max(0, rise / .34);
 }
 
 export const trapCols = 3;

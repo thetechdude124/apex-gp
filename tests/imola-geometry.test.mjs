@@ -7,10 +7,45 @@ import { trapCols } from '../src/sim/imola_surface.js';
 
 register('./three-loader.mjs', import.meta.url);
 const { profileStrip } = await import('../src/render/ribbons.js');
-const { buildImolaShoulders } = await import('../src/render/imola/road.js');
+const { buildImolaShoulders, castings } = await import('../src/render/imola/road.js');
 const { Batch } = await import('../src/render/batch.js');
 const { Group, MeshStandardMaterial } = await import('three');
 const T = buildTrack(imola);
+
+test('raised Imola kerbs put the rendered ridge at the tyre contact height', () => {
+  const root = new Group(), mats = { kerb: new MeshStandardMaterial(), sausage: new MeshStandardMaterial() };
+  for (const side of [1, -1]) castings(root, T, side, mats);
+  for (const [s, offset] of [[316, 1.51], [696, 1.59], [1785, -1.97], [2330, 1.64], [3358, -1.64], [3390, 1.64]]) {
+    const i = Math.round(s / T.ds), d = Math.sign(offset) * T.halfWidth[i] + offset;
+    const x = T.x[i] + d * T.nx[i], z = -T.y[i] - d * T.ny[i];
+    const y = T.h[i] + d * Math.sin(T.camber[i]) + T.contactHeight(T, i, 0, d);
+    const found = root.children.some(({ geometry }) => {
+      const p = geometry.attributes.position;
+      for (let k = 0; k < p.count; k++) {
+        if (Math.abs(p.getX(k) - x) < .0001 && Math.abs(p.getZ(k) - z) < .0001 &&
+            Math.abs(p.getY(k) - y) < .0001) return true;
+      }
+      return false;
+    });
+    assert.ok(found, 'missing ridge at ' + s);
+  }
+});
+
+test('the inside fence and its rails do not double back across one another at Gresini', () => {
+  const cross = ([x, y], [u, v], [s, t]) => (u - x) * (t - y) - (v - y) * (s - x);
+  for (const offset of [-.14, 0, .57]) {
+    const points = [];
+    for (let i = Math.floor(3310 / T.ds); i * T.ds <= 3460; i++) {
+      const d = T.wallL[i] + offset;
+      points.push([T.x[i] + d * T.nx[i], T.y[i] + d * T.ny[i]]);
+    }
+    for (let i = 1; i < points.length; i++) for (let j = i + 2; j < points.length; j++) {
+      const a = points[i - 1], b = points[i], c = points[j - 1], d = points[j];
+      assert.ok(cross(a, b, c) * cross(a, b, d) >= 0 || cross(c, d, a) * cross(c, d, b) >= 0,
+        'crossing at fence segments ' + i + ' and ' + j);
+    }
+  }
+});
 
 test('Imola shoulders use every vertex and match the gravel fans used for wheel contact', () => {
   const root = new Group(), mats = {

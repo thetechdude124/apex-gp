@@ -1680,7 +1680,7 @@ function sessionFx(dt) {
   for (const c of cars) if (c.e.tyreChanged) { c.e.tyreChanged = false; setCompound(c.mesh, COMPOUNDS[c.e.body.compound].color); }
   if (player.pitExit) {
     player.pitExit = false;
-    if (!T.pit.exitPath) inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
+    if (!T.pit.exitLine) inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
   }
   const pitOpen = pitFlow();
   // crews stand ready while their car is due in or being serviced

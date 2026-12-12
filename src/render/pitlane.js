@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { makeFigure } from './figures.js';
+import { markImolaLane } from './imola/pits.js';
+import { camberY } from './ribbons.js';
 import { fenceFine } from './detail.js';
 import { upgradeScenery } from './scenery.js';
 import { getVenue, venueFlush } from './grandstand.js';
@@ -25,6 +27,14 @@ function canvasTex(w, h, draw, repeat = false) {
   return t;
 }
 
+// Imola's exit continues into the first banked section. Match the height
+// of the shoulder ribbons so the markings stay visible through the merge.
+function pitHeight(T, p, d, r) {
+  if (T.id !== 'imola') return p.h;
+  const f = ((r + T.length) % T.length) / T.ds - p.i;
+  return p.h + (1 - f) * camberY(T, p.i, d) + f * camberY(T, (p.i + 1) % T.N, d);
+}
+
 // flat strip between relative lap distances r0..r1, lateral offsets d0(r)..d1(r) on the pit side
 function strip(T, r0, r1, d0, d1, y = 0, step = 2, uvScale = 1 / 7, color = null) {
   const P = T.pit, pos = [], uv = [], idx = [], col = [], o = {};
@@ -33,7 +43,7 @@ function strip(T, r0, r1, d0, d1, y = 0, step = 2, uvScale = 1 / 7, color = null
     const r = r0 + ((r1 - r0) * k) / n;
     for (const d of [d0(r), d1(r)]) {
       P.pos(r, P.side * d, o);
-      pos.push(o.x, o.h + y, -o.y); uv.push(d * uvScale, r * uvScale);
+      pos.push(o.x, pitHeight(T, o, P.side * d, r) + y, -o.y); uv.push(d * uvScale, r * uvScale);
       if (color) col.push(color.r, color.g, color.b);
     }
   }
@@ -59,7 +69,8 @@ function wallStrip(T, r0, r1, d, y0, y1, uLen = 6, step = 2) {
   for (let k = 0; k <= n; k++) {
     const r = r0 + ((r1 - r0) * k) / n;
     P.pos(r, P.side * d(r), o);
-    pos.push(o.x, o.h + y0, -o.y, o.x, o.h + y1, -o.y);
+    const h = pitHeight(T, o, P.side * d(r), r);
+    pos.push(o.x, h + y0, -o.y, o.x, h + y1, -o.y);
     uv.push(r / uLen, 0, r / uLen, (y1 - y0) / uLen);
   }
   for (let k = 0; k < n; k++) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
@@ -188,17 +199,10 @@ export function buildPitLane(root, T, opts = {}) {
   return buildPitCrewAndGuide(root, T, teams);
 }
 
-function buildPitStructures(root, T, teams) {
-  const P = T.pit, N = T.N, w2 = T.width / 2, side = P.side, L = T.length;
-  const wallArr = side === 1 ? T.wallL : T.wallR;
-  const outer = (r) => { const fi = (((r % L) + L) % L) / T.ds, i = Math.floor(fi) % N, j = (i + 1) % N, f = fi - Math.floor(fi); return wallArr[i] + (wallArr[j] - wallArr[i]) * f; };
-  const idxAt = (r) => Math.round((((r % L) + L) % L) / T.ds) % N;
-  const add = (g, mat, shadow = true) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = shadow; root.add(m); return m; };
-
-  // finish the scenery world.js laid out (trees, grandstands, trackside furniture)
-  root.userData.apexTeams = teams;
-  try { upgradeScenery(root, T); } catch (err) { console.error('scenery upgrade failed', err); }
-
+function pitApron(root, T, add, venue, outer) {
+  // Imola's right shoulder already includes the fast lane and apron.
+  if (T.id === 'imola') return null;
+  const P = T.pit, w2 = T.width / 2;
   // ---------- surfaces: apron + lane, working area, paddock
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
   // Spa's road mesh already includes the lane and apron.
@@ -206,7 +210,6 @@ function buildPitStructures(root, T, teams) {
   const laneMat = asp && new THREE.MeshStandardMaterial({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.28, 0.28), color: 0xd6d8dc, roughness: 0.93, ...po });
   const conc = TX.concrete(); conc.repeat.set(1, 1);
   const paddockMat = new THREE.MeshStandardMaterial({ map: conc, color: 0xb9bcc0, roughness: 0.95, ...po });
-  const venue = getVenue(root);
   if (laneMat) venue.lightPavement?.(laneMat, 7);
   venue.lightPavement?.(paddockMat, 5);
   const laneEdge = P.followApron ? P.laneD + 3.1 : P.garageD + 1.5;
@@ -231,15 +234,12 @@ function buildPitStructures(root, T, teams) {
   if (P.bypass && P.entryEnd != null) {
     add(strip(T, P.e0 - 24, P.entryEnd + 8, () => w2 + 0.1, (r) => Math.max(w2 + 1.6, outer(r) - 0.2), -0.012), laneMat);
   }
+  return laneMat;
+}
 
-  // ---------- paint
-  const white = new THREE.Color(0.93, 0.93, 0.93), yellow = new THREE.Color(0.95, 0.78, 0.1);
-  const paint = [];
-  const lineY = P.exitPath ? .018 : .004;
-  const ln = (r0, r1, d, w = 0.18, c = white) => paint.push(strip(T, r0, r1, (r) => (typeof d === 'function' ? d(r) : d) - w / 2, (r) => (typeof d === 'function' ? d(r) : d) + w / 2, lineY, P.exitPath ? 1 : 2, 1, c));
-  const bar = (r, d0, d1, w = 0.4, c = white) => paint.push(strip(T, r, r + w, () => d0, () => d1, lineY, 1, 1, c));
-  const exit = P.exitPath;
-  const gateHalf = exit && (exit.long ? exit.enduranceWidth : exit.width);
+function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
+  if (T.id === 'imola') return markImolaLane(T, ln, bar, yellow);
+  const P = T.pit, w2 = T.width / 2, exit = P.exitPath;
   if (exit) {
     spaExitLegend(root, P);
     const d = P.lat(P.lim1);
@@ -293,6 +293,31 @@ function buildPitStructures(root, T, teams) {
       }
     }
   }
+}
+
+function buildPitStructures(root, T, teams) {
+  const P = T.pit, N = T.N, w2 = T.width / 2, side = P.side, L = T.length;
+  const wallArr = side === 1 ? T.wallL : T.wallR;
+  const outer = (r) => { const fi = (((r % L) + L) % L) / T.ds, i = Math.floor(fi) % N, j = (i + 1) % N, f = fi - Math.floor(fi); return wallArr[i] + (wallArr[j] - wallArr[i]) * f; };
+  const idxAt = (r) => Math.round((((r % L) + L) % L) / T.ds) % N;
+  const add = (g, mat, shadow = true) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = shadow; root.add(m); return m; };
+
+  // finish the scenery world.js laid out (trees, grandstands, trackside furniture)
+  root.userData.apexTeams = teams;
+  try { upgradeScenery(root, T); } catch (err) { console.error('scenery upgrade failed', err); }
+
+  const venue = getVenue(root);
+  const laneMat = pitApron(root, T, add, venue, outer);
+
+  // ---------- paint
+  const white = new THREE.Color(0.93, 0.93, 0.93), yellow = new THREE.Color(0.95, 0.78, 0.1);
+  const paint = [];
+  const lineY = P.exitPath ? .018 : .004;
+  const ln = (r0, r1, d, w = 0.18, c = white) => paint.push(strip(T, r0, r1, (r) => (typeof d === 'function' ? d(r) : d) - w / 2, (r) => (typeof d === 'function' ? d(r) : d) + w / 2, lineY, P.exitPath ? 1 : 2, 1, c));
+  const bar = (r, d0, d1, w = 0.4, c = white) => paint.push(strip(T, r, r + w, () => d0, () => d1, lineY, 1, 1, c));
+  const exit = P.exitPath;
+  const gateHalf = exit && (exit.long ? exit.enduranceWidth : exit.width);
+  laneMarkings(root, T, { ln, bar, white, yellow, gateHalf });
   // team boxes
   P.boxes.forEach((rb, k) => {
     const t = teams[k];
@@ -320,11 +345,12 @@ function buildPitStructures(root, T, teams) {
 
   // ---------- pit wall with debris fence, timing stands and nose markers
   const wallMat = new THREE.MeshStandardMaterial({ map: TX.concrete(), color: 0xe8e8e6, roughness: 0.85, side: THREE.DoubleSide });
-  const wd = () => P.wallD;
+  const wd = () => P.wallD, halfWall = P.wallHalf ?? .28;
+  const trackFace = () => P.wallD - halfWall, pitFace = () => P.wallD + halfWall;
   const wg = [
-    wallStrip(T, P.nose0, P.nose1, () => P.wallD - 0.28, 0, 1.05),
-    wallStrip(T, P.nose0, P.nose1, () => P.wallD + 0.28, 0, 1.05),
-    strip(T, P.nose0, P.nose1, () => P.wallD - 0.28, () => P.wallD + 0.28, 1.05, 2, 1),
+    wallStrip(T, P.nose0, P.nose1, trackFace, 0, 1.05),
+    wallStrip(T, P.nose0, P.nose1, pitFace, 0, 1.05),
+    strip(T, P.nose0, P.nose1, trackFace, pitFace, 1.05, 2, 1),
   ];
   add(mergeGeometries(wg), wallMat).castShadow = true;
   const stripeTex = canvasTex(64, 16, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#f1f1f1' : '#c8102e'; g.fillRect(k * 16, 0, 16, 16); } }, true);
@@ -339,7 +365,8 @@ function buildPitStructures(root, T, teams) {
     const posts = [];
     for (let r = P.nose0 + 14; r <= P.nose1 - 14; r += 6) {
       P.pos(r, side * P.wallD, o);
-      const g = new THREE.CylinderGeometry(0.05, 0.05, 2.3, 5); g.translate(o.x, o.h + 2.2, -o.y); posts.push(g);
+      const g = new THREE.CylinderGeometry(0.05, 0.05, 2.3, 5);
+      g.translate(o.x, pitHeight(T, o, side * P.wallD, r) + 2.2, -o.y); posts.push(g);
     }
     add(mergeGeometries(posts), steel, false);
   }
@@ -349,9 +376,10 @@ function buildPitStructures(root, T, teams) {
   if (P.entryNose != null) noses.push([P.entryNose * T.ds, -1, wallArr[P.entryNose] + 0.25]);
   for (const [r, dir, d] of noses) {
     for (let k = 0; k < 3; k++) {
-      P.pos(r + dir * (0.6 + k * 0.95), side * d, o);
+      const station = r + dir * (0.6 + k * 0.95);
+      P.pos(station, side * d, o);
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.4 - k * 0.05, 0.4 - k * 0.05, 1.0, 14), barrelMat);
-      b.position.set(o.x, o.h + 0.52, -o.y); b.castShadow = true; root.add(b);
+      b.position.set(o.x, pitHeight(T, o, side * d, station) + 0.52, -o.y); b.castShadow = true; root.add(b);
     }
   }
 
@@ -447,8 +475,8 @@ function buildPitStructures(root, T, teams) {
     pole.position.copy(s.position); pole.position.y -= 1.3;
     root.add(s, pole);
   }
-  // Spa has paired signals on its exit gantry.
-  if (!exit) {
+  // The paired signals on the Spa and Imola gantries mark the handoff.
+  if (!P.exitLine) {
     const iX = idxAt(P.releaseAtLimit ? P.nose1 - 1 : P.lim1 + 6);
     const dx = side * (P.releaseAtLimit ? P.wallD : P.laneD - 3.8);
     const lp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.9, 0.35), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.4 }));
@@ -475,11 +503,13 @@ function buildPitStructures(root, T, teams) {
       const half = branch ? gateHalf : (dB - dA) / 2;
       P.pos(r, side * mid, o);
       B.setFrame(m.makeRotationY(Math.atan2(T.ty[o.i], T.tx[o.i])).setPosition(o.x, o.h, -o.y));
-      // Cantilever the boards so there is no post on the open merge.
-      for (const s of P.releaseAtLimit ? [-side] : [-1, 1]) {
+      // Where the wall still runs under the gate, seat the left support
+      // on the divider. Cantilever only over an open merge.
+      const cantilever = P.releaseAtLimit && !P.wall[idxAt(r)];
+      for (const s of cantilever ? [-side] : [-1, 1]) {
         lattice(B, mats.steel, 0, s * half, 0.7, 0, 5.9, ST, 1.3, 0.08);
         B.box(mats.conc, 1.2, 0.4, 1.2, 0, 0.2, s * half, { color: lin('#b4b7bb'), skip: 'b' });
-        if (P.releaseAtLimit) B.beam(mats.steel, [0, 2.6, s * half], [0, 5.2, s * (half - 3.5)], .22, { color: ST });
+        if (cantilever) B.beam(mats.steel, [0, 2.6, s * half], [0, 5.2, s * (half - 3.5)], .22, { color: ST });
       }
       trussZ(B, mats.steel, 0, 0.7, 5.0, 5.9, -half, half, ST, 1.4, 0.08);
       // board over the fast lane (which runs next to the pit wall), facing the cars coming down the lane

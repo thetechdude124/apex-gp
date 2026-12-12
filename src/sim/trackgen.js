@@ -532,7 +532,7 @@ export function buildTrack(def) {
           const wGap = sm((r - (P.e0 - 15)) / 24) * (1 - sm((r - (P.entryEnd - 15)) / 25));
           arr[i] = Math.max(arr[i], arr[i] + (w2 + 12 - arr[i]) * wGap);
         }
-      } else {
+      } else if (!sp?.customWalls) {
         const w = sm((r + 450 * ps) / (125 * ps)) * (1 - sm((r - 70 * ps) / (165 * ps)));
         if (w > 0) arr[i] = Math.max(arr[i], arr[i] + (P.outerD - arr[i]) * w);
       }

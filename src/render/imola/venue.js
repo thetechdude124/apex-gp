@@ -34,7 +34,9 @@ function paddock(root, T, m) {
     const p = T.pit.pos(station, -d);
     B.setFrame(frame(Math.atan2(T.ty[p.i], T.tx[p.i]), p.x, p.h, p.y));
   };
-  set(231, 24);
+  // Keep the entire tower, including its stairs, on the museum forecourt
+  // upstream of the exit lights. Drivers see open road through the gate.
+  set(183, 33);
   const title = sign('IMOLA', '#ffffff', '#b7192a');
   B.box(m.clad, 18, 25.4, 12, 0, 11.25, 0, { color: dark });
   for (let k = 0; k < 6; k++) {

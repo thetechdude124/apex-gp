@@ -343,11 +343,10 @@ export class Race {
     e.pr = pr;
     if (dc !== pr.d) T.runoffPose?.(T, e);
     if (e.exitLane) {
-      // Only the downhill paddock has a divider. Beyond the green line
-      // the verge is real grass and the outside rail serves both roads.
       const lane = T.pit;
-      if (e.s < lane.bendEnd || e.s >= lane.guideEnd || (e.s < lane.x0 && -e.d <= lim - 2.5)) e.exitLane = false;
-      else if (e.s < lane.x0) {
+      if (e.s < (lane.bendEnd ?? 0) || e.s >= lane.guideEnd || (e.s < lane.x0 && lane.side * e.d <= lim - 2.5)) e.exitLane = false;
+      else if (lane.exitPath && e.s < lane.x0) {
+        // Spa's downhill paddock has its own road and divider.
         if (e.s < lane.lim1) Object.assign(pr, lane.bounds(e.s));
         e.camber = 0;
       }
@@ -370,8 +369,13 @@ export class Race {
     const o = e[key] || (e[key] = { mu: 1, drag: 0, bump: 0, kerb: 0, h: 0 });
     o.mu = (a.mu + b.mu) / 2; o.drag = (a.drag + b.drag) / 2;
     o.kerb = Math.max(a.kerb || 0, b.kerb || 0);
+    o.kerbSlope = 0;
     if (profiled) {
       const l = T.contactHeight(T, i, fraction, d + 0.8), r = T.contactHeight(T, i, fraction, d - 0.8);
+      if (o.kerb === 2 && T.kerbSlope) {
+        if (a.kerb === 2) o.kerbSlope += T.kerbSlope(T, i, fraction, d + .8, l);
+        if (b.kerb === 2) o.kerbSlope += T.kerbSlope(T, i, fraction, d - .8, r);
+      }
       o.h = (l + r) / 2;
       o.roll = (l - r) / 1.6;
       // A tyre just brushing the ramp should barely disturb the car. Scale
@@ -587,14 +591,14 @@ export class Race {
       // physics tick accepts the driver's pedals and steering.
       b.setPose(A.x, A.y, psi, p.v);
       e.pit = null; e.pitOutT = this.time;
-      e.exitLane = !!manual;
+      e.exitLane = !!(manual || (manualExit && P.exitLine));
       e.idx = A.i;
       if (e.ai) { e.ai.u = laneOf(T, P.side * lat, A.i); e.ai.uTarget = e.ai.u; }
       if (p.driveThrough) { e.driveThroughDue = 0; e.pitReq = false; }
       if (e.isPlayer) {
         e.pitExit = true;
         const message = p.driveThrough ? 'DRIVE-THROUGH SERVED' : manualExit ? 'LIMITER OFF · YOU HAVE CONTROL' : 'PIT EXIT';
-        this.events.push({ t: this.time, type: 'go', text: message, pitRelease: manual && !p.driveThrough });
+        this.events.push({ t: this.time, type: 'go', text: message, pitRelease: e.exitLane && !p.driveThrough });
       }
       if (p.finishCross != null) this.finish(e, p.finishCross);
       return;
@@ -988,7 +992,12 @@ export class Race {
     const P = this.T.pit;
     for (const side of [1, -1]) {
       let wall = side === 1 ? pr.wallL : pr.wallR;
-      if (P && side === P.side && P.wall[e.idx]) wall = Math.min(wall, P.wallD); // the pit wall
+      if (P?.wall[e.idx]) {
+        // A driver released upstream of the splitter sees its other face.
+        if (e.exitLane && P.wallHalf) {
+          if (side === -P.side) wall = -P.wallD - P.wallHalf;
+        } else if (side === P.side) wall = Math.min(wall, P.wallD - (P.wallHalf ?? 0));
+      }
       const pen = side * e.d + hw - wall;
       if (pen > 0) {
         const nx = side * pr.nx, ny = side * pr.ny; // outward

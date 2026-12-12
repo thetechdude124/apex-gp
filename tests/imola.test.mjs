@@ -4,7 +4,7 @@ import { imola } from '../src/sim/track_imola.js';
 import { profiles, peak } from '../src/sim/imola_surface.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { SURF, SURF_WET } from '../src/sim/physics.js';
-import { Race } from '../src/sim/race.js';
+import { Race, SUBSTEP } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
 
 const T = buildTrack(imola);
@@ -69,27 +69,43 @@ test('Imola front and rear axles independently climb the 3D kerbs on both sides'
   const race = new Race(T, { mode: 'trial', grid: grid('f1') });
   const e = race.player;
   for (const [s, side] of [[696, 1], [758, -1]]) {
-    const i = at(s), edge = T.edges[side], pitch = profiles[2].pitch;
+    const i = at(s), edge = T.edges[side], pitch = profiles[edge.kerb[i]].pitch;
     const m = Math.ceil(edge.distance[i] / pitch) * pitch;
-    const d = f => side * (T.halfWidth[i] * (1 - f) + T.halfWidth[i + 1] * f + 1.51);
-    for (const [phase, h] of [[0, 0.062], [peak, 0.095], [1, 0.062]]) {
+    const d = f => side * (T.halfWidth[i] * (1 - f) + T.halfWidth[i + 1] * f + 1.59);
+    for (const [phase, h] of [[0, 0.086], [peak, 0.132], [1, 0.086]]) {
       const f = (m + phase * pitch - edge.distance[i]) / (edge.distance[i + 1] - edge.distance[i]);
       assert.ok(f >= 0 && f < 1);
       assert.ok(Math.abs(T.contactHeight(T, i, f, d(f)) - h) < 1e-7);
     }
     e.frac = 0.5;
     const tyre = race.axleSurface(e, 'bF', i, d(0.5) - side * 0.8);
-    assert.ok(tyre.roll * side > 0 && tyre.h >= 0.031 && tyre.h <= 0.048);
+    assert.ok(tyre.roll * side > 0 && tyre.h >= 0.043 && tyre.h <= 0.066);
   }
   e.frac = 0;
   const i = at(3344), d = -T.halfWidth[i] - 0.6;
   assert.equal(race.axleSurface(e, 'bR', i, d, -1.6).kerb, 0);
   assert.ok(race.axleSurface(e, 'bF', i, d, 1.6).h > 0);
-  const j = at(3358);
-  assert.ok(Math.abs(T.contactHeight(T, j, 0, -T.halfWidth[j] - 1.64) - 0.148) < 1e-7);
+  for (const [s, side, x, min] of [[316, 1, 1.51, .061], [1785, -1, 1.97, .058]]) {
+    const j = at(s);
+    assert.ok(T.contactHeight(T, j, 0, side * (T.halfWidth[j] + x)) > min);
+  }
 });
 
-test('Imola pit service crosses the line and rejoins on the right before Tamburello', () => {
+test('Piratella and both Gresini humps push a climbing wheel back towards the circuit', t => {
+  t.mock.method(Math, 'random', () => .5); // remove the random vibration force
+  for (const weather of ['dry', 'wet']) for (const [s, side] of [[2330, 1], [3358, -1], [3390, 1]]) {
+    const race = new Race(T, { mode: 'trial', weather, grid: grid('f1') });
+    const e = race.player, i = at(s), w = T.halfWidth[i];
+    assert.ok(Math.abs(T.contactHeight(T, i, 0, side * (w + 1.64)) - .24) < 1e-7);
+    race.place(e, i * T.ds, side * (w + 1.42 - .8), 42);
+    race.substep(SUBSTEP, idle);
+    assert.equal(e.surfF.kerb, 2);
+    assert.ok(e.body.vy * side < -.01, 'lateral reaction at ' + s);
+    assert.equal(race.axleSurface(e, 'bF', i, side * (w - .4)).kerbSlope, 0);
+  }
+});
+
+test('Imola pit service crosses the timing line and returns control under the exit lights', () => {
   const race = new Race(T, { mode: 'race', laps: 5, pits: 'on', grid: grid('f1') });
   const e = race.player, P = T.pit;
   assert.equal(P.side, -1);
@@ -104,7 +120,73 @@ test('Imola pit service crosses the line and rejoins on the right before Tambure
   assert.equal(e.stops, 1);
   assert.equal(e.pit, null);
   assert.equal(e.lap, 3);
-  assert.ok(Math.abs(e.s - P.x1) < 2 && e.d < 0 && -e.d < T.halfWidth[e.idx]);
+  assert.ok(e.exitLane && Math.abs(e.s - P.lim1) < .4 && Math.abs(e.d + P.laneD) < .01);
+  assert.ok(P.nose1 - P.lim1 > 120 && P.nose1 < P.x0);
+  assert.ok(Math.abs(e.body.speed() - P.speed) < .2);
+  race.substep(SUBSTEP, { ...idle, throttle: 1, steer: .2 });
+  assert.ok(e.body.thrS > 0 && e.body.delta > 0);
+  race.substep(SUBSTEP, { ...idle, brake: 1 });
+  assert.ok(e.body.brkS > 0);
+});
+
+test('Imola keeps the marked pit route on asphalt and separates cars on either face of the divider', () => {
+  const P = T.pit, edge = T.edges[P.side];
+  for (let i = 0; i < T.N; i++) {
+    const r = P.rel(i * T.ds);
+    if (r < P.e0 || r > P.x1) continue;
+    assert.ok(edge.paved[i] >= P.lat(r) + 1.8, 'pit path at ' + r);
+    assert.ok(edge.paved[i] >= P.outerLine(r, T.halfWidth[i]) + .6, 'paint at ' + r);
+    if (r < P.lim0 - 35 || r > P.lim1 + 35) {
+      assert.ok(Math.abs(edge.paved[i + 1] - edge.paved[i]) < .5, 'abrupt taper at ' + r);
+    }
+  }
+  const race = new Race(T, { mode: 'trial', grid: grid('f1') });
+  for (const dir of [-1, 1]) {
+    const e = race.player;
+    race.place(e, 320, P.side * (P.wallD + dir * .5), 25);
+    e.exitLane = dir > 0;
+    race.walls(e, e.pr, 0);
+    assert.equal(P.side * e.d, P.wallD + dir * (1 + P.wallHalf));
+  }
+});
+
+test('Imola guides a manually driven car past the wall and back onto the racing line', () => {
+  const P = T.pit, s = P.lim1 - .6;
+  for (const [vehicle, weather] of [['f1', 'dry'], ['porsche', 'wet'], ['lmp1', 'dry']]) {
+    const race = new Race(T, { mode: 'trial', weather, grid: grid(vehicle) });
+    const e = race.player, b = e.body;
+    race.place(e, s, P.side * P.laneD, P.speed);
+    e.driveThroughDue = 3;
+    race.enterPit(e, s, P.laneD);
+    for (let k = 0; k < 20 && e.pit; k++) race.substep(SUBSTEP, idle);
+    assert.ok(e.exitLane && !e.pit && Math.abs(e.s - P.lim1) < .15);
+    assert.equal(e.driveThroughDue, 0);
+    const line = race.drivingLine();
+    // Steer towards a point ahead on the displayed guide using normal player inputs.
+    for (let k = 0; k < 1200 && e.s < P.guideEnd; k++) {
+      const v = b.speed(), i = at(e.s + Math.max(12, v * .39));
+      const dx = line.x[i] - b.X, dy = line.y[i] - b.Y;
+      const curvature = 2 * (dy * Math.cos(b.psi) - dx * Math.sin(b.psi)) / (dx * dx + dy * dy);
+      const steer = Math.atan(curvature * (b.p.L + v * v * .00045)) / b.p.steerMax;
+      race.update(1 / 60, { steer, throttle: v < 42 ? .67 : 0, brake: 0 });
+      assert.ok(!e.impact && !e.surfF.drag && !e.surfR.drag && e.lapValid, vehicle + ' at ' + e.s);
+      if (e.s < P.nose1) assert.ok(P.side * e.d > P.wallD + P.wallHalf + 1);
+    }
+    assert.ok(e.s >= P.guideEnd && !e.exitLane && Math.abs(e.d) < T.halfWidth[e.idx]);
+    assert.equal(race.drivingLine(), T.rl);
+  }
+});
+
+test('Imola keeps automatic pit exits on the lane through the merge', () => {
+  const P = T.pit, race = new Race(T, { mode: 'trial', grid: grid('f1') });
+  const e = race.player, s = P.lim1 - 1;
+  race.place(e, s, P.side * P.laneD, P.speed);
+  e.autopilot = true;
+  race.enterPit(e, s, P.laneD);
+  for (let k = 0; k < 4000 && e.pit; k++) race.pitStep(e, SUBSTEP);
+  race.updateTrackPos(e);
+  assert.ok(!e.pit && !e.exitLane && Math.abs(e.s - P.x1) < .4);
+  assert.ok(Math.abs(e.d) < T.halfWidth[e.idx] - 1);
 });
 
 test('Imola completes timed laps in the dry and under wet downhill braking', t => {

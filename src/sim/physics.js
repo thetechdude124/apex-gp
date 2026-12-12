@@ -338,13 +338,22 @@ export class CarBody {
     const camberF = env.camber ? -m * G * Math.sin(env.camber) : 0;
     let Fx = FxBf + rr.Fx - drag - rollRes + gradeF;
     let Fy = FyBf + rr.Fy + camberF;
+    // A wheel climbing a raised anti-cut also loads the car sideways.
+    // Apply the reaction at each axle so the nose and tail respond in turn.
+    let Mz = 0;
+    if (env.front.kerbSlope || env.rear.kerbSlope) {
+      const ramp = clamp((vabs - 2) / 6, 0, 1) * .5;
+      const pushF = -Fzf * ramp * (env.front.kerbSlope || 0);
+      const pushR = -Fzr * ramp * (env.rear.kerbSlope || 0);
+      Fy += pushF + pushR;
+      Mz = a * pushF - b * pushR;
+    }
     // bumpiness off-track and over raised/sausage kerbs
     const bump = (env.front.bump + env.rear.bump) * 0.5;
     if (bump > 0 && vabs > 3) Fy += (Math.random() - 0.5) * bump * 2500;
 
     // stability control (assist): when the rear slides past its grip peak, brake-steer the car
     // straight again, like ESC on a road car. Smooth and proportional, costs a little speed.
-    let Mz = 0;
     this.escActive = 0;
     // Differential on the overrun: off the throttle a locking diff resists the car's rotation
     // (the rear wheels are tied together), which is what keeps the rear from coming round more

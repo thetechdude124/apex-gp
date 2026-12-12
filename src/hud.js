@@ -267,18 +267,19 @@ export class HUD {
     // pit stop panel + scripted pit lane read-out
     {
       let html = '', cls = '';
-      const route = T.pit.exitPath;
-      const outbound = route && player.pit?.serviced && player.pit.phase !== 'stop';
-      const released = route && !player.pit && !player.autopilot && race.time - player.pitOutT < 3;
+      const route = T.pit.exitPath, markedExit = !!T.pit.exitLine;
+      const outbound = markedExit && player.pit?.serviced && player.pit.phase !== 'stop'
+        && (route || player.pit.r > T.pit.lim1 - 145);
+      const released = markedExit && !player.pit && !player.autopilot && race.time - player.pitOutT < 3;
       // Keep the overhead sign and the first turn visible through handoff.
       if (outbound) {
-        const exit = route.long ? 'ENDURANCE' : 'LA SOURCE';
+        const exit = !route ? 'PIT EXIT' : route.long ? 'ENDURANCE' : 'LA SOURCE';
         const state = player.pit.r < T.pit.lim0 ? 'PIT ENTRY' : player.pit.r < T.pit.lim1 ? '80 KM/H' : 'PIT EXIT';
         cls = 'req';
         html = `<div class="h"><span>${exit}</span><small>${state}</small></div><div class="s">${player.autopilot ? 'Autopilot' : 'Take control at the green line.'}</div>`;
       } else if (released) {
         cls = 'released';
-        const merge = route.long ? 'Follow the exit lane up Raidillon.' : 'Merge left when clear.';
+        const merge = !route ? 'Stay right until the wall ends.' : route.long ? 'Follow the exit lane up Raidillon.' : 'Merge left when clear.';
         html = `<div class="h"><span class="ok">YOU HAVE CONTROL</span></div><div class="s">${merge}</div>`;
       } else if (race.isTimeTrial && !player.pit) {
         const r = T.pit.rel(player.s), side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
@@ -314,7 +315,7 @@ export class HUD {
         const p = player.pit;
         pn.style.display = 'block';
         if (p.phase === 'stop') { $('pitnowb').textContent = `TYRE CHANGE  ${p.stopT.toFixed(1)}s`; $('pitnows').textContent = `${COMPOUNDS[p.to].name.toUpperCase()} TYRES GOING ON`; }
-        else if (route && p.r < T.pit.lim0) { $('pitnowb').textContent = 'PIT ENTRY'; $('pitnows').textContent = 'APPROACHING THE LIMITER'; }
+        else if (markedExit && p.r < T.pit.lim0) { $('pitnowb').textContent = 'PIT ENTRY'; $('pitnows').textContent = 'APPROACHING THE LIMITER'; }
         else if (p.r < T.pit.lim1) { $('pitnowb').textContent = 'PIT LIMITER · 80 KM/H'; $('pitnows').textContent = p.serviced && p.stop ? 'HEADING FOR THE PIT EXIT' : 'THE CAR DRIVES ITSELF IN THE PIT LANE'; }
         else { $('pitnowb').textContent = 'PIT EXIT'; $('pitnows').textContent = 'GET READY: YOU HAVE CONTROL AT THE END OF THE EXIT ROAD'; }
       } else pn.style.display = 'none';
