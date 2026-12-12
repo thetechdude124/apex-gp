@@ -1,7 +1,8 @@
 // Sakhir pavement, kerbing and escape roads. All offsets measured from the
 // local edge of the circuit. Only the kerbs need sub-metre tessellation.
 import * as THREE from 'three';
-import { Batch } from '../batch.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Batch, splitForCulling } from '../batch.js';
 import { ribbon, camberY } from '../ribbons.js';
 import { gravelSurface, GRAVEL_TILE } from '../surface.js';
 import { canvasTex, cnv, rng } from '../scenery_textures.js';
@@ -10,12 +11,6 @@ import { profiles, antiCut, kerbHeight } from '../../sim/bahrain_surface.js';
 import { buildPerimeter } from './perimeter.js';
 
 const standard = opts => new THREE.MeshStandardMaterial(opts);
-const add = (root, geometry, mat) => {
-  const mesh = new THREE.Mesh(geometry, mat);
-  mesh.receiveShadow = true;
-  root.add(mesh);
-  return mesh;
-};
 
 // Tyre-width streaks bend with the driven line. The dustier outside asphalt
 // picks up fine discarded rubber, with more of it in the braking areas.
@@ -112,21 +107,22 @@ function grateTexture() {
   return canvasTex(c, { repeat: true });
 }
 
-function shoulders(root, T, side, mats) {
+function shoulders(T, side, bands) {
   const { wall, paved, gravel, paint, kerb } = T.edges[side];
   const w = T.halfWidth;
-  const strip = (start, end, opts) => ribbon(T, { d0: i => side * start[i], d1: i => side * end[i], ...opts });
+  const strip = (start, end, opts) => ribbon(T, { d0: i => side * start[i], d1: i => side * end[i], compact: true, ...opts });
   // The banking ends 2.5 m past the line. Keep a vertex there even when
   // the escape road is very wide, so the asphalt meets the kerb base.
   const bank = w.map((v, i) => Math.min(v + 2.5, paved[i]));
   for (const [start, end, cols] of [[w, bank, 2], [bank, paved, 4]]) {
     const asphalt = strip(start, end, {
+      mask: i => end[i] > start[i],
       cols, y: (i, t, d) => (side === T.pit.side && T.pit.zone[i] ? -0.032 : -0.009) * Math.min(Math.abs(d) - w[i], 1),
       color: (i, t, d) => [Math.abs(d) - w[i], paved[i] - w[i], paint[i]],
     });
     asphalt.setAttribute('aApron', asphalt.attributes.color);
     asphalt.deleteAttribute('color');
-    add(root, planar(asphalt, 7), mats.run);
+    bands.run.push(planar(asphalt, 7));
   }
 
   const trap = strip(paved, gravel, {
@@ -137,19 +133,19 @@ function shoulders(root, T, side, mats) {
   const rake = new Float32Array(trap.attributes.uv.count);
   for (let k = 0; k < rake.length; k++) rake[k] = trap.attributes.uv.getX(k);
   trap.setAttribute('aRake', new THREE.BufferAttribute(rake, 1));
-  add(root, planar(trap, GRAVEL_TILE), mats.gravel);
+  bands.gravel.push(planar(trap, GRAVEL_TILE));
   const sand = strip(gravel, wall, {
     cols: 3, y: (i, t) => -0.011 - t * 0.035,
     mask: i => wall[i] > gravel[i] + 0.002,
   });
-  add(root, planar(sand, 5), mats.verge);
+  bands.verge.push(planar(sand, 5));
   // Grated drainage runs break at kerbs and at the pit roads.
-  add(root, ribbon(T, {
+  bands.drain.push(ribbon(T, {
     d0: i => side * (w[i] + 0.52), d1: i => side * (w[i] + 0.78),
     mask: i => !kerb[i] && !kerb[(i + T.N - 1) % T.N] && !kerb[(i + 1) % T.N]
       && !(side === T.pit.side && T.pit.zone[i]) && paved[i] - w[i] < 6,
-    vScale: 1.5, y: () => 0.002,
-  }), mats.drain);
+    vScale: 1.5, y: () => 0.002, compact: true,
+  }));
 }
 
 // Sweep each cast block in its own frame. Rows at the crest and valley
@@ -198,7 +194,7 @@ function kerbs(root, T, side, mats) {
 // Rubber dragged across the approach to each stop, and small banks of loose
 // aggregate spilling out of the rake lines at the lip of the gravel beds.
 function deposits(root, T) {
-  const R = rng(2083), B = new Batch();
+  const R = rng(2083), B = new Batch({ uv: false });
   const rubber = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false,
     blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide });
   const stone = standard({ vertexColors: true, roughness: 0.97, side: THREE.DoubleSide });
@@ -257,6 +253,9 @@ function deposits(root, T) {
 
 export function buildRoadside(root, T, asp, track, night) {
   racingSurface(track, T, night);
+  // Split after adding aRoad so each region shares the original vertex
+  // data and can be culled independently in the main view and mirrors.
+  root.add(splitForCulling(track, 4));
   const mats = {
     run: escapeMaterial(asp),
     kerb: standard({ map: TX.kerb('#d31830', '#f5f2eb'), vertexColors: true, roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
@@ -267,11 +266,18 @@ export function buildRoadside(root, T, asp, track, night) {
     drain: standard({ map: grateTexture(), roughness: 0.58, metalness: 0.35 }),
   };
   mats.gravel.color.setRGB(0.73, 0.69, 0.63);
+  const bands = { run: [], gravel: [], verge: [], drain: [] };
   for (const side of [1, -1]) {
-    shoulders(root, T, side, mats);
+    shoulders(T, side, bands);
     kerbs(root, T, side, mats);
   }
+  for (const [name, parts] of Object.entries(bands)) {
+    const mesh = new THREE.Mesh(mergeGeometries(parts), mats[name]);
+    mesh.receiveShadow = true;
+    root.add(name === 'run' ? splitForCulling(mesh, 4) : mesh);
+  }
   deposits(root, T);
+  root.userData.pitAsphalt = asp;
   buildPerimeter(root, T);
   return mats;
 }

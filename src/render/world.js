@@ -267,7 +267,8 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   trackGeo.deleteAttribute('color');
   const track = new THREE.Mesh(trackGeo, trackMat);
   track.receiveShadow = true;
-  if (!spielberg) root.add(track);
+  // These two circuits split the road after attaching their shader attributes.
+  if (!spielberg && !sakhir) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = T.spa ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -327,6 +328,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const nyv = grid ? grid.y.length - 1 : Math.ceil((Y1 - Y0) / spacing);
   const tpos = new Float32Array((nxv + 1) * (nyv + 1) * 3), tuv = new Float32Array((nxv + 1) * (nyv + 1) * 2), tcol = new Float32Array((nxv + 1) * (nyv + 1) * 3);
   const tout = new Float32Array((nxv + 1) * (nyv + 1)); // metres outside the barrier, per vertex
+  const underPaving = sakhir ? new Uint8Array(tout.length) : null;
   const midY = (miny + maxy) / 2;
   const seaY = miny - 120; // sea to the "south"
   // the sea surface must sit below the lowest point of the circuit (and its sunk verges),
@@ -388,7 +390,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     // Allow more clearance for the coarse terrain grid on steep climbs.
     // On the pit straight and island, meet the backs of the low walls.
     if (pit) h = Math.min(h, pit.h - .55 - Math.min(1.45, spacing * Math.abs(T.grade[pit.i])));
-    return { h, dist: nr.dist, wl, lat };
+    return { h, dist: nr.dist, wl, lat, i };
   };
   for (let yv = 0; yv <= nyv; yv++) for (let xv = 0; xv <= nxv; xv++) {
     const x = grid ? grid.x[xv] : X0 + xv * spacing, y = grid ? grid.y[yv] : Y0 + yv * spacing;
@@ -398,6 +400,11 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     if (sakhir) {
       tuv[p * 2] += 0.4 * Math.sin(y * 0.026 + x * 0.009);
       tuv[p * 2 + 1] += 0.4 * Math.cos(x * 0.023 - y * 0.014);
+      // At bends and crests the ground can show through the gaps under
+      // guardrails. Only cut flat straights, a full cell inside the paving.
+      const edge = T.edges[r.lat > 0 ? 1 : -1];
+      underPaving[p] = r.dist + spacing < edge.paved[r.i]
+        && Math.abs(T.kappa[r.i]) < 1 / 500 && Math.abs(T.grade[r.i]) < 0.005;
     }
     tout[p] = r.dist - r.wl;
     p++;
@@ -407,6 +414,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   for (let yv = 0; yv < nyv; yv++) for (let xv = 0; xv < nxv; xv++) {
     const a = yv * (nxv + 1) + xv, b = a + 1, c = a + nxv + 1, d = c + 1;
     if (buried && buried[a]) continue;
+    if (underPaving && underPaving[a] && underPaving[b] && underPaving[c] && underPaving[d]) continue;
     tidx.push(a, b, c, b, d, c); // counter-clockwise seen from above: the ground faces UP
   }
   const tg = new THREE.BufferGeometry();
@@ -415,17 +423,18 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   tg.setAttribute('color', new THREE.BufferAttribute(tcol, 3));
   tg.setIndex(tidx);
   tg.computeVertexNormals();
-  // vertex tints: fields, woodland floor, steep ground, beach (terraintint.js)
-  tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   if (sakhir) {
     // Dusty limestone in daylight, falloff beyond the floodlit perimeter at night.
     for (let i = 0; i < tout.length; i++) {
       const brightness = activeTime.night ? 0.04 + 0.47 * Math.exp(-Math.max(0, tout[i]) / 27)
         : 0.61 + 0.3 * fbm(tpos[i * 3] * 0.009, tpos[i * 3 + 2] * 0.009);
-      tcol.set([brightness * 0.83, brightness * 0.98, brightness * 1.22], i * 3);
+      tg.attributes.color.setXYZ(i, brightness * 0.83, brightness * 0.98, brightness * 1.22);
     }
+  } else {
+    // Vertex tints for fields, woodland floor, steep ground and beaches.
+    tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
-  const ttex = sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
+  const ttex = sakhir ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: 0, vertexColors: true, sandy: !!sc.sandy }));
   terrain.receiveShadow = true;
   root.add(splitForCulling(terrain, 7));
@@ -469,10 +478,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  // Spielberg supplies its own stands and crowd strips.
-  const standMat = spielberg ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
-  const roofMat = spielberg ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
-  const crowdMat = spielberg ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
+  const customStands = spielberg || sakhir;
+  const standMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
+  const roofMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
+  const crowdMat = customStands ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
   const stands = [];
   const prof = opts.profile;
   if (T.def.stands) {

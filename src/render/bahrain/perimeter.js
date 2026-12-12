@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Batch, lin } from '../batch.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Batch, lin, splitForCulling } from '../batch.js';
 import { barrier, fenceFine, contactStrip, tyreWall } from '../detail.js';
 import { ribbon, ribbonWall, profileStrip, camberY } from '../ribbons.js';
 import { canvasTex, cnv, rng } from '../scenery_textures.js';
@@ -7,7 +8,7 @@ import { boardNumber } from '../textures.js';
 
 // A single repeat of the dark blue pit straight hoarding. Drawn at the
 // aspect ratio of the panel so the wordmark also fits a bridge fascia.
-export function panel(air) {
+function panel(air) {
   const [c, g] = cnv(1024, 128);
   g.fillStyle = air ? '#0c2442' : '#9f1232';
   g.fillRect(0, 0, 1024, 128);
@@ -124,13 +125,15 @@ export function buildPerimeter(root, T) {
   const contact = new THREE.MeshBasicMaterial({ color: 0x000000, map: contactStrip(), transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const zinc = lin('#787e85'), amber = lin('#ff9a22');
-  const B = new Batch();
+  const B = new Batch({ uv: false });
+  const rails = [], cables = [], backs = [];
   const add = (g, material, cast = false) => {
     if (!g.index.count) return;
+    if (!material.map) g.deleteAttribute('uv');
     const mesh = new THREE.Mesh(g, material);
     mesh.receiveShadow = true; mesh.castShadow = cast;
     if (material === net) { mesh.renderOrder = 3; mesh.userData.noAO = true; }
-    root.add(mesh);
+    root.add(material === beam ? splitForCulling(mesh, 3) : mesh);
   };
   for (const side of [1, -1]) {
     const { wall, gravel, paved } = T.edges[side];
@@ -138,32 +141,33 @@ export function buildPerimeter(root, T) {
     const impact = i => !pit(i) && wall[i] > 22 && (gravel[i] - paved[i] > 3 || paved[i] > 21);
     const armco = i => !pit(i) && !impact(i) && i * T.ds > 705 && i * T.ds < 4700 && wall[i] <= 20;
     const plain = i => !armco(i) && !impact(i);
-    const strip = (profile, material, mask, uLen, offset = 0, cast = false) => {
-      add(profileStrip(T, { side, d: i => side * (wall[i] + offset), profile, mask, uLen }), material, cast);
-    };
+    const strip = (mask, uLen, ...profiles) =>
+      profileStrip(T, { side, d: i => side * wall[i], profiles, mask, uLen, compact: true });
     // Collision distance always refers to the leading face, including
     // when the concrete is recessed behind two rows of energy absorbers.
-    strip(concrete, wallMat, plain, side * 8, 0, true);
-    strip(energy, blocks, impact, 8, 0, true);
-    strip([[0.62, 1.09, 0], [1.44, 1.09, 1], [1.44, -3.6, 0]], backing, impact, 4);
-    strip([[0.33, -3.6, 0], [0.33, 0.16, 0.2], [0.62, 0.16, 0.25]], wallMat, armco, 8);
-    for (const h of [0.14, 0.48, 0.82]) strip(rail.map(([x, y, v]) => [x, y + h, v]), beam, armco, 4, 0, true);
-    strip(fence, net, null, 1.1);
-    strip([[0.42, 3.51, 0], [0.42, 3.57, 1]], steel, null, 5);
-    strip([[-0.23, 4.27, 0], [-0.23, 4.32, 1]], steel, null, 5);
+    add(strip(plain, side * 8, concrete), wallMat, true);
+    add(strip(impact, 8, energy), blocks, true);
+    add(strip(armco, 8, [[0.33, -3.6, 0], [0.33, 0.16, 0.2], [0.62, 0.16, 0.25]]), wallMat);
+    // Keep the upper layers first, as in the overhead camera's depth sort.
+    // Distant strips can land at the same depth in Bird's Eye.
+    const tiers = [0.82, 0.48, 0.14].map(h => rail.map(([x, y, v]) => [x, y + h, v]));
+    rails.push(strip(armco, 4, ...tiers));
+    add(strip(null, 1.1, fence), net);
+    cables.push(strip(null, 5, [[-0.23, 4.27, 0], [-0.23, 4.32, 1]], [[0.42, 3.51, 0], [0.42, 3.57, 1]]));
     add(ribbon(T, { d0: i => side * wall[i], d1: i => side * (wall[i] - 1.1), y: () => 0.009 }), contact);
 
     // A second line of strapped tyre bundles rises above the impact panels.
-    strip([[0.64, 0, 0], [0.64, 1.36, 1]], tyres, impact, 5.2);
-    strip([[0.64, 1.36, 0], [1.31, 1.36, 1]], tops, impact, 5.2);
-    strip([[1.31, 1.36, 1], [1.31, 1.07, 0]], backing, impact, 5.2);
+    add(strip(impact, 5.2, [[0.64, 0, 0], [0.64, 1.36, 1]]), tyres);
+    add(strip(impact, 5.2, [[0.64, 1.36, 0], [1.31, 1.36, 1]]), tops);
+    backs.push(strip(impact, 4, [[1.31, 1.36, 1], [1.31, 1.07, 0]],
+      [[0.62, 1.09, 0], [1.44, 1.09, 1], [1.44, -3.6, 0]]));
     const campaigns = [
       [[0, 320], [1110, 1270], [3160, 3270], [4820, 5412]],
       [[385, 520], [1460, 1560], [2300, 2470], [3830, 3960], [4510, 4710]],
     ];
     campaigns.forEach((ranges, k) => {
       const mask = i => plain(i) && !pit(i) && ranges.some(([a, b]) => i * T.ds >= a && i * T.ds < b);
-      add(ribbonWall(T, i => side * (wall[i] - 0.015), 0.1, 1.09, side * 8, 1, mask), ads[k]);
+      add(ribbonWall(T, i => side * (wall[i] - 0.015), 0.1, 1.09, side * 8, 1, mask, true), ads[k]);
     });
 
     // Integrate distance along the actual perimeter. On the outside of
@@ -193,5 +197,12 @@ export function buildPerimeter(root, T) {
     }
   }
   B.flush(root, () => ({ cast: false }));
+  // Combine matching opaque layers across both sides. Cull the much denser
+  // three-tier guardrails by region, including in the shadow passes.
+  add(mergeGeometries(rails), beam, true);
+  add(mergeGeometries(cables), steel);
+  add(mergeGeometries(backs), backing);
   markers(root, T);
+  root.userData.pitFenceMap = net.map;
+  root.userData.panelMaps = ads.map(ad => ad.map);
 }

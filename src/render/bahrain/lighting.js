@@ -5,7 +5,7 @@ import { floodlightBatch } from '../floodlights.js';
 
 // Low ancillary buildings with intermittent rows of lights on the horizon.
 function horizon(root, mats, night, heightAt) {
-  const R = rng(381), B = new Batch();
+  const R = rng(381), B = new Batch({ uv: false });
   const stone = lin(night ? '#282628' : '#b3a693'), trim = lin(night ? '#353234' : '#dfd5bf');
   const glass = lin(night ? '#151622' : '#4c5860');
   for (let k = 0; k < 48; k++) {
@@ -16,17 +16,19 @@ function horizon(root, mats, night, heightAt) {
     B.setFrame(new THREE.Matrix4().makeRotationY(-theta).setPosition(x, h, z));
     const floors = Math.floor(1 + 3 * R()), height = 4.2 * floors;
     const bays = Math.floor(4 + 9 * R()), length = 5 * bays;
-    B.box(mats.paint, 20, height + 8, length, 0, (height - 8) / 2, 0, { color: stone });
+    // The foundations reach eight metres below grade. The rooftop housing
+    // and the backs of the windows end inside the building.
+    B.box(mats.paint, 20, height + 8, length, 0, (height - 8) / 2, 0, { color: stone, skip: 'b' });
     B.box(mats.paint, 21, 0.6, length + 1, 0, height, 0, { color: trim });
-    B.box(mats.paint, 8, 2.3, 9, 2, height + 1, length / 2 - 7, { color: stone });
-    B.box(mats.paint, 17, 12, 24, 9, -2, -length / 2 - 8, { color: trim });
+    B.box(mats.paint, 8, 2.3, 9, 2, height + 1, length / 2 - 7, { color: stone, skip: 'b' });
+    B.box(mats.paint, 17, 12, 24, 9, -2, -length / 2 - 8, { color: trim, skip: 'b' });
     for (let j = 0; j < floors; j++) {
       const y = 2.4 + j * 4.2;
-      B.box(mats.paint, 1.4, 0.28, length, -10.5, y + 1, 0, { color: trim });
+      B.box(mats.paint, 1.4, 0.28, length, -10.5, y + 1, 0, { color: trim, skip: 'r' });
       for (let i = 0; i < bays; i++) {
         const lit = night && R() < 0.55;
         const color = !lit ? glass : R() > 0.7 ? [0.85, 0.83, 0.72] : [0.74, 0.35, 0.09];
-        B.box(lit ? mats.glow : mats.paint, 0.3, 1.4, 3, -10.1, y, i * 5 + 2.5 - length / 2, { color });
+        B.box(lit ? mats.glow : mats.paint, 0.3, 1.4, 3, -10.1, y, i * 5 + 2.5 - length / 2, { color, skip: 'r' });
       }
     }
   }

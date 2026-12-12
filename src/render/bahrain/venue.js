@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { Batch, lin } from '../batch.js';
 import { buildStand, getVenue, venueFlush } from '../grandstand.js';
 import { lattice, trussZ } from '../furniture.js';
-import { panel } from './perimeter.js';
 import { floodlights } from './lighting.js';
 import { rng, canvasTex, cnv } from '../scenery_textures.js';
 
@@ -14,7 +13,7 @@ const tau = Math.PI * 2;
 // Each bay has its own collar and a flared tensile membrane. The perimeter
 // hangs between the corner anchors, the radial seams rise to a vented cap.
 function sails(g, mats, bays, span, front, back, eave, rise, base) {
-  const B = new Batch(), step = span / bays, middle = (front + back) / 2;
+  const B = new Batch({ uv: false }), step = span / bays, middle = (front + back) / 2;
   for (let i = 0; i < bays; i++) {
     const cx = (i + 0.5) * step - span / 2;
     const mast = [cx, eave + rise, middle];
@@ -56,7 +55,7 @@ function sails(g, mats, bays, span, front, back, eave, rise, base) {
 }
 
 function tower(root, mats, night) {
-  const g = new THREE.Group(), B = new Batch();
+  const g = new THREE.Group(), B = new Batch({ uv: false });
   g.name = 'Sakhir Tower';
   g.position.set(57, 1.6, -158);
   // Mullions divide each glazed storey. Warm suites break up the cooler
@@ -178,7 +177,7 @@ export function buildVenue(root, T, { night, heightAt }) {
   roof.position.set(21.5, T.h[0], 110);
   sails(roof, mats, 15, 322, -2.4, 18.4, 15.7, 6.25, 9.6);
   root.add(roof);
-  const signs = [true, false].map(air => new THREE.MeshStandardMaterial({ map: panel(air), vertexColors: true, roughness: 0.6 }));
+  const signs = root.userData.panelMaps.map(map => new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.6 }));
   const bridges = [318, 1070, 2330, 3020, 4450, 5048];
   bridges.forEach((s, i) => bridge(root, T, mats, s, signs[i % 2]));
 
