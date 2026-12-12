@@ -112,29 +112,78 @@ function seating(kit) {
   }
 }
 
-function paddock(kit) {
-  const {box,beam,label,picture}=kit, p=site(3989,25);
-  // 49 numbered garage bays, six roof modules, hospitality and two glazed
-  // galleries. The pit speed lines are at the two ends of the garage block.
-  const span=320, step=span/49;
-  box(p,0,-1,14,span,10,27,0x555552);
+// Sectional shutters and the illuminated clerestory use a single shared map.
+function shutter() {
+  const map=canvas(768,512,(c,w,h)=>{
+    const panel=c.createLinearGradient(0,0,0,h);
+    panel.addColorStop(0,'#fff');panel.addColorStop(.33,'#d2d4d4');panel.addColorStop(1,'#979b9f');
+    c.fillStyle=panel;c.fillRect(0,0,w,h);
+    for(let y=10;y<500;y+=82) {
+      c.fillStyle='#606163';c.fillRect(0,y,w,3);
+      c.fillStyle='#e2e1dd';c.fillRect(0,y+3,w,3);
+    }
+    for(let x=7;x<760;x+=126) {
+      c.fillStyle='#e6e6e1';c.fillRect(x,14,121,74);
+      c.fillStyle='#47535b';c.fillRect(x+5,19,111,64);
+      c.fillStyle='#b8c0c2';c.fillRect(x+10,22,101,13);
+    }
+    c.strokeStyle='#727577';c.lineWidth=3;c.strokeRect(68,171,126,323);
+    c.fillStyle='#272c30';c.fillRect(164,307,24,7);
+    c.fillStyle='#f5f3ea';c.fillRect(0,500,w,12);
+    c.transform(1,0,1,1,0,0);c.fillStyle='#c1252c';
+    for(let x=-520;x<270;x+=39)c.fillRect(x,500,20,12);
+  });
+  return new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.42});
+}
+
+function paddock(kit,night) {
+  const {box,beam,label,picture,led}=kit, p=site(3989,25);
+  function panel(text,bg,fg,aspect,level) {
+    const mat=label(text,bg,fg,aspect);
+    mat.emissiveMap=mat.map;mat.emissive.set(0xffffff);mat.emissiveIntensity=level;
+    return mat;
+  }
+  const span=320, step=span/49, door=shutter();
+  // Recess the workshop behind the garage face. The service strip extends
+  // beneath the balcony to the garage threshold.
+  box(p,0,-1,17,span,10,21,0x838689);
   box(p,0,7.5,14,span,7,25,0x88908e);
+  kit.litBox(p,0,-.55,3.18,span,.89,7.54,0xbcbab1);
+  kit.litBox(p,0,4.15,3.18,span,.4,7.54,0xe1dfd7);
   for(let i=0;i<49;i++) {
-    const x=-span/2+(i+.5)*step;
-    box(p,x,1.8,.33,step-.2,4.4,.56,0x252932);
-    box(p,x-step*.5,1.9,.26,.22,4.5,.96,0xc9c6b9);
-    box(p,x,4.17,0,step,.56,.87,[0xb73127,0x286d76,0xdd7c20,0x294e82,0xddd5c7][Math.floor(i/5)%5]);
+    const x=-span/2+(i+.5)*step, accent=[0xb73127,0x196969,0xdb8322,0x294e82,0x353a41][Math.floor(i/5)%5];
+    kit.litBox(p,x-step*.5,1.9,3.22,.22,4.5,7.16,0xc9c6b9);
+    kit.litBox(p,x,4.17,0,step,.56,.87,accent);
+    if(i%5===0 || i===48) {
+      kit.litBox(p,x,1.74,.33,step-.2,4.4,.56,0x848a8d);
+      picture(p,x,1.86,.02,step-.2,4.06,door,Math.PI);
+    } else {
+      // Back cabinets, a pair of wheeled tool chests and overhead strip lights.
+      kit.litBox(p,x,2.21,5.95,step-.25,3.75,.9,0xd3d5d4);
+      kit.litBox(p,x,2.38,5.46,step-.28,.71,.14,accent);
+      for(const u of [-1,1]) {
+        const dx=x+u*2.2;
+        kit.litBox(p,dx,.64,1.68,1.39,1.34,1.47,0x373d47);
+        kit.litBox(p,dx,1.35,1.68,1.44,.11,1.52,0xd5d4cb);
+        for(let k=0;k<4;k++)kit.litBox(p,dx,.36+k*.25,.92,1.25,.19,.08,accent);
+        kit.litBox(p,dx,2.28,5.28,1.63,1.44,.38,0x283039);
+        led(p,dx,2.45,5.075,1.44,.59,.04,0x67879c);
+        led(p,x+u*1.66,3.88,2.88,.23,.09,5.5);
+      }
+      kit.litBox(p,x,3.52,.15,step-.22,.71,.48,0xbcc1c1);
+      kit.litBox(p,x,3.27,-.11,step-.26,.08,.06,0x535c60);
+    }
+    box(p,x,4.36,-1.66,step*.84,.14,.41,0x595d5b);
+    led(p,x,4.28,-1.66,step*.81,.075,.34);
     box(p,x,6.33,.4,step-.08,2.9,1.2,0x414f55);
     box(p,x,9.7,.48,step-.08,2.4,1.25,0x36454c);
+    if(night) {
+      led(p,x,4.69,-3.68,step*.84,.095,.08);
+      if(i%4!==2)led(p,x,6.4,-.22,step*.84,1.81,.032,i%3?0xbbac92:0x8499ab);
+      if(i%7<3)led(p,x,9.66,-.19,step*.81,1.78,.03,0x968e7b);
+    }
     for(const xx of [-step*.47,0])
       box(p,x+xx,7.8,-.26,.12,6.31,.14,0xc5c8bf);
-    if(i%2===0 && i>0 && i<48) {
-      // Leave both control posts visible from the fast lane.
-      for(const u of [-4.5,4.5]) box(p,x+u,1.56,-14.15,.12,3.18,.14,0xbcbcbc);
-      box(p,x,3.14,-14.1,step*1.76,.12,2.45,0xe2e2e0);
-      box(p,x,1.28,-14.1,step*1.54,1.4,1.35,0x45484b);
-      box(p,x,1.97,-13.42,step*1.54,.12,.09,0xb7bbc0);
-    }
   }
   for(const y of [4.61,8.06,11.1]) {
     box(p,0,y,11,span+.6,.34,29,0xe2dfd4);
@@ -155,12 +204,13 @@ function paddock(kit) {
   }
   for(let i=0;i<49;i++){
     const x=-span/2+(i+.5)*step;
-    picture(p,x,4.16,-.47,1.15,.45,label(String(i).padStart(2,'0'),'#282e35','#fff',2),Math.PI);
+    const sign=panel(String(i).padStart(2,'0'),'#222830','#fff',2,.82);
+    picture(p,x,4.98,-3.68,1.06,.5,sign,Math.PI);
     if(i===0)continue; // Both window trims are inside race control.
     box(p,x,6.9,-.24,step-.35,.072,.11,0xa9b5bc);
     box(p,x,10,-.24,step-.35,.075,.11,0xa9b5bc);
   }
-  const title=label('Circuit de Barcelona-Catalunya','#c31320','#fff',10);
+  const title=panel('Circuit de Barcelona-Catalunya','#c31320','#fff',10,night ? .41 : .08);
   for(const x of [-109,-20,70,137])picture(p,x,8.1,-3.7,48,1.71,title,Math.PI);
   // Race control wraps around the near end of the pits.
   for(let n=0;n<4;n++) {
@@ -168,16 +218,18 @@ function paddock(kit) {
     box(p,-158,7.2+n*3.2,10,21,.44,26,0xe9e6de);
   }
   box(p,-167,7.75,4,4,18,7,0xad2730);
-  picture(p,-169.1,11.8,10,18,3.35,label('BARCELONA','#b22026'),-Math.PI/2);
-  box(p,135,5.3,-3.1,5.8,12,2,0xc92129);
+  picture(p,-169.1,11.8,10,18,3.35,panel('BARCELONA','#b22026','#fff',5,.43),-Math.PI/2);
+  box(p,135,7.95,-3.1,5.8,6.7,2,0xc92129);
   // Timing pylon by the far end.
   const mast=site(4194,21.4);
   box(mast,0,14,0,3.2,30,3.4,0x3a3644);
   for(let i=0;i<20;i++) {
-    picture(mast,-1.62,25-i*1.17,0,3.16,1.1,label(String(i+1).padStart(2,'0')+'   '+[81,4,1,16,63,44,12,14,55,23,22,6,10,27,18,5,30,31,87,43][i],'#221d2a','#ffb979',3),-Math.PI/2);
+    const number=[81,4,1,16,63,44,12,14,55,23,22,6,10,27,18,5,30,31,87,43][i];
+    const display=panel(String(i+1).padStart(2,'0')+'   '+number,'#14171b','#ffb979',3,night ? 1.3 : .24);
+    picture(mast,-1.62,25-i*1.17,0,3.16,1.1,display,-Math.PI/2);
   }
   box(mast,0,30,0,4,6.3,6.4,0x23202d);
-  picture(mast,-2.02,30,0,6.39,6.24,label('GP','#a8182e','#fff',1),-Math.PI/2);
+  picture(mast,-2.02,30,0,6.39,6.24,panel('GP','#a8182e','#fff',1,night ? .91 : .1),-Math.PI/2);
   for(let j=0;j<9;j++) {
     const q=site(3740+j*47,74);
     box(q,0,1,0,37,9,19,0xb4b1a9);
@@ -207,8 +259,8 @@ function rooftop(kit) {
   picture(p,-9.55,12.55,0,35,1.42,label('Circuit de Barcelona-Catalunya','#c71426','#fff',12),-Math.PI/2);
 }
 
-export function venue(kit) {
-  seating(kit);paddock(kit);rooftop(kit);
+export function venue(kit,night) {
+  seating(kit);paddock(kit,night);rooftop(kit);
   const {box,beam,picture,label}=kit;
   for(let i=0;i<17;i++) {
     const s=3609+i*6,p=site(s,-verge(s,-1).wall-2);
@@ -223,6 +275,7 @@ export function venue(kit) {
     for(let j=0;j<5;j++) box(p,0,3.5+1.85*j,side*.62,16,.16,.23,0x49484c);
     picture(p,0,7.3,-side*.51,15,8.5,label('CATALUNYA','#7c1527','#fff',2),side>0?Math.PI:0);
   }
+  if(night)return;
   for(const [s,side,gap=10] of [[100,-1],[680,1],[1306,1],[1847,-1],[2210,1],[2678,1],[3122,1],[3390,-1],[3730,-1],[4250,1,2]]) {
     const p=site(s,side*(verge(s,side).wall+gap));
     beam(local(p,0,-4,0),local(p,0,21,0),.31,0x989892);

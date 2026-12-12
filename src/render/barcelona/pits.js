@@ -30,7 +30,7 @@ function speedBoard(speed,end=false) {
 }
 
 function signs(kit,speed) {
-  const {box,beam,picture,label}=kit;
+  const {box,led,beam,picture,label}=kit;
   const entry=face(1024,256,(c,w,h)=>{
     c.fillStyle='#124588';c.fillRect(0,0,w,h);
     c.strokeStyle='#fff';c.lineWidth=6;
@@ -49,8 +49,21 @@ function signs(kit,speed) {
   for(let z=-3;z<support;z+=1.5)
     beam(local(p,0,5.22,z),local(p,0,6.33,Math.min(z+1.5,support)),.12,steel);
   beam(local(p,0,2.5,support),local(p,0,5.22,support-4),.25,steel);
-  box(p,-.27,5.78,0,.22,1.56,6.12,charcoal);
-  picture(p,-.39,5.78,0,6,1.5,entry,upstream);
+  box(p,-.27,5.78,0,.22,1.88,7.22,charcoal);
+  picture(p,-.39,5.78,0,7.1,1.78,entry,upstream);
+  led(p,-.4,6.7,0,.12,.055,7.1);
+
+  // A second indication on the approach, visible before turning off.
+  const advance=site(pit.split-25,verge(pit.split-25,1).wall-.3);
+  const turn=face(768,192,(c,w,h)=>{
+    c.fillStyle='#124588';c.fillRect(0,0,w,h);
+    c.strokeStyle=c.fillStyle='#fff';c.lineWidth=6;c.strokeRect(9,9,w-18,h-18);
+    c.font='900 123px Arial, sans-serif';c.fillText('PITS',55,141,322);
+    c.font='bold 103px Arial, sans-serif';c.fillText('25 m',423,139,288);
+  });
+  box(advance,0,2,0,.18,5,.18,steel);
+  box(advance,0,3.9,0,.2,1.44,5.5,charcoal);
+  picture(advance,-.11,3.9,0,5.4,1.35,turn,upstream);
 
   // The splitter and wall end have depth even when viewed along the barrier.
   for(const s of [pit.nose,pit.tail]) {
@@ -73,15 +86,33 @@ function signs(kit,speed) {
   }
 
   const limit=speed ? speedBoard(speed) : label('OPEN','#134482','#fff',1);
-  for(const [s,d] of [[pit.limit,pit.wall],[pit.limit,verge(pit.limit,1).wall-.28],[pit.release,19.7]]) {
+  const end=speed ? speedBoard(speed,true) : label('EXIT','#085742','#fff',1);
+  const gate=site(pit.limit,pit.lane),right=verge(pit.limit,1).wall-pit.lane-.4;
+  const left=pit.wall-pit.lane-.38;
+  for(const z of [left,right])box(gate,0,2.96,z,.32,6,.32,steel);
+  for(const y of [4.88,5.96])box(gate,0,y,(right+left)*.5,.28,.16,right-left+.32,steel);
+  for(let z=left;z<right;z+=1.32)
+    beam(local(gate,0,4.88,z),local(gate,0,5.96,Math.min(z+1.32,right)),.095,steel);
+  box(gate,-.21,5.42,0,.21,1.55,6.53,charcoal);
+  const header=text=>face(1024,256,(c,w,h)=>{
+    c.fillStyle='#123b73'; c.fillRect(0,0,w,h);
+    c.fillStyle='#fff'; c.font='900 154px Arial, sans-serif';
+    c.textAlign='center'; c.fillText(text,w/2,181,w*.94);
+  });
+  const start=header('PIT ENTRY');
+  picture(gate,-.33,5.42,-.72,4.94,1.4,header('PIT LANE'),upstream);
+  picture(gate,-.33,5.42,2.49,1.4,1.4,limit,upstream);
+  led(gate,-.32,4.65,0,.18,.07,6.54);
+  for(const [s,d] of [[pit.limit,pit.wall],[pit.limit,pit.lane+right],[pit.release,19.7]]) {
     const q=site(s,d);
     box(q,0,1.62,0,.15,3.26,.15,steel);
     box(q,0,.54,0,.43,1.08,.43,charcoal);
-    box(q,-.12,2.35,0,.13,1.44,1.44,charcoal);
-    picture(q,-.193,2.35,0,1.36,1.36,s===pit.limit?limit:speed?speedBoard(speed,true):label('EXIT','#085742','#fff',1),upstream);
-    if(d===pit.wall) {
-      box(q,-.1,3.4,0,.18,.65,2.37,charcoal);
-      picture(q,-.2,3.4,0,2.31,.59,label('PIT LANE','#134482','#fff',4),upstream);
+    box(q,-.23,2.29,0,.18,1.71,1.71,charcoal);
+    picture(q,-.33,2.29,0,1.61,1.61,s===pit.limit?limit:end,upstream);
+    if(s===pit.limit) {
+      box(q,-.23,3.53,0,.18,.76,2.62,charcoal);
+      picture(q,-.33,3.53,0,2.56,.69,start,upstream);
+      led(q,-.33,3.91,0,.08,.075,2.6,0xffbc33);
     }
   }
   const exit=site(pit.release,pit.wall+.24);
@@ -101,6 +132,44 @@ function signs(kit,speed) {
   }
 }
 
+// Both parapets, gantry legs and the timing stands share the survey frame.
+// Booths stop at d=10.26, behind the continuous concrete face at d=10.4.
+function timingStands(kit) {
+  const {box,picture,led}=kit;
+  const consoles=face(768,196,(c,w,h)=>{
+    c.fillStyle='#191d23'; c.fillRect(0,0,w,h);
+    for(let i=0;i<4;i++) {
+      const x=i*192+9;
+      c.fillStyle='#294157';c.fillRect(x,10,174,174);
+      c.fillStyle='#e4edea';c.fillRect(x+6,17,68,9);
+      for(let j=0;j<9;j++) {
+        c.fillStyle=['#74cace','#8bc885','#a3aeba','#e9cb56'][j%4];
+        c.fillRect(x+6,38+j*15,10,8);
+        for(let k=0;k<4;k++)c.fillRect(x+24+k*37,38+j*15,15+(i+j*k)%12,6);
+      }
+    }
+  });
+  for(let s=3842;s<4140;s+=13) {
+    if(Math.abs(s-timing.grid)<6 || Math.abs(s-4003)<6)continue;
+    const p=site(s,9.37);
+    kit.litBox(p,0,1.34,0,9.92,.62,1.44,0x414b52);
+    box(p,0,1.69,0,10,.11,1.56,0x939a9e);
+    for(const x of [-4.93,0,4.93]) {
+      for(const z of [-.7,.7])box(p,x,2.07,z,.106,1.99,.106,steel);
+      if(x)kit.litBox(p,x,2.14,0,.08,1.71,1.37,0x314251);
+    }
+    box(p,0,2.1,-.56,9.8,.86,.22,charcoal);
+    for(const x of [-2.45,2.45])picture(p,x,2.1,-.43,4.65,.77,consoles);
+    box(p,0,3.08,0,10.38,.15,1.78,white);
+    box(p,0,2.93,.75,10.25,.16,.17,0x263a4a);
+    led(p,0,2.86,.59,9.63,.06,.09);
+    for(const x of [-4.3,-3.1,-1.9,-.7,.7,1.9,3.1,4.3]) {
+      box(p,x,1.63,.34,.64,.16,.62,0x252b35);
+      kit.litBox(p,x,1.95,.64,.62,.62,.115,0x303741);
+    }
+  }
+}
+
 // The two paved service yards run along the back of the access-road fence.
 // Share their extent with the terrain cut so banks and trees stay outside.
 export const serviceYards=[[3638,3830],[4148,4340]];
@@ -111,14 +180,14 @@ function serviceAprons(group) {
     c.scale(w/192,h/48);
     c.translate(0,-14);
     c.fillStyle='#888784';c.fillRect(0,14,192,48);
-    c.fillStyle='#737574';c.fillRect(0,23,192,7);
+    c.fillStyle='#737574';c.fillRect(0,23,180,7);
     c.fillStyle='#7f7f7d';c.fillRect(0,43,192,7);
     c.fillStyle='#d6d2c5';
-    for(const d of [23,30,43,50])c.fillRect(0,d,192,.15);
-    for(let x=0;x<192;x+=5)c.fillRect(x,26.5,2.4,.13);
+    for(const d of [23,30,43,50])c.fillRect(0,d,d<40?180:192,.15);
+    for(let x=0;x<180;x+=5)c.fillRect(x,26.5,2.4,.13);
     for(let x=0;x<192;x+=2.65)
       for(const d of [30,38,50])c.fillRect(x,d,.13,5);
-    for(const x of [1,190])c.fillRect(x,23,.36,7);
+    for(const x of [1,180])c.fillRect(x,23,.36,7);
     c.fillRect(0,61.35,192,.21);
     // Crosshatched clearance behind the signalling posts.
     c.save();
@@ -171,7 +240,7 @@ function serviceAprons(group) {
 function serviceBuildings(kit) {
   const {box,beam,place,solid}=kit;
   // Low concrete stops at the two blind ends of the service road.
-  for(const s of [serviceYards[0][0]+.5,serviceYards[1][1]-.5]) {
+  for(const s of [serviceYards[0][0]+.5,serviceYards[1][0]+181]) {
     const q=site(s,26.5);
     box(q,0,.25,0,.55,.67,8,0xaaa9a4);
     for(let j=-3;j<=3;j++)box(q,0,.63,j,.36,.15,.96,j%2 ? white : 0xb2212c);
@@ -249,8 +318,9 @@ function serviceBuildings(kit) {
   }
 }
 
-export function pits(group,kit,lane,limited=true) {
+export function pits(group,kit,speed) {
   serviceAprons(group);
   serviceBuildings(kit);
-  signs(kit,limited ? Math.round(lane.speed*3.6) : null);
+  timingStands(kit);
+  signs(kit,speed);
 }

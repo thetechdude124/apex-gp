@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {site,canvas} from './kit.js';
-import {verge, frame, offset, pitDivider} from '../../sim/barcelona/surface.js';
+import {verge, frame, offset, pitDivider, pitTrackFace} from '../../sim/barcelona/surface.js';
 import {timing} from '../../sim/barcelona/layout.js';
 
 const brands=[
@@ -28,11 +28,30 @@ function weave() {
   return new T.MeshLambertMaterial({map:tex,side:T.DoubleSide,transparent:true,depthWrite:false});
 }
 
+function pitConcrete() {
+  const map=canvas(1024,256,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,'#e5e4df');g.addColorStop(.12,'#cacac6');
+    g.addColorStop(.72,'#b5b6b4');g.addColorStop(1,'#868a8b');
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    c.fillStyle='#737778';c.fillRect(0,0,4,h);
+    c.fillStyle='#e1e1da';c.fillRect(4,0,3,h);
+    c.fillStyle='#606363';
+    for(const x of [54,w-54])for(const y of [56,193]) {
+      c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fill();
+    }
+    c.fillStyle='#45484a';c.fillRect(482,25,60,23);
+    c.fillStyle='#f0bc42';c.fillRect(485,28,54,17);
+  });
+  map.wrapS=T.RepeatWrapping;
+  return new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.16});
+}
+
 // Faces are stretched directly between successive physics wall endpoints.
 // Texture distance runs in metres rather than along the survey station.
 export function trackside(group,kit,track) {
   const {beam,box,picture,label}=kit;
-  const fence=weave(), ads=brands.map(b=>label(...b));
+  const fence=weave(), parapet=pitConcrete(), ads=brands.map(b=>label(...b));
   for(const mat of ads) mat.map.wrapS=T.RepeatWrapping;
   const cement=new T.MeshLambertMaterial({color:0xbdbbb2});
   const cut=new T.MeshLambertMaterial({color:0x796f4d});
@@ -53,7 +72,7 @@ export function trackside(group,kit,track) {
   for(const rail of track.rails) {
     const {s,side,divider}=rail;
     let {a,b}=rail;
-    const garage=side===1 && !divider && s>=3820 && s<4152;
+    const garage=side===1 && !divider && s>=3828 && s<4150;
     const concrete=divider||(s>3760&&s<4390)||(side===1&&s>=3420&&s<3820)||s>2450&&s<2650;
     const impact=!concrete && verge(s,side).gravel>verge(s,side).paved+.4;
     const tall=divider||s>3760&&s<4620||impact;
@@ -61,18 +80,28 @@ export function trackside(group,kit,track) {
     const len=Math.hypot(a[0]-b[0],a[2]-b[2]);
     const next=distance+len;
     const high=concrete?1.08:impact?1.15:.89;
+    // The garage threshold is flush with the working apron. A low wall
+    // across these bays would hide the shutters and the lower cabinets.
+    if(garage) {
+      quad(cut,a,b,-12,0,side,0,1);
+      continue;
+    }
     if(divider) {
       // Separate the two faces and close the top. Coplanar advertising
       // and concrete used to flicker when viewed from inside the lane.
       const end=Math.min(s+2,timing.pit.tail), w=timing.pit.wallHalf;
       const edge=(u,d)=>offset(frame(u),pitDivider(u)+d);
-      a=edge(s,-w); b=edge(end,-w);
+      a=offset(frame(s),pitTrackFace(s)); b=offset(frame(end),pitTrackFace(end));
       const c=edge(s,w), d=edge(end,w);
-      quad(cement,c,d,-.15,high,-side,0,1);
+      quad(parapet,c,d,-.15,high,-side,s/4,end/4);
       quad(cement,a,b,high,high,side,0,1,c,d);
+      const lift=(p,y)=>[p[0],p[1]+y,p[2]];
+      beam(lift(c,high),lift(d,high),.105,0xdeddd5);
+      beam(lift(a,4.7),lift(b,4.7),.075,0x636971);
+      if(end===timing.pit.tail)beam(b,lift(b,4.7),.12,0x444c4f);
     } else quad(cut,a,b,-12,-.08,side,0,1);
     quad(impact?dark:concrete?cement:steel,a,b,-.10,.13,side,0,1);
-    const show=!garage && (divider||impact||concrete||s%247<184);
+    const show=divider||impact||concrete||s%247<184;
     if(show)quad(ad,a,b,.13,high,side,distance/6,next/6);
     else if(!concrete) {
       quad(dark,a,b,.13,high,side,0,1);
@@ -82,14 +111,12 @@ export function trackside(group,kit,track) {
       }
     } else quad(cement,a,b,.13,high,side,0,1);
     const fenceTop=tall?4.7:3.25;
-    if(!garage && (!divider || s<3800 || s>=4160)) {
-      quad(fence,a,b,high,fenceTop,side,distance/4,next/4);
-      if(s%4===0 || len>3) {
-        const f=frame(s), [x,,z]=offset(f,-side*.68);
-        const top=[a[0],a[1]+fenceTop,a[2]];
-        beam(a,top,.104,0x444c4f);
-        beam(top,[a[0]+x-f.x,top[1]+.62,a[2]+z-f.z],.085,0x555b58);
-      }
+    quad(fence,a,b,high,fenceTop,side,distance/4,next/4);
+    if(s%4===0 || len>3) {
+      const f=frame(s), [x,,z]=offset(f,-side*.68);
+      const top=[a[0],a[1]+fenceTop,a[2]];
+      beam(a,top,.104,0x444c4f);
+      beam(top,[a[0]+x-f.x,top[1]+.62,a[2]+z-f.z],.085,0x555b58);
     }
     distance=next;
   }
@@ -117,7 +144,7 @@ export function trackside(group,kit,track) {
     picture(p,0,1.18,0,1.7,1.18,label('DRS','#fff','#161b1e',1.5),-Math.PI/2);
   }
   for(const [s,b] of [[823,2],[1501,4],[1930,5],[2553,6],[4003,0]]) {
-    const p=site(s), l=verge(s,-1).wall+.35,r=s===4003?10.65:verge(s,1).wall+.35;
+    const p=site(s), l=verge(s,-1).wall+.35,r=s===4003?9.2:verge(s,1).wall+.35;
     const w=l+r,center=(r-l)/2;
     for(const z of [-l,r])box(p,0,2,z,.68,12,.68,0x5a5b5e);
     box(p,0,7.05,center,2.2,2.05,w+.9,0x373a3b);

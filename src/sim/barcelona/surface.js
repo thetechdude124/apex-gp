@@ -10,17 +10,25 @@ export const clamp = x => Math.max(0,Math.min(x,1));
 const ease = t => t*t*(3-2*t);
 export const fade = (x,a,b) => ease(clamp((x-a)/(b-a)));
 const pit = timing.pit;
+const grassEnd = pit.tail + 8;
 
 // The entry takes a tighter radius than New Holland, then eases back
 // against the pit wall. The same offsets drive the paint, guidance and cars.
 export function pitLane(s) {
   const bend = 2.5 * (1 - fade(s,pit.nose,3650));
   const lane = mix(4,pit.lane+bend,fade(s,pit.entry,3530));
-  // Finish with the outer white stripe centred on the edge of the straight.
-  return mix(lane,exitEdge-pit.halfWidth,fade(s,pit.tail,pit.exit));
+  // Roll onto a constant, shallow merge angle, then straighten out with
+  // the outer stripe centred on the track edge. No steering step at the wall.
+  const u=clamp((s-pit.tail)/(pit.exit-pit.tail)), ramp=.22;
+  const progress=u<ramp ? .5*u*u/ramp : u>1-ramp ? 1-ramp-.5*(1-u)**2/ramp : u-.5*ramp;
+  return mix(lane,exitEdge-pit.halfWidth,progress/(1-ramp));
 }
 
 export const pitDivider = s => pit.wall + pitLane(s) - pit.lane;
+// The timing stands sit between the catch fence and a second pit-side
+// parapet. Widen towards the grass, keeping the entire fast lane clear.
+export const pitTrackFace = s => pitDivider(s)-pit.wallHalf-
+  1.65*fade(s,3798,3825)*(1-fade(s,4150,4178));
 const TAU = Math.PI*2;
 // Material categories follow the Sakhir reference's road/kerb/asphalt/grass/gravel
 // split. Preserve finer colour names separately for the rendering pass.
@@ -104,6 +112,8 @@ export function verge(s,side) {
   // straight and the pit wall. Keep this a real tyre-contact surface.
   if(side===1 && s>=pit.nose-55 && s<=pit.tail)
     apron = mix(apron,pitDivider(s),fade(s,pit.nose-55,pit.nose));
+  if(side===1 && s>pit.tail && s<grassEnd)
+    apron = mix(pitDivider(pit.tail),apron,(s-pit.tail)/(grassEnd-pit.tail));
   const paved = Math.min(wall-.05,Math.max(apron+.02,table(rows,s,2)));
   const gravel = Math.min(wall-.02,paved+Math.max(.02,table(rows,s,3)));
   return {edge,k,kerbEnd,apron,paved,gravel,wall};
@@ -167,7 +177,7 @@ export function buildSurface() {
         const a=base+j,b=a+stride;
         let kind=bands[j];
         if(kind==='kerb'&&!k) kind='paved';
-        if(kind==='apron') kind=side===1 && s>=pit.nose && s<pit.tail ? 'grass' : k?.[6] ?? 'paved';
+        if(kind==='apron') kind=side===1 && s>=pit.nose && s<grassEnd ? 'grass' : k?.[6] ?? 'paved';
         if(kind==='gravel' && Math.abs(lateral[a+1]-lateral[a])<.025) kind='paved';
         if(bands[j]==='grass' && side===1 && s>=3450 && s<pit.release) kind='paved';
         if(side===1) {
@@ -201,7 +211,7 @@ export function buildSurface() {
   // pit divider. Supply a tyre or body radius, in metres. The game can use
   // the returned push direction and depth with its own impulse model.
   const walls=new Map();
-  for(const segment of rails) {
+  function indexWall(segment) {
     const {a,b}=segment;
     const minX=Math.floor(Math.min(a[0],b[0])/8),maxX=Math.floor(Math.max(a[0],b[0])/8);
     const minZ=Math.floor(Math.min(a[2],b[2])/8),maxZ=Math.floor(Math.max(a[2],b[2])/8);
@@ -209,6 +219,14 @@ export function buildSurface() {
       const key=i+j*4096;
       if(!walls.has(key))walls.set(key,[]);
       walls.get(key).push(segment);
+    }
+  }
+  for(const segment of rails) {
+    indexWall(segment);
+    if(!segment.divider)continue;
+    const s=segment.s, end=Math.min(s+2,pit.tail);
+    for(const edge of [pitTrackFace, u=>pitDivider(u)+pit.wallHalf]) {
+      indexWall({...segment,a:offset(frame(s),edge(s)),b:offset(frame(end),edge(end))});
     }
   }
   function wallContact(x,z,radius) {

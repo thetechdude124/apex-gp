@@ -1,5 +1,5 @@
 import { length, timing } from './barcelona/layout.js';
-import { buildSurface, fade, frame, mix, pitDivider, pitLane, roadHeight, verge, wrap } from './barcelona/surface.js';
+import { buildSurface, fade, frame, mix, pitDivider, pitTrackFace, pitLane, roadHeight, verge, wrap } from './barcelona/surface.js';
 import { lineFromOffsets } from './trackgen.js';
 
 // The game uses one start/finish at the grid and positive offsets to the left.
@@ -60,6 +60,7 @@ function finishRoad(T) {
   P.wallHalf = timing.pit.wallHalf;
   P.takeoverAtLimit = true;
   P.dividerAt = r => r >= P.nose0 && r <= P.nose1 ? pitDivider(timing.grid + r) : null;
+  P.trackFaceAt = r => pitTrackFace(timing.grid + r);
   P.lat = r => pitLane(timing.grid + r);
   P.onEntry = (r, dl) => r >= P.e0 && r < P.lim0 &&
     (r >= P.nose0 ? dl > P.dividerAt(r) : dl > Math.max(6.3, P.lat(r) - timing.pit.halfWidth));
@@ -97,6 +98,11 @@ export const barcelona = {
   id: 'montmelo', name: 'Circuit de Barcelona-Catalunya', country: 'Montmeló, Spain',
   blurb: 'The 4.657 km Spanish GP layout. Hold the long right at Renault, crest Campsa and take the fast final turns onto the pit straight.',
   width: 13, scenery: 'catalan', time: 'day', kerbZones: [],
+  timeLabel: 'Barcelona',
+  timeOptions: [
+    { value: 'day', label: 'Day', detail: 'Sunshine', icon: '☀' },
+    { value: 'night', label: 'Night', detail: 'Floodlit', icon: '☽' },
+  ],
   surveyLength: length,
   trialRollBack: 810, // Europcar and New Holland
   surveyPoint(s) {
@@ -107,11 +113,12 @@ export const barcelona = {
   sectorMetres: timing.sectors.map(lap),
   drsMetres: timing.drs.map(z => ({ detect: lap(z.detect), start: lap(z.start), end: lap(z.end) })),
   pitSpec: {
-    side: -1, laneD: timing.pit.lane, releaseAtLimit: true,
+    side: -1, laneD: timing.pit.lane, boxD: timing.pit.boxD, releaseAtLimit: true,
     e0: timing.pit.entry - timing.grid, e1: 3650 - timing.grid,
     nose0: timing.pit.nose - timing.grid, nose1: timing.pit.tail - timing.grid,
     lim0: timing.pit.limit - timing.grid, lim1: timing.pit.release - timing.grid,
     x0: timing.pit.tail - timing.grid, x1: timing.pit.exit - timing.grid,
-    boxes: Array.from({ length: 10 }, (_, k) => -113 + k * 29),
+    boxes: Array.from({ length: timing.pit.boxes }, (_, k) =>
+      timing.pit.firstBox - timing.grid + k * timing.pit.boxSpacing),
   },
 };

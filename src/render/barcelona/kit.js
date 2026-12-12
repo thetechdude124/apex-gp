@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {frame, offset} from '../../sim/barcelona/surface.js';
-import {random} from './pavement.js';
+import {random} from './textures.js';
 
 export function canvas(w,h,draw) {
   const sheet=document.createElement('canvas');
@@ -25,6 +25,13 @@ export function local(p,x,y,z) {
 export function kit(group) {
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry();
   const solid=new T.MeshLambertMaterial(), batches=new Map(), art=new Map();
+  const light=new T.MeshBasicMaterial({toneMapped:false});
+  // Local fill from the strip lights in the covered work bays.
+  const indoor=new T.MeshLambertMaterial();
+  indoor.onBeforeCompile=sh=>{
+    sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*.48;');
+  };
   const position=new T.Vector3(), scale=new T.Vector3(), palette=new Map();
   const rng=random(927);
   function place(geo,mat,at,rot,size,color,shadow=true,tile=120) {
@@ -39,6 +46,14 @@ export function kit(group) {
   function box(p,x,y,z,w,h,d,color,pitch=0,roll=0) {
     const rot=new T.Quaternion().setFromEuler(new T.Euler(pitch,p.yaw,roll,'YXZ'));
     place(cube,solid,local(p,x,y,z),rot,[w,h,d],color);
+  }
+  function led(p,x,y,z,w,h,d,color=0xfffcec) {
+    const rot=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),p.yaw);
+    place(cube,light,local(p,x,y,z),rot,[w,h,d],color,false);
+  }
+  function litBox(p,x,y,z,w,h,d,color) {
+    const rot=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),p.yaw);
+    place(cube,indoor,local(p,x,y,z),rot,[w,h,d],color);
   }
   function beam(a,b,width,color,depth=width) {
     const v=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
@@ -81,5 +96,5 @@ export function kit(group) {
     }
     batches.clear();
   }
-  return {box,beam,place,picture,label,solid,finish,rng};
+  return {box,litBox,led,beam,place,picture,label,solid,finish,rng};
 }

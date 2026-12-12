@@ -1234,7 +1234,7 @@ export class Race {
       if (divider != null) {
         if (inside) {
           if (side === -P.side) wall = -divider - halfWall;
-        } else if (side === P.side) wall = Math.min(wall, divider - halfWall);
+        } else if (side === P.side) wall = Math.min(wall, P.trackFaceAt?.(r) ?? divider - halfWall);
       }
       const pen = side * e.d + hw - wall;
       if (pen > 0) {

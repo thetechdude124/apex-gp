@@ -142,3 +142,16 @@ test('Barcelona uses the surveyed start, DRS and right-hand pit wall', () => {
   assert.equal(T.surfaceAt(T, SURF, i, -7, 0), SURF.kerb);
   assert.ok(T.contactHeight(T, i, 0, -7) > 0);
 });
+
+test('both sides of the timing booths stop a car, leaving the fast lane clear', () => {
+  const r = new Race(T, { mode: 'trial', grid }), e = r.player, P = T.pit;
+  for (const station of P.boxes) {
+    const trackFace = P.trackFaceAt(station), pitFace = P.dividerAt(station) + P.wallHalf;
+    assert.ok(pitFace - trackFace >= 2);
+    for (const [start, expected] of [[trackFace - .4, trackFace - 1], [pitFace + .4, pitFace + 1], [P.laneD, P.laneD]]) {
+      r.place(e, station, -start, 7);
+      r.update(1 / 60, idle);
+      assert.ok(Math.abs(-e.d - expected) < .01, 'wall position at ' + station);
+    }
+  }
+});

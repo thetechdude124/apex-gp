@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {canvas} from './kit.js';
-import {random} from './pavement.js';
+import {random} from './textures.js';
 
 // Small canopy atlases made from clusters of short leafy shoots. Crossed
 // planes keep the silhouette detailed at track level without per-leaf meshes.

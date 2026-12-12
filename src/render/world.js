@@ -1,5 +1,6 @@
 import { buildSpaRoad, valleySample } from './spa/road.js';
 import { buildBarcelona } from './barcelona/index.js';
+import { barcelonaNight } from './barcelona/lighting.js';
 // Builds the 3D world for a track: surfaces, barriers, terrain, scenery, sky + lighting.
 // Sim (x, y, h) maps to three (x, h, -y).
 import * as THREE from 'three';
@@ -96,13 +97,14 @@ export function buildWorld(scene, renderer, T, opts) {
   scene.add(root);
   const w2 = T.width / 2, N = T.N;
   // ---------- sky, sun, environment (sky.js)
-  const light = time === TIMES.day && sc.day ? { ...time, ...sc.day } : time;
+  const light = T.id === 'montmelo' && time.night ? barcelonaNight(time)
+    : time === TIMES.day && sc.day ? { ...time, ...sc.day } : time;
   const atmo = buildAtmosphere(scene, renderer, { time: light, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
   const activeTime = atmo.time || time;
   const { sun, hemi, sky, envRT } = atmo;
 
   const prof = opts.profile;
-  const surfaces = T.id === 'montmelo' ? buildBarcelona(root, T, opts.pitLimit)
+  const surfaces = T.id === 'montmelo' ? buildBarcelona(root, T, opts.pitLimit, activeTime.night)
     : buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silverstone);
 
   // start gantry with lights

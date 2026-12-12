@@ -138,3 +138,15 @@ test('wall query follows each barrier and leaves pit lane connections open',()=>
     assert.ok(track.wallContact(x,z,.05)?.rail.divider);
   }
 });
+
+test('the exit curves smoothly into the broken line, ending parallel to the straight',()=>{
+  const {tail,merge,exit,halfWidth}=timing.pit;
+  near(pitLane(merge)-halfWidth,verge(merge,1).edge-.075,.05);
+  near(pitLane(tail+1),pitLane(tail),.001);
+  near(pitLane(exit-1),pitLane(exit),.001);
+  for(let s=tail;s<exit;s++) {
+    const angle=pitLane(s)-pitLane(s+1);
+    assert.ok(angle>0 && angle<.07);
+    near(angle,pitLane(s-1)-pitLane(s),.0016);
+  }
+});

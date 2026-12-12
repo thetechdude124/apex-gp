@@ -3,6 +3,7 @@ import { land,wood } from '../../sim/barcelona/survey.js';
 import {frame,offset,fade,verge,mix} from '../../sim/barcelona/surface.js';
 import {length} from '../../sim/barcelona/layout.js';
 import {splitForCulling} from '../batch.js';
+import {turfGLSL} from './textures.js';
 import {trees} from './foliage.js';
 import {serviceYards,yardEdge} from './pits.js';
 
@@ -39,7 +40,7 @@ export function landscape(group,kit,stone) {
   const vertices=new T.BufferAttribute(new Float32Array(w*h*3),3);
   const colors=new T.BufferAttribute(new Float32Array(w*h*3),3);
   const indices=new Uint32Array((w-1)*(h-1)*6);
-  const meadow=new T.Color(0x768c51),grass=new T.Color(0x4a723e),color=new T.Color();
+  const meadow=new T.Color(0x71894a),grass=new T.Color(0x497341),color=new T.Color();
   const {rng}=kit;
   let n=0;
   for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
@@ -66,8 +67,8 @@ export function landscape(group,kit,stone) {
   mat.onBeforeCompile=program=>{
     program.uniforms.stone={value:stone};
     program.vertexShader='varying vec2 worldXZ;\n'+program.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldXZ=position.xz;');
-    program.fragmentShader='uniform sampler2D stone; varying vec2 worldXZ;\n'+program.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n diffuseColor.rgb*=.80+.27*texture2D(stone,worldXZ*.041).r+.13*texture2D(stone,worldXZ*.00025).b;');
+    program.fragmentShader='uniform sampler2D stone; varying vec2 worldXZ;\n'+turfGLSL+program.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n diffuseColor.rgb*=turf(worldXZ);');
   };
   const ground=new T.Mesh(g,mat);ground.receiveShadow=true;
   // Lower bends can see the banks beneath higher sections of pavement.
@@ -96,7 +97,7 @@ export function landscape(group,kit,stone) {
   }
 }
 // Montseny / coastal foothills beyond the survey.
-export function skyline(group) {
+export function skyline(group,night) {
   const v=[],c=[],idx=[];
   for(let layer=0;layer<3;layer++) {
     const radius=1050+layer*380;
@@ -107,7 +108,7 @@ export function skyline(group) {
       const x=Math.cos(a)*radius,z=Math.sin(a)*radius;
       const k=v.length/3;
       v.push(x,-150,z,x,y,z);
-      const color=new T.Color([0x3e523a,0x556955,0x647477][layer]);
+      const color=new T.Color((night?[0x080f19,0x0f1726,0x192636]:[0x3e523a,0x556955,0x647477])[layer]);
       c.push(color.r*.4,color.g*.4,color.b*.4,color.r,color.g,color.b);
       if(i)idx.push(k-2,k-1,k,k,k-1,k+1);
     }
