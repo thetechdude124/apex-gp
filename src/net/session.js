@@ -154,7 +154,11 @@ export class Net {
       if (!p || !this.players.includes(p)) return;
       this.players = this.players.filter((x) => x !== p); this.links.delete(p.id);
       // a car left without its driver is taken over by the host's AI
-      if (this.race) this.race.entries.forEach((e, i) => { if (this.owner[i] === p.id) { this.owner[i] = 0; this.race.takeOver(e, this.go.takeover); } });
+      if (this.race) this.race.entries.forEach((e, i) => {
+        if (this.owner[i] !== p.id) return;
+        this.owner[i] = 0;
+        this.race.takeOver(e, this.go.grid[i].takeover ?? this.go.takeover);
+      });
       this.on.say?.(this.inRace && !p.waiting ? `${p.name.toUpperCase()} LEFT · AI TAKES OVER` : `${p.name.toUpperCase()} LEFT`);
       this._changed();
       this._maybeLights();
@@ -190,7 +194,7 @@ export class Net {
   }
 
   // ------------------------------------------------------------------ race start
-  // host: go = { track, laps, wx, changeAt, pits, limits, time, grid: [{ o: owner id, ai, team, seat, ... }], takeover }
+  // host: go = { track, laps, wx, changeAt, pits, limits, time, grid: [{ o: owner id, ai, team, seat, takeover, ... }] }
   startRace(go) {
     if (!this.isHost || this.inRace) return;
     this.seq++;

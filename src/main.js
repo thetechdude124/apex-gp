@@ -547,7 +547,8 @@ function netStart() {
     if (t < 0) continue;
     seats[t][seat] = p.id;
     const vehicle = roomVehicle(p.vehicle, hostCar, c.fieldType);
-    grid.push({ vehicle, downforce: p.downforce, o: p.id, ai: 0, team: t, seat, name: p.name, short: p.short, num: p.car.number || TEAMS[t].drivers[seat][2], custom: p.car.custom ? { color: p.car.color, color2: p.car.color2 } : null });
+    grid.push({ vehicle, downforce: p.downforce, o: p.id, ai: 0, team: t, seat, takeover: aiParams(c.diff, TEAMS[t].pace, seat),
+      name: p.name, short: p.short, num: p.car.number || TEAMS[t].drivers[seat][2], custom: p.car.custom ? { color: p.car.color, color2: p.car.color2 } : null });
   }
   if (c.ai !== 'none') TEAMS.forEach((team, t) => team.drivers.forEach((d, seat) => {
     if (seats[t][seat] == null) grid.push({ vehicle: rivalVehicle(opponent++, hostCar, mixed), o: 0, ai: 1, team: t, seat, ...aiParams(c.diff, team.pace, seat), c: ['S', 'S', 'M', 'M', 'M', 'H'][Math.floor(Math.random() * 6)] });
@@ -556,7 +557,7 @@ function netStart() {
   const trackDef = TRACKS.find((t) => t.id === c.track);
   const netTime = c.time && trackDef?.timeOptions?.some((o) => o.value === c.time) ? c.time : cfg.get('time');
   net.startRace({ track: c.track, laps: c.laps, wx: pickWeather(c.weather, weatherChoices()), changeAt: 0.26 + Math.random() * 0.3,
-    pits: cfg.get('pits'), limits: cfg.get('limits'), time: netTime, grid, takeover: aiParams(c.diff, 1, 1) });
+    pits: cfg.get('pits'), limits: cfg.get('limits'), time: netTime, grid });
 }
 
 // every machine: the grid of the event as this machine runs it (its own car driven here, the
@@ -567,7 +568,7 @@ function netGrid(s) {
     if (g.ai) {
       const [name, short, number] = team.drivers[seat];
       return { vehicle: vehicleId(g.vehicle), name, short, number, team: team.name, color: team.color, color2: team.color2, skill: g.skill, brake: g.brake, aggression: g.aggression, consistency: g.consistency,
-        racecraft: g.racecraft, startDelay: g.startDelay, compound: g.c, remote: !net.isHost };
+        racecraft: g.racecraft, startDelay: g.startDelay, level: g.level, lineBias: g.lineBias, compound: g.c, remote: !net.isHost };
     }
     const p = cleanProfile({ name: g.name, short: g.short, car: g.custom ? { custom: true, ...g.custom } : {} });
     const base = { vehicle: vehicleId(g.vehicle), setup: { downforce: g.downforce }, name: p.name, short: p.short, number: clamp(g.num | 0, 0, 99), team: team.name, color: g.custom ? p.car.color : team.color, color2: g.custom ? p.car.color2 : team.color2,
@@ -628,9 +629,12 @@ function makeField(s) {
     ai.push({ name, short, number: num, team: t.name, color: t.color, color2: t.color2, teamObj: t,
       ...aiParams(s.diff, t.pace, di), compound: ['S', 'S', 'M', 'M', 'M', 'H'][Math.floor(Math.random() * 6)] });
   }));
-  // the quickest car/driver combinations make up a short field
-  ai.sort((a, b) => b.skill + Math.random() * 0.004 - (a.skill + Math.random() * 0.004));
-  return ai.slice(0, s.opps).map((entry, i) => ({ ...entry, vehicle: rivalVehicle(i, s.vehicle, s.mixed) }));
+  // Sample across the rankings so a short grid still spans the chosen difficulty.
+  ai.sort((a, b) => b.level - a.level);
+  return Array.from({ length: s.opps }, (_, i) => {
+    const entry = ai[Math.floor((i + 0.5) * ai.length / s.opps)];
+    return { ...entry, vehicle: rivalVehicle(i, s.vehicle, s.mixed) };
+  });
 }
 
 // the team's livery design repainted in the player's two colours

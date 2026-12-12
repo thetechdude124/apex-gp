@@ -7,13 +7,27 @@
 // through a corner with the inside car slower, one defensive move, slipstream pulls,
 // yielding when beaten into a corner, plus DRS/ERS usage and occasional mistakes.
 
-import { tyreGrip } from './physics.js';
+import { G, RHO, tyreGrip } from './physics.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sm01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 const LANES = [-1, -0.5, 0, 0.5, 1];
 // tyre-grip range the two anchor speed profiles are built for: [dry], [wet]
 const G_RANGE = { dry: [0.8, 1.04], wet: [0.6, 0.78], mixed: [0.56, 1.04] }; // mixed: a race in which the weather changes
+
+// Find the exit of the first real bend on the racing line. The distance from
+// the grid to turn-in varies by hundreds of metres between circuits.
+function firstCornerExit(T) {
+  let j = T.rl.kappa.findIndex(k => Math.abs(k) > 1 / 220);
+  if (j < 0) return 0;
+  while (j < T.N && Math.abs(T.rl.kappa[j]) > 1 / 350) j++;
+  return T.length + j * T.ds + 35;
+}
+
+function trackGap(from, to, length) {
+  const ds = to - from;
+  return ds > length / 2 ? ds - length : ds < -length / 2 ? ds + length : ds;
+}
 
 export function laneLat(T, u, j) {
   const I = T.rl.alpha[j];
@@ -40,6 +54,8 @@ export class AIDriver {
     this.brakeEffort = opts.brake ?? 1;
     this.craft = opts.racecraft ?? 1;       // 0..1 racecraft / awareness
     this.startDelay = opts.startDelay ?? 0;
+    this.lineBias = opts.lineBias ?? 0;
+    this.push = clamp(((opts.level ?? 70) - 70) / 40, 0, 1);
     this.form = 1;                          // lap-to-lap pace variation
     this.formLap = -1;
     // Speed profiles for a low and a high tyre-grip level, built once; the profile we drive to is a
@@ -52,14 +68,16 @@ export class AIDriver {
     this.prof = { I: { v: new Float32Array(n) }, L: { v: new Float32Array(n) }, R: { v: new Float32Array(n) } };
     this.gq = -1;
     this.setGrip(entry.body.gripMul * tyreGrip(entry.body.tyreWear));
-    this.u = laneOf(race.T, entry.d, entry.idx);
+    this.startEnd = race.mode === 'race' && entry.lap === 0 && !race.racing ? firstCornerExit(race.T) : 0;
+    this.stalledAt = 0;
+    this.u = this.startEnd ? Math.sign(entry.gridD) : laneOf(race.T, entry.d, entry.idx);
     this.uTarget = this.u;
     this.mode = 'line';
     this.defendUsed = -1;
     this.mistake = 0;
     this.error = 0;
     this.stuckT = 0;
-    this.thinkT = 0;
+    this.thinkT = 1;
     this.near = [];
     this.uHold = 0;
   }
@@ -97,9 +115,27 @@ export class AIDriver {
     return laneLat(T, u, j);
   }
 
+  // Use the separated lines through the first braking zone when the pack
+  // is tight. Release each car to the normal planner as soon as it has room.
+  holdGridLine(near, corner, v) {
+    const e = this.e;
+    if (!this.startEnd || e.dist >= this.startEnd || this.race.scOut || e.pitReq) return false;
+    const stall = near.find(n => n.ds > 0 && n.ds < 40 && n.ov < 1 && n.o.lap === 0 && Math.sign(n.o.d) === this.u);
+    if (stall && v > 5) this.stalledAt = e.dist + stall.ds;
+    if (e.dist - e.gridS < 125 || e.dist < this.stalledAt + 42) return true;
+    if (!near.some(n => Math.abs(n.ds) < 30)) return false;
+    if (corner && corner.dist < 2.5 * v) return true;
+    // A faster car can pull out of its column on a long run to Turn 1.
+    const catching = near.some(n => n.ds > 0 && n.ds < 40 && n.closing > 2 && Math.abs(n.o.d - e.d) < 2.5);
+    return !catching || near.some(n => n.ds > -16 && n.ds < 24 && Math.abs(n.o.d - e.d) >= 2.5);
+  }
+
   think(dt) {
     const R = this.race, T = R.T, e = this.e, N = T.N;
     const v = e.body.speed();
+    const launching = R.mode === 'race' && R.time - R.raceStart < 4;
+    const corner = this.nextCorner(e.idx, 350);
+    this.corner = corner;
     const near = [];
     let behind = null, behindGap = 1e9, ahead = null, aheadGap = 1e9;
     const P = T.pit;
@@ -109,24 +145,40 @@ export class AIDriver {
       // The divider stops at Eau Rouge. A driver crossing the grass can
       // approach the racing surface before the marked opening on Kemmel.
       if (o.exitLane && o.s < P.x0 && (o.s < P.lim1 || -o.d > T.halfWidth[o.idx] + 3)) continue;
-      let ds = o.s - e.s;
-      if (ds > T.length / 2) ds -= T.length;
-      if (ds < -T.length / 2) ds += T.length;
-      if (ds < -14 || ds > 100) continue;
+      const ds = trackGap(e.s, o.s, T.length);
+      if (ds < (this.startEnd ? -32 : -14) || ds > 100) continue;
       const ov = o.body.speed();
       let oh = o.body.psi - Math.atan2(T.ty[o.idx], T.tx[o.idx]);
       oh = Math.atan2(Math.sin(oh), Math.cos(oh));
-      const troubled = Math.abs(oh) > 0.35 || (o.ai && ov < 0.55 * o.ai.vAt(o.ai.u, o.idx));
-      near.push({ o, ds, ov, troubled });
+      const troubled = Math.abs(oh) > 0.35 || (!launching && ov < 0.55 * (o.ai ? o.ai.vAt(o.ai.u, o.idx) : v));
+      // A faster car tucked up behind a slower class has already matched
+      // its speed. Include the pace it could make in clear air when planning
+      // a pass. Braking and collision avoidance still use actual speeds.
+      let closing = v - ov;
+      if (ds >= 6.5 && ds < 40 && closing > -2 && (!corner || corner.dist > v * 2.5)) {
+        const theirPace = o.ai ? o.ai.vAt(o.ai.u, o.idx) : ov;
+        const advantage = this.vAt(this.u, o.idx) - theirPace;
+        if (advantage > 4) closing = Math.max(closing, 0.5 * advantage);
+      }
+      near.push({ o, ds, ov, troubled, closing });
       if (ds < -2 && -ds < behindGap) { behindGap = -ds; behind = o; }
       if (ds > 2 && ds < aheadGap) { aheadGap = ds; ahead = o; }
     }
     this.near = near;
+    this.inTraffic = near.some(n => n.ds > -10 && n.ds < 24);
     this.ahead = ahead; this.aheadGap = aheadGap;
     // blue flag: a car a lap ahead is right behind us -> no defending, ease off line
     this.blue = !!(behind && behindGap < 30 && behind.dist - e.dist > T.length * 0.5);
-    const corner = this.nextCorner(e.idx, 350);
-    this.corner = corner;
+    // Battery: good racers save it for attack and defence.
+    this.useErs = this.craft > 0.35
+      ? (ahead && aheadGap < 70) || (behind && behindGap < 25) || e.body.ers > e.body.p.ersCap * (0.8 - 0.7 * this.push)
+      : e.body.ers > e.body.p.ersCap * 0.5;
+
+    if (this.holdGridLine(near, corner, v)) {
+      this.mode = 'start';
+      return;
+    }
+    this.startEnd = 0;
     // one defensive move per corner, decided on the straight
     if (behind && behindGap < 18 && corner && corner.dist < 350 && corner.dist > v * 1.3 && this.defendUsed !== corner.idx && this.defendUsed !== -corner.idx - 2 && R.racing) {
       if (behind.body.speed() > v - 1 && Math.random() < 0.25 + this.aggr * 0.6) this.defendUsed = corner.idx;
@@ -138,7 +190,7 @@ export class AIDriver {
     const fut = [0, 15, 35, 60, Math.max(90, v * 2.2)].map((m) => (e.idx + Math.round(m / T.ds)) % N);
     const myLatNow = e.d;
     let best = this.u, bestCost = 1e9;
-    let leastBad = this.u, leastBadSep = -1;
+    let leastBad = this.u, leastBadSep = -Infinity;
     const costs = [];
     const lap1 = e.lap <= 1 && R.racing;
     const sepReq = (lap1 ? 3.0 : 2.7) + (1 - this.craft) * 0.35 + (R.wet ? 0.3 : 0); // weaker drivers (and everyone in the rain) leave more room
@@ -154,17 +206,19 @@ export class AIDriver {
       const latNow = laneLat(T, u, e.idx);
       for (const n of near) {
         const o = n.o, closing = v - n.ov;
-        const along = n.ds > -6.5 && n.ds < 6.5;
+        const along = Math.abs(n.ds) < 6.5 || (Math.abs(n.ds) < 13 && Math.abs(o.d - myLatNow) > 2.3 && Math.abs(n.ds - closing * 0.6) < 8);
         if (along) {
-          if ((o.d - myLatNow) * (o.d - latNow) < 0 && Math.abs(o.d - myLatNow) < 5) { blocked = true; minSep = 0; }
-          minSep = Math.min(minSep, Math.abs(latNow - o.d));
-          for (const j of fut) minSep = Math.min(minSep, Math.abs(laneLat(T, u, j) - this.otherLat(o, j)));
+          // Signed clearance keeps a boxed driver on their own side, even
+          // if a lane on the far side of the other car looks wide open.
+          const side = Math.sign(myLatNow - o.d) || 1;
+          minSep = Math.min(minSep, side * (latNow - o.d));
+          for (const j of fut) minSep = Math.min(minSep, side * (laneLat(T, u, j) - this.otherLat(o, j)));
           if (minSep < sepReq) blocked = true;
         } else if (n.ds >= 6.5 && n.troubled) {
           const j = (e.idx + Math.round(n.ds / T.ds)) % N;
           if (Math.abs(laneLat(T, u, j) - o.d) < 4.0) cost += 30;
         } else if (n.ds >= 6.5) {
-          const tCatch = closing > 0.3 ? (n.ds - 6) / closing : 99;
+          const tCatch = n.closing > 0.3 ? (n.ds - 6) / n.closing : 99;
           if (tCatch < 4) {
             const j = (e.idx + Math.round((n.ds + n.ov * tCatch) / T.ds)) % N;
             const sep = Math.abs(laneLat(T, u, j) - this.otherLat(o, j));
@@ -199,19 +253,18 @@ export class AIDriver {
     if (!this.boxed && best !== this.uTarget) {
       const curIdx = LANES.indexOf(this.uTarget);
       const curCost = curIdx >= 0 ? costs[curIdx] : 1e9;
-      if (curCost >= 1e9 || (this.uHold <= 0 && bestCost < curCost - 0.4)) { this.uTarget = best; this.uHold = 0.5; }
+      const committed = corner && corner.dist < v * 0.7 && !near.some(n => n.troubled);
+      if (curCost >= 1e9 || (!committed && this.uHold <= 0 && bestCost < curCost - 0.4)) {
+        this.uTarget = best;
+        this.uHold = 1.15 - 0.5 * this.aggr;
+      }
     }
     if (this.boxed) this.uTarget = leastBad;
     else if (this.pitting) this.uTarget = P.entryTarget ? 0 : P.side;
-    // In clear air at Spa, line up the linked corners as a sequence. The
-    // short passing-lane horizon can otherwise strand a car on the left
-    // of the downhill straight until the first turn-in at Eau Rouge.
-    else if (T.spa && !near.length) this.uTarget = 0;
+    // In clear air, line up the linked corners as a sequence. The short
+    // planning horizon can otherwise strand a car on a passing line.
+    else if (!near.length) this.uTarget = 0;
     this.mode = this.boxed ? 'boxed' : defending ? 'defend' : Math.abs(this.uTarget) > 0.1 ? 'lane' : 'line';
-    // battery: good racers save it for attack and defence, weaker ones just burn it when it's full
-    this.useErs = this.craft > 0.35
-      ? (ahead && aheadGap < 70) || (behind && behindGap < 25) || e.body.ers > e.body.p.ersCap * 0.8
-      : e.body.ers > e.body.p.ersCap * 0.5;
   }
 
   control(dt) {
@@ -230,13 +283,14 @@ export class AIDriver {
     // nobody drives every lap identically: a little form variation per lap, more for weaker drivers
     if (e.lap !== this.formLap) { this.formLap = e.lap; this.form = 1 + (Math.random() - 0.6) * (0.004 + 0.016 * (1 - this.craft)); }
     this.thinkT += dt;
-    if (this.thinkT > 0.1) { this.think(this.thinkT); this.thinkT = 0; }
+    if (this.thinkT > 0.12 - 0.05 * this.craft) { this.think(this.thinkT); this.thinkT = 0; }
 
     const v = body.speed();
     // Commit to the chosen side at La Source. A full lane change at the
     // apex runs the outside car off the road as the hairpin opens up.
     const hairpin = T.spa && e.s > 220 && e.s < 314;
-    const du = (hairpin ? .19 : 0.55 + 0.35 * this.aggr) * dt;
+    const loaded = clamp(Math.abs(body.ayS) / 20, 0, 1);
+    const du = (hairpin ? .19 : (0.55 + 0.35 * this.aggr) * (1 - 0.6 * loaded)) * dt;
     this.u += clamp(this.uTarget - this.u, -du, du);
 
     // ----- steering: pure pursuit to a point on the blended line
@@ -244,6 +298,16 @@ export class AIDriver {
     const jf = e.idx + e.frac + Ld / T.ds;
     const j0 = Math.floor(jf) % N, j1 = (j0 + 1) % N, f = jf - Math.floor(jf);
     let lat = laneLat(T, this.u, j0) * (1 - f) + laneLat(T, this.u, j1) * f;
+    // The grid box seldom lies on a precomputed line. Follow its offset
+    // along the road first, then ease across as speed and sight distance grow.
+    lat += this.lineBias * (1 - Math.abs(this.u) * 0.65);
+    if (this.startEnd) {
+      const release = 30 + 25 * (1 - this.aggr);
+      lat = e.gridD + (lat - e.gridD) * sm01((e.dist - e.gridS - release) / 90);
+      // The middle is free between the two starting columns. Commit to
+      // passing a stalled car there until our rear wheels are clear.
+      if (this.stalledAt) lat *= sm01((e.dist - this.stalledAt - 7) / 35);
+    }
     // pit stop this lap: move across to the pit side and peel off into the entry road
     const P = T.pit;
     let pitR = null;
@@ -274,20 +338,42 @@ export class AIDriver {
     if (lx < 0) steer = Math.sign(ly) || 1;
 
     // ----- speed target from the blended profile, with braking look-ahead
-    const look = Math.round((v * 0.16 + 3) / T.ds);
-    let vt = this.vAt(this.u, (e.idx + look) % N);
-    const drsGain = body.drsOpen ? Math.cbrt(body.p.CdA / (body.p.CdA - body.p.drsCd)) : 1;
-    const straightAt = (j) => Math.abs(T.rl.kappa[j]) < 1 / 1000 && R.inDrsZone(j);
-    if (body.drsOpen && straightAt((e.idx + look) % N)) vt *= drsGain;
-    for (let q = look; q < look + 70; q += 5) {
+    const p = body.p;
+    const push = this.push * (R.wet ? 0.4 : 1) * (this.boxed ? 0.5 : 1);
+    // GT3s need to start shedding speed sooner to keep the rear stable.
+    // Interpolate between samples to avoid pulsing the pedals every two metres.
+    const preview = e.classId === 'gt3' ? 0.21 : 0.16 - 0.03 * push;
+    const lookF = e.frac + (v * preview + 3) / T.ds;
+    const look = Math.floor(lookF), blend = lookF - look;
+    const drsGain = body.drsOpen ? Math.cbrt(p.CdA / (p.CdA - p.drsCd)) : 1;
+    const reserve = this.inTraffic ? 0.055 : 0.035 * Math.abs(this.u);
+    // The forward pass models acceleration with engine power alone. On
+    // straights an expert can beat that estimate with ERS, DRS or a tow.
+    // Keep the braking and corner limits, including those on the next lane.
+    const targetAt = (u, j) => {
+      const speed = this.vAt(u, j) * (1 - blend) + this.vAt(u, (j + 1) % N) * blend;
+      const k = Math.max(Math.abs(T.rl.kappa[j]), Math.abs(u) * Math.abs((u > 0 ? T.lineL : T.lineR).kappa[j]));
+      // Leave some lateral grip to hold a tighter line in fast corners.
+      // Apply this ahead of turn-in, while we can still brake in a straight line.
+      if (reserve && k * speed * speed > 12) return speed * (1 - reserve * sm01((k * speed * speed - 12) / 20));
+      if (k > 0.005 || this.vAt(u, (j + 3) % N) < speed - 0.3) return speed;
+      const gain = body.drsOpen && k < 0.001 && R.inDrsZone(j) ? drsGain : 1;
+      return speed * gain + push * 10 * sm01(1 - k / 0.005);
+    };
+    let vt = targetAt(this.u, (e.idx + look) % N);
+    const downforce = 0.5 * RHO * p.ClA * v * v;
+    const decel = (30 + push * clamp(p.mu * (G + downforce / p.mass) - 30, 0, 8)) * Math.min(1, this.gq);
+    for (let q = look; q < look + 85; q += 5) {
       const j = (e.idx + q) % N;
-      const cornerSpeed = this.vAt(this.uTarget, j) * (body.drsOpen && straightAt(j) ? drsGain : 1);
-      const allow = Math.sqrt(cornerSpeed ** 2 + 2 * 30 * Math.min(1, this.gq) * Math.max(0, q * T.ds - v * 0.25));
+      const cornerSpeed = targetAt(this.uTarget, j);
+      const distance = (q + blend - e.frac) * T.ds;
+      const allow = Math.sqrt(cornerSpeed ** 2 + 2 * decel * Math.max(0, distance - v * (0.25 - 0.05 * push)));
       if (allow < vt) vt = allow;
     }
     const kap = Math.abs(T.rl.kappa[(e.idx + look) % N]);
     // dirty air: less downforce when following closely -> carry less speed in corners
-    if (e.dirty > 0.05 && kap > 1 / 500) vt *= 1 - 0.075 * e.dirty;
+    if (e.dirty > 0.05 && kap > 1 / 500) vt *= 1 - 0.09 * e.dirty;
+    if (kap > 1 / 400 && (this.boxed || Math.abs(this.u - this.uTarget) > 0.15)) vt *= 0.95;
     if (e.dmg > 0 && kap > 1 / 800) vt *= 1 - 0.09 * e.dmg; // a broken wing
     vt *= this.form;
     if (hairpin && Math.abs(this.u) > .15) vt = Math.min(vt, this.vAt(0, (e.idx + look) % N));
@@ -301,7 +387,7 @@ export class AIDriver {
     // wide), and once in a while one loses the car altogether and goes off into the barrier on the
     // outside: that is his race. More often with a car on his gearbox, on the first lap, in the wet.
     if (this.error > 0) { vt *= 1.32; this.error -= dt; }
-    else if (R.damage && R.racing && !R.scOut && e.finishedAt == null && this.corner && this.corner.dist < v * 2.2 && v > 45 && R.time - R.raceStart > 12) {
+    else if (R.damage && R.racing && !this.startEnd && !R.scOut && e.finishedAt == null && this.corner && this.corner.dist < v * 2.2 && v > 45 && R.time - R.raceStart > 12) {
       const risk = (1 - this.consistency + 0.012) * dt * (this.aheadGap < 15 ? 2 : 1) * (e.lap <= 1 ? 1.8 : 1) * (R.wet ? 2 : 1), x = Math.random();
       if (x < risk * 0.011 && !e.isPlayer) { e.losing = R.time; e.loseSide = -this.corner.side || 1; }
       else if (x < risk * 0.1) this.error = 0.9 + Math.random() * 0.6;
@@ -309,25 +395,31 @@ export class AIDriver {
     if (this.mistake > 0) { vt *= 1.05; this.mistake -= dt; }
     else if (R.racing && kap > 1 / 100 && Math.random() < (1 - this.consistency) * dt * 0.3) this.mistake = 0.7;
 
-    // ----- traffic: never drive into a car in our path; yield when beaten
+    // Refresh the actual gap every physics step. Compare lines at the SAME
+    // point on the road: through a hairpin the car in the other lane can be
+    // at our current lateral offset without being in our path.
     const corner = this.corner;
     for (const n of this.near) {
-      const o = n.o, ov = o.body.speed();
-      if (n.ds > 0.5) {
-        const jo = o.idx;
-        const myPathAtThem = laneLat(T, this.u, jo);
-        const wide = n.troubled ? 3.6 : 2.25;
-        const latOverlap = Math.abs(o.d - e.d) < wide || Math.abs(o.d - myPathAtThem) < wide || (n.ds < 25 && Math.abs(o.d - lat) < wide);
-        if (latOverlap) {
-          // (in the rain: a longer gap and gentler closing, because everyone's braking is longer)
-          const gap = n.ds - (R.wet ? 8.0 : 6.0);
-          const safe = ov + Math.sign(gap) * Math.sqrt(2 * (R.wet ? 5 : 8) * Math.abs(gap)) * 0.85;
-          if (safe < vt) vt = Math.max(0, safe);
+      const o = n.o;
+      const ds = trackGap(e.s, o.s, T.length);
+      if (ds < -6.5) continue;
+      const ov = o.body.speed();
+      if (ds > 0.5) {
+        const offset = e.d - laneLat(T, this.u, e.idx);
+        const path = this.startEnd && e.dist < this.stalledAt + 7 ? 0 : laneLat(T, this.u, o.idx) + offset * clamp(1 - ds / 35, 0, 1);
+        if (Math.abs(o.d - path) < (n.troubled && !this.startEnd ? 3.1 : 2.35)) {
+          // Leave time to react to braking up the queue. Close the last
+          // few metres progressively instead of racing up to the rear wing.
+          const headway = (this.startEnd ? 0.14 : 0.07) + 0.05 * (1 - this.craft) + (R.wet ? 0.08 : 0);
+          const gap = ds - 6.4 - v * headway;
+          const closing = Math.min(gap * 1.45, Math.sqrt((R.wet ? 11 : 17) * Math.max(0, gap)));
+          const braking = clamp(-o.body.axS, 0, 40);
+          vt = Math.min(vt, Math.max(0, ov + closing - braking * 0.1));
         }
       }
-      if (n.ds > -6.5 && n.ds < 9 && corner && corner.dist < v * 2.0) {
+      if (!this.startEnd && ds < 9 && corner && corner.dist < v * 2.0) {
         const outside = Math.sign(e.d - o.d) !== corner.side;
-        const behindThem = n.ds > 1.5 || (n.ds > -1.0 && outside);
+        const behindThem = ds > 1.5 || (ds > -1.0 && outside);
         if (behindThem && (this.boxed || Math.abs(this.otherLat(o, corner.idx) - laneLat(T, this.u, corner.idx)) < 2.8)) {
           vt = Math.min(vt, Math.max(ov - 3.5, vt * 0.6, 10));
         }
@@ -347,13 +439,19 @@ export class AIDriver {
 
     let throttle = 0, brake = 0;
     const err = vt - v;
-    if (err > 0) throttle = clamp(0.25 + err * 0.4, 0, 1);
+    if (err > 0) throttle = clamp(0.25 + err * (0.4 + 0.38 * push), 0, 1);
     else if (err > -1.2) throttle = clamp(0.25 + err * 0.2, 0, 1);
     else brake = clamp(-err * 0.22, 0, 1);
     const rearSlip = Math.abs(Math.atan2(body.vy - body.p.b * body.r, Math.max(3, Math.abs(body.vx))));
     if (rearSlip > 0.07) throttle *= Math.max(0, 1 - (rearSlip - 0.07) * 9);
+    // When the front washes wide on a long bend, wait for it to bite
+    // before following the speed profile back onto the throttle.
+    if (body.understeer > 0) {
+      const wide = Math.sign(steer) * (laneLat(T, this.u, e.idx) - e.d);
+      throttle *= 1 - body.understeer * sm01(wide / 1.5);
+    }
     // progressive throttle on low-speed exits (no stamping on it in 2nd gear with lock on)
-    if (v < 40 && Math.abs(steer) > 0.3) throttle = Math.min(throttle, 0.35 + (40 - v) * 0 + (1 - Math.abs(steer)) * 0.8);
+    if (v < 40 && Math.abs(steer) > 0.3) throttle = Math.min(throttle, 0.35 + (1 - Math.abs(steer)) * 0.8);
     if (body.spinR) throttle *= 0.6;
 
     // stuck / spun recovery
@@ -364,6 +462,9 @@ export class AIDriver {
     if (this.stuckT > 3.5) { R.recover(e); this.stuckT = 0; this.u = laneOf(T, e.d, e.idx); this.uTarget = this.u; }
 
     const drs = e.drsAvail && R.inDrsZone(e.idx);
-    return { throttle, brake, steer, ers: this.useErs && !R.scOut, drs };
+    // Save the battery when the tyres cannot even put engine power down.
+    const rearLoad = p.mass * G * p.a / p.L + downforce * (1 - p.aeroBal);
+    const ers = this.useErs && !R.scOut && p.ersP > 0 && v * p.mu * this.gq * rearLoad > p.P;
+    return { throttle, brake, steer, ers, drs };
   }
 }
