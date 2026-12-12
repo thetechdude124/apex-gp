@@ -79,7 +79,7 @@
   @keyframes ld { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 
   /* ---------- HUD ---------- */
-  #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
+  #hud { --mirror-width: min(440px, 30vw); --entry-top: calc(var(--mirror-width) / 4 + 26px); position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
   .panel { background: var(--bg); backdrop-filter: blur(6px); border-radius: 6px; }
   #tl { position: absolute; left: 18px; top: 18px; display: flex; flex-direction: column; gap: 6px; }
   #posbox { display: flex; gap: 6px; }
@@ -172,6 +172,9 @@
   #pitbox.req { border-left-color: #35b6ff; } #pitbox.open { border-left-color: #39ff6a; } #pitbox.late { border-left-color: #ffd400; animation: drsflash .9s steps(2) infinite; }
   #pitbox.released { border-left-color: #39ff6a; }
   #pitbox.gate { align-items: center; gap: 12px; width: 280px; }
+  #pitbox.gate:has(.current) { width: 328px; }
+  #pitbox .current { min-width: 53px; padding-right: 12px; border-right: 1px solid #ffffff44; font-size: 27px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; }
+  #pitbox .current small { display: block; margin-top: 3px; font-size: 10px; letter-spacing: 1px; color: #c4c8d0; }
   #pitbox.gate.approach { color: #ffdc46; border-left-color: currentColor; }
   #pitbox.gate.released { color: #39ff6a; }
   #pitbox.gate .s { color: #f1f2f5; font-size: 13px; font-weight: 600; }
@@ -194,9 +197,32 @@
   #pitnow::before { content: ''; width: 26px; height: 26px; border-radius: 50%; background: var(--signal); box-shadow: inset 0 2px 4px #ffffff77, 0 0 14px var(--signal); }
   #pitnow b { display: block; color: var(--signal); font-size: clamp(18px, 2vw, 27px); font-weight: 900; font-style: italic; letter-spacing: 1px; }
   #pitnow span { color: #ecf1fa; font-size: 12px; font-weight: 800; letter-spacing: .8px; }
+  #pitnow .reading, #pitnow.entry::before { display: none; }
+  #pitnow.entry { top: var(--entry-top); gap: 0; padding: 9px 0; border: 0; border-bottom: 4px solid var(--signal); background: #090d16f2; box-shadow: 0 4px 18px #0007; }
+  #pitnow.entry .reading { display: block; width: clamp(100px, 10vw, 142px); text-align: center; }
+  #pitnow.entry .reading + div { border-left: 1px solid #ffffff38; }
+  #pitnow.entry .reading strong { display: inline-block; margin-top: 3px; font-size: clamp(28px, 3vw, 40px); line-height: 1; font-weight: 900; }
+  #pitnow.entry .reading small { font-size: 11px; font-weight: 800; }
+  #pitnow.entry #pitspeed { color: var(--signal); }
+  #pitnow.entry .instruction { width: clamp(205px, 18vw, 265px); text-align: center; }
+  #pitnow.entry .instruction b { font-size: clamp(18px, 1.6vw, 25px); margin-bottom: 4px; }
+  #pitnow.entry ~ #flag { top: calc(var(--entry-top) + 92px); }
+  #pitnow.entry ~ #flag:is(.yellow, .green, .sc) ~ #toast { top: max(27%, var(--entry-top) + 138px); }
+  @media (max-width: 980px) {
+    #pitnow.entry .reading { width: 85px; }
+    #pitnow.entry .reading small, #pitnow.entry span { font-size: 10px; }
+    #pitnow.entry .instruction { width: 158px; }
+    #pitnow.entry .instruction b { font-size: 15px; letter-spacing: .4px; }
+    #hud:has(#pitnow.entry) :is(#tower, #tr) { max-width: max(150px, 50vw - 190px); }
+  }
+  @media (max-width: 679px) {
+    #pitnow.entry { max-width: calc(100vw - 8px); }
+    #hud:has(#pitnow.entry) :is(#tl, #tr) { top: calc(var(--entry-top) + 80px); }
+    #hud:has(#pitnow.entry ~ #flag:is(.yellow, .green, .sc)) :is(#tl, #tr) { top: calc(var(--entry-top) + 138px); }
+  }
   #banner { position: absolute; left: 50%; top: 138px; transform: translateX(-50%); display: none; padding: 9px 20px; text-align: center; border-bottom: 3px solid #ffd400; white-space: nowrap; }
   /* rear-view mirror frame (the image itself is drawn by WebGL underneath) */
-  #mirror { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: min(440px, 30vw); aspect-ratio: 4 / 1; border: 3px solid #0c0d10; border-radius: 7px; box-shadow: 0 0 0 1px rgba(255,255,255,0.18), 0 4px 14px rgba(0,0,0,0.5), inset 0 0 18px rgba(0,0,0,0.55); visibility: hidden; }
+  #mirror { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: var(--mirror-width); aspect-ratio: 4 / 1; border: 3px solid #0c0d10; border-radius: 7px; box-shadow: 0 0 0 1px rgba(255,255,255,0.18), 0 4px 14px rgba(0,0,0,0.5), inset 0 0 18px rgba(0,0,0,0.55); visibility: hidden; }
   #banner.pit { border-bottom-color: #35b6ff; padding: 12px 26px; } #banner.pit #bannerb { font-size: 26px; color: #6fd0ff; } #banner.pit span { font-size: 15px; }
   #bannerb { display: block; font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: 2px; } #banner span { color: #d6d9df; font-size: 13px; } #banners b { color: #fff; }
   #tower .ty { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #888; font-size: 8px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }
@@ -455,7 +481,11 @@
   <div id="mirror"></div>
   <div id="drsbig"><b>DRS</b><span id="drstxt"></span></div>
   <div id="pitbox" class="panel"></div>
-  <div id="pitnow" class="panel"><div><b id="pitnowb"></b><span id="pitnows"></span></div></div>
+  <div id="pitnow" class="panel">
+    <div class="reading"><span>PIT LIMIT</span><br><strong id="pitlimit"></strong> <small>KM/H</small></div>
+    <div class="reading"><span>YOUR SPEED</span><br><strong id="pitspeed"></strong> <small>KM/H</small></div>
+    <div class="instruction"><b id="pitnowb"></b><span id="pitnows"></span></div>
+  </div>
   <div id="banner" class="panel"><b id="bannerb"></b><span id="banners"></span></div>
   <div id="startlights" class="panel"><span id="launchHint"></span><div></div><div></div><div></div><div></div><div></div></div>
   <div id="tags"></div>

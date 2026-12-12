@@ -46,7 +46,9 @@ Enter your driver name and choose a random or custom starting position. With Ran
 
 **Advanced Settings → Driving Aids → Pit assist** is on by default. Follow the blue arrows and steer through the pit approach. The assist brakes as needed, drives from the entry line through your stop and gives you control at the marked exit. Each driver can turn it off, including in multiplayer.
 
-**Advanced Settings → Race → Pit speed limit** defaults to **60 km/h**. The limiter engages at the entry line and releases at the exit line. Cross too fast and the car drops to 60 immediately. You serve three seconds before the crew starts. Choose **Unlimited** to remove the limiter and speeding penalty. The host sets this rule for everyone in a room.
+**Advanced Settings → Race → Pit speed limit** defaults to **60 km/h**. As soon as you turn into the pit lane, the HUD shows the limit, your speed and the distance to the entry line. Amber means you're above the limit. Red signals braking and green means you're within the limit.
+
+The limiter engages at the entry line and releases at the exit line. Cross too fast and the car drops to 60 immediately. You serve three seconds before the crew starts. Choose **Unlimited** to remove the limiter and speeding penalty. The host sets this rule for everyone in a room.
 
 With pit assist off, steer into your numbered box along the blue arrows. Brake at the red bar and stop on the yellow mark. The brake cue adjusts to your speed and grip. A perfect stop takes 2.15 seconds, 0.35 seconds quicker than an assisted stop. Braking early or late and parking off-centre cost time. If you overshoot, hold the brake to reverse and use the throttle to select first again.
 

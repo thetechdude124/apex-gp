@@ -7,8 +7,7 @@ import { COMPOUNDS } from './sim/physics.js';
 
 const $ = (id) => document.getElementById(id);
 
-// Keep the speed roundel beside the pit instructions so neither the
-// entry sign nor traffic on the merge disappears behind a centre toast.
+// Keep the speed roundel beside the pit instructions once past the line.
 export function pitGateStatus(race, player) {
   const P = race.T.pit, p = player.pit;
   if (player.autopilot || player.finishedAt != null) return null;
@@ -41,8 +40,8 @@ export function pitGateStatus(race, player) {
   return null;
 }
 
-// The central cue is reserved for the next driving action. Keep signs,
-// traffic and the target on the road visible through the approach.
+// Show the target and live speed as soon as the car takes the entry road.
+// The braking distance determines when the cue turns red.
 export function pitSignal(race, e) {
   const p = e.pit, P = race.T.pit;
   if (e.autopilot || e.finishedAt != null) return null;
@@ -51,10 +50,16 @@ export function pitSignal(race, e) {
   if (!p) {
     const distance = race.pitEntryDistance(e);
     if (distance == null) return null;
-    if (race.pitLimit && e.body.speed() > P.speed && distance < brakingDistance(e, P.speed) + 8) {
-      return ['red', race.pitAssist ? 'ASSIST BRAKING' : 'BRAKE · 60 KM/H', `ENTRY LINE IN ${Math.ceil(distance)} M`];
+    if (race.pitLimit) {
+      const v = e.body.speed(), fast = v > P.speed + 1e-6;
+      const limit = Math.round(P.speed * 3.6), speed = Math.round(v * 3.6);
+      const brake = fast && distance < brakingDistance(e, P.speed) + 8;
+      const action = brake ? (assisted ? 'ASSIST BRAKING' : 'BRAKE') : fast ? 'TOO FAST' : 'WITHIN LIMIT';
+      // A fraction over the limit can still earn a hold even when the dash rounds down.
+      return [brake ? 'red' : fast ? 'amber' : 'green', action, `ENTRY LINE IN ${Math.ceil(distance)} M`,
+        { limit, speed: fast && speed === limit ? `${speed}+` : speed }];
     }
-    if (race.pitLimit || e.driveThroughDue || race.pitRule === 'off') return null;
+    if (e.driveThroughDue || race.pitRule === 'off') return null;
     entry = distance;
   }
   if (p?.phase === 'stop' || p?.exitHold) {
@@ -354,15 +359,20 @@ export class HUD {
     // Pit strategy, speed limit and local driver guidance
     {
       let html = '', cls = '';
-      const gate = pitGateStatus(race, player);
+      const signal = pitSignal(race, player), speeds = signal?.[3];
+      const gate = speeds ? null : pitGateStatus(race, player);
       const P = T.pit, r = P.rel(player.s);
-      if (gate) {
+      if (speeds) {
+        $('pitlimit').textContent = speeds.limit;
+        $('pitspeed').textContent = speeds.speed;
+      } else if (gate) {
         const [state, title, hint] = gate;
         cls = 'gate ' + state;
         const limit = Math.round(P.speed * 3.6);
         const label = state === 'released' ? 'Speed limit ends' : `${limit} kilometres per hour`;
         const sign = race.pitLimit ? `<div class="roundel" role="img" aria-label="${label}">${limit}</div>` : '';
-        html = `${sign}<div><div class="h">${title}</div><div class="s">${hint}</div></div>`;
+        const current = player.pit && race.pitLimit ? `<div class="current">${Math.round(v)} <small>KM/H</small></div>` : '';
+        html = `${sign}${current}<div><div class="h">${title}</div><div class="s">${hint}</div></div>`;
       } else if (race.isTimeTrial && !player.pit) {
         const side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
         const key = bindings.text('pit');
@@ -398,10 +408,10 @@ export class HUD {
         el.style.display = gate ? 'flex' : html ? 'block' : 'none';
         el.className = 'panel ' + cls;
       }
-      const pn = $('pitnow'), signal = pitSignal(race, player);
+      const pn = $('pitnow');
       pn.style.display = signal ? 'flex' : 'none';
+      pn.className = signal ? 'panel ' + signal[0] + (speeds ? ' entry' : '') : 'panel';
       if (signal) {
-        pn.className = 'panel ' + signal[0];
         $('pitnowb').textContent = signal[1];
         $('pitnows').textContent = signal[2];
       }

@@ -36,6 +36,41 @@ function park({ race, e, P }, along = 0, lat = P.boxD) {
   race.substep(SUBSTEP, brake);
 }
 
+test('pit speed guidance starts at the turn-in and updates before braking is due', () => {
+  const { race, e, P } = session({ pitAssist: false });
+  const r = P.e0 + 35;
+  const edge = race.T.width / 2;
+  race.place(e, r, P.side * (edge - .1), 100 / 3.6);
+  assert.equal(pitSignal(race, e), null, 'requesting a stop on track is not an entry');
+  e.pitReq = false;
+  race.place(e, r, P.side * (edge + .1), 100 / 3.6);
+  const distance = race.pitEntryDistance(e);
+  assert.ok(distance > brakingDistance(e, P.speed) + 8);
+  assert.deepEqual(pitSignal(race, e), ['amber', 'TOO FAST', `ENTRY LINE IN ${Math.ceil(distance)} M`, { limit: 60, speed: 100 }]);
+
+  race.place(e, P.lim0 - 4, P.side * P.laneD, 84 / 3.6);
+  const urgent = pitSignal(race, e);
+  assert.deepEqual(urgent.slice(0, 2), ['red', 'BRAKE']);
+  assert.deepEqual(urgent[3], { limit: 60, speed: 84 });
+  race.pitAssist = true;
+  assert.equal(pitSignal(race, e)[1], 'ASSIST BRAKING');
+  race.place(e, P.lim0 - 2, P.side * P.laneD, 60.2 / 3.6);
+  assert.equal(pitSignal(race, e)[3].speed, '60+', 'a small overspeed must not look safe');
+  for (const speed of [60, 53]) {
+    race.place(e, P.lim0 - 2, P.side * P.laneD, speed / 3.6);
+    const safe = pitSignal(race, e);
+    assert.equal(safe[0], 'green');
+    assert.deepEqual(safe[3], { limit: 60, speed });
+  }
+});
+
+test('unlimited entry has no speed warning, even at the limiter line', () => {
+  const { race, e, P } = session({ pitLimit: false, pits: 'off' });
+  race.place(e, P.lim0 - 1, P.side * P.laneD, 120 / 3.6);
+  assert.equal(pitGateStatus(race, e)[0], 'approach');
+  assert.equal(pitSignal(race, e), null);
+});
+
 test('assist and the 60 km/h rule default on, with braking before the sign and handback at pit exit', () => {
   const { race, e, P, b } = session();
   assert.ok(race.pitLimit && race.pitAssist);
