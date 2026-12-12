@@ -7,7 +7,7 @@
 // through a corner with the inside car slower, one defensive move, slipstream pulls,
 // yielding when beaten into a corner, plus DRS/ERS usage and occasional mistakes.
 
-import { G, RHO, tyreGrip } from './physics.js';
+import { G, RHO, brakingDecel, tyreGrip } from './physics.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sm01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
@@ -400,6 +400,7 @@ export class AIDriver {
     // point on the road: through a hairpin the car in the other lane can be
     // at our current lateral offset without being in our path.
     const corner = this.corner;
+    const brakeLimit = brakingDecel(p, this.gq, v);
     for (const n of this.near) {
       const o = n.o;
       const ds = trackGap(e.s, o.s, T.length);
@@ -416,6 +417,12 @@ export class AIDriver {
           const closing = Math.min(gap * 1.45, Math.sqrt((R.wet ? 11 : 17) * Math.max(0, gap)));
           const braking = clamp(-o.body.axS, 0, 40);
           vt = Math.min(vt, Math.max(0, ov + closing - braking * 0.1));
+          // If the leader can outbrake us, our stopping distance must fit
+          // inside theirs plus the spare road between the two cars.
+          if (braking > brakeLimit) {
+            const available = ov * ov / (2 * braking) + Math.max(0, gap);
+            vt = Math.min(vt, Math.sqrt(2 * brakeLimit * available));
+          }
         }
       }
       if (!this.startEnd && ds < 9 && corner && corner.dist < v * 2.0) {

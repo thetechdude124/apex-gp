@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CarBody, COMPOUNDS, DIFF_DEFAULT, SURF, axleLimits, steerCommand } from '../src/sim/physics.js';
+import { CarBody, COMPOUNDS, DIFF_DEFAULT, SURF, axleLimits, brakingDecel, steerCommand } from '../src/sim/physics.js';
 import { SUBSTEP } from '../src/sim/race.js';
 import { VEHICLES, carParams } from '../src/sim/vehicles.js';
 
@@ -47,10 +47,14 @@ function brake(id, from, to = 0, compound = 'M') {
   const b = player(id);
   b.gripMul = COMPOUNDS[compound].mu;
   b.setPose(0, 0, 0, from / 3.6);
+  const estimate = (b.vx ** 2 - (to / 3.6) ** 2) / (2 * brakingDecel(b.p, b.gripMul, b.vx, to / 3.6));
   const pedal = { throttle: 0, brake: 1, steer: 0, hold: true };
   for (let i = 0; i < 8 / SUBSTEP; i++) {
     b.step(SUBSTEP, pedal, road);
-    if (b.vx <= Math.max(.1, to / 3.6)) return b.X;
+    if (b.vx <= Math.max(.1, to / 3.6)) {
+      near(estimate, b.X, b.X * .1, id + ' ' + compound + ' predicted braking distance');
+      return b.X;
+    }
   }
   assert.fail(id + ' failed to slow to ' + to + ' km/h');
 }

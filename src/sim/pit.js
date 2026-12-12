@@ -1,6 +1,6 @@
 // Geometry and braking references shared by the simulation, pit markings and HUD.
 // r runs along the pit route, lat increases towards the garages on either side.
-import { G, RHO, longitudinalGrip, tyreGrip } from './physics.js';
+import { G, brakingDecel, tyreGrip } from './physics.js';
 
 export const TURN_IN = 28;
 export const BOX_LENGTH = 2.2; // allowable error either side of the centre, metres
@@ -21,11 +21,8 @@ export function boxOffset(P, distance) {
 export function brakingDistance(e, target = 0) {
   const b = e.body, car = b.p, v = b.speed();
   if (v <= target) return 0;
-  const q = .25 * RHO * (v * v + target * target) / car.mass;
-  const mu = car.mu * b.gripMul * tyreGrip(b.tyreWear);
-  const aero = q * car.ClA;
-  const brakeX = longitudinalGrip(car, car.brakeGrip, G, aero);
-  const decel = Math.min(car.brakeForce / car.mass, .87 * mu * (G + aero) * brakeX) + q * car.CdA + G * e.grade;
+  const grip = b.gripMul * tyreGrip(b.tyreWear);
+  const decel = brakingDecel(car, grip, v, target) + G * e.grade;
   return (v * v - target * target) / (2 * Math.max(3, decel)) + .045 * v;
 }
 

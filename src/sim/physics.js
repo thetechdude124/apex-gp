@@ -113,8 +113,17 @@ function enginePower(rpm, p) {
 // Ratio of longitudinal to lateral tyre capacity. Each extra unit of load
 // from downforce contributes less traction than the car's static weight.
 // The simulator uses forces here, the speed profiles use loads per kg.
-export function longitudinalGrip(p, base, weight, downforce) {
+function longitudinalGrip(p, base, weight, downforce) {
   return (base * weight + p.aeroGripX * downforce) / (weight + downforce);
+}
+
+// Estimate deceleration for traffic and pit braking points. Use the mean
+// squared speed as downforce fades, and allow for front/rear ABS limits.
+export function brakingDecel(p, grip, speed, target = 0) {
+  const q = 0.25 * RHO * (speed * speed + target * target) / p.mass;
+  const aero = q * p.ClA;
+  const brakeX = longitudinalGrip(p, p.brakeGrip, G, aero);
+  return Math.min(p.brakeForce / p.mass, 0.87 * p.mu * grip * (G + aero) * brakeX) + q * p.CdA;
 }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
