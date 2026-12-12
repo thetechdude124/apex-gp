@@ -200,7 +200,7 @@ function buildPitStructures(root, T, teams) {
   try { upgradeScenery(root, T); } catch (err) { console.error('scenery upgrade failed', err); }
 
   // ---------- surfaces: apron + lane, working area, paddock
-  const asp = TX.asphalt();
+  const asp = root.userData.pitAsphalt ?? TX.asphalt();
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
   const laneMat = new THREE.MeshStandardMaterial({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.28, 0.28), color: 0xd6d8dc, roughness: 0.93, ...po });
   const conc = TX.concrete(); conc.repeat.set(1, 1);
@@ -318,7 +318,7 @@ function buildPitStructures(root, T, teams) {
   stripeTex.repeat.set(1, 1);
   add(wallStrip(T, P.nose0, P.nose1, () => P.wallD - 0.3, 0.72, 1.02, 3), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, side: THREE.DoubleSide }));
   // fine debris mesh, like the fence around the rest of the circuit (a faint veil, not a lattice)
-  const pitFence = add(wallStrip(T, P.nose0 + 14, P.nose1 - 14, wd, 1.05, 3.3, 1), new THREE.MeshStandardMaterial({ map: fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false }), false);
+  const pitFence = add(wallStrip(T, P.nose0 + 14, P.nose1 - 14, wd, 1.05, 3.3, 1), new THREE.MeshStandardMaterial({ map: root.userData.pitFenceMap ?? fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false }), false);
   pitFence.renderOrder = 3; pitFence.userData.noAO = true;
   const steel = new THREE.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.7, roughness: 0.4 });
   const o = {};

@@ -30,6 +30,7 @@ export function hills(x, y, noise) {
 // can be several metres higher than the lower gravel bed. Constrain the
 // four vertices beneath each cross-section to clear the lower surface.
 export function cutTerrain(T, positions, stride, spacing) {
+  const buried = new Uint8Array(positions.length / 3);
   for (let i = 0; i < T.N; i++) {
     const bank = Math.sin(T.camber[i]), limit = T.halfWidth[i] + 2.5;
     for (let d = -T.wallR[i]; d < T.wallL[i] + 2; d += 2) {
@@ -37,6 +38,7 @@ export function cutTerrain(T, positions, stride, spacing) {
       const col = Math.floor((T.x[i] + T.nx[i] * offset - positions[0]) / spacing);
       const row = Math.floor((T.y[i] + T.ny[i] * offset + positions[2]) / spacing);
       const h = T.h[i] + bank * Math.max(-limit, Math.min(offset, limit)) - 0.26;
+      buried[row * stride + col] = 1;
       for (const k of [row * stride + col, (row + 1) * stride + col]) {
         const a = 3 * k + 1;
         positions[a] = Math.min(h, positions[a]);
@@ -44,6 +46,24 @@ export function cutTerrain(T, positions, stride, spacing) {
       }
     }
   }
+  // A sampled cell is under the continuous road and shoulders unless a
+  // wall crosses it. Keep every cell along either boundary, plus one ring
+  // for the normals of the exposed terrain. Cover the full segment between
+  // stations, including the long spans across the outsides of hairpins.
+  for (const side of [1, -1]) {
+    const wall = side > 0 ? T.wallL : T.wallR;
+    let prevX, prevY;
+    for (let r = 0; r <= T.N; r++) {
+      const i = r % T.N, d = side * wall[i];
+      const x = Math.floor((T.x[i] + T.nx[i] * d - positions[0]) / spacing);
+      const y = Math.floor((T.y[i] + T.ny[i] * d + positions[2]) / spacing);
+      if (r) for (let j = Math.min(y, prevY) - 1; j <= Math.max(y, prevY) + 1; j++) {
+        buried.fill(0, j * stride + Math.min(x, prevX) - 1, j * stride + Math.max(x, prevX) + 2);
+      }
+      prevX = x; prevY = y;
+    }
+  }
+  return buried;
 }
 
 // Leave the north-facing views over the meadows, driving centre and the

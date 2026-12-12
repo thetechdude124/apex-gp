@@ -62,8 +62,20 @@ function steelBeam() {
 const cement = [[0, -0.16, 0], [0, 0.13, 0.1], [0.09, 0.44, 0.39], [0.09, 1.08, 0.97], [0.54, 1.08, 1], [0.54, -5, 0]];
 const block = [[0.07, -0.12, 0], [0, 0.08, 0.1], [0, 1.03, 0.96], [0.1, 1.1, 1], [0.85, 1.1, 1]];
 const corrugated = [[0.05, 0, 0], [0, 0.075, 0.25], [0.06, 0.16, 0.5], [0, 0.245, 0.75], [0.05, 0.32, 1]];
+const rails = [0.14, 0.48, 0.82].map(h => corrugated.map(([x, y, v]) => [x, h + y, v]));
 const catchNet = [[0.53, 1, 0], [0.53, 3.64, 2.64], [-0.15, 4.37, 3.64]];
 const cap = [[0.49, 3.61, 0], [0.49, 3.67, 1]];
+
+// The walls and gantries share these four designs for the lifetime of the
+// circuit. The two Qatar signs use different background colours.
+export function sponsorMaps(root) {
+  return root.userData.sponsors ??= {
+    aws: banner('aws', '#191f28', '#ffffff'),
+    rolex: banner('ROLEX', '#075635', '#f7c344'),
+    pirelli: banner('P I R E L L I', '#ffda00', '#ce1625', true),
+    heineken: banner('Heineken   0.0', '#146138', '#ffffff'),
+  };
+}
 
 export function buildPerimeter(root, T) {
   const mat = opts => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...opts });
@@ -77,23 +89,26 @@ export function buildPerimeter(root, T) {
   const posts = mat({ vertexColors: true, metalness: 0.3, roughness: 0.6 });
   const shade = new THREE.MeshBasicMaterial({ map: contactStrip(), color: 0, transparent: true,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  root.userData.pitFenceMap = net.map;
+  const sponsors = sponsorMaps(root);
   const adverts = [
     [mat({ map: banner('QATAR AIRWAYS', '#430e28', '#ffffff') }), [[0, 238], [310, 502], [3836, 4318]]],
-    [mat({ map: banner('aws', '#191f28', '#ffffff') }), [[536, 756]]],
-    [mat({ map: banner('ROLEX', '#075635', '#f7c344') }), [[1062, 1208], [1258, 1392]]],
-    [mat({ map: banner('P I R E L L I', '#ffda00', '#ce1625', true) }), [[1784, 2020]]],
+    [mat({ map: sponsors.aws }), [[536, 756]]],
+    [mat({ map: sponsors.rolex }), [[1062, 1208], [1258, 1392]]],
+    [mat({ map: sponsors.pirelli }), [[1784, 2020]]],
     [mat({ map: banner('Lenovo', '#9f1926', '#ffffff') }), [[2252, 2470]]],
-    [mat({ map: banner('Heineken   0.0', '#146138', '#ffffff') }), [[2840, 3340]]],
+    [mat({ map: sponsors.heineken }), [[2840, 3340]]],
     [mat({ map: banner('MSC', '#131734', '#ffffff') }), [[3552, 3622], [3730, 3812]]],
   ];
   const add = (g, material, cast = false) => {
     if (!g.index.count) return;
+    if (!material.map) g.deleteAttribute('uv');
     const mesh = new THREE.Mesh(g, material);
     mesh.castShadow = cast; mesh.receiveShadow = true;
     if (material === net) { mesh.renderOrder = 3; mesh.userData.noAO = true; }
     root.add(mesh);
   };
-  const B = new Batch(), post = lin('#858991'), orange = lin('#fe8114');
+  const B = new Batch({ uv: false }), post = lin('#858991'), orange = lin('#fe8114');
   for (const side of [1, -1]) {
     const { wall, gravel, paved, paint } = T.edges[side];
     const rail = side > 0 ? T.armcoL : T.armcoR;
@@ -103,23 +118,22 @@ export function buildPerimeter(root, T) {
       && (gravel[i] > paved[i] + 1 || paint[i] > 0.1 || (side === 1 && wall[i] >= 20));
     const beam = i => closed(i) && rail[i] && !impact(i);
     const plain = i => closed(i) && !beam(i) && !impact(i);
-    const sweep = (profile, material, mask, uLen, cast = false) =>
-      add(profileStrip(T, { d: i => side * wall[i], side, profile, mask, uLen }), material, cast);
-    sweep(cement, concrete, plain, 7, true);
-    sweep(block, panel, impact, 8, true);
-    sweep([[0.85, 0.16, 0], [0.85, 1.38, 1]], tyres, impact, 5.4);
-    sweep([[0.85, 1.38, 1], [1.62, 1.38, 0.5], [1.62, -5, 0]], back, impact, 4);
-    sweep([[0.3, -5, 0], [0.3, 0.17, 0.3]], concrete, beam, 7);
-    for (const h of [0.14, 0.48, 0.82]) sweep(corrugated.map(([x, y, v]) => [x, h + y, v]), zinc, beam, 4, true);
-    sweep(catchNet, net, closed, 1.22);
-    sweep(cap, metal, closed, 3);
-    sweep([[-0.16, 4.34, 0], [-0.16, 4.4, 1]], metal, closed, 3);
-    add(ribbon(T, { d0: i => side * wall[i], d1: i => side * (wall[i] - 0.88), mask: closed, y: () => 0.005 }), shade);
+    const sweep = (material, mask, uLen, cast, ...profiles) =>
+      add(profileStrip(T, { d: i => side * wall[i], side, profiles, mask, uLen, compact: true }), material, cast);
+    sweep(concrete, plain, 7, true, cement);
+    sweep(panel, impact, 8, true, block);
+    sweep(tyres, impact, 5.4, false, [[0.85, 0.16, 0], [0.85, 1.38, 1]]);
+    sweep(back, impact, 4, false, [[0.85, 1.38, 1], [1.62, 1.38, 0.5], [1.62, -5, 0]]);
+    sweep(concrete, beam, 7, false, [[0.3, -5, 0], [0.3, 0.17, 0.3]]);
+    sweep(zinc, beam, 4, true, ...rails);
+    sweep(net, closed, 1.22, false, catchNet);
+    sweep(metal, closed, 3, false, cap, [[-0.16, 4.34, 0], [-0.16, 4.4, 1]]);
+    add(ribbon(T, { d0: i => side * wall[i], d1: i => side * (wall[i] - 0.88), mask: closed, compact: true, y: () => 0.005 }), shade);
     for (const [ad, zones] of adverts) {
       const active = i => closed(i) && !(side === -1 && T.pit.zone[i])
         && !(side === -1 && i * T.ds > 1222 && i * T.ds < 1314)
         && zones.some(([a, b]) => a <= i * T.ds && i * T.ds < b);
-      add(ribbonWall(T, i => side * (wall[i] - 0.024), 0.13, 1.1, side * 8, 1, active), ad);
+      add(ribbonWall(T, i => side * (wall[i] - 0.024), 0.13, 1.1, side * 8, 1, active, true), ad);
     }
 
     // A fixed spacing in world metres keeps posts at the escape roads

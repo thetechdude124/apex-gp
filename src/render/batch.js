@@ -10,11 +10,14 @@ const WHITE = [1, 1, 1];
 export const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 
 export class Batch {
-  constructor() { this.lists = new Map(); this.frame = new THREE.Matrix4(); this.nrm = new THREE.Matrix3(); }
+  constructor({ uv = true } = {}) {
+    this.lists = new Map(); this.frame = new THREE.Matrix4(); this.nrm = new THREE.Matrix3();
+    this.uv = uv;
+  }
   setFrame(m) { if (m) this.frame.copy(m); else this.frame.identity(); this.nrm.getNormalMatrix(this.frame); return this; }
   list(mat) {
     let L = this.lists.get(mat);
-    if (!L) { L = { pos: [], nor: [], uv: [], col: [], idx: [] }; this.lists.set(mat, L); }
+    if (!L) { L = { pos: [], nor: [], uv: this.uv ? [] : null, col: [], idx: [] }; this.lists.set(mat, L); }
     return L;
   }
   // local matrix `lm` (or null) is applied before the frame
@@ -22,7 +25,8 @@ export class Batch {
     _v.set(x, y, z); _n.set(nx, ny, nz);
     if (lm) { _v.applyMatrix4(lm); _n.transformDirection(lm); }
     _v.applyMatrix4(this.frame); _n.applyMatrix3(this.nrm).normalize();
-    L.pos.push(_v.x, _v.y, _v.z); L.nor.push(_n.x, _n.y, _n.z); L.uv.push(u, v); L.col.push(c[0], c[1], c[2]);
+    L.pos.push(_v.x, _v.y, _v.z); L.nor.push(_n.x, _n.y, _n.z); L.col.push(c[0], c[1], c[2]);
+    if (L.uv) L.uv.push(u, v);
   }
   // quad a-b-c-d (counter-clockwise seen from the front). uv = [u0, v0, u1, v1]; colours per vertex or one
   quad(mat, a, b, c, d, { uv = [0, 0, 1, 1], color = WHITE, colors = null, normal = null } = {}) {
@@ -105,7 +109,7 @@ export class Batch {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(L.pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(L.nor, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(L.uv, 2));
+      if (L.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(L.uv, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(L.col, 3));
       g.setIndex(L.idx);
       const mesh = new THREE.Mesh(g, mat), o = opts(mat) || {};

@@ -76,7 +76,7 @@ const SCENERY = {
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
   sakhir: { grass: [192, 175, 152], dry: 1, terrain: [187, 175, 163], hills: 11, kinds: ['palm'], count: 64, sea: false, sandy: true, town: false, fields: 0 },
   // alpine meadows below wooded mountainsides; no town on the horizon
-  alpine: { grass: [81, 102, 58], dry: 0.22, terrain: [65, 84, 51], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 17500, sea: false, town: false, fields: 0.45 },
+  alpine: { grass: [81, 102, 58], dry: 0.22, terrain: [65, 84, 51], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 17500, treeCell: 800, sea: false, town: false, fields: 0.45 },
   // dry inland hills with umbrella pines and a low town skyline
   catalan: { grass: [104, 110, 60], dry: 0.8, terrain: [118, 112, 70], hills: 34, kinds: ['umbrella', 'oak', 'cypress', 'umbrella'], count: 3000, sea: false, fields: 0.8 },
   // lush Belgian Ardennes: towering dark spruces, pines, European beeches and deep wooded valleys
@@ -267,7 +267,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   trackGeo.deleteAttribute('color');
   const track = new THREE.Mesh(trackGeo, trackMat);
   track.receiveShadow = true;
-  root.add(track);
+  if (!spielberg) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = T.spa ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -402,10 +402,11 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     tout[p] = r.dist - r.wl;
     p++;
   }
-  if (spielberg) cutTerrain(T, tpos, nxv + 1, spacing);
+  const buried = spielberg && cutTerrain(T, tpos, nxv + 1, spacing);
   const tidx = [];
   for (let yv = 0; yv < nyv; yv++) for (let xv = 0; xv < nxv; xv++) {
     const a = yv * (nxv + 1) + xv, b = a + 1, c = a + nxv + 1, d = c + 1;
+    if (buried && buried[a]) continue;
     tidx.push(a, b, c, b, d, c); // counter-clockwise seen from above: the ground faces UP
   }
   const tg = new THREE.BufferGeometry();
@@ -468,10 +469,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const standMat = new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
-  const crowdTex = crowdTexture(16);
-  const crowdMat = new THREE.MeshStandardMaterial({ map: crowdTex, roughness: 1 });
+  // Spielberg supplies its own stands and crowd strips.
+  const standMat = spielberg ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
+  const roofMat = spielberg ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
+  const crowdMat = spielberg ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
   const stands = [];
   const prof = opts.profile;
   if (T.def.stands) {
@@ -613,7 +614,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     sc.plant?.(T, spots, heightAt, clearBlocked);
     // The scenery pass knows the final building footprints and shadow ranges.
     // Hand it the placements directly instead of building a throwaway forest.
-    root.userData.treeSpots = { spots, tint: new THREE.Color(...activeTime.tint) };
+    root.userData.treeSpots = { spots, tint: new THREE.Color(...activeTime.tint), cell: sc.treeCell };
   }
 
   // sponsor bridge over the second DRS straight (or mid-lap); skip circuits with their own bridges

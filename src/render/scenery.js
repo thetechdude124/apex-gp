@@ -146,7 +146,7 @@ function upgradeTrees(root, T, ctx) {
   const layout = root.userData.treeSpots;
   if (!layout) return;
   delete root.userData.treeSpots;
-  const { spots, tint } = layout;
+  const { spots, tint, cell } = layout;
   const kinds = Object.keys(spots).filter(kind => spots[kind].length);
   if (!kinds.length) return;
   foliageLight.bind(ctx.scene, tint);
@@ -155,20 +155,33 @@ function upgradeTrees(root, T, ctx) {
   const m = new THREE.Matrix4(), c = new THREE.Color(), pos = new THREE.Vector3();
   const q = new THREE.Quaternion(), e = new THREE.Euler(), scale = new THREE.Vector3();
   for (const kind of kinds) {
-    const cast = [], near = [], far = [];
-    const group = d => d < CAST_TREES ? cast : d < ctx.q.near ? near : far;
+    const cast = [], near = [], far = new Map();
+    // Partition large forests so cameras can cull whole stands of distant
+    // trees. Keep the original indices for scale, colour and belt transforms.
+    const group = (d, x, z) => {
+      if (d < CAST_TREES) return cast;
+      if (d < ctx.q.near) return near;
+      const key = cell ? Math.floor(x / cell) + ',' + Math.floor(z / cell) : 0;
+      if (!far.has(key)) far.set(key, []);
+      return far.get(key);
+    };
     const trees = spots[kind];
     for (let i = 0; i < trees.length; i++) {
       const [x, y, z] = trees[i];
-      if (!ctx.blocked(x, y, z, 4)) group(ctx.nearest(x, -z, 4).dist).push(i);
+      if (!ctx.blocked(x, y, z, 4)) group(ctx.nearest(x, -z, 4).dist, x, z).push(i);
     }
     const belt = extra[kind] || [];
-    for (let i = 0; i < belt.length; i++) group(belt[i].d).push(trees.length + i);
+    for (let i = 0; i < belt.length; i++) {
+      const p = belt[i].m.elements;
+      group(belt[i].d, p[12], p[14]).push(trees.length + i);
+    }
     const { map, w, h } = treeAtlas(kind);
     const mat = foliageMaterial(map, { alphaTest: 0.38 });
+    const geometries = [];
     const build = (list, lod, shadow = false) => {
       if (!list.length) return;
-      const mesh = new THREE.InstancedMesh(treeGeometry(w, h, kind, lod), mat, list.length);
+      geometries[lod] ??= treeGeometry(w, h, kind, lod);
+      const mesh = new THREE.InstancedMesh(geometries[lod], mat, list.length);
       list.forEach((i, j) => {
         if (i >= trees.length) {
           const tree = belt[i - trees.length];
@@ -191,7 +204,8 @@ function upgradeTrees(root, T, ctx) {
       mesh.computeBoundingSphere();
       root.add(mesh);
     };
-    build(cast, 0, true); build(near, 0); build(far, 1);
+    build(cast, 0, true); build(near, 0);
+    for (const list of far.values()) build(list, 1);
   }
 }
 

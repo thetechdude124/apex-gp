@@ -3,7 +3,7 @@ import { Batch, lin } from '../batch.js';
 import { buildStand, getVenue, venueFlush } from '../grandstand.js';
 import { lattice, trussZ } from '../furniture.js';
 import { rng } from '../scenery_textures.js';
-import { banner } from './perimeter.js';
+import { banner, sponsorMaps } from './perimeter.js';
 
 const silver = lin('#c7cdd0'), dark = lin('#363e48'), white = lin('#e9eae9');
 const signed = map => new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.61 });
@@ -157,9 +157,9 @@ function bull(root, mats, heightAt) {
 // Trussed bridges at the crossings visible on the orthophoto. Place the
 // uprights behind the two fences, including on the wider braking side.
 function bridges(root, T, mats) {
-  const signs = [signed(banner('aws', '#191f28', '#ffffff')), signed(banner('P I R E L L I', '#ffda00', '#ce1625', true)),
-    signed(banner('QATAR AIRWAYS', '#570e30', '#ffffff')), signed(banner('ROLEX', '#075635', '#f7c344')),
-    signed(banner('Heineken   0.0', '#146138', '#ffffff'))];
+  const sponsors = sponsorMaps(root);
+  const signs = [signed(sponsors.aws), signed(sponsors.pirelli), signed(banner('QATAR AIRWAYS', '#570e30', '#ffffff')),
+    signed(sponsors.rolex), signed(sponsors.heineken)];
   for (const [s, k] of [[682, 0], [1418, 3], [1720, 1], [1972, 1], [3346, 4], [3674, -1], [4076, 2]]) {
     const i = station(T, s), B = new Batch();
     const g = structure(root, 'Gantry ' + s, T.x[i], T.y[i], T.h[i], Math.atan2(T.ty[i], T.tx[i]));

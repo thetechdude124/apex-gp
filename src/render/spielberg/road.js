@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Batch } from '../batch.js';
+import { Batch, splitForCulling } from '../batch.js';
 import { ribbon, camberY } from '../ribbons.js';
 import { grassSurface, gravelSurface, GRAVEL_TILE } from '../surface.js';
 import { cnv, canvasTex, rng } from '../scenery_textures.js';
@@ -166,36 +166,39 @@ function shoulders(root, T, side, mats) {
   for (const band of bands) {
     const { a, b, cols } = band, mat = mats[band.material];
     const scale = mat === mats.gravel ? GRAVEL_TILE : mat === mats.verge ? 20 : 7;
+    // Compact strips skip unused stations. Write both paint attributes at
+    // the original road station, before the vertices are packed together.
+    const style = [];
+    const fan = (i, t, d) => {
+      const s = i * T.ds;
+      const lauda = side > 0 && s > 329 && s < 455;
+      const border = kerb[i] ? 2.24 : (side > 0 || (s > 520 && s < 3640)) ? 1.14 : -1;
+      style.push(border, lauda ? 1 : 0, side > 0 && s > 438 && s < 536 ? 1 : 0);
+      return [Math.abs(d) - w[i], apron[i] - w[i], paint[i]];
+    };
     const g = ribbon(T, {
-      d0: i => side * a[i], d1: i => side * b[i], cols,
+      d0: i => side * a[i], d1: i => side * b[i], cols, compact: true,
       mask: i => b[i] - a[i] > 0.0001,
-      y: (i, t) => shoulderY(T, side, band, i, t),
-      color: (i, t, d) => [Math.abs(d) - w[i], apron[i] - w[i], paint[i]],
+      y: (i, t, d) => {
+        if (mat === mats.gravel) style.push(Math.abs(d) - w[i]);
+        return shoulderY(T, side, band, i, t);
+      },
+      color: mat === mats.run ? fan : null,
     });
     if (!g.index.count) continue;
     const { uv, position, color } = g.attributes;
     if (mat === mats.run) {
-      const style = new Float32Array(position.count * 3);
-      for (let k = 0; k < position.count; k++) {
-        const i = Math.floor(k / (cols + 1)) % T.N, s = i * T.ds;
-        const lauda = side > 0 && s > 329 && s < 455;
-        const border = kerb[i] ? 2.24 : (side > 0 || (s > 520 && s < 3640)) ? 1.14 : -1;
-        style[3 * k] = border;
-        style[3 * k + 1] = lauda ? 1 : 0;
-        style[3 * k + 2] = side > 0 && s > 438 && s < 536 ? 1 : 0;
-      }
       g.setAttribute('aFan', color);
-      g.setAttribute('aPaint', new THREE.BufferAttribute(style, 3));
+      g.setAttribute('aPaint', new THREE.Float32BufferAttribute(style, 3));
+      g.deleteAttribute('color');
     }
-    if (mat === mats.gravel) g.setAttribute('aRake', new THREE.BufferAttribute(
-      Float32Array.from({ length: position.count }, (_, k) => color.getX(k)), 1));
-    g.deleteAttribute('color');
+    if (mat === mats.gravel) g.setAttribute('aRake', new THREE.Float32BufferAttribute(style, 1));
     for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getX(k) / scale, -position.getZ(k) / scale);
     add(root, g, mat);
   }
   const drained = i => !kerb[i] && !(side === T.pit.side && T.pit.zone[i]) && paved[i] - w[i] < 3;
   add(root, ribbon(T, {
-    d0: i => side * (w[i] + 0.43), d1: i => side * (w[i] + 0.7), vScale: 1.2,
+    d0: i => side * (w[i] + 0.43), d1: i => side * (w[i] + 0.7), vScale: 1.2, compact: true,
     mask: i => drained(i) && drained((i + 1) % T.N) && drained((i + T.N - 1) % T.N),
   }), mats.drain);
 }
@@ -215,7 +218,7 @@ function drains() {
 // Paired, slightly divergent lock-ups fade along the approach. Pick-up
 // marbles and spilled gravel sit at the lips of the high-load exits.
 function debris(root, T) {
-  const B = new Batch(), R = rng(7021);
+  const B = new Batch({ uv: false }), R = rng(7021);
   const mark = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending,
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide });
   const stones = material({ vertexColors: true, roughness: 0.98, side: THREE.DoubleSide });
@@ -258,6 +261,8 @@ function debris(root, T) {
 
 export function buildSpielbergRoad(root, T, asp, track, sc) {
   styrianAsphalt(T, track);
+  // Split after aLine is attached so every section shares the same wear data.
+  root.add(...splitForCulling(track, 4).children);
   const paint = { vertexColors: true, roughness: 0.67, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
   const mats = {
     run: apronPaint(asp),
@@ -276,9 +281,11 @@ export function buildSpielbergRoad(root, T, asp, track, sc) {
   add(root, ribbon(T, {
     d0: i => -(T.halfWidth[i] + ridgeWidth),
     d1: i => -(T.halfWidth[i] + ridgeWidth + T.pit.island[i]),
-    mask: i => T.pit.island[i] > 0, cols: 3, uScale: 0.12, vScale: 8,
+    mask: i => T.pit.island[i] > 0, cols: 3, uScale: 0.12, vScale: 8, compact: true,
   }), mats.verge);
   debris(root, T);
+  // The pit lane uses the same metre scale and filtering as the race surface.
+  root.userData.pitAsphalt = asp;
   buildPerimeter(root, T);
   return mats;
 }
