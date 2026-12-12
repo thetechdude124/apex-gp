@@ -262,6 +262,25 @@
   .olink { background: none; border: 0; color: #8b919c; text-decoration: underline; padding: 8px 0; font-size: 12.5px; } .olink:hover { color: #fff; }
   .ofov { display: grid; grid-template-columns: 90px 1fr 46px; gap: 10px; align-items: center; font-size: 13.5px; color: #d3d6dc; margin-bottom: 6px; } .ofov input { accent-color: var(--red); } .ofov b { text-align: right; color: #fff; }
   .obox kbd { font: 800 11px/1 inherit; background: #f4f4f4; color: #000; border-radius: 3px; padding: 2px 6px; } .onote { color: #8b919c; font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
+  /* ---------- BIRD'S EYE ---------- */
+  .inspectBtn { background: #1a1d26; color: #fff; border: 1px solid #3a3f4a; border-radius: 6px; padding: 10px 14px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+  .inspectBtn:hover, #birdsEye button:hover { border-color: var(--red); background: var(--red); }
+  canvas.flying { cursor: grab; touch-action: none; }
+  canvas.flying:active { cursor: grabbing; }
+  #birdsEye { position: fixed; inset: 16px; pointer-events: none; z-index: 13; }
+  #flightInfo { width: clamp(176px, 18vw, 220px); padding: 12px 14px; border-top: 3px solid var(--red); }
+  #flightInfo strong { font-size: 18px; font-weight: 900; letter-spacing: 1px; font-style: italic; }
+  #flightTrack { font-size: 13px; line-height: 1.35; margin-top: 3px; }
+  #flightMap { display: block; width: 100%; margin: 6px 0; pointer-events: auto; cursor: crosshair; }
+  #flightInfo small { display: block; color: #c4c8d0; font-size: 12px; text-align: center; }
+  .flightReadout { display: flex; justify-content: space-between; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  #flightActions { position: absolute; top: 0; right: 0; display: flex; gap: 6px; }
+  #birdsEye button { color: white; font-weight: 700; font-size: 13px; padding: 9px 12px; border: 1px solid var(--line); pointer-events: auto; }
+  #flightKeys { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: max-content; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 9px 16px; padding: 12px 16px; font-size: 12px; }
+  #flightKeys span { white-space: nowrap; }
+  #birdsEye kbd { background: #e6e8ec; color: #11131a; padding: 2px 5px; border-radius: 3px; font: 800 11px/1 "Helvetica Neue", Arial, sans-serif; }
+  @media (max-width: 450px) { #flightActions { flex-direction: column; } }
+  @media (max-height: 475px) { #flightMap { max-height: 24vh; width: auto; max-width: 100%; margin-inline: auto; } }
   /* ---------- FLASHBACK / REPLAY ---------- */
   #rewind { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 13; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0 2px, rgba(0,0,0,0) 2px 5px), rgba(20,30,60,0.18); }
   #rewind b { font-size: 44px; font-weight: 900; font-style: italic; letter-spacing: 4px; text-shadow: 0 3px 18px #000; }
@@ -401,9 +420,29 @@
   <button id="pResume">RESUME</button>
   <button id="pRestart">RESTART SESSION</button>
   <button id="pReplay">WATCH REPLAY</button>
-  <button id="pOptions">SETTINGS · CONTROLS</button>
+  <button id="pInspect" hidden>BIRD’S EYE · FREE CAM</button>
+  <button id="pOptions">OPTIONS · CONTROLS</button>
   <button id="pHelp">HOW TO PLAY</button>
   <button id="pMenu">QUIT TO MENU</button>
+</div>
+<div id="birdsEye" hidden>
+  <div class="panel" id="flightInfo">
+    <strong>BIRD’S EYE</strong>
+    <div id="flightTrack"></div>
+    <canvas id="flightMap" width="460" height="380" aria-label="Click the circuit to fly to that point"></canvas>
+    <small>Click the map to jump</small>
+    <div class="flightReadout"><span title="Distance around the lap">Lap <b id="flightDistance"></b></span><b id="flightSpeed"></b></div>
+  </div>
+  <div id="flightActions">
+    <button class="panel" id="flightCopy" title="Copy a link to this camera position and angle">Copy view</button>
+    <button class="panel" id="flightExit">Back to pause <kbd>ESC</kbd></button>
+  </div>
+  <div id="flightKeys" class="panel">
+    <span><kbd>W A S D</kbd> Move</span><span><kbd>Q</kbd> Down <kbd>E</kbd> Up</span>
+    <span>Drag or <kbd>↑ ↓ ← →</kbd> Look</span><span><kbd>Shift</kbd> Fast</span>
+    <span>Scroll or <kbd>− +</kbd> Speed</span><span><kbd>T</kbd> Tilt / top down</span>
+    <span><kbd>R</kbd> Reset</span><span><kbd>H</kbd> Hide controls</span>
+  </div>
 </div>
 <div id="results"></div>
 <div id="podium"></div>

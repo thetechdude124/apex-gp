@@ -17,6 +17,7 @@ import { Tutorial } from './tutorial.js';
 import { prefs } from './prefs.js';
 import { bindings } from './bindings.js';
 import { Options, view, cfg, resolveSessionTime } from './options.js';
+import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
 import { buildCar, setCompound } from './render/carmodel.js';
@@ -194,11 +195,11 @@ function updatePost(now) {
     now: now * 0.001,
     blur: frozen || (showroom && !fxFake) ? 0 : fxFake ? 1 : clamp((v - 5) / 30, 0, 1) * (mode === 'TRACKSIDE' ? 0.4 : 1), // (a TV camera panning with the cars uses a fast shutter)
     maxBlur: onboard ? 0.034 : 0.026,
-    fakeSpeed: fxFake, fakeDir: fxFake ? _v.set(1, 0, 0).applyQuaternion(cars.find((c) => c.e === player).mesh.quaternion) : null,
+    fakeSpeed: flight ? 0 : fxFake, fakeDir: fxFake && !flight ? _v.set(1, 0, 0).applyQuaternion(cars.find((c) => c.e === player).mesh.quaternion) : null,
     cars: fxCars,
     sunDir: _sunDir, contact: sunShare > 0.3 ? 1 : 0.5, sunShare,
     shimmer: dry && world.sun.intensity > 2.5 ? 0.8 : 0,
-    rain: frozen ? rain * 0.6 : rain * (onboard ? 1 : mode === 'TRACKSIDE' ? 0.45 : 0.3),
+    rain: flight ? 0 : frozen ? rain * 0.6 : rain * (onboard ? 1 : mode === 'TRACKSIDE' ? 0.45 : 0.3),
     rainFlow: _flow.set(Math.cos(ang) * 0.5, Math.sin(ang)),
     wet: race.wetness,
     grade: GRADE,
@@ -216,13 +217,14 @@ addEventListener('keydown', (e) => {
     e.preventDefault(); options.key(e.code); return;
   } // remapping keys / closing the overlay
   if (typing) return; // typing a driver name must not drive the car
-  if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
+  if (e.code === 'Space' || e.code.startsWith('Arrow') || (e.code === 'Tab' && !flight)) e.preventDefault();
+  if (e.repeat && !keys.has(e.code)) return; // a key held across a camera switch or blur
   if (!keys.has(e.code) && !e.repeat) {
     pressed.add(e.code);
-    if (bindings.keys('throttle').includes(e.code)) throttleEdgeAt = e.timeStamp;
+    if (!flight && bindings.keys('throttle').includes(e.code)) throttleEdgeAt = e.timeStamp;
   }
   keys.add(e.code);
-  audio.init();
+  if (!flight) audio.init();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -287,6 +289,7 @@ const effects = new Effects(scene);
 const trackCache = new Map();
 let world = null, race = null, cars = [], player = null, ghost = null, headlights = null, flagFx = null, scCar = null;
 let paused = false, running = false, lookBack = false;
+let flight = null;
 let camMode = 0;
 const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
 let showroom = null;
@@ -343,7 +346,9 @@ function vehicleOptions(onlyClass) {
 
 // the rivals' skill number in words (the number itself only means something once you have raced them)
 const diffLabel = (v) => `${+v < 15 ? 'Beginner' : +v < 40 ? 'Easy' : +v < 65 ? 'Medium' : +v < 90 ? 'Hard' : 'Expert'} · ${v}`;
-let selTrack = TRACKS[0].id;
+// Select direct links before drawing the cards so Quit to Menu shows the circuit just driven.
+const AUTO = new URLSearchParams(location.search);
+let selTrack = TRACKS.find(t => t.id === AUTO.get('auto'))?.id ?? TRACKS[0].id;
 function syncGridPosition() {
   const position = $('gridPosition');
   const count = clamp(+cfg.get('opps') + 1, 1, 20);
@@ -433,10 +438,11 @@ function setupMenu() {
   $('pRestart').onclick = () => { togglePause(false); startSession(settings); };
   $('pMenu').onclick = () => { togglePause(false); if (settings?.net) netQuit(); else toMenu(); };
   $('pReplay').onclick = () => startReplay('pause');
+  $('pInspect')?.addEventListener('click', () => inspectTrack());
   $('howto').onclick = () => tutorial.open();
   $('pHelp').onclick = () => tutorial.open();
   $('optBtn').onclick = () => options.open('assists');
-  $('pOptions').onclick = () => options.open();
+  $('pOptions').onclick = () => options.open(undefined, canInspect() ? inspectTrack : null);
   const nm = $('dname');
   nm.value = prefs.get('driverName', '');
   nm.oninput = () => prefs.set('driverName', nm.value.trim());
@@ -502,7 +508,6 @@ function toMenu() {
 // ---------------------------------------------------------------- online
 // (see net/session.js for how a race is shared between machines)
 const net = new Net();
-const AUTO = new URLSearchParams(location.search);
 const netProfile = () => ({ ...driverProfile(), vehicle: vehicleId($('vehicle').value), downforce: $('downforce').value, team: +$('team').value, car: { custom: cfg.get('livery') === 'custom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 } });
 const lobby = new Lobby({
   net, tracks: TRACKS, teams: TEAMS, vehicleOptions, profile: netProfile, audio: () => audio.init(),
@@ -696,7 +701,7 @@ function qualiUpdate() {
   if (q.endT != null && race.time - q.endT > 1.2) finishQuali();
 }
 
-function startSession(s) {
+function startSession(s, inspectionPose) {
   settings = s; fifthLightShownAt = greenShownAt = throttleEdgeAt = pauseLaunchAt = null;
   inputFilter.speed = s.steerSpeed || 1;
   inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
@@ -817,6 +822,12 @@ function startSession(s) {
     }
     const wxNote = { wet: 'RAIN', raining: 'DRY NOW · RAIN EXPECTED', drying: 'WET NOW · DRYING LATER' }[weather];
     hud.toast(wxNote && !isQuali ? `${wxNote} · ${s.laps} LAPS` : isQuali ? (wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP') : s.mode === 'race' ? `${T.name.toUpperCase()} · ${s.laps} LAPS` : `TIME TRIAL · ${T.name.toUpperCase()}`);
+    // A saved view opens once in a real session, so leaving it works just like a manual pause.
+    if (inspectionPose != null && canInspectSession()) {
+      updateCamera(0);
+      togglePause(true);
+      inspectTrack(inspectionPose);
+    }
   }, 30);
 }
 
@@ -874,6 +885,7 @@ function togglePause(force) {
   $('pTitle').textContent = mp ? 'RACE MENU' : 'PAUSED';
   $('pNote').style.display = mp ? '' : 'none';
   $('pRestart').style.display = $('pReplay').style.display = mp ? 'none' : '';
+  if ($('pInspect')) $('pInspect').hidden = !canInspect();
   $('pMenu').textContent = !mp ? 'QUIT TO MENU' : net.isHost ? 'END THE RACE FOR EVERYONE' : 'LEAVE THE ROOM';
   if (!mp) {
     if (paused) { audio.silence(); if (greenShownAt != null && player.launchPending) pauseLaunchAt = performance.now(); }
@@ -945,7 +957,7 @@ function syncCars(dt) {
     c.brakeHeat = clamp(c.brakeHeat + ((e.input?.brake || 0) * b.speed() * 0.02 - 0.35) * dt, 0, 1);
     for (const w of ud.wheels) w.disc.material.emissiveIntensity = c.brakeHeat * 2.5;
     // hide own helmet in cockpit cam
-    const inCockpit = e === player && CAMS[camMode] === 'COCKPIT' && !lookBack && !pitCam && !podium;
+    const inCockpit = !flight && e === player && CAMS[camMode] === 'COCKPIT' && !lookBack && !pitCam && !podium;
     ud.driver.visible = !inCockpit;
     const haloMode = inCockpit ? view.halo : 'solid';
     if (ud.halo && c.haloMode !== haloMode) {
@@ -1034,6 +1046,42 @@ function emitEffects(dt) {
 }
 
 // ---------------------------------------------------------------- camera
+function canInspectSession() {
+  return running && supportsBirdsEye(race, settings) && !showroom && !rewind && !replay
+    && !podium && !dsqResults && !flight && !!$('birdsEye');
+}
+
+function canInspect() { return paused && canInspectSession(); }
+
+function inspectTrack(pose) {
+  if (!canInspect()) return;
+  const line = world.line.mesh.visible, guide = pitFx.guide.visible;
+  world.line.mesh.visible = pitFx.guide.visible = false;
+  $('pause').style.display = 'none';
+  hud.show(false);
+  keys.clear(); pressed.clear();
+  flight = new BirdsEye({
+    camera, canvas, hud, start: player.idx, pose,
+    time: resolveSessionTime(race.T.def, { ...settings, weather: settings.wx }),
+    weather: race.weather, mode: race.mode, vehicle: player.vehicle, mixed: settings.mixed,
+    exit() {
+      flight.close();
+      flight = null;
+      keys.clear(); pressed.clear();
+      // Stay paused. In particular, don't restart the clock for a pending race launch.
+      world.line.mesh.visible = line;
+      pitFx.guide.visible = guide;
+      hud.show(true);
+      layoutMirror();
+      syncCars(0);
+      followSun();
+      $('pause').style.display = 'flex';
+      redrawStatic = true;
+    },
+  });
+  syncCars(0);
+}
+
 const camDir = new THREE.Vector3(1, 0, 0); let camDirSet = false;
 function snapCamera() {
   camDirSet = false;
@@ -1239,6 +1287,16 @@ function frame(now) {
   window.__fps = (window.__fps || 60) * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
   if (tutorial.isOpen) { tutorial.keys(pressed); pressed.clear(); }
   if (!running) { pressed.clear(); padFlash = false; return; }
+  if (flight) {
+    if (pressed.has('Escape')) { flight.exit(); return; }
+    flight.update(dt, keys, pressed);
+    world.weather?.update(dt, camera);
+    followSun();
+    updatePost(now);
+    composer.render();
+    pressed.clear();
+    return;
+  }
   const hit = (id) => bindings.hit(id, pressed);
   if (replay) replayFrame(dt);
   else {
@@ -1342,9 +1400,15 @@ function liveFrame(dt, hit, handsOff = false) {
 }
 
 function followSun() {
-  const pm = cars.find((c) => c.e === player).mesh.position, pb = player.body;
-  // (the near shadow cascade is centred a little ahead of the car, where the driver is looking)
-  world.followSun(_v.set(pm.x + Math.cos(pb.psi) * 30, pm.y, pm.z - Math.sin(pb.psi) * 30));
+  if (flight) {
+    // Keep the shadow maps on the ground under the view, even high above the road.
+    camera.getWorldDirection(_v).multiplyScalar(25).add(camera.position);
+    _v.y = race.T.h[flight.index];
+  } else {
+    const pm = cars.find((c) => c.e === player).mesh.position, pb = player.body;
+    _v.set(pm.x + Math.cos(pb.psi) * 30, pm.y, pm.z - Math.sin(pb.psi) * 30);
+  }
+  world.followSun(_v);
   sunShadows?.update(frameNo++);
   headlights?.update(camera, cars.find((c) => c.e === player).mesh);
 }
@@ -1596,13 +1660,14 @@ if (AUTO.get('host')) {
     const t = setInterval(() => { if (net.players.length >= (+AUTO.get('players') || 1) && !net.inRace) { clearInterval(t); setTimeout(netStart, 1500); } }, 300);
   });
 } else if (AUTO.get('room')) { lobby.open(AUTO.get('room')); if (AUTO.get('autojoin')) lobby.join(AUTO.get('room')); }
-// ?auto=<trackId>[&cam=n][&mode=trial] starts a session straight away (handy for testing / shortcuts)
+// ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Bird's Eye links add &inspect=x,y,z,heading,pitch.
 {
-  const q = new URLSearchParams(location.search);
-  if (q.get('auto')) {
-    selTrack = TRACKS.find(t => t.id === q.get('auto'))?.id ?? TRACKS[0].id;
+  const q = AUTO;
+  if (q.get('auto') && !q.get('host') && !q.get('room')) {
     const s = readSettings();
     if (q.get('mode')) s.mode = q.get('mode');
+    const pose = q.get('inspect');
+    if (pose != null && !q.has('mode')) s.mode = 'trial';
     if (q.has('vehicle')) s.vehicle = vehicleId(q.get('vehicle'));
     if (q.has('field')) s.mixed = q.get('field') === 'mixed';
     if (q.get('q')) s.quality = q.get('q');
@@ -1620,7 +1685,7 @@ if (AUTO.get('host')) {
     s.grid = q.get('grid') || 'mid'; // test shortcut: straight to the race unless ?grid=quali
     if (q.get('show')) { const [ang, r, h, fov, ty] = q.get('show').split(',').map(Number); showroom = { ang, r, h, fov: fov || 38, ty: ty || 0.45 }; }
     setTimeout(() => {
-      startSession(s);
+      startSession(s, pose);
       if (q.get('at')) setTimeout(() => { const T = race.T, i = +q.get('at') % T.N; race.place(player, i * T.ds, T.rl.alpha[i], 0); }, 300); // test: drop the car at a track index
       if (q.get('autopilot')) setTimeout(() => { player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); if (q.get('box')) player.plan.lap = +q.get('box'); if (q.get('boxnow')) player.pitReq = true; }, 200);
       if (q.get('finish')) setTimeout(() => { race.laps = +q.get('finish'); }, 400); // test: shorten the race

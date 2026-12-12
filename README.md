@@ -12,6 +12,10 @@ Press W, the up arrow, or the controller trigger after lights-out to launch. A n
 
 A/D or the arrow keys steer. S brakes. Space opens DRS on F1 and F2 in eligible zones. Shift deploys electric boost on F1 and hybrid prototypes. C changes camera and H opens the driving guide.
 
+On any circuit, pause a single-player **Time Trial** or **Grand Prix** race with **Esc**. Choose **Options · Controls → View → Open Bird’s Eye**, or use **Bird’s Eye** on the pause menu. The session stays paused while you explore. The camera is unavailable during qualifying, replays and online races.
+
+Click the map to jump to a corner. Move with **WASD**, descend with **Q**, climb with **E**, and hold **Shift** to fly faster. Scroll or press **− / +** to adjust speed. Drag or use the arrow keys to look around. **T** switches between tilted and overhead views, **R** returns to your section of track, and **H** hides the controls for screenshots. **Copy view** links to the same camera position and angle in a new paused session. **Esc** returns to the pause menu.
+
 Choose low, balanced, or high downforce before a session. In **Advanced settings → Driving aids**, adjust differential openness from 0% (most stable) to 100% (most rotation).
 
 Enter your driver name and choose a random or custom starting position. With Random weather selected, check the forecasts to include in the draw.
