@@ -17,15 +17,15 @@ Start with the [Porsche Sprint cockpit](http://127.0.0.1:8123/sound/?round=3&car
 
 Press **1–4** for the new versions, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
 
-| Car | A · Round 2 favorite | B · Round 2 runner-up |
-| --- | --- | --- |
-| F1 | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
-| F2 | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
-| Prototype | 2 · V6 Endurance | 3 · V8 Low boost |
-| Porsche | 4 · Long trumpets | 1 · Endurance Flat-six |
-| McLaren | 1 · Long primaries Pulse | 2 · Long primaries Bass |
-| Ferrari | 1 · Split banks Pulse | 2 · Split banks Low growl |
-| Aston Martin GT3 | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
+| Car | Race default · Round 3 | A · Round 2 favorite | B · Round 2 runner-up |
+| --- | --- | --- | --- |
+| F1 | 1 · Aston Martin Long sweep | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
+| F2 | 2 · Mecachrome Pickup | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
+| Prototype | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
+| Porsche | 4 · Straight-cut Final drive | 4 · Long trumpets | 1 · Endurance Flat-six |
+| McLaren | 1 · Long primaries Rhythm | 1 · Long primaries Pulse | 2 · Long primaries Bass |
+| Ferrari | 4 · Low V6 Braking | 1 · Split banks Pulse | 2 · Split banks Low growl |
+| Aston Martin GT3 | 2 · Long pipes Gallop | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
 
 Use **1st** and **2nd** to rank versions independently for each round. Press a rank again to clear it. Open **Notes** to copy the current round’s results or export all your reviews.
 
@@ -35,7 +35,7 @@ Use **1st** and **2nd** to rank versions independently for each round. Press a r
 2. Press **1–4** or select a profile to switch while the car keeps moving. **Hold RPM** lets you compare at a fixed speed and load. Try lifting the load slider after holding it at 100%.
 3. **You drive** uses W / ↑ and S / ↓ for the throttle and brake. **Free rev** puts the car in neutral. Touch controls appear in both modes.
 4. Press **C** to change the microphone, **M** to mute or **Space** to pause. Trackside follows a moving car through a fly-by. Restart returns Auto lap to the same standing start.
-5. **Use in game** saves one choice per car. Load the game in the same browser on the same site and port to hear your choices. A bookmarked profile is saved. Clear it to return to the race default. The Porsche uses Round 3 #1 and the other cars use the Round 2 winners. Local choices and the hosted game have separate storage.
+5. **Use in game** saves one choice per car. Load the game in the same browser on the same site and port to hear your choices. Clear a bookmark to return to the Round 3 race default listed above. Local choices and the hosted game have separate storage.
 
 The address bar links to the current car, profile, microphone and mode. Sharing that link leaves the recipient’s game choices alone. **Notes** keeps comments per profile and can download a JSON review.
 

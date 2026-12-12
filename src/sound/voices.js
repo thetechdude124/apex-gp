@@ -428,10 +428,17 @@ export const VOICES = {
 };
 
 export const ROUNDS = { 1: ORIGINALS, 2: roundTwo, 3: VOICES };
-// Keep the Round 2 winners in races, adding the requested transaxle on
-// the 911. A saved choice from any round always takes precedence.
-export const PICKS = Object.fromEntries(Object.entries(REFERENCES[2]).map(([car, refs]) =>
-  [car, (car === 'porsche' ? VOICES.porsche[0] : refs[0]).id]));
+// Round 3 race selections. Use stable profile IDs so reordering the lab or
+// adding a round won't change the sound of an existing car.
+export const PICKS = {
+  f1: 'am-sweep',
+  f2: 'meca-punch',
+  hybrid: 'proto6-stint',
+  porsche: 'boxer-crown',
+  mclaren: 'long-beat',
+  ferrari: 'split-lift',
+  aston: 'vantage-bank',
+};
 
 export const CLOSED = { porsche: true, mclaren: true, ferrari: true, aston: true };
 const available = Object.fromEntries(Object.keys(VOICES).map(car =>

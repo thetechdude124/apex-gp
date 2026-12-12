@@ -35,8 +35,16 @@ test('each round builds on the correct pair of ranked references', () => {
       }
     }
   }
-  for (const [car, [winner]] of Object.entries(expected[1])) {
-    assert.equal(voiceFor(car, {}).id, car === 'porsche' ? 'boxer-sequential' : winner);
+});
+
+test('races use the selected Round 3 profiles unless the player saved another sound', () => {
+  const selected = { f1: 1, f2: 2, hybrid: 1, porsche: 4, mclaren: 1, ferrari: 4, aston: 2 };
+  for (const [car, number] of Object.entries(selected)) {
+    const choice = ROUNDS[3][car][number - 1];
+    assert.equal(voiceFor(car, {}), choice);
+    assert.equal(voiceFor(car, { [car]: 'obsolete' }), choice);
+    const override = ROUNDS[2][car][0];
+    assert.equal(voiceFor(car, { [car]: override.id }), override);
   }
 });
 
