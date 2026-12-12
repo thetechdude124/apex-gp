@@ -1,270 +1,194 @@
-import { abs,mix,PI,sin,sides } from '../surfaces.js';
+import { abs, cos, mix, PI, sides, sin } from '../surfaces.js';
 import { aperture } from '../cabin.js';
-import { foil } from '../aero.js';
-import { blend,ease,join,line } from './skin.js';
+import { blend, ease, join, line } from './skin.js';
+import { stripes } from './markings.js';
+import { wing } from './wing.js';
+import { diffuser } from './floor.js';
 
-function rainLight(k,x,y,height,cols,rows) {
-  const {m,box}=k;
-  const cell=height/rows;
-  box(m.carbon,[x,y,0],[.044,height+.015,cols*cell+.012]);
-  for(let i=0;i<rows;i++) for(let j=0;j<cols;j++) {
-    box(m.red,[x-.024,y+cell*(i-(rows-1)/2),cell*(j-(cols-1)/2)],[.006,cell*.58,cell*.56]);
+function rainLight(k,at,w,h,cols,rows) {
+  const {m,box,rod}=k, [x,y,z]=at;
+  box(m.inner,[x+.012,y,z],[.039,h+.018,w+.016]);
+  box(m.garnet,[x-.01,y,z],[.008,h+.002,w+.002]);
+  for(let i=0;i<cols;i++) for(let j=0;j<rows;j++) {
+    const a=y+h*((j+.5)/rows-.5), b=z+w*((i+.5)/cols-.5);
+    rod(m.red,[x-.014,a,b],[x-.017,a,b],.32*Math.min(h/rows,w/cols),undefined,8);
   }
 }
 
-function rsrTail(k,{variant:v},{deck,tail,back}) {
-  const {surface,tube,m}=k;
-  const lift=[.11,.139,.118,.091][v];
-  // The ducktail is a painted bridge over a dark center outlet. The 991
-  // lamps terminate at its sides, with a separate return below each lens.
-  const lip=(f,t)=>{
-    const z=f*.642, shape=1-ease((abs(f)-.67)/.33);
-    const [x,y]=deck(tail+.018+.206*(1-t),z);
-    return [x-.105*shape*t*t,y-.003+t*t*(lift*shape+.008),z];
-  };
-  const lower=(f,t)=>{
-    const a=lip(f,1), z=a[2];
-    const b=back(z,.722+.022*(1-f*f),-.005);
-    return blend(a,b,t);
-  };
-  surface(m.paint,88,13,(u,t)=>lip(2*u-1,t));
-  surface(m.paint,88,9,(u,t)=>lower(2*u-1,t));
-  for(const s of v===1 || v===2 ? [-1,1] : [0]) {
-    const band=u=>.081*(s?s*(.647+.269*u):2*u-1)/.642;
-    surface(m.accent,8,16,(u,t)=>{
-      const [x,y,z]=lip(band(u),t);
-      return [x-.002*t,y+.003,z];
-    });
-    surface(m.accent,8,9,(u,t)=>{
-      const [x,y,z]=lower(band(u),t*.344);
-      return [x-.003,y+.003*(1-t),z];
-    });
+// The upper red guide turns the corner above a bank of prisms. The
+// lower return dies away earlier, exposing the sweep of the quarter panel.
+function lamp911(k,{back,width,tail},s) {
+  const {m,surface,tube}=k, w=width(tail);
+  const start=.412, height=.099;
+  function lamp(u,t,d=0) {
+    const top=.732-.02*u-.019*u**4;
+    const inner=start+.027*sin(t*PI)-.011*t;
+    const outer=w-(.022+.023*t+.058*t*t);
+    const z=mix(inner,outer,1-(1-u)**1.49);
+    const drop=height*(1-.22*u-.21*u**3-.34*u**7);
+    return back(z*s,top-t*drop,d);
   }
-  const grille=(u,t,d=0)=>{
-    const f=.66*u*(1+.073*t);
-    const [x,y,z]=lower(f,.344+.569*t+.105*u**12*(1-t));
-    return [x-.006-d,y,z];
-  };
-  surface(m.black,64,12,(u,t)=>grille(2*u-1,t));
-  tube(m.carbon,line(47,u=>grille(2*u-1,0)),.004);
-  for(let j=0;j<3;j++) surface(m.mesh,52,3,(u,t)=>grille(u*1.97-.985,.171+.29*j+.056*t,.002));
-  const rain=grille(0,.48,.02);
-  rainLight(k,rain[0],rain[1],.041,6,3);
-  for(const s of sides) {
-    const lamp=(u,t,d=0)=>{
-      const z=.429+.499*u-(.008+.012*t+.013*sin(PI*t))*(1-u);
-      const f=1-ease((u-.572)/.428);
-      const y=.672+.025*(1-u*u)-.043*u*(1-u)+(.043+.007*(v===1)-.009*(v===3))*t*f+.008*t*(1-u);
-      return back(s*z,y,.008+d);
-    };
-    // Narrow at the outside and hooked at the engine cover, the light
-    // follows the panel all the way round the haunch, including its seal.
-    surface(m.inner,68,12,(u,t)=>lamp(u,2*t-1));
-    const lens=(u,t,d=0)=>lamp(.019+.838*u,t,.006+d);
-    surface(m.garnet,63,10,(u,t)=>lens(u,t*1.906-.953,.004*sin(u*PI)));
-    surface(m.lens,52,5,(u,t)=>lens(u,-.528+.965*t,.011));
-    const guide=(u,t,d=0)=>lens(.012+.866*u,.495+.387*t-.268*u*u,.014+d);
-    surface(m.red,66,4,(u,t)=>guide(u,t,.003*sin(PI*t)));
-    tube(m.red,line(47,u=>lens(.029+u*.717,-.627,.013)),.0034);
-    surface(m.chrome,36,6,(u,t)=>lens(.074+.456*u,-.357+.237*t,.016));
-    if(!k.low) {
-      for(let j=0;j<21;j++) surface(m.metal,3,2,(u,t)=>lens(.075+.016*j+.005*u,-.381+.406*t,.018));
-      surface(m.cover,49,8,(u,t)=>lens(u,t*2-1,.005+.024*sin(t*PI)));
+  // The recess follows the rub strip under the light instead of being
+  // a flat trapezoid viewed through glass.
+  const skin=(mat,from,to,lo,hi,d,depth=0,n=46)=>surface(mat,n,9,(u,t)=>
+    lamp(mix(from,to,u),mix(lo,hi,t),d+depth*sin(PI*t)));
+  skin(m.inner,0,1,0,1,.004);
+  skin(m.garnet,.012,.955,.073,.93,.006,.004);
+  skin(m.black,.028,.872,.239,.75,.011,.002);
+  skin(m.red,.022,.949,.108,.269,.019,.002);
+  skin(m.garnet,.018,.806,.71,.963,.012,.003);
+  skin(m.red,.029,.736,.801,.905,.02);
+  skin(m.red,.138,.839,.297,.34,.016);
+  if(!k.low) {
+    skin(m.chrome,.047,.416,.467,.611,.015);
+    for(let j=0;j<24;j++) {
+      const a=.049+j*.0275;
+      surface(j<12?m.metal:m.garnet,3,3,(u,t)=>lamp(a+.017*u+.011*t,.378+.291*t,.016+.004*sin(PI*u)));
     }
-    const duct=(u,t,d=0)=>back(s*(.777+.116*u*(1+.146*t)-.012*t),
-      .399+.033*t-.01*u+.01*u*u,.011+d);
-    aperture(k,duct,m.paint,m.black,.077,.443);
-    surface(m.carbon,24,5,(u,t)=>duct(1.7*u-.85,.537+.163*t,.009+.013*t));
-    const latch=(u,t,d=0)=>back(s*(.904+.009*u+.005*t),.636+.027*t,.007+d);
-    aperture(k,latch,m.mesh,m.inner,.122,.414);
-    if(!k.low) for(const h of [-.574,.574]) k.rod(m.metal,latch(0,h),latch(0,h,.014),.003);
-    // Three high-pressure outlets sit between the wing feet.
-    for(let j=0;j<3;j++) {
-      const slot=(u,t,d=0)=>deck(tail+.281+.068*j+.026*t,s*(.19+.173*u),.005+d);
-      aperture(k,slot,m.mesh,m.inner,.081,.331);
-      surface(m.carbon,22,4,(u,t)=>slot(1.856*u-.928,.251*t,.007+.015*t));
-    }
+    skin(m.cover,.009,.953,.025,.966,.021,.011);
+    tube(m.inner,line(32,u=>lamp(u,1,.003)),.003);
+    tube(m.garnet,line(14,u=>lamp(.015,u,.012)),.004);
   }
+  // The ridge continues beyond the lens to the release catch.
+  tube(m.inner,line(23,u=>back(s*(w-.022*(1-u)**2),.693,.003)),.0016);
+  tube(m.inner,line(43,u=>back(s*mix(.659,w,1-(1-u)**2),.456-.022*u,.002)),.0016);
 }
 
-function vantageTail(k,{variant:v},{deck,back,tail,exit}) {
-  const {surface,tube,rod,m}=k;
-  // Continuous kick-up at the center with an S bend into each light.
-  const crest=z=>.744+[.115,.138,.12,.095][v]*(1-ease((abs(z)-.311)/.268))-.054*(abs(z)/.878)**4-.017*(z/.63)**2;
-  const trailing=(z,d=0)=>{
-    const [x]=back(z,.728);
-    return [x-.039-d,crest(z),z];
+function tail911(k,spec,shell) {
+  const {m,surface,tube,rod}=k, {tail,back,deck,flank,width}=shell;
+  const half=.63, vent=.402, rise=.102;
+  const lip=(f,t,d=0)=>{
+    const root=deck(tail+.326+.047*f*f,f*.551);
+    const z=f*mix(.551,half,t);
+    return [mix(root[0],tail-.061+.128*f*f,t),mix(root[1]-.007,.744+rise-.005*f*f,t)
+      -.024*sin(PI*t)+d,z];
   };
-  const shoulder=(u,t)=>{
-    const z=(u*2-1)*.87;
-    const a=deck(tail+.303,z,-.003), b=trailing(z);
-    const [x,y]=blend(a,b,t);
-    return [x,y-.025*sin(t*PI),z];
+  const lower=f=>deck(tail,f*.565);
+  const rail=f=>{
+    const [x,y,z]=lip(f,1);
+    return [x+.014,y-.033-.013*f**4,z-.006*f];
   };
-  surface(m.paint,112,14,shoulder);
-  const underside=(z,t)=>blend(trailing(z),back(z,.605+.037*(1-(z/.87)**4),.011),t);
-  const lip=(u,t)=>underside((u*2-1)*.87,t);
-  surface(m.paint,112,14,lip);
-  for(const f of [0,1]) join(k,m.trim,27,t=>lip(f,t),t=>back((2*f-1)*.87,lip(f,t)[1]));
-  const ledge=(u,t)=>{
-    const z=(u*2-1)*.583, [x,y]=underside(z,.863+t*.137);
-    return [x-.007,y,z];
-  };
-  surface(m.inner,66,5,ledge);
-  if(v===0 || v===3) surface(m.accent,5,10,(u,t)=>{
-    const z=(u*2-1)*.019;
-    const [x,y]=shoulder(.5+z/1.74,.76+.24*t);
-    return [x-.002*t,y+.004,z];
+  const aft=(u,t)=>lip(2*u-1,t);
+  surface(m.paint,74,23,aft);
+  stripes(k,spec,(z,t)=>lip(z/mix(.551,half,t),t,.003),21);
+  surface(m.paint,74,8,(u,t)=>{
+    const f=2*u-1,[x,y,z]=blend(lip(f,1),rail(f),t);
+    return [x-.003*sin(PI*t),y,z];
   });
-  const lamp=(z,f,d=0)=>{
-    const t=(.009+f*(.041+.021*ease((abs(z)-.571)/.229)))/(crest(z)-.642+.037*(z/.87)**4);
-    const [x,y]=underside(z,t);
-    return [x-.007-d,y,z];
+  const throat=(f,h)=>{
+    const upper=rail(f*vent/half);
+    return blend(deck(tail,f*vent),[upper[0]+.017,upper[1]-.003,upper[2]],h);
   };
-  surface(m.lens,159,10,(u,t)=>lamp((2*u-1)*.865,t));
-  for(let j=0;j<3;j++) {
-    const mat=(j===0 || v===2 && j===2)?m.red:m.garnet;
-    surface(mat,169,4,(u,t)=>lamp(.82*(2*u-1),.065+.317*j+.205*t,.005+.003*sin(PI*t)));
+  surface(m.black,62,9,(u,t)=>throat(2*u-1,t));
+  tube(m.inner,line(58,u=>throat(2*u-1,0)),.003);
+  join(k,m.carbon,58,u=>rail((2*u-1)*vent/half),u=>throat(2*u-1,1));
+  if(!k.low) for(let i=-17;i<=17;i++) {
+    const f=i/18;
+    const [x,y,z]=throat(f,0);
+    const [a,b,c]=throat(f,1);
+    rod(m.inner,[x-.002,y,z],[a-.002,b,c],.0032,.0032,5);
   }
-  tube(m.mesh,line(135,u=>lamp(.862*(2*u-1),1,.004)),.0032);
-  surface(m.cover,122,7,(u,t)=>lamp(.851*(2*u-1),t,.012+.004*sin(PI*t)));
   for(const s of sides) {
-    const split=t=>lamp(s*.562,t,.016);
-    tube(m.inner,line(9,split),.005);
-    // Open louver stacks form the two outboard corners of the bumper.
-    const outlet=(u,t,d=0)=>back(s*(.849+.055*u-.011*t),.502+.167*t-.008*u,.008+d);
-    aperture(k,outlet,m.carbon,m.black,.082,.292);
-    for(let j=0;j<6;j++) surface(m.mesh,14,7,(u,t)=>outlet(1.79*u-.894,-.822+.292*j+.11*t-.048*u,.009+.027*t));
-    const socket=(u,t,d=0)=>back(s*.728+.033*u,.562+.033*t,.003+d);
-    aperture(k,socket,m.paint,m.inner,.211,.959);
-    rod(m.mesh,socket(0,0),socket(0,0,.013),.01,.013,12);
-  }
-  // Folded bumper recess with a trapezoidal center pod and rain light.
-  const valance=(f,t,d=0)=>{
-    const z=f*mix(.489,.343,t),y=mix(.501,exit(z)+.024,t);
-    return back(z,y,.005+.046*(1-t)*(1-f**6)+d);
-  };
-  surface(m.trim,66,9,(u,t)=>valance(2*u-1,t));
-  join(k,m.trim,66,u=>valance(2*u-1,0),u=>back(.489*(2*u-1),.513));
-  const pod=(u,t)=>{
-    const [x,y,z]=valance((2*u-1)*(.352-.207*t),.698*t);
-    return [x-.024,y,z];
-  };
-  surface(m.paint,44,7,pod);
-  for(const f of [0,1]) join(k,m.trim,26,t=>pod(f,t),t=>valance((2*f-1)*(.352-.207*t),.698*t));
-  rainLight(k,pod(.5,.08)[0]-.006,.441,.094,3,5);
-  const camera=back(0,.589,.014);
-  rod(m.black,camera,back(0,.589,.061),.02,.019,18);
-  rod(m.lens,back(0,.589,.06),back(0,.589,.064),.011,.011,18);
-}
+    const from=vent/half;
+    const corner=(u,t)=>{
+      const [x,y,z]=blend(throat(s,t),blend(lower(s),rail(s),t),u);
+      const rim=deck(tail,s*mix(vent,.565,u));
+      const foot=blend(throat(s,0),lower(s),u);
+      return [x+(rim[0]-foot[0])*(1-t)-.011*sin(PI*u)*t,y+(rim[1]-foot[1])*(1-t),z];
+    };
+    surface(m.paint,26,14,corner);
+    join(k,m.paint,26,u=>rail(s*mix(from,1,u)),u=>corner(u,1));
+    surface(m.paint,29,12,(u,t)=>blend(deck(tail+.373*(1-u),s*(.551+.014*u)),lip(s,u),t));
+    join(k,m.paint,8,u=>blend(lower(s),rail(s),u),u=>blend(deck(tail,s*.565),lip(s,1),u));
+    lamp911(k,shell,s);
+    // Latches and panel gaps are projected on the turned-in body.
+    const latch=(u,t,d)=>flank(tail+.048+.026*u+.033*t,.626+.056*t,s,d+.004);
+    aperture(k,latch,m.metal,m.inner,.106,.514);
+    rod(m.chrome,latch(0,-.48,.009),latch(0,.48,.009),.005);
+    tube(m.inner,line(21,u=>flank(tail+(-spec.b-.36-tail)*u,.434+.026*u,s,.002)),.0016);
+    tube(m.inner,line(44,u=>deck(tail+.135+.348*u,s*(.548+.042*u),.002)),.0016);
+    const lock=(u,t,d)=>deck(tail+.27+t*.069,s*(.537+.039*u+.007*t),.004+d);
+    aperture(k,lock,m.metal,m.inner,.123,.765);
+    rod(m.mesh,lock(0,-.56,.009),lock(0,.52,.009),.006);
 
-// The ramp starts on the flat floor behind the axle. Its full-width
-// trailing face is visible from below and links the vertical strakes.
-function tunnel(k,{b,variant:v},{tail,back,exit,rsr,width,flank,bottom}) {
-  const {m,surface,tube}=k;
-  const half=rsr?.557+.041*(v===1):.732+.028*(v===2);
-  const depth=rsr?.156:.122;
-  const exitX=tail-(rsr?.113:.094), level=rsr?.279:.241;
-  const ramp=(f,t,d=0)=>{
-    const turn=ease((abs(f)-.88)/.12);
-    return [mix(-b-.134,exitX+.039*turn,t),.048+(level-.048-.044*turn)*t*t+d,
-      f*half*(.927+.073*t)];
-  };
-  surface(m.carbon,66,35,(u,t)=>ramp(2*u-1,t));
-  const roof=(f,d=0)=>back(f,exit(f),d);
-  const opening=rsr?.722:.838;
-  join(k,m.carbon,106,u=>roof(opening*(2*u-1)),u=>roof(opening*(2*u-1),-depth));
-  join(k,m.black,98,u=>roof(opening*(2*u-1),-depth),u=>ramp(2*u-1,.748));
-  const edge=f=>ramp(f,1);
-  join(k,m.mesh,73,u=>edge(2*u-1),u=>ramp(2*u-1,1,.014));
-  tube(rsr?m.mesh:m.accent,line(74,u=>ramp(2*u-1,1,.014)),rsr?.006:.009);
-  const spacing=rsr?(v===2?[.221,.597,1]:[.466,1]):(v===2?[.337,.67,1]:[.213,.424,.703,1]);
-  for(const s of sides) {
-    for(const f of spacing) {
-      const blade=(t,u,d=0)=>{
-        const [x,y,z]=ramp(s*f,.22+.78*t,.008);
-        return [x+.032*u*t,mix(y,.041+.023*t,t>.08?u:u*t/.08),z+s*(d+.018*u*t*sin(PI*u))];
-      };
-      for(const h of sides) surface(m.carbon,32,7,(t,u)=>blade(t,u,h*.005));
-      join(k,m.mesh,14,u=>blade(1,u,-.005),u=>blade(1,u,.005));
-      tube(!rsr && f===1?m.accent:m.mesh,line(13,u=>blade(1,u)),f===1?.007:.004);
+    // A downward-facing cooling slit moulded into each return.
+    const slot=(u,t,d=0)=>back(s*(.822+.122*u*(1+.16*t)+.009*t),.369+.041*t-.009*u,.004+d);
+    aperture(k,slot,m.paint,m.black,.112,.439);
+    surface(m.carbon,22,6,(u,t)=>slot(1.68*u-.84,.729-.508*t,.009+.019*(1-t)));
+    // Carbon deck pockets and three rolled blades sit below the rear window.
+    const pocket=(u,t,d=0)=>lip(s*(.432+.286*u),.31+.199*t,.004+d);
+    aperture(k,pocket,m.trim,m.black,.061,.296);
+    for(let i=0;i<3;i++) {
+      const blade=(u,t)=>pocket(.86*(2*u-1),-.84+.57*i+.289*t,.006+.018*t);
+      surface(m.carbon,25,5,blade);
+      tube(m.mesh,line(24,u=>blade(u,1)),.0025);
     }
-    const fence=u=>{
-      const [x,y,z]=edge(s);
-      const foot=roof(s*opening);
-      return [mix(x,foot[0],u),mix(y,foot[1],u)-.061*sin(PI*u),mix(z,foot[2],u)];
-    };
-    join(k,m.carbon,32,fence,u=>roof(s*mix(half,opening,u),-.008));
-    tube(rsr?m.carbon:m.accent,line(25,fence),.005);
-    // Connect the ramp to the rear wheel liner through the return under
-    // the bumper. The outer edge follows the actual paint cut line.
-    const border=u=>{
-      if(u<.6) {
-        const x=mix(-b-.362,tail,u/.6);
-        return flank(x,bottom(x),s);
-      }
-      return roof(s*mix(width(tail),opening,(u-.6)/.4));
-    };
-    const junction=u=>u<.6?ramp(s,mix(.223,1,u/.6)):fence((u-.6)/.4);
-    join(k,m.carbon,65,border,junction,12);
-    join(k,m.inner,12,t=>blend(border(0),junction(0),t),t=>[-b-.362,.075,s*mix(.946,.526,t)]);
   }
+  const [x,y]=throat(0,.501);
+  rainLight(k,[x-.006,y,0],.096,.053,7,4);
+  // Keep the central band continuous over the short trailing face.
+  stripes(k,spec,(z,t)=>{
+    const [x,y]=blend(lip(z/half,1),rail(z/half),t);
+    return [x-.004-.003*sin(PI*t),y,z];
+  },6);
+  // A machined recovery loop sits just underneath the centre bumper.
+  const tow=back(0,shell.exit(0)+.009);
+  rod(m.metal,[tow[0]+.076,tow[1]-.017,0],[tow[0]-.018,tow[1]-.017,0],.012);
+  tube(m.red,line(23,u=>[tow[0]-.046+.034*cos(PI*2*u*23/24),tow[1]-.017,.032*sin(PI*2*u*23/24)]),.0045,true);
 }
 
-function rearWing(k,{variant:v},{rsr,tail,deck}) {
-  const {m,surface,tube,plate,rod}=k;
-  const x=tail-[.207,.182,.236,.195][v], span=(rsr?.947:1.001)+[0,.012,.05,.023][v];
-  const chord=(rsr?.383:.343)+[0,.012,.033,-.021][v];
-  const height=(rsr?1.29:1.168)+[0,.027,.052,-.034][v], rise=rsr?.104:.086;
-  const blade=foil(k,rsr && !v?m.paint:m.carbon,span,t=>[x+chord+.016*t*t,height-rise+.007*t*t,chord,rise,.057],80);
-  join(k,m.carbon,78,u=>blade(2*u-1,1),u=>{
-    const [x,y,z]=blade(2*u-1,1);return [x,y+.014,z];
+function vantageTail(k,spec,{back,deck,tail,width,exit,bridge}) {
+  const {m,surface,tube,rod}=k, half=width(tail);
+  // The ledge continues directly from the deck's last station and
+  // curls over the light guide. Its overhang falls to zero at the edge.
+  const ledge=(f,t)=>{
+    const [x,y,z]=deck(tail,half*f);
+    return [x-.084*(1-f**4)*t,y+.005*sin(PI*t)*(1-f**4),z];
+  };
+  const upper=f=>ledge(f,1);
+  surface(m.paint,128,6,(u,t)=>ledge(sin((u-.5)*PI),t));
+  const lens=(f,t,d=0)=>{
+    const u=abs(f), depth=(.068-.021*u+.055*ease((u-.334)/.319))*(1-.68*u**8);
+    const y=bridge(u)+.017-depth*t-.012*ease((u-.903)/.097);
+    const p=upper(f), q=back(f*half,y);
+    const fold=t*t*.782;
+    return [mix(p[0],q[0],fold)-.004-d*(1-u**8),y,mix(p[2],q[2],fold)+f**9*d];
+  };
+  join(k,m.paint,114,u=>upper(sin((u-.5)*PI)),u=>lens(sin((u-.5)*PI),0));
+  surface(m.inner,144,11,(u,t)=>lens(sin((u-.5)*PI),t));
+  join(k,m.inner,144,u=>lens(sin((u-.5)*PI),1),u=>{
+    const f=sin((u-.5)*PI);return back(half*f,lens(f,1)[1]);
   });
-  const base=tail+(rsr?.435:.416), mount=rsr?.452:.536;
+  const strip=(mat,lo,hi,d)=>surface(mat,136,4,(u,t)=>lens(.995*sin((u-.5)*PI),mix(lo,hi,t),d));
+  strip(m.garnet,.08,.89,.003);
+  strip(m.red,.184,.393,.007);
+  if(!k.low) strip(m.cover,.04,.931,.009);
   for(const s of sides) {
-    const foot=(u,t,d=0)=>deck(base+.12*u,s*(mount+.043*t),.002+d);
-    aperture(k,foot,m.carbon,m.mesh,.111,.441);
-    const y=foot(0,0)[1]-.027, f=s*mount/span;
-    const [px,py]=blade(f,.507,-1),[lead,low]=blade(f,0);
-    const strut=rsr ? [[base+.098,y],[base-.05,y],[px-.064,py+.004],[px+.107,py+.018]] :
-      [[base+.036,y],[base-.045,y],[lead+.032,low-.031],[lead+.015,low+.039],
-      [px+.043,py+.056],[px-.024,py+.037],[px-.021,py+.091],[lead+.032,low+.115],
-      [lead+.093,low+.071],[lead+.1,low+.017]];
-    plate(m.carbon,strut,s*mount,.024,.004);
-    if(v===2) {
-      const gusset=[[base-.144,y-.011],[base+.043,y-.011],
-        [mix(base,rsr?px:lead,.68),mix(y,rsr?py:low,.68)]];
-      plate(m.trim,gusset,s*mount,.029,.003);
-    }
-    // Two cheek plates carry the wing setting pins. The feet follow
-    // the deck camber and the saddle follows the local foil chord.
-    const point=(u,t,d=0)=>[mix(base,rsr?px:lead+.063,t)+u*.032,mix(y,rsr?py:low,t),s*(mount+.016+d)];
-    surface(m.mesh,7,23,(u,t)=>point(u*1.742-.871,.133+t*.742,.001+.004*sin(PI*u)));
-    for(const t of [.218,.797]) rod(m.metal,point(0,t),point(0,t,.011),.007,.007,8);
-    for(const j of sides) rod(m.metal,foot(.714*j,.61,.002),foot(.714*j,.61,.016),.005);
-    surface(m.mesh,19,8,(u,t)=>blade((mount+.077*(t-.5))*s/span,.361+.293*u,rsr?-1.088:1.084));
-    const z=span*s;
-    const shape=rsr ? [[x-.018,height+.022],[x+chord*.439,height+.014],[x+chord+.014,height-.064],
-      [x+chord+.069,height-.109],[x+chord+.074,height-.224],[x+.054,height-.184],[x-.017,height-.151]] :
-      [[x-.011,height+.013],[x+chord+.028,height-.011],[x+chord+.049,height-.144],[x+.011,height-.227]];
-    plate(m.carbon,shape,z,.014,.004);
-    if(!rsr || v===2) {
-      for(let j=0;j<2;j++) {
-        const at=([x,y])=>[x-.003,y-.003,z+s*.011];
-        rod(m.accent,at(shape[j]),at(shape[j+1]),.005);
-      }
-    }
-    if(!k.low) for(const t of [.132,.471,.837]) {
-      const [a,b]=blade(s,t);
-      rod(m.metal,[a,b,z],[a,b,z+s*.016],.006,.006,6);
-    }
+    for(const a of [.531,.755]) surface(m.red,34,3,(u,t)=>lens(s*(.558+.409*u),a+.081*t,.007));
+    join(k,m.inner,12,t=>lens(s,t),t=>back(s*half,lens(s,t)[1]));
+    const port=(u,t,d)=>back(s*(.922+.056*u+.014*t),.466+.149*t+.021*u,.005+d);
+    aperture(k,port,m.trim,m.inner,.074,.348);
+    for(let i=0;i<6;i++) surface(m.carbon,12,4,(u,t)=>port(1.744*u-.872,.722-i*.286+.112*t,.007+.02*t));
+    tube(m.accent,line(14,t=>port(-.919,.798-1.624*t,.015)),.005);
+    tube(m.inner,line(36,u=>back(s*(.376+.481*u),.455-.032*u,.002)),.0016);
+    const pin=(u,t,d)=>back(s*(.515+.031*u),.565+.034*t,.004+d);
+    aperture(k,pin,m.trim,m.black,.181,.991);
+    rod(m.metal,pin(0,0,0),pin(0,0,.016),.009);
+    const hatch=(u,t,d)=>deck(tail+.261+.067*t,s*(.638+.034*u),.004+d);
+    aperture(k,hatch,m.metal,m.black,.109,.641);
   }
-  if(rsr && !v) surface(m.accent,14,40,(u,t)=>blade((2*u-1)*.088,t,1.13));
+  const insert=(u,t,d=0)=>back(u*(.343+.11*t),.353+.104*t,.006+d);
+  aperture(k,insert,m.trim,m.carbon,.062,.433);
+  const [x,y]=insert(0,0,.035);
+  rainLight(k,[x,y,0],.058,.121,3,7);
+  tube(m.accent,line(96,u=>{
+    const z=1.692*(u-.5);return back(z,exit(z)+.004,.003);
+  }),.004);
 }
 
-export function tailDetails(k,spec,skin) {
-  if(skin.rsr) rsrTail(k,spec,skin);
-  else vantageTail(k,spec,skin);
-  tunnel(k,spec,skin);
-  rearWing(k,spec,skin);
+export function tailDetails(k,spec,shell) {
+  if(shell.rsr) tail911(k,spec,shell);
+  else vantageTail(k,spec,shell);
+  diffuser(k,spec,shell);
+  wing(k,spec,shell);
 }

@@ -1,12 +1,52 @@
 import * as T from 'three';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { buildDesign } from '../src/render/designs/index.js';
+import { showModel } from './models.js';
+import { hasLiveries } from './catalog.js';
 import { circuit, instruments } from './circuit.js';
 import { fitShowroomDriver } from '../src/render/carmodel.js';
-import { STUDIES as CARS } from '../src/render/designs/studies/catalog.js';
+import { CARS } from '../src/render/designs/catalog.js';
+import { porscheLivery } from '../src/render/designs/studies/catalog.js';
 
 const radians=Math.PI/180;
-export const views={ angle:[-49,12], front:[0,7], side:[-90,7], rear:[-180,3], quarter:[-141,10], top:[-90,89.99], bottom:[-90,-89.99], cockpit:[0,-10.5], pod:[0,-12] };
+// Close-ups orbit a point on the car. Store the minimum field width and
+// height in metres to keep the detail framed in portrait and comparison.
+const details={
+  lights:   {target:[-2.063,.676,-.677], size:[1.17,.563]},
+  diffuser: {target:[-2.194,.361,0], size:[2.51,1.124]},
+  wing:     {target:[-2.041,1.019,-.622], size:[1.526,.937]},
+  skirt:    {target:[.091,.299,-.977], size:[2.752,1.081]},
+  splitter: {target:[2.193,.348,0], size:[2.458,1.098]},
+  headlamp: {target:[2.057,.551,-.681], size:[1.195,.642]},
+  lampSide: {target:[1.72,.437,-.858], size:[2.034,1.187]},
+  tailSide: {target:[-1.453,.733,-.862], size:[3.27,1.921]},
+};
+// Frame the actual wheel stations and wing mounts on open-wheel cars.
+// These occupy the lighting and splitter slots in the close-up menu.
+function detailFor(mesh,key) {
+  const {vehicle,wheels,lampAt,flapPivot}=mesh.userData;
+  if(vehicle==='f1' || vehicle==='f2') {
+    const front=wheels[0].steer.position.x*mesh.scale.x;
+    const rear=flapPivot.position.x*mesh.scale.x;
+    const targets={
+      lights:[rear+.18,.348,0], diffuser:[rear+.19,.27,0], wing:[rear+.16,.89,-.32],
+      skirt:[0,.35,-.81], splitter:[lampAt[0]*mesh.scale.x-.077,.205,0],
+      headlamp:[front-.092,.38,-.424], lampSide:[front,.416,-.893], tailSide:[rear+.81,.557,-.769],
+    };
+    return {target:targets[key],size:key==='headlamp'?[1.66,.955]:details[key].size};
+  }
+  const {target,size}=details[key];
+  if(vehicle==='aston' && target[0]>1) return {target:[target[0]-.124,target[1],target[2]],size};
+  if(vehicle==='lmp2') {
+    const [x,y,z]=target;
+    const offset=Math.abs(x)>1.9 ? Math.sign(x)*.27 : 0;
+    return {target:[x+offset,y-(key==='lights'?.185:.086),z],size};
+  }
+  return details[key];
+}
+export const views={
+  lampSide:[-90,1], tailSide:[-90,1],
+  lights:[-147,7], diffuser:[-165,3], wing:[-119,14], skirt:[-106,5], splitter:[-19,6], headlamp:[-35,19],
+  angle:[-49,12], front:[0,7], side:[-90,7], rear:[-180,3], quarter:[-141,10], top:[-90,89.99], bottom:[-90,-89.99], cockpit:[0,-10.5], pod:[0,-12] };
 
 // Long softboxes and black flags reflected in the clear coat.
 function softboxes(renderer) {
@@ -24,7 +64,11 @@ function softboxes(renderer) {
   box(-1,3.9,-6,13,.16,6);
   box(0,.63,-6,15,.9,2);
   box(0,2,6,13,.42,9);
-  box(-7,1,1,3,8,5,[.84,.92,1]);
+  box(-7,3,1,12,.84,5.1,[.84,.92,1]);
+  box(-7,1.85,1,11,.21,4.8);
+  box(-6,-.9,-2,6,.76,2.7,[.88,.92,1]);
+  box(5,-.7,1,8,.67,2.5);
+  box(0,-.94,-7,13,.61,3.2,[.88,.91,1]);
   box(6,4,1,7,3,5);
   box(6,1,-3,1,4,3.5);
   box(0,-5,0,60,60,.115);
@@ -102,7 +146,7 @@ export class Studio {
     this.mirror=new T.WebGLRenderTarget(512,256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
     this.ground.material.uniforms.reflection.value=this.mirror.texture;
     this.scene.add(this.ground,new T.HemisphereLight(0xedf4ff,0x9ba6c0,.35));
-    for(const [x,y,z,color,intensity] of [[3,6,-4,0xfffaf3,1.94],[-2,4,5,0xdbeaff,2.2],[2,1,3,0xffffff,.46]]) {
+    for(const [x,y,z,color,intensity] of [[3,6,-4,0xfffaf3,1.94],[-2,4,5,0xdbeaff,2.2],[2,1,3,0xffffff,.46],[-5,1,-3,0xfff4e9,.72]]) {
       const light=new T.DirectionalLight(color,intensity);
       light.position.set(x,y,z); this.scene.add(light);
       if(y>3) {
@@ -123,10 +167,11 @@ export class Studio {
   }
   preset(key) {
     this.view=key; [this.yaw,this.lift]=views[key];
+    this.focus=Object.hasOwn(details,key)?key:null;
     this.zoom=1; this.pan=[0,0];
   }
   get onboard() { return this.view==='cockpit' || this.view==='pod'; }
-  driverView(mesh,id,i,w,h) {
+  driverView(mesh,id,w,h) {
     const data=mesh.userData, cam=this.driverCamera;
     const pod=this.view==='pod';
     if(!this.track) {
@@ -143,25 +188,28 @@ export class Studio {
       });
     }
     if(!data.driver) {
-      const [,color,,color2]=CARS[id].options[i];
+      const [,color,,color2]=CARS[id].options[data.livery];
       data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},this.display);
-      for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
-    }
+    } else if(data.screen) data.screen.material=this.display;
+    for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
     data.driver.visible=pod;
-    const position=pod ? data.pod : data.eye;
+    const position=pod ? data.pod ?? [-.38,(data.roofHeight ?? .94)+.23,0] : data.eye ?? data.driverEye ?? [.34,.80,0];
     const yaw=this.yaw*radians, pitch=this.lift*radians;
     cam.position.set(...position);
     cam.aspect=w/h;
-    cam.near=pod ? .123 : .086;
+    cam.near=pod ? (data.pod ? .123 : .5) : .086;
     cam.fov=pod ? 58 : 66;
     cam.zoom=this.zoom;
     cam.lookAt(cam.position.clone().add(new T.Vector3(Math.cos(yaw),Math.tan(pitch),Math.sin(yaw))));
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
     return cam;
   }
-  load(id,options,clay=false) {
-    const next=options.map(i=>this.models.find(c=>c.id===id && c.i===i && c.clay===clay) ||
-      {id,i,clay,mesh:buildDesign(id,i,{study:true,clay,onboard:this.onboard}),onboard:this.onboard});
+  load(id,versions,clay=false,choice) {
+    const next=versions.map(i=>{
+      const livery=hasLiveries(id,i)?porscheLivery(choice):undefined;
+      return this.models.find(c=>c.id===id && c.i===i && c.clay===clay && c.livery===livery) ||
+        {id,i,clay,livery,mesh:showModel(id,i,{clay,livery,onboard:this.onboard}),onboard:this.onboard};
+    });
     for(const c of this.models) if(!next.includes(c)) c.mesh.userData.dispose();
     this.models=next;
   }
@@ -180,7 +228,7 @@ export class Studio {
     if(x>1 || y>1) return null;
     const ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2(x*2-1,1-y*2),camera);
-    const hit=ray.intersectObject(mesh).find(hit=>hit.object.parent!==mesh.userData.driver || mesh.userData.driver.visible);
+    const hit=ray.intersectObject(mesh).find(({object})=>object.visible && object.parent.visible);
     return hit ? hit.point.toArray().map(v=>Number(v.toFixed(4))) : null;
   }
   mark(position,element) {
@@ -204,6 +252,17 @@ export class Studio {
     const target=new T.Vector3(.15,.48,0);
     const dir=new T.Vector3(Math.cos(a)*Math.cos(e),Math.sin(e),Math.sin(a)*Math.cos(e));
     cam.aspect=w/h;
+    if(Object.hasOwn(details,this.focus)) {
+      const {target:point,size:[width,height]}=detailFor(mesh,this.focus);
+      target.set(...point);
+      const distance=Math.max(width/cam.aspect,height)/(2*Math.tan(cam.fov*radians/2));
+      cam.position.copy(dir).multiplyScalar(distance).add(target);
+      cam.lookAt(target);
+      cam.zoom=this.zoom;
+      cam.setViewOffset(w,h,-w*this.pan[0],-h*this.pan[1],w,h);
+      cam.updateMatrixWorld();
+      return;
+    }
     cam.position.copy(dir).multiplyScalar(10).add(target); cam.lookAt(target);
     cam.updateMatrixWorld();
     // Fit the projected silhouette, including the offset nose and wing at oblique angles.
@@ -211,7 +270,7 @@ export class Studio {
     if(!mesh.userData.samples) {
       const points=[];
       mesh.updateMatrixWorld();
-      mesh.traverse(obj=>{
+      mesh.traverseVisible(obj=>{
         if(!obj.isMesh) return;
         const p=obj.geometry.attributes.position;
         for(let i=0;i<p.count;i+=Math.max(1,Math.floor(p.count/570))) {
@@ -220,7 +279,7 @@ export class Studio {
       });
       mesh.userData.samples=points;
     }
-    const key=[w,h,preview,this.lift,this.yaw].join('/');
+    const key=[w,h,preview,this.models.length,this.lift,this.yaw].join('/');
     let fit=mesh.userData.fit;
     if(fit?.key!==key) {
       const pts=mesh.userData.samples;
@@ -263,13 +322,13 @@ export class Studio {
       if (model.onboard!==this.onboard) {
         model.mesh.userData.dispose();
         model.onboard=this.onboard;
-        model.mesh=buildDesign(id,i,{study:true,clay,onboard:this.onboard});
+        model.mesh=showModel(id,i,{clay,livery:model.livery,onboard:this.onboard});
       }
       const mesh=model.mesh;
       const x=stack?0:j*w,y=stack?(models.length-j-1)*h:0;
       scene.add(mesh);
       if(this.onboard) {
-        const view=this.driverView(mesh,id,i,w,h);
+        const view=this.driverView(mesh,id,w,h);
         r.setViewport(x,y,w,h); r.setScissor(x,y,w,h); r.setScissorTest(true);
         ground.visible=false;
         r.render(this.track,view);
@@ -281,14 +340,14 @@ export class Studio {
       }
       this.frame(mesh,w,h,preview);
       const u=ground.material.uniforms, wheels=mesh.userData.wheels;
-      u.axles.value.set(wheels[0].steer.position.x,-wheels[2].steer.position.x);
-      u.track.value=Math.abs(wheels[0].steer.position.z);
+      u.axles.value.set(wheels[0].steer.position.x,-wheels[2].steer.position.x).multiplyScalar(mesh.scale.x);
+      u.track.value=Math.abs(wheels[0].steer.position.z)*mesh.scale.z;
       u.rect.value.set(x,y,w,h).multiplyScalar(r.getPixelRatio());
       ground.visible=false;
       r.setRenderTarget(mirror); r.clear();
-      mesh.scale.y=-1;
+      mesh.scale.y*=-1;
       r.render(scene,camera);
-      mesh.scale.y=1; ground.visible=this.lift>=0;
+      mesh.scale.y*=-1; ground.visible=this.lift>=0;
       r.setRenderTarget(null);
       r.setViewport(x,y,w,h); r.setScissor(x,y,w,h); r.setScissorTest(true);
       r.render(scene,camera);

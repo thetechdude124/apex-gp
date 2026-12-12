@@ -1,10 +1,11 @@
-import { STUDIES as CARS, validStudy, PICK_KEY, selections, readPicks, revision } from '../src/render/designs/studies/catalog.js';
-import { defaultDesign } from '../src/render/designs/catalog.js';
+import { liveries, porscheLivery, readLivery } from '../src/render/designs/studies/catalog.js';
+import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries } from './catalog.js';
 
-export { revision };
-export const label = index => String(index+1).padStart(2,'0');
-const key = 'apex-showroom-review-v3';
-export const designName = (id,i) => CARS[id].name+' · '+CARS[id].options[i][0];
+export const revision=10;
+const key='apex-showroom-review-v7';
+export const designName=(id,i)=>lineup[id].name+' · '+versions[i]+(i===PREVIOUS?' · '+versionDetail(id,i):'');
+export const paintName=i=>'Livery '+(i+1)+' · '+liveries[i];
+export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+porscheLivery(choice):'');
 
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -12,51 +13,55 @@ function read(key) {
 // Old pins refer to different surfaces. Keep them in the export without
 // projecting them onto the new bodies or changing the archived review.
 function previousReview() {
-  const previousRound = [1,2].map(version=>{
+  let previousRound;
+  for(const [version,revision] of [[1,1],[2,5],[3,6],[4,7],[5,8],[6,9]]) {
     const review=read('apex-showroom-review-v'+version);
     const picks=read('apex-showroom-picks-v'+version);
-    return review || picks ? {...review,picks,revision:version===1?1:5} : undefined;
-  });
-  return previousRound[1] ? {...previousRound[1],previousRound:previousRound[0]} : previousRound[0];
+    if(review || picks) previousRound={...review,picks,revision,previousRound};
+  }
+  return previousRound;
 }
 export function readReview() {
   const stored=read(key);
   const notes=Array.isArray(stored?.notes) ? stored.notes.filter(n =>
-    n && validStudy(n.car,n.index) && typeof n.text === 'string' && typeof n.part === 'string') : [];
-  return { favorites:selections(stored?.favorites), notes, drafts:stored?.drafts || {}, picks:readPicks() };
+    n && Object.hasOwn(lineup,n.car) && (n.index===CURRENT || n.index===PREVIOUS)
+      && typeof n.text==='string' && typeof n.part==='string') : [];
+  return {notes,drafts:stored?.drafts || {}};
 }
-
-export function writeReview(review) {
-  const {picks,...feedback}=review;
+export function writeReview({notes,drafts}) {
   try {
-    localStorage.setItem(key, JSON.stringify(feedback));
-    localStorage.setItem(PICK_KEY, JSON.stringify(picks));
+    localStorage.setItem(key,JSON.stringify({notes,drafts}));
     return true;
   } catch { return false; }
 }
 
-export function report({notes, favorites, picks, drafts}) {
-  const cars=[], lines=['APEX GP  /  Showroom review  /  Round '+revision];
-  for(const [id,car] of Object.entries(CARS)) {
-    const designs=car.options.map(([name],index)=>{
+export function report({notes,drafts}) {
+  const cars=[], lines=['APEX GP  /  Showroom review'];
+  for(const [id,car] of Object.entries(lineup)) {
+    const designs=versions.map((name,index)=>{
       const comments=notes.filter(n=>n.car===id && n.index===index);
-      const draft=drafts[id+'-'+index];
-      return { index, option:label(index), name, favorite:favorites[id]===index, inGame:picks[id]===index,
-        comments, draft:draft?.text?.trim() ? draft : undefined };
+      const paint=hasLiveries(id,index);
+      const draft=drafts[draftId(id,index)];
+      const paintDrafts=paint?liveries.map((_,i)=>drafts[draftId(id,index,i)]).filter(d=>d?.text?.trim()):undefined;
+      return { index, name, inGame:index===CURRENT, model:index===CURRENT?car.name:car.previousName,
+        date:index===PREVIOUS?car.date:undefined, livery:paint?readLivery():undefined,
+        comments, draft:!paint && draft?.text?.trim()?draft:undefined, paintDrafts };
     });
-    cars.push({id, name:car.name, approved:{ revision:5, index:defaultDesign[id] }, designs});
-    const results=designs.filter(d=>d.favorite || d.inGame || d.comments.length || d.draft);
-    if(results.length) lines.push('',car.name);
+    cars.push({id,name:car.name,designs});
+    const results=designs.filter(d=>d.inGame || d.comments.length || d.draft || d.paintDrafts?.length);
+    lines.push('',car.name);
     for(const d of results) {
-      lines.push(d.name+(d.favorite?'  ★ Favorite':'')+(d.inGame?'  • In game':''));
+      const paint=hasLiveries(id,d.index);
+      lines.push(d.name+' · '+versionDetail(id,d.index)+(paint?' · '+paintName(d.livery):''));
       for(const note of d.comments) {
         const view=note.camera ? ' ('+(note.camera.view || 'custom view')+')' : '';
         const pin=note.pin ? ' [pin '+note.pin.join(', ')+']' : '';
-        lines.push('  '+note.type+' · '+note.part+view+pin+' — '+note.text);
+        const finish=paint?' · '+paintName(porscheLivery(note.livery)):'';
+        lines.push('  '+note.type+' · '+note.part+finish+view+pin+' — '+note.text);
       }
       if(d.draft) lines.push('  Draft · '+d.draft.part+' — '+d.draft.text);
+      for(const draft of d.paintDrafts || []) lines.push('  Draft · '+draft.part+' · '+paintName(draft.livery)+' — '+draft.text);
     }
   }
-  if(lines.length===1) lines.push('No favorites, selections or comments yet.');
   return { summary:lines.join('\n'), json:{ revision, created:new Date().toISOString(), cars, previousRound:previousReview() } };
 }

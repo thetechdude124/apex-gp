@@ -1,4 +1,5 @@
 import { mix, sin, cos, PI, sides, clamp } from './surfaces.js';
+import { stripes } from './studies/markings.js';
 
 const frontEdge=v=>.975-.037*(2*v-1)**6;
 
@@ -39,12 +40,7 @@ export function cabin(k,spec,roof,deck) {
     ];
   };
   surface(m.paint,32,36,(u,v)=>top(u,v*2-1));
-  if(study) {
-    const w=p?.081:.019;
-    const bands=spec.variant===1 || spec.variant===2 ? [-1,1]:[0];
-    for(const s of bands) surface(m.accent,8,31,(u,t)=>
-      top(t,(s?w*s*(.647+.269*u):w*(2*u-1))/(cap+.021*sin(PI*t)),.002));
-  }
+  if(study) stripes(k,spec,(z,t)=>top(t,z/(cap+.021*sin(PI*t)),.002),32);
   surface(m.glass,44,20,(u,v)=>window(1,u*2-1,v),true);
   if(!proto && !k.low) {
     const mount=(u,v)=>window(1,-.324+.044*u,.708+.034*v,-.004);
@@ -127,6 +123,19 @@ export function cabin(k,spec,roof,deck) {
           const [x,y,z]=side(s,.084+.177*u,.395+.078*j+.032*v-.063*u);
           return [x,y,s*.004+z];
         });
+      }
+    }
+    if(study && !k.low) {
+      const glazing=(u,v,d=.007)=>{
+        const [x,y,z]=sidePane(u,v);
+        return [x,y,z+d*s];
+      };
+      // Sliding vent window and the flush fasteners on the quarter light.
+      const slide=[[.335,.142],[.34,.618],[.347,.662],[.568,.662],[.59,.622],[.596,.145]];
+      tube(m.mesh,slide.map(([u,v])=>glazing(u,v)),.003,true,35);
+      rod(m.inner,glazing(.572,.29),glazing(.572,.467),.0065);
+      for(const u of [.046,.136,.289,.484,.666,.815,.948]) {
+        rod(m.metal,glazing(u,.067,0),glazing(u,.067,.005),.0045,.0045,8);
       }
     }
     if(proto && !k.low) {

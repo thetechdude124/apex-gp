@@ -30,7 +30,7 @@ export const VEHICLES = {
     driveGrip: 0.90, brakeGrip: 0.94, aeroGripX: 0.62,
     rpmMax: 9000, rpmIdle: 2800, gears: [26, 39, 51, 63, 75, 88],
   } },
-  porsche: { name: 'Porsche 911 GT3 R', classId: 'gt3', params: {
+  porsche: { name: 'Porsche 911 RSR', classId: 'gt3', params: {
     ...gt3, a: 1.46, b: 1.05, aeroBal: 0.40, rearGrip: 1.10,
     P: 362e3, driveGrip: 0.77,
   } },

@@ -20,7 +20,7 @@ import { Options, view, cfg, resolveSessionTime } from './options.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
-import { STUDIES, readPicks as showroomPicks } from './render/designs/studies/catalog.js';
+import { STUDIES, readLivery, studyLivery } from './render/designs/studies/catalog.js';
 import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
@@ -465,7 +465,7 @@ function setupMenu() {
   if (showroomLink) {
     const linkToCar = () => {
       const id = vehicleId($('vehicle').value);
-      showroomLink.href = './showroom/' + (Object.hasOwn(STUDIES, id) ? '?car=' + id : '');
+      showroomLink.href = './showroom/?car=' + id;
     };
     $('vehicle').addEventListener('change', linkToCar);
     linkToCar();
@@ -827,14 +827,20 @@ function startSession(s, inspectionPose) {
       return;
     }
     effects.setSmokeColor(T.def.scenery === 'desert' || T.def.scenery === 'sakhir' ? 0xd9c4a0 : 0xd8d8d8);
-    const picks = showroomPicks();
-    const bodyFor = id => picks[id] == null ? undefined : { study: picks[id] };
+    const raceLivery = readLivery();
     for (const e of race.entries) {
       let team = TEAMS.find((t) => t.name === e.team);
       const paint = race.opts.grid[e.id].custom; // a driver's own colours (the player's, or a friend's online)
       if (paint) team = customTeam(team, paint);
-      // 55 m is the original LOD switch for Porsche and Aston Martin. Other rivals follow the active preset.
-      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, e.isPlayer ? 0 : 55, bodyFor(e.vehicle));
+      // Keep the player's selected finish unless they supplied custom
+      // colors. The rest of the grid retains each team's colors.
+      const car = STUDIES[e.vehicle];
+      const livery = car && e.isPlayer ? studyLivery(e.vehicle, car.preferred, raceLivery) : undefined;
+      if (livery != null && !paint) {
+        const [,color,,color2] = car.options[livery];
+        team = customTeam(team, {color,color2});
+      }
+      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, e.isPlayer ? 0 : 55, livery);
       scene.add(mesh);
       cars.push({ e, mesh, brakeHeat: 0, sparkT: 0 });
     }
@@ -847,7 +853,7 @@ function startSession(s, inspectionPose) {
     snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
     hud.mapMode = view.map;
     if (s.mode === 'trial') {
-      trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle, 0, bodyFor(player.vehicle));
+      trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle, 0, raceLivery);
       const ghostMaterials = new Map();
       trialGhost.traverse((o) => {
         if (!o.material) return;

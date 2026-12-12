@@ -129,9 +129,9 @@ test('the racing models load with the game import map', {
   });
 });
 
-test('the approved race models keep their Round 5 identities', () => {
-  assert.deepEqual(defaultDesign,{f1:2,f2:1,lmp2:1,porsche:3,mclaren:2,ferrari:1,aston:3});
-  assert.deepEqual(Object.values(CARS).map(car=>car.source),[0,3,2,1,3,3,0]);
+test('the approved race models use the final GT bodies', () => {
+  assert.deepEqual(defaultDesign,{f1:2,f2:1,lmp2:1,porsche:2,mclaren:2,ferrari:1,aston:2});
+  assert.deepEqual(Object.values(CARS).map(car=>car.source ?? car.preferred),[0,3,2,2,3,3,2]);
   assert.deepEqual(new Set(Object.keys(VEHICLES)), new Set(Object.keys(CARS)));
   assert.deepEqual(new Set(Object.keys(CLASSES)), new Set(Object.values(VEHICLES).map(v=>v.classId)));
 });

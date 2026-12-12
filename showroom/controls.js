@@ -19,7 +19,7 @@ export function controls(studio, onChange) {
   function spin(value) {
     spinning=value;
     previous=performance.now();
-    if(value && studio.onboard) studio.preset('angle');
+    if(value && (studio.onboard || studio.focus)) studio.preset('angle');
     if(value) studio.view=null;
     onChange(studio.view,spinning);
     redraw();
@@ -98,12 +98,12 @@ export function controls(studio, onChange) {
   };
   return {
     redraw, size, preset, reset, zoom, spin, toggle:()=>spin(!spinning),
-    capture:()=>({yaw:studio.yaw, lift:studio.lift, zoom:studio.zoom, pan:[...studio.pan], view:studio.view}),
+    capture:()=>({yaw:studio.yaw, lift:studio.lift, zoom:studio.zoom, pan:[...studio.pan], view:studio.view, focus:studio.focus}),
     restore:camera=>{
       if(!camera) return;
       const {yaw,lift,zoom,view,pan}=camera;
       if(!Array.isArray(pan) || pan.length!==2 || ![yaw,lift,zoom,...pan].every(Number.isFinite)) return;
-      Object.assign(studio,{yaw,lift,zoom,view,pan:[...pan]}); spin(false);
+      Object.assign(studio,{yaw,lift,zoom,view,focus:camera.focus || null,pan:[...pan]}); spin(false);
     },
   };
 }

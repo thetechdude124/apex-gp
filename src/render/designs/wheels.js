@@ -82,6 +82,29 @@ export function fixedWheels(k, spec, wheels, far) {
   }
 }
 
+// The review cars have a dished, forged wheel. Each spoke has a rounded
+// section, forks above the hub and lands inside the lip of the barrel.
+function studyRim(k,alloy,half,index,band) {
+  const {surface,m,rod}=k, count=[7,6,9,8][index];
+  band(alloy,.216,.006,half-.014);
+  band(m.metal,.223,.002,half-.003);
+  for(let i=0;i<count;i++) {
+    const a=arc(i,count);
+    for(const s of sides) {
+      surface(alloy,15,10,(u,t)=>{
+        const distance=.046+.176*u;
+        const fork=s*[.041,.059,.032,.043][index]*u**1.46;
+        const w=(.012-.006*sin(PI*u)+.002*u)*cos(2*PI*t);
+        const depth=.013*sin(2*PI*t);
+        return [distance*cos(a)-(fork+w)*sin(a),distance*sin(a)+(fork+w)*cos(a),
+          half-.036+.027*sin(PI*.806*u)-.009*u**4+depth];
+      });
+    }
+    const x=.073*cos(a), y=.073*sin(a);
+    rod(m.inner,[x,y,half-.022],[x,y,half-.011],.0045);
+  }
+}
+
 export function wheels(k, spec, color) {
   const {m, body, low, add, surface, rod, plate, flush, own, count} = k;
   const {open, id, index, a, b, radius:r, track} = spec;
@@ -89,6 +112,7 @@ export function wheels(k, spec, color) {
   const rubber = new T.MeshStandardMaterial({color:0x18181a,roughness:.76,metalness:.04,side:T.DoubleSide});
   const tread = low ? rubber : new T.MeshStandardMaterial({map:treadMap(),roughness:.78,side:T.DoubleSide});
   const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
+  if(spec.study) alloy.color.set([0x595b60,0xaeb3bb,0x53545a,0x9b7952][spec.livery]);
   const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open),transparent:true,depthWrite:false,roughness:.69});
   const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
   const caliper = new T.MeshStandardMaterial({color:0xde2815,metalness:.35,roughness:.28});
@@ -161,6 +185,8 @@ export function wheels(k, spec, color) {
             [.097*cos(t),.097*sin(t),half-.003],.003,.003,6);
         }
       }
+    } else if(spec.study && !low) {
+      studyRim(k,alloy,half,index,band);
     } else {
       const num=id==='ferrari' ? 10 : [10,7,6,8][index];
       for (let i=0;i<num;i++) {

@@ -6,7 +6,7 @@
   --line: #ffffff21;
   --pad: clamp(22px, 3.6vw, 80px);
   --head: 74px;
-  --rail: clamp(196px, 26.7vh, 304px);
+  --rail: clamp(112px, 15.5vh, 165px);
   --panel: 370px;
   font: 15px/1.4 "Helvetica Neue", Arial, sans-serif;
   background: #0e0f12;
@@ -39,7 +39,7 @@ header { height: var(--head); flex: 0 0 auto; background: #0d0e11; border-bottom
 .actions, .tools, .utilities, .submit-row { display: flex; gap: 10px; align-items: center }
 .actions { margin-left: auto; gap: 22px }
 #back { gap: 4px }
-nav { height: 100%; display: flex; align-items: center; gap: clamp(16px, 2.2vw, 46px); scrollbar-width: none }
+nav { height: 100%; display: flex; align-items: center; gap: clamp(15px, 1.7vw, 36px); scrollbar-width: none }
 nav button { position: relative; height: 100%; font-weight: 600; color: var(--muted); padding: 0 2px; font-size: 14px }
 nav button::after { position: absolute; content: ""; background: var(--lime); height: 3px; bottom: 0; left: -4px; right: -4px; opacity: 0 }
 nav button:hover { color: white }
@@ -64,6 +64,16 @@ h1 { font: 900 clamp(42px, 4.3vw, 78px)/1 "Helvetica Neue", Arial, sans-serif; t
 .sub i { height: 1px; width: 26px; background: #ffffff5c }
 .sub strong { font-size: 17px; font-weight: 500; letter-spacing: .12px }
 .tools { right: var(--pad) }
+.details { margin:0; display:inline-flex; position:relative; align-items:center; gap:8px; font-size:14px; font-weight:550; white-space:nowrap; cursor:pointer }
+.studio:has(.details.active)::after { opacity:.61; background:linear-gradient(#07090deb,transparent 31%,transparent 73%,#07090dd4); z-index:0; pointer-events:none }
+.studio:has(.details.active)>:not(#stage) { z-index:1 }
+.studio:has(.details.active) h1 { font-size:clamp(19px,2.4vw,35px) }
+.details.active { color:var(--lime); border-color:#c5fc4b7a }
+.details:focus-within { outline:2px solid var(--lime); outline-offset:3px }
+.details select { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; opacity:0 }
+.fallback .details { display:none }
+@media (max-width:1000px) { #detailName { display:none } }
+
 .tools button, .square, .toolbar { box-shadow: 0 3px 18px #080a0f12; background: #17191fbe; border-color: #ffffff2e }
 #count { font-size: 11px; line-height: 18px; background: #40454f; border-radius: 5px; min-width:18px }
 .hud { display:flex; align-items: center; position: absolute; left: var(--pad); right: var(--pad); bottom: clamp(19px,3.3vh,42px); justify-content: space-between; pointer-events: none }
@@ -81,29 +91,32 @@ h1 { font: 900 clamp(42px, 4.3vw, 78px)/1 "Helvetica Neue", Arial, sans-serif; t
 #zoom button { width: 30px; height: 32px; padding: 0; min-width: 0 }
 #reset { position: relative; margin-top: 7px }
 #reset::before { position:absolute; content:""; top:-6px; left:2px; right:2px; height:1px; background:var(--line) }
-.options { flex: 0 0 var(--rail); padding: 0 var(--pad) clamp(20px,3.2vh,42px); background: #0f1013; border-top: 1px solid var(--line); display:flex; flex-direction:column }
-.option-head { display:flex; align-items:center; gap:22px; height:clamp(65px,8vh,94px) }
+.options { display:flex; align-items:center; justify-content:space-between; flex:none; min-height:var(--rail); padding:16px var(--pad); gap:25px; background:#0f1013; border-top:1px solid var(--line) }
 h2 { font-size:20px; letter-spacing:-.5px; font-weight:640; white-space:nowrap }
-.option-head p { color:var(--muted); border-left:1px solid var(--line); padding-left:22px; font-size:14px; line-height:1.35 }
-#pick:disabled { opacity:1 }
-#pick { margin-left:auto; height:38px; padding:0 18px }
-#cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(12px,1.2vw,26px); flex:1 }
-.card { position:relative; min-height:0; border-radius:11px; isolation:isolate; overflow:hidden; background:radial-gradient(ellipse 77% 94% at 52% 72%,#43474f,#272a31 64%,#1b1d22) }
-.card::before { content:""; position:absolute; inset:0; border-radius:inherit; border:1px solid #ffffff22; pointer-events:none; z-index:1 }
-.card:hover::before { border-color:#ffffff6b }
-.card.current::before { border:2px solid var(--lime) }
-.card.current { background:radial-gradient(ellipse 88% 121% at 52% 70%,#494f54,#30343a 50%,#202324) }
-.choose { position:absolute; inset:0; width:100%; height:100%; padding:0; gap:0; outline-offset:-4px; border-radius: inherit }
-.choose img { position:absolute; bottom:0; width:100%; height:79%; object-fit:contain; transition:transform .25s }
-.choose:hover img { transform:scale(1.045) }
-.card-title { position:absolute; left:clamp(13px,1.25vw,26px); top:clamp(11px,1.65vh,22px); display:flex; align-items:center; gap:11px; z-index:1; font-size:16px; letter-spacing:-.25px; font-weight:600 }
-.card-title svg { width:15px; height:15px; color:var(--lime) }
-.star { position:absolute; right:7px; top:calc(clamp(11px,1.65vh,22px) - 8px); width:37px; height:37px; color:#c4c7ce; border-radius:6px; z-index:1 }
-.star:hover { background:#ffffff17; color:white }
-.star[aria-pressed=true] { color:var(--lime) }
-.star[aria-pressed=true] svg { fill:currentColor }
-.total { display:inline-flex; font-size:12px; color:#dadddf; gap:5px; align-items:center }
-.total svg { color:inherit; width:14px }
+#cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; width:53%; max-width:890px }
+.card { position:relative; justify-content:flex-start; border-radius:10px; height:calc(var(--rail) - 42px); min-height:76px; gap:3%; padding:0 10px; border:1px solid #ffffff24; background:radial-gradient(ellipse 54% 140% at 24% 60%,#353942,#1d2026 72%,#191c20) }
+.card:hover { border-color:#ffffff78 }
+.card[aria-pressed=true] { border-color:var(--lime); background:radial-gradient(ellipse 57% 155% at 25% 60%,#444b50,#262b2b 68%,#1b201d) }
+.card[aria-pressed=true] b { color:var(--lime) }
+.card img { width:53%; height:96%; object-fit:contain; transition:transform .24s }
+.card:hover img { transform:scale(1.035) }
+.card span { text-align:left; display:flex; flex-direction:column; gap:3px; white-space:normal }
+.card b { font-size:16px; letter-spacing:-.25px }
+.card small { font-size:13px; font-weight:400; color:#c1c6cc }
+#paint, #specs { display:flex; align-items:center; justify-content:space-between; gap:clamp(12px,1.6vw,28px); margin:0 }
+#specs { gap:clamp(22px,5vw,98px); margin-right:1.5vw }
+.label { color:var(--muted); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:1.35px }
+dd { font-weight:600; font-size:clamp(18px,1.5vw,26px); font-variant-numeric:tabular-nums; letter-spacing:-.65px; margin:3px 0 0; white-space:nowrap }
+.finish { display:flex; flex-direction:column; gap:4px }
+#liveryName { font-weight:550; font-size:15px; line-height:1.25 }
+#liveries { display:flex; align-items:center; gap:4px; flex-shrink:0 }
+#liveries button { position:relative; width:43px; height:38px; padding:3px; border:2px solid transparent; border-radius:8px }
+#liveries button.in-game:not([aria-pressed=true])::after { content:""; position:absolute; bottom:-7px; width:12px; height:2px; background:var(--lime); border-radius:2px }
+#liveries button:hover { border-color:#ffffff69 }
+#liveries button[aria-pressed=true] { border-color:var(--lime) }
+#liveries button::before { content:""; width:100%; height:100%; border-radius:3px; box-shadow:inset 0 0 0 1px #ffffff30; background:linear-gradient(115deg,var(--paint) 40%,var(--trim) 41% 57%,var(--accent) 58% 68%,var(--paint) 69%) }
+#pick { width:127px; padding:0 8px; flex:none }
+#pick:disabled { opacity:1; background:#203022; color:var(--lime); border-color:#88be4666 }
 #point { position:absolute; z-index:1; transform:translate(-50%,-50%); border-radius:50%; width:15px; height:15px; background:var(--lime); border:2px solid #0f1014; box-shadow:0 0 0 2px white,0 0 0 7px #c5fc4b47,0 0 14px #0008; pointer-events:none }
 #pinInstruction { position:absolute; z-index:2; left:50%; top:14px; transform:translateX(-50%); width:max-content; max-width:94%; padding:3px 15px; font-size:14px; display:flex; align-items:center; gap:17px; border-radius:9px; background:#111318; border:1px solid var(--lime) }
 #stopPin, #pin { color:var(--lime); font-size:13px }
@@ -114,14 +127,15 @@ h2 { font-size:20px; letter-spacing:-.5px; font-weight:640; white-space:nowrap }
 body.pinning #canvas { cursor:crosshair }
 body.pinning .tools, body.pinning .title, body.pinning #pairs, body.pinning .hud { visibility:hidden }
 #pairs { pointer-events:none; position:absolute; inset:0; display:flex; justify-content:space-around; align-items:flex-end; padding-bottom:clamp(70px,10.4vh,98px); background: linear-gradient(90deg,transparent calc(50% - .5px), #ffffff24 50%,transparent calc(50% + .5px)) }
-#pairs select { max-width:41%; border-radius:7px; height:34px; padding:0 10px; border:1px solid var(--line); background:#18191edf; font-size:14px; pointer-events:auto }
-#pairs select:first-child { border-color:var(--lime) }
-body.comparing .card.other::before { border:2px solid #e7e8e9 }
+#pairs span { position:absolute; left:25%; transform:translateX(-50%); border-radius:7px; padding:7px 13px; border:1px solid var(--line); background:#16191fe0; font-size:13px; white-space:nowrap }
+#pairs span:first-child { color:var(--lime) }
+#pairs span+span { left:75% }
 body.comparing #zoom { display:none }
 body.expanded header, body.expanded .options { display:none }
 body.expanded main { position:fixed; inset:0 }
 #panel { position:absolute; top: var(--head); right:0; width:var(--panel); height:calc(100dvh - var(--head)); background:#15171b; border-left:1px solid var(--line); z-index:2; padding:19px 23px; overflow:auto; box-shadow:-6px 0 30px #0002 }
 body.review main { margin-right:var(--panel); --pad: 2.8vw }
+body.review .hints { visibility:hidden }
 body.expanded #panel { top:0; height:100dvh }
 .panel-head, #panel footer { display:flex; align-items:center; justify-content:space-between; gap:8px }
 .panel-head h2 { font-size:21px }
@@ -161,175 +175,162 @@ dialog::backdrop { background:#050608aa; backdrop-filter:blur(5px) }
 dialog p { color:var(--muted); margin:10px 0 18px; font-size:14px }
 pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:#101215; max-height:47vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.65 Menlo,Consolas,monospace }
 .fallback .hud, .fallback #zoom { display:none }
-@media (max-width:1300px) {
-  :root { --pad:3vw; --head:68px }
-  #views button { padding-inline:11px }
-  .actions { gap:15px }
-  .section { display:none }
-  .actions { margin-left:0 }
-  body.review .hints { display:none }
-  body.review #views { position:static; transform:none }
-  body.review .option-head p { font-size:12px }
-  body.review .title.long h1 { font-size:27px }
-}
-@media (max-width:1090px) {
-  .actions span { display:none }
-  #export { width:38px; padding:0 }
-  .hints { font-size:0; gap:0 }
-  .hints>* { display:none }
-  .option-head { gap:14px }
-  .option-head p { font-size:13px; padding-left:14px }
-  .card-title { font-size:14px; gap:7px }
-  body.review main { margin-right:0 }
-  body.review #panel { box-shadow:0 0 0 200vw #07090c75 }
-  #panel { position:fixed; top:0; height:100dvh; z-index:5 }
-}
-@media (max-width:880px) {
-  :root { --head:110px; --pad:22px; --rail:212px }
-  header { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:62px 48px; gap:0 }
-  .actions { justify-content:flex-end }
-  .actions span { display:inline }
-  #export { width:auto; padding:0 12px }
-  nav { grid-column:1/-1; grid-row:2; margin-inline:calc(-1 * var(--pad)); padding:0 var(--pad); justify-content:center; gap:40px; border-top:1px solid var(--line) }
-  .tools span { display:none }
-  .tools .outline { padding-inline:10px }
-  .option-head p { font-size:12px }
-  .option-head h2 { font-size:17px }
-  .card-title { top:11px; left:11px; gap:5px }
-  .card-title .total { position:absolute; top:24px; left:0 }
-  .star { right:2px; top:2px }
-  .choose img { width:112% }
-  #views { position:static; transform:none }
-  .hints { display:none }
-  .title.long h1 { font-size:clamp(24px,4vw,32px) }
-  .title.wide h1 { font-size:clamp(20px,3.22vw,29px) }
-}
-@media (max-width:769px) {
-  #pairs { flex-direction:column; align-items:flex-start; padding:0 0 0 var(--pad); background:linear-gradient(transparent calc(50% - .5px), #ffffff25 50%,transparent calc(50% + .5px)) }
-  #pairs select { position:absolute; max-width:70%; height:30px; font-size:13px }
-  #pairs select:first-child { top:11px }
-  #pairs select+select { top:calc(50% + 6px) }
-  body.comparing .title { display:none }
-  body.comparing .tools { top:9px }
-  body.comparing .studio { min-height:540px }
-  body.comparing .hud { bottom:8px }
-  body.comparing #fallback { flex-direction:column }
-}
-@media (max-width:680px) {
-  :root { --pad:16px; --head:99px; --rail:clamp(273px,36dvh,364px) }
-  header { grid-template-rows:55px 44px }
-  .logo b { font-size:18px }
-  .logo svg { width:32px }
-  .actions { gap:14px }
-  .actions span { font-size:12px }
-  #export { height:32px; gap:6px; padding:0 10px }
-  .actions svg { width:15px }
-  nav button { font-size:13px }
-  .studio { min-height:360px }
-  .title, .tools { top:21px }
-  h1 { font-size:32px }
-  .title.long h1, .title.wide h1, body.review .title.long h1 { max-width:calc(100vw - 140px); font-size:clamp(21px,5.5vw,30px); line-height:1.1 }
-  .sub { gap:9px; margin-top:9px }
-  .sub strong { font-size:14px }
-  .sub span { font-size:10px }
-  .sub i { width:18px }
-  .outline, .square { height:35px; border-radius:7px }
-  .tools, .utilities { gap:6px }
-  .tools .outline { padding:0 9px; gap:4px }
-  .square { width:35px }
-  #zoom { display:none }
-  .hud { gap:10px; bottom:16px }
-  #views { padding:3px; border-radius:8px; gap:1px }
-  #views svg { display:none }
-  #views button { height:30px; padding:0 clamp(5px,1.8vw,12px); min-width:30px; font-size:12px }
-  .options { padding-bottom:14px }
-  .option-head { height:auto; display:grid; grid-template-columns: 1fr auto; gap:3px 10px; padding:11px 0 }
-  .option-head h2 { font-size:15px }
-  .option-head p { border:0; padding:0; grid-column:1; font-size:11px; max-width:280px }
-  #pick { grid-row:1/3; grid-column:2; height:35px; padding:0 10px; font-size:12px; gap:6px }
-  #cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px }
-  .card { border-radius:8px }
-  .card-title { top:8px; font-size:13px; gap:7px }
-  .card-title .total { left:-3px; top:20px; font-size:10px }
-  .total svg { width:11px }
-  .star { top:0; width:34px; height:34px }
-  .star svg { width:16px }
-  #panel { width:min(100vw,390px); padding:16px 18px }
-  dialog { padding:16px }
-  dialog button { font-size:12px; padding:0 10px!important }
-}
-@media (max-width:390px) {
-  #back span { display:none }
-  .hud { gap:3px }
-  .utilities { gap:3px }
-  #views button { padding:0 5px }
-  .square { width:31px; height:33px }
-  .option-head p { font-size:10.5px }
-}
-@media (max-width:350px) { #clay { display:none } }
-@media (max-height:705px) and (min-width:881px) {
-  :root { --head:58px; --rail:175px }
-  .option-head { height:60px }
-  .title, .tools { top:19px }
-  h1 { font-size:40px }
-  .hud { bottom:13px }
-  .options { padding-bottom:14px }
-  .sub { margin-top:7px }
-}
-@media (prefers-reduced-motion: reduce) { * { transition:none !important } }
-
 #gesture { font-weight:inherit }
-.onboard #stage::after {
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background:linear-gradient(#070b12ab,transparent 29%,transparent 75%,#04060b70);
-}
-.onboard #spin { opacity:.42;cursor:default }
+.onboard #stage::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(#070b12ab,transparent 29%,transparent 75%,#04060b70) }
+.onboard #spin { opacity:.42; cursor:default }
 .onboard .title { text-shadow:0 2px 12px #000c }
 .onboard .title h1 { font-size:clamp(20px,2.2vw,38px) }
 .onboard .hints { text-shadow:0 1px 5px #000 }
 .onboard .tools button,.onboard .toolbar,.onboard .square { background-color:#14171de8 }
 .onboard .toolbar button[aria-pressed=true] { background:#f5f6f7 }
-.onboard #pairs { align-items:flex-start; padding-top:14px; padding-bottom:0 }
-.onboard.comparing .title { display:none }
-.onboard.comparing #pairs { justify-content:flex-start; gap:calc(50% - 146px); padding-left:var(--pad) }
-.onboard.comparing #pairs select { width:146px }
-.onboard.comparing .tools { top:13px }
-@media(max-width:1180px) {
+.comparing .title .sub { display:none }
+.comparing .title h1 { font-size:clamp(23px,2.6vw,40px) }
+@media (max-width:1420px) {
+  :root { --pad:3vw; --head:68px }
+  #views button { padding-inline:10px }
+  .actions { gap:16px; margin-left:0 }
+  .section { display:none }
+}
+@media (max-width:1230px) {
+  #export span { display:none }
+  #export { width:37px; padding:0 }
   .hints { visibility:hidden }
   #views button { padding-inline:9px; min-width:0 }
+  .finish { max-width:135px }
+  #liveryName { font-size:13px }
+  #liveries button { width:37px; height:35px }
+  #pick { width:112px; font-size:13px; gap:6px }
 }
-@media(max-width:1000px) {
-  .onboard.comparing .tools span { display:none }
+@media (max-width:1140px) {
+  :root { --head:106px; --pad:23px }
+  header { display:grid; grid-template-columns:auto 1fr auto; grid-template-rows:58px 48px; gap:0 20px }
+  .section, #export span { display:inline }
+  #export { width:auto; padding:0 12px; height:36px }
+  nav { grid-column:1/-1; grid-row:2; margin-inline:calc(-1 * var(--pad)); padding:0 var(--pad); justify-content:space-between; border-top:1px solid var(--line) }
+  .card b { font-size:15px }
+  .card small { font-size:12px }
+  body.review main { margin-right:0 }
+  body.review #panel { box-shadow:0 0 0 200vw #07090c75 }
+  #panel { position:fixed; top:0; height:100dvh; z-index:5 }
 }
-@media(max-width:679px) {
-  .utilities { position:absolute; right:0; bottom:48px }
-  .hud { justify-content:center }
-  #views { width:min(100%,442px); justify-content:center }
-  #views button { flex:1 1 auto; min-width:0; padding:0 4px; font-size:clamp(10px,3vw,12px) }
-  .onboard #pairs { padding-top:0 }
-}
-
-
-@media (max-width:1580px) {
-  body.review .hints { visibility:hidden }
-  body.review .card-title { gap:7px; font-size:14px }
+@media (max-width:975px) {
+  .finish { display:none }
+  .tools span { display:none }
+  .tools .outline { padding-inline:10px }
+  .title.long h1 { font-size:clamp(24px,4vw,32px) }
+  .title.wide h1 { font-size:clamp(20px,3.22vw,29px) }
+  #cards { width:59%; gap:10px }
+  .card { padding:0 6px; gap:2% }
+  #specs { gap:3vw; margin:0 }
+  #views { position:static; transform:none }
+  .hints { display:none }
+  .toolbar button { padding:0 6px }
+  #views>svg { display:none }
+  #liveries { gap:1px }
+  #pick { width:105px }
+  .options { gap:14px }
 }
 @media (max-width:769px) {
-  .onboard.comparing #pairs { padding-top:0 }
+  :root { --rail:125px; --pad:16px }
+  nav { gap:6px }
+  nav button { font-size:13px }
+  .options { flex-direction:column; padding:12px var(--pad) max(12px,env(safe-area-inset-bottom)); gap:11px }
+  #paint,#specs { width:100%; height:38px; justify-content:center; gap:4vw }
+  #specs>div { display:flex; align-items:center; gap:8px }
+  dd { font-size:16px; margin:0 }
+  .label { font-size:10px; letter-spacing:1px }
+  #cards { width:100% }
+  .card { height:clamp(66px,10vh,95px); min-height:66px; gap:4%; padding-inline:5% }
+  .finish { display:flex }
+  .finish .label { display:none }
+  #pairs { padding:0; background:linear-gradient(transparent calc(50% - .5px), #ffffff36 50%,transparent calc(50% + .5px)) }
+  #pairs span,#pairs span+span { left:var(--pad); transform:none; max-width:calc(100% - 152px); font-size:12px; white-space:normal; padding:5px 9px }
+  #pairs span:first-child { top:12px }
+  #pairs span+span { top:calc(50% + 6px) }
+  body.comparing .title { display:none }
+  body.comparing .tools { top:9px }
+  body.comparing .studio { min-height:430px }
+  body.comparing .hud { bottom:8px }
+  body.comparing #fallback { flex-direction:column }
+  body.comparing #fallback img { height:44% }
+  .utilities { gap:6px }
+  .square { width:35px; height:35px }
+  #views { padding:3px; gap:1px }
+  #views button { height:31px; padding:0 6px; font-size:12px }
+  #zoom { display:none }
+  .hud { bottom:16px }
 }
-@media (max-width:680px) {
-  body.review .card-title { font-size:13px }
-  .onboard .title.wide h1 { font-size:clamp(16px,4vw,23px) }
-  #views button { letter-spacing:-.2px }
-}
-@media (max-width:440px) {
-  #views button { padding-inline:2px }
-  .title.long h1 { font-size:clamp(16px,4.25vw,19px) }
-  .title.wide h1 { font-size:clamp(15px,3.95vw,17px) }
-  .card-title>svg { width:11px; height:11px }
-}
-
-@media (max-width:679px) {
+@media (max-width:625px) {
+  :root { --head:128px }
+  header { grid-template-rows:54px 74px; grid-template-columns:1fr auto; gap:0 }
+  .logo b { font-size:18px }
+  .logo svg { width:32px }
+  .actions { gap:14px }
+  .actions span { font-size:12px }
+  .section { display:none }
+  #export { height:32px; gap:6px; padding:0 9px }
+  .actions svg { width:15px }
+  nav { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:0; padding:0 6px }
+  nav button { grid-column:span 4; font-size:clamp(11px,3vw,13px); padding:0 }
+  nav button:nth-child(n+4) { grid-column:span 3 }
+  nav button::after { left:13%; right:13%; height:2px }
+  .studio { min-height:348px }
+  .title, .tools { top:19px }
+  .studio .title h1 { max-width:calc(100vw - 175px); font-size:clamp(18px,5.2vw,30px); line-height:1.1 }
+  .sub { gap:8px; margin-top:8px; max-width:calc(100vw - 45px) }
+  .sub strong { font-size:12px }
+  .sub span { font-size:10px; letter-spacing:.8px }
+  .sub i { width:15px }
+  .tools { gap:5px }
+  .tools .outline { height:35px; padding:0 8px; gap:4px }
+  .utilities { position:absolute; right:0; bottom:48px }
   body.comparing .hud { top:0; align-items:flex-end }
-  body.comparing .utilities { bottom:calc(50% - 47px) }
+  body.comparing .utilities { bottom:calc(50% - 42px) }
+  .hud { justify-content:center }
+  #views { width:min(100%,455px); justify-content:center }
+  #views button { flex:1 1 auto; min-width:0; padding:0 2px; font-size:clamp(10px,2.8vw,12px); letter-spacing:-.18px }
+  #panel { width:min(100vw,390px); padding:16px 18px }
+  dialog { padding:16px }
+  dialog button { font-size:12px; padding:0 10px!important }
 }
+@media (max-width:490px) {
+  :root { --pad:13px }
+  .card { padding:0 3%; gap:2%; min-height:62px; height:9vh }
+  .card b { font-size:13px }
+  .card small { font-size:11px; line-height:1.15 }
+  .card img { width:50% }
+  #cards { gap:7px }
+  #paint,#specs { justify-content:space-around; gap:8px }
+  #specs>div { flex-direction:column; gap:0 }
+  #pick { height:34px; width:96px; font-size:12px }
+  #liveryName { font-size:12px }
+  #liveries button { width:33px; height:33px }
+}
+@media (max-width:375px) {
+  .finish { display:none }
+  #export span { display:none }
+  .card img { width:44% }
+}
+@media (max-height:705px) and (min-width:770px) {
+  :root { --rail:97px }
+  .title, .tools { top:16px }
+  .studio .title h1 { font-size:29px }
+  .hud { bottom:13px }
+  .options { padding-block:10px }
+  .sub { margin-top:7px }
+}
+@media (min-width:1141px) and (max-width:1540px) {
+  body.review .finish, body.review .tools span { display:none }
+  body.review .tools .outline { padding:0 10px }
+  body.review #views { position:static; transform:none }
+  body.review .hints,body.review #views>svg { display:none }
+  body.review #views button { padding-inline:6px; min-width:0 }
+  body.review #liveries button { width:34px }
+  body.review #pick { width:102px; font-size:12px }
+  body.review .options { gap:14px }
+  body.review .card { padding-inline:5px; gap:1% }
+  body.review .card small { font-size:11px }
+  body.review .card b { font-size:14px }
+  body.review #specs { gap:20px }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important } }

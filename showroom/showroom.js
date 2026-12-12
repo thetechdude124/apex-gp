@@ -1,7 +1,9 @@
-import { STUDIES as CARS } from '../src/render/designs/studies/catalog.js';
+import { carParams } from '../src/sim/vehicles.js';
+import { STUDIES, baseLivery, liveries, porscheLivery, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
+import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries, previewName, parseSelection } from './catalog.js';
 import { controls } from './controls.js';
 import { icon } from './icons.js';
-import { revision, designName, readReview, writeReview, report } from './review.js';
+import { revision, designName, draftId, paintName, readReview, writeReview, report } from './review.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text) => Object.assign(document.createElement(tag),{ textContent:text });
@@ -10,17 +12,12 @@ for(const target of document.querySelectorAll('[data-icon]')) target.outerHTML=i
 
 const query=new URLSearchParams(location.search);
 const review=readReview();
-let id=Object.hasOwn(CARS,query.get('car')) ? query.get('car') : 'porsche';
-const option=n=>[1,2,3,4].includes(Number(n))?Number(n)-1:null;
-const initial=car=>review.picks[car] ?? review.favorites[car] ?? CARS[car].preferred;
-const archived=(query.has('round') && Number(query.get('round'))!==revision)
-  || (query.has('car') && query.get('car')!==id);
-let index=archived ? initial(id) : option(query.get('design')) ?? initial(id);
-let other=archived ? null : option(query.get('compare')), neutral=false, all=false, editing=null, type='Note';
-if(other===index) other=null;
-const preview=(car,i)=>'./previews/'+car+'-'+(i+1)+'.webp?round='+revision;
-const draftKey=()=>id+'-'+index;
-const active=()=>CARS[id].options[index];
+let raceLivery=readLivery();
+let {id,index,comparing,livery}=parseSelection(query,raceLivery);
+let neutral=false, all=false, editing=null, type='Note';
+const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp';
+const draftKey=()=>draftId(id,index,livery);
+const visibleVersions=()=>comparing?[index,1-index]:[index];
 let toastTimer;
 function toast(text) {
   $('status').textContent=text;
@@ -42,6 +39,10 @@ try {
   camera=controls(studio,(view,spinning)=>{
     for(const btn of $('views').querySelectorAll('button')) pressed(btn,btn.dataset.view===view);
     document.body.classList.toggle('onboard',studio.onboard);
+    const parts=$('partView');
+    parts.value=studio.focus || '';
+    parts.parentElement.classList.toggle('active',!!studio.focus);
+    $('detailName').textContent=studio.focus?parts.selectedOptions[0]?.label:'Close-ups';
     $('gesture').textContent=studio.onboard?'Drag to look around':'Drag to orbit';
     $('spin').disabled=studio.onboard;
     const url=new URL(location.href);
@@ -50,6 +51,7 @@ try {
     pressed($('spin'),spinning);
     $('spin').innerHTML=icon(spinning?'pause':'rotate');
   });
+  $('partView').onchange=e=>camera.preset(e.target.value || 'angle');
   camera.preset(Object.hasOwn(views,query.get('view'))?query.get('view'):'angle');
 } catch (error) {
   console.warn('Could not start the 3D showroom',error);
@@ -57,13 +59,13 @@ try {
   $('pin').hidden=true;
   $('canvas').hidden=true; $('fallback').hidden=false;
   document.body.classList.add('fallback');
-  toast('3D is unavailable. Showing static renders of each design.');
+  toast('3D is unavailable. Showing static previews.');
 }
 
 function display() {
-  const indices=other==null ? [index] : [index,other];
+  const indices=visibleVersions();
   if(studio) {
-    studio.load(id,indices,neutral);
+    studio.load(id,indices,neutral,livery);
     camera.redraw();
   } else {
     $('fallback').replaceChildren(...indices.map(i=>{
@@ -73,108 +75,123 @@ function display() {
   }
 }
 
+const cards=versions.map((name,i)=>{
+  const btn=el('button','');
+  btn.className='card';
+  btn.innerHTML='<img alt="" draggable="false"><span><b>'+name+'</b><small></small></span>';
+  btn.onclick=()=>select(id,i);
+  $('cards').append(btn);
+  return btn;
+});
 function renderCards() {
-  const count=i=>review.notes.filter(n=>n.car===id && i===n.index).length;
-  $('cards').replaceChildren(...CARS[id].options.map(([name],i)=>{
-    const card=el('div','');
-    card.className='card'+(index===i?' current':'')+(other===i?' other':'');
-    const choose=el('button',''); choose.className='choose';
-    const n=count(i), picked=review.picks[id]===i;
-    choose.setAttribute('aria-label',name+(picked?', used in game':''));
-    pressed(choose,index===i);
-    choose.innerHTML=`<span class="card-title">${name}
-      ${picked?icon('flag'):''}${n?`<span class="total">${icon('message')} ${n}</span>`:''}</span>
-      <img alt="" draggable="false" src="${preview(id,i)}">`;
-    choose.onclick=()=>select(id,i);
-    const star=el('button','');
-    star.className='star'; star.innerHTML=icon('star');
-    const favorite=review.favorites[id]===i;
-    star.title=(favorite?'Remove favorite':'Mark as favorite')+' · '+name;
-    pressed(star,favorite);
-    star.setAttribute('aria-label',star.title);
-    star.onclick=()=>{
-      if(favorite) delete review.favorites[id]; else review.favorites[id]=i;
-      if(save()) toast(favorite?'Favorite cleared':name+' is your favorite for '+CARS[id].name);
-      renderCards();
-      $('cards').children[i].querySelector('.star').focus({preventScroll:true});
-    };
-    card.append(choose,star);
-    return card;
-  }));
-  const picked=review.picks[id]===index;
-  pressed($('pick'),picked);
-  $('pick').title=picked?'Restore the approved Round 5 model':'Try this design in this browser. Clear it to return to Round 5.';
-  $('pick').innerHTML=icon(picked?'check':'flag')+'<span>'+(picked?'In game · Clear':'Use in game')+'</span>';
-  $('count').textContent=count(index); $('count').hidden=!count(index);
+  for(const [i,btn] of swatches.entries()) {
+    pressed(btn,livery===i);
+    btn.classList.toggle('in-game',raceLivery===i);
+    btn.title=paintName(i)+(i===baseLivery?' (base)':'')+(raceLivery===i?', in game':'');
+    btn.setAttribute('aria-label',btn.title);
+  }
+  for(const [i,btn] of cards.entries()) {
+    const detail=versionDetail(id,i);
+    const target=preview(id,i);
+    const img=btn.querySelector('img');
+    if(img.getAttribute('src')!==target) img.src=target;
+    btn.querySelector('small').textContent=detail;
+    btn.title=designName(id,i)+' ('+(i+1)+')';
+    pressed(btn,i===index);
+  }
+  const installed=livery===raceLivery;
+  $('pick').disabled=installed;
+  $('pick').innerHTML=icon(installed?'check':'flag')+(installed?'In game':'Use livery');
+  $('pick').title=installed?'Selected for races':'Use this livery in races. Custom colors take priority.';
+  const count=review.notes.filter(n=>n.car===id && n.index===index).length;
+  $('count').textContent=count; $('count').hidden=!count;
 }
 
 function comparison() {
-  document.body.classList.toggle('comparing',other!=null);
-  pressed($('compare'),other!=null);
-  $('compare').querySelector('span').textContent=other!=null?'Exit compare':'Compare';
-  $('pairs').hidden=other==null;
-  if(other==null) return;
-  $('pairs').replaceChildren(...[index,other].map((current,j)=>{
-    const selectBox=document.createElement('select');
-    selectBox.setAttribute('aria-label',j?'Comparison design':'Design for feedback');
-    CARS[id].options.forEach(([name],i)=>selectBox.add(new Option(name,i,false,i===current)));
-    selectBox.onchange=()=>{
-      const i=Number(selectBox.value);
-      if(!j || i===index) select(id,j?other:i);
-      else { other=i; render(); }
-    };
-    return selectBox;
+  document.body.classList.toggle('comparing',comparing);
+  pressed($('compare'),comparing);
+  $('compare').querySelector('span').textContent=comparing?'Exit compare':'Compare';
+  $('pairs').hidden=!comparing;
+  if(comparing) $('pairs').replaceChildren(...visibleVersions().map(i=>{
+    const detail=id==='porsche' ? (i===CURRENT?'911 RSR':'911 GT3 R') : versionDetail(id,i);
+    return el('span',versions[i]+' · '+detail);
   }));
 }
 
+const swatches=liveries.map((_,i)=>{
+  const btn=el('button','');
+  const [,paint,trim,accent]=STUDIES.porsche.options[i];
+  btn.style.setProperty('--paint',paint);
+  btn.style.setProperty('--trim',trim);
+  btn.style.setProperty('--accent',accent);
+  btn.onclick=()=>{
+    if(neutral) {
+      neutral=false; pressed($('clay'),false);
+      if(i===livery) display();
+    }
+    select(id,CURRENT,i);
+  };
+  $('liveries').append(btn);
+  return btn;
+});
+
 function render() {
-  const car=CARS[id];
+  const car=lineup[id];
+  const parts=$('partView');
+  for (const option of parts.querySelectorAll('[data-formula]')) {
+    option.label=car.family==='formula'?option.dataset.formula:option.textContent;
+  }
+  if(studio?.focus) $('detailName').textContent=parts.selectedOptions[0].label;
+  const paint=hasLiveries(id,index);
+  const name=index===PREVIOUS && !comparing?car.previousName:car.name;
   $('back').href='../?vehicle='+id;
-  $('title').textContent=car.name;
-  $('title').parentElement.className='title'+(car.name.length>20?' long wide':car.name.length>10?' long':'');
-  $('designId').textContent='Round '+revision;
-  $('name').textContent=active()[0];
-  $('feature').textContent=active()[4];
-  $('for').textContent=designName(id,index);
+  $('title').textContent=name;
+  $('title').parentElement.className='title'+(name.length>20?' long wide':name.length>10?' long':'');
+  $('designId').textContent=car.family==='gt'?'GT3':car.family==='formula'?'Open wheel':'Prototype';
+  $('name').textContent=index===CURRENT?'Current':versionDetail(id,index);
+  $('paint').hidden=!paint;
+  $('liveryName').textContent=liveries[livery];
+  $('specs').hidden=paint;
+  const params=index===PREVIOUS && car.predecessor ? {mass:1030,L:3.14,gears:7} : carParams(id);
+  $('mass').textContent=params.mass.toLocaleString('en-US')+' kg';
+  $('wheelbase').textContent=params.L.toFixed(2)+' m';
+  $('gears').textContent=params.gears.length ?? params.gears;
+  $('for').textContent=designName(id,index)+(paint?' · '+paintName(livery):'');
   for(const btn of $('cars').children) pressed(btn,btn.dataset.car===id);
+  // Keep one canonical URL, including when arriving from a retired review.
   const url=new URL(location.href);
-  url.searchParams.set('round',revision); url.searchParams.set('car',id); url.searchParams.set('design',index+1);
-  if(other!=null) url.searchParams.set('compare',other+1); else url.searchParams.delete('compare');
+  const view=url.searchParams.get('view');
+  url.search='?car='+id;
+  if(index===PREVIOUS) url.searchParams.set('version','previous');
+  if(id==='porsche' && (paint || comparing)) url.searchParams.set('livery',livery+1);
+  if(comparing) url.searchParams.set('compare','1');
+  if(view) url.searchParams.set('view',view);
   history.replaceState(null,'',url);
-  document.title=designName(id,index)+' — Apex GP Showroom';
+  document.title=name+' · '+(comparing?'Comparison':versions[index])+' — Apex GP Showroom';
   comparison(); renderCards(); renderNotes(); display();
 }
-function select(car,i) {
+function select(car,i,choice=livery) {
   if(pinning) placePin(false);
-  if(id===car && i===index) return;
-  const usingKeyboard=$('cards').contains(document.activeElement);
-  if(other===i) other=index!==i ? index : (i+1)%4;
-  id=car; index=i;
+  if(id===car && i===index && choice===livery) return;
+  id=car; index=i; livery=choice;
   loadDraft();
   render();
-  const tab=$('cars').querySelector('[aria-pressed=true]');
-  if(tab.offsetLeft<$('cars').scrollLeft || tab.getBoundingClientRect().right>innerWidth-8)
-    tab.scrollIntoView({block:'nearest',inline:'center'});
-  if(usingKeyboard) $('cards').children[i].firstElementChild.focus({preventScroll:true});
+  $('cars').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'});
 }
-for(const [car,data] of Object.entries(CARS)) {
+for(const [car,data] of Object.entries(lineup)) {
   const btn=el('button',data.tab);
   btn.dataset.car=car;
   btn.title=data.name;
-  btn.onclick=()=>{ if(id!==car) select(car,initial(car)); };
+  btn.onclick=()=>{ if(id!==car) select(car,CURRENT); };
   $('cars').append(btn);
 }
 $('pick').onclick=()=>{
-  const remove=review.picks[id]===index;
-  if(remove) delete review.picks[id]; else review.picks[id]=index;
-  if(save()) toast(remove?'Approved Round 5 model restored':active()[0]+' selected for '+CARS[id].tab+'. Races use team colors.');
+  if(!saveLivery(livery)) return toast('Could not save this livery. Browser storage is unavailable.');
+  raceLivery=livery;
   renderCards();
+  toast('Porsche livery saved for races. Custom colors take priority.');
 };
-$('compare').onclick=()=>{
-  const favorite=review.favorites[id];
-  other=other!=null ? null : favorite!=null && favorite!==index ? favorite : (index===0?1:0);
-  render();
-};
+$('compare').onclick=()=>{ comparing=!comparing; render(); };
 $('views').onclick=e=>{ if(e.target.dataset.view) camera.preset(e.target.dataset.view); };
 $('in').onclick=()=>camera.zoom(1.2);
 $('out').onclick=()=>camera.zoom(1/1.2);
@@ -183,7 +200,7 @@ $('spin').onclick=()=>camera.toggle();
 $('clay').onclick=()=>{
   neutral=!neutral;
   pressed($('clay'),neutral); display();
-  toast(neutral?'Neutral paint · Compare the bodywork':'Design colors restored');
+  toast(neutral?'Neutral paint · Compare the bodywork':'Livery restored');
 };
 function expand() {
   const on=document.body.classList.toggle('expanded');
@@ -203,10 +220,10 @@ function placePin(start) {
   pinning=start;
   document.body.classList.toggle('pinning',start);
   $('pinInstruction').hidden=!start;
-  $('pinInstruction').querySelector('span').textContent='Select a point on '+active()[0];
+  $('pinInstruction').querySelector('span').textContent='Select a point on the '+versions[index].toLowerCase()+' model.';
   if(start) {
     camera.spin(false);
-    if(innerWidth<=1090) panel(false);
+    if(innerWidth<=1140) panel(false);
   } else panel(true);
 }
 $('pin').onclick=()=>{
@@ -218,7 +235,7 @@ $('canvas').addEventListener('click',e=>{
   if(!pinning) return;
   const position=studio.pointAt(e.clientX,e.clientY);
   if(!position) {
-    $('pinInstruction').querySelector('span').textContent='Choose a spot on the '+active()[0]+' body or wheels.';
+    $('pinInstruction').querySelector('span').textContent='Choose a spot on the '+versions[index].toLowerCase()+' model.';
     return;
   }
   placePin(false); showPin(position); storeDraft();
@@ -246,7 +263,9 @@ for(const btn of document.querySelectorAll('.reactions button')) {
   btn.onclick=()=>{ chooseType(btn.dataset.type); storeDraft(); };
 }
 function formValue() {
-  return {type,part:$('part').value,text:$('comment').value,pin};
+  const data={type,part:$('part').value,text:$('comment').value,pin};
+  if(hasLiveries(id,index)) data.livery=livery;
+  return data;
 }
 function storeDraft() {
   $('submit').disabled=!$('comment').value.trim();
@@ -286,23 +305,25 @@ $('all').onclick=()=>{ all=!all; renderNotes(); };
 function renderNotes() {
   const list=review.notes.filter(n=>all || (n.car===id && n.index===index));
   $('noteTitle').textContent=(all?'All comments':'Comments')+' ('+list.length+')';
-  pressed($('all'),all); $('all').textContent=all?'This design':'View all';
+  pressed($('all'),all); $('all').textContent=all?'This version':'View all';
   $('notes').replaceChildren();
-  if(!list.length) $('notes').append(el('p',all?'No comments yet.':'No comments on this design yet.'));
+  if(!list.length) $('notes').append(el('p',all?'No comments yet.':'No comments on this version yet.'));
   $('notes').querySelector('p')?.classList.add('empty');
   for(const n of list) {
     const row=el('article',''); row.dataset.type=n.type;
     if(all) row.append(el('small',designName(n.car,n.index)+' · '),el('br',''));
+    const paint=hasLiveries(n.car,n.index)?porscheLivery(n.livery):null;
+    if(paint!=null) row.append(el('small',paintName(paint)),el('br',''));
     row.append(el('b',n.type+'  ·  '+n.part),el('p',n.text));
     const visit=el('button',''), edit=el('button','Edit'), remove=el('button','Delete');
     visit.innerHTML=icon(n.pin?'pin':'camera')+(n.pin?'View pin':'View'); remove.className='remove';
     visit.onclick=()=>{
-      select(n.car,n.index); camera?.restore(n.camera);
-      if(innerWidth<=1090) panel(false);
+      select(n.car,n.index,paint??livery); camera?.restore(n.camera);
+      if(innerWidth<=1140) panel(false);
       studio?.mark(n.pin,$('point'));
     };
     edit.onclick=()=>{
-      select(n.car,n.index); camera?.restore(n.camera); loadDraft(n);
+      select(n.car,n.index,paint??livery); camera?.restore(n.camera); loadDraft(n);
       $('panel').scrollTop=0; $('comment').focus();
     };
     remove.onclick=()=>{
@@ -338,7 +359,7 @@ $('copy').onclick=async()=>{
 $('download').onclick=()=>{
   const blob=new Blob([JSON.stringify(report(review).json,null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='apex-gp-showroom-round-'+revision+'.json'; a.click();
+  a.download='apex-gp-showroom.json'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 document.addEventListener('keydown',e=>{
@@ -347,8 +368,8 @@ document.addEventListener('keydown',e=>{
     if(pinning) placePin(false);
     else if(!$('panel').hidden) panel(false);
     else if(document.body.classList.contains('expanded')) expand();
-    else if(other!=null) $('compare').click();
-  } else if(!['TEXTAREA','SELECT','INPUT'].includes(e.target.tagName) && /^[1-4]$/.test(e.key)) {
+    else if(comparing) $('compare').click();
+  } else if(!['TEXTAREA','SELECT','INPUT'].includes(e.target.tagName) && /^[12]$/.test(e.key)) {
     select(id,Number(e.key)-1);
   }
 });

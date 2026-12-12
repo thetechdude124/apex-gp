@@ -1,4 +1,5 @@
 const paths = {
+  focus:'M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4m13-3a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   export:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   arrow:'M5 19 19 5M6 5h13v13',
   compare:'M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4zm6 0h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4z',

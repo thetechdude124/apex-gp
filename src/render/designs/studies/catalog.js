@@ -1,32 +1,41 @@
-// Study indices belong only to this review round. Race models use the
-// approved catalog, even when a new study has the same candidate number.
-export const revision=6;
-const study=(tab,name,number,options)=>({
-  tab,name,number,family:'gt',preferred:0,
-  options:options.map(([paint,trim,accent,description],i)=>['Candidate '+(i+1),paint,trim,accent,description]),
-});
+// The third body is now the race car for both GTs. Paint, wheel finish
+// and vinyl layout can change independently of the body and aero.
+const study=(tab,name,number,options)=>({ tab,name,number,family:'gt',preferred:2,options });
 export const STUDIES={
   porsche:study('Porsche','Porsche 911 RSR',92,[
-    ['#eff1f3','#161820','#e82f20','Split rear lamps, high center outlet and a four-vane diffuser with side exhausts.'],
-    ['#97a4b8','#131923','#ff572a','Louvered hood ducts, curved running lights and a higher lip over a wider diffuser.'],
-    ['#123263','#080e1e','#76dcf4','Broad fenders, twin dive planes, a wider wing and six diffuser vanes.'],
-    ['#f2be24','#14161d','#11151b','Longer tail, low wing, slim rear lamps and an extended splitter.'],
+    ['Gold and charcoal','#ffb814','#151921','#333840'],
+    ['Pearl and turquoise','#e2e5e4','#152a45','#13b9ab'],
+    ['Midnight blue and tangerine','#112946','#090f1e','#ff7831'],
+    ['Ice blue and vermilion','#9fc4e1','#0d2038','#ff5218'],
   ]),
   aston:study('Aston Martin','Aston Martin Vantage GT3',95,[
-    ['#008275','#062927','#daff39','Twin projectors, a recessed grille and a stepped rear light bridge.'],
-    ['#a3abb5','#161b22','#baff32','Narrower nose opening, twin light guides and a taller rear lip.'],
-    ['#123154','#111926','#ff913a','Wide arches, braced wing supports and six diffuser vanes.'],
-    ['#004b41','#14201d','#e6d088','Longer splitter, slim light housings, low rear wing and bronze trim.'],
+    ['Green and bronze','#0a564c','#141c21','#dfc28b'],
+    ['Slate and gold','#60777a','#141c21','#f6dc9e'],
+    ['Deep green and bronze','#022b29','#141c21','#cb9f61'],
+    ['Racing green and bronze','#003e36','#141c21','#fec566'],
   ]),
 };
-export const PICK_KEY='apex-showroom-picks-v3';
-export function validStudy(id,i) {
-  return Object.hasOwn(STUDIES,id) && Number.isInteger(i) && !!STUDIES[id].options[i];
+export const liveries=STUDIES.porsche.options.map(([name])=>name);
+export const baseLivery=1;
+export const porscheLivery=i=>Number.isInteger(i) && i>=0 && i<liveries.length ? i : baseLivery;
+export function studyLivery(id,index,choice) {
+  return id==='porsche' && index===STUDIES.porsche.preferred ? porscheLivery(choice) : index;
 }
-export function selections(data) {
-  return Object.fromEntries(Object.entries(data || {}).filter(([id,i])=>validStudy(id,i)));
+
+const key='apex-porsche-livery-v1';
+export function readLivery() {
+  try {
+    const saved=localStorage.getItem(key);
+    if(saved!==null) return porscheLivery(JSON.parse(saved));
+    // Carry over only an explicit finish on the winning body. Previous
+    // trial selections can never override a game model.
+    const old=JSON.parse(localStorage.getItem('apex-showroom-picks-v6'));
+    return old?.porsche===STUDIES.porsche.preferred ? porscheLivery(old.porscheLivery) : baseLivery;
+  } catch { return baseLivery; }
 }
-export function readPicks() {
-  try { return selections(JSON.parse(localStorage.getItem(PICK_KEY))); }
-  catch { return {}; }
+export function saveLivery(choice) {
+  try {
+    localStorage.setItem(key,JSON.stringify(porscheLivery(choice)));
+    return true;
+  } catch { return false; }
 }

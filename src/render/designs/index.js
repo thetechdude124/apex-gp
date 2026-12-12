@@ -8,7 +8,7 @@ import { fixedWheels, wheels } from './wheels.js';
 import { formula } from './formula.js';
 import { prototype } from './prototype.js';
 import { grandTourer } from './gt.js';
-import { STUDIES, validStudy } from './studies/catalog.js';
+import { STUDIES, studyLivery } from './studies/catalog.js';
 import { buildStudy } from './studies/body.js';
 
 export const hasRivalShells = id => id !== 'porsche' && id !== 'aston';
@@ -49,24 +49,27 @@ function copyRig({body, data, accent}, team) {
   return car;
 }
 
-export function buildDesign(id, index, { study=false, low=false, onboard=false, team, number, compound='#f53039', clay=false }={}) {
-  if (!(study ? validStudy(id,index) : validPick(id,index))) throw new RangeError('Unknown showroom design');
-  const modelKey = (study?'study/':'race/')+id+'/'+index;
+export function buildDesign(id, index, { low=false, onboard=false, team, number, compound='#f53039', clay=false, livery }={}) {
+  if (!validPick(id,index)) throw new RangeError('Unknown car design');
+  const study=Object.hasOwn(STUDIES,id), car=CARS[id], {family}=car, open=family==='formula';
+  const finish=studyLivery(id,index,livery);
+  const modelKey='race/'+id+'/'+index+'/'+finish;
   // Here low selects the rival rig on every graphics preset.
   const share = low && team && !clay && !onboard && hasRivalShells(id);
   if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team);
-  const car=study ? STUDIES[id] : CARS[id], {family}=car, open=family==='formula';
   const {a,b}=carParams(id);
   const radius=open ? .36 : family==='prototype' ? .333 : .341;
   const track=open ? (id==='f2' ? .917 : .984) : family==='prototype' ? .94 : .976;
   const spec={ id, study, index:study ? index : car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
-  const colors=car.options[index].slice(1,4);
+  spec.livery=finish;
+  const colors=car.options[spec.livery].slice(1,4);
   if (team) {
     colors[0]=team.color;
     colors[2]=team.color2 || '#fff';
   }
   const k=workshop(colors,low,number ?? car.number,team?.livery?.partner || 'APEX');
   k.racing=!!team;
+  k.clay=clay;
   k.onboard=onboard;
   const {body,m}=k;
   if(clay) for(const material of [m.paint,m.accent,m.trim]) {
@@ -94,8 +97,8 @@ export function buildDesign(id, index, { study=false, low=false, onboard=false, 
     return {mesh,side};
   });
   if(family==='gt' && !low) mirrors.push(rearview(body,spec.eye,m.inner,m.chrome,g=>k.own.add(g),spec.mirrorMount));
-  body.name=car.name+' / '+car.options[index][0];
-  body.userData={vehicle:id,design:index,modelKey,mirrors,flapPivot,
+  body.name=car.name;
+  body.userData={vehicle:id,design:index,livery:spec.livery,modelKey,mirrors,flapPivot,
     paint:m.paint,rearLight:meshes.get(m.red),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
   if (!low) return body;

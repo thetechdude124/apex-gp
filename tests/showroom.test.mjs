@@ -4,9 +4,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as nodeModule from 'node:module';
 import { defaultDesign } from '../src/render/designs/catalog.js';
-import { STUDIES, validStudy, PICK_KEY, readPicks, revision } from '../src/render/designs/studies/catalog.js';
-import { readReview, writeReview, report } from '../showroom/review.js';
-import { carParams } from '../src/sim/vehicles.js';
+import { STUDIES, readLivery, saveLivery, studyLivery } from '../src/render/designs/studies/catalog.js';
+import { readReview, writeReview, report, draftId } from '../showroom/review.js';
+import { lineup, versions, CURRENT, PREVIOUS, hasLiveries, previewName, parseSelection } from '../showroom/catalog.js';
+import { VEHICLES, carParams } from '../src/sim/vehicles.js';
 
 test('the 3D showroom and its cockpit scenery load with the page import map', {
   skip: !nodeModule.registerHooks && 'Import map resolution needs Node 22.15 or newer',
@@ -26,21 +27,51 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
   assert.equal(typeof Studio, 'function');
   assert.ok(views.cockpit && views.pod && views.bottom[1] < -89);
   assert.ok(views.quarter[0] < -90 && views.quarter[0] > -180);
+  for(const key of ['lights','diffuser','wing','splitter','headlamp','skirt','lampSide','tailSide']) {
+    const studio=Object.create(Studio.prototype);
+    studio.preset(key);
+    assert.ok([studio.yaw,studio.lift].every(Number.isFinite));
+    assert.equal(studio.focus,key);
+    studio.preset('angle');
+    assert.equal(studio.focus,null);
+  }
   const { buildDesign, distantDesign } = await import('../src/render/designs/index.js');
   const { skin } = await import('../src/render/designs/studies/skin.js');
-  assert.throws(() => buildDesign('f1',0,{study:true}), RangeError);
+  const { showModel } = await import('../showroom/models.js');
+  assert.throws(() => showModel('f1',2,{}), RangeError);
+  assert.throws(() => showModel('constructor',0,{}), RangeError);
+  assert.throws(() => buildDesign('f1',4), RangeError);
 
-  for(const [id,car] of Object.entries(STUDIES)) await t.test(car.name+' has four separate bodies and an independent race default', () => {
+  for(const [id,car] of Object.entries(STUDIES)) await t.test(car.name+' uses the final body and cockpit for the race default', () => {
     const {a,b}=carParams(id);
+    const reference=skin({id,a,b,variant:3});
     const approved=buildDesign(id,defaultDesign[id],{low:true});
     const raceShell=distantDesign(approved.userData).children[0].geometry;
-    const shapes=new Set();
+    const details=new Set();
     try {
       for (const variant of car.options.keys()) {
         const shell=skin({id,a,b,variant});
+        assert.deepEqual(shell.roof,reference.roof);
+        for(const x of [-b,0,a,shell.nose]) {
+          assert.equal(shell.width(x),reference.width(x));
+          assert.equal(shell.edge(x),reference.edge(x));
+        }
+        assert.equal(shell.width(shell.tail),reference.width(reference.tail));
+        const shorter=id==='porsche' && variant===2;
+        assert.ok(Math.abs(shell.tail-reference.tail-(shorter?.02:0))<1e-6);
         for(const x of [a,-b]) {
           assert.ok(shell.edge(x)>.703, 'fender must clear the wheel well');
           assert.ok(shell.width(0)>.91*shell.width(x), 'pinched waist');
+        }
+        // Test the actual panel joins at the new, rounded bumper ends.
+        const close=(p,q)=>assert.ok(Math.hypot(...p.map((a,i)=>a-q[i]))<1e-6, p+' and '+q);
+        for (const [x,at] of [[shell.nose,shell.front],[shell.tail,shell.back]]) {
+          for(const s of [-1,1]) for(let i=0;i<=20;i++) {
+            const z=s*shell.width(x), q=z*i/20;
+            const y=shell.bottom(x)+(shell.edge(x)-shell.bottom(x))*i/20;
+            close(at(z,y),shell.flank(x,y,s));
+            close(at(q,shell.deck(x,q)[1]),shell.deck(x,q));
+          }
         }
         for(let j=0;j<=100;j++) {
           const z=shell.opening*j/100;
@@ -53,56 +84,137 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
           assert.ok(shell.back(.86,.65)[0]>shell.back(0,.65)[0]+.15, 'square tail');
           assert.ok(shell.exit(0)>shell.exit(.8)+.2, 'insufficient diffuser space');
           assert.ok(shell.deck(a,.72)[1]>shell.deck(a+.344,.72)[1]);
+          const diameter=shell.lamp.point(1,0)[2]-shell.lamp.point(-1,0)[2];
+          if(variant===2) {
+            assert.ok(diameter>.28 && diameter<.295);
+            const center=shell.lamp.point(0,0);
+            assert.ok(center[2]>.715 && center[2]<.726,'headlight setback');
+            assert.ok(center[0]>2.098 && center[0]<2.106,'projector depth');
+          } else assert.ok(diameter>.29);
+          assert.ok(shell.lamp.point(0,1)[1]-shell.lamp.point(0,-1)[1]>.24);
+          // The deck curves back towards the wheel. Find the actual
+          // station under each point of the headlamp seal in world space.
+          for(let j=0;j<48;j++) {
+            const q=Math.PI*j/24;
+            const rim=shell.lamp.point(1.034*Math.cos(q),1.034*Math.sin(q));
+            let lo=a,hi=shell.nose;
+            for(let step=0;step<24;step++) {
+              const mid=(lo+hi)/2;
+              if(shell.deck(mid,rim[2])[0]<rim[0]) lo=mid;
+              else hi=mid;
+            }
+            close(shell.deck(hi,rim[2]),rim);
+          }
         }
-        const car=buildDesign(id,variant,{study:true,low:true});
-        const data=car.userData;
+        const model=buildDesign(id,variant,{low:true});
+        const data=model.userData;
         try {
           assert.equal(data.wheels.length,4);
           assert.ok(data.rearLight);
           assert.equal(data.mirrors.length,2);
           assert.equal(data.design,variant);
+          const eye=id==='porsche'?[.235,.999,-.283]:[-.008,.945,-.283];
+          assert.ok(data.eye.every((v,i)=>Math.abs(v-eye[i])<1e-6));
           for (const anchor of [data.eye,data.pod,data.lampAt]) {
             assert.equal(anchor.length,3);
             assert.ok(anchor.every(Number.isFinite));
           }
-          car.traverse(o=>{
+          model.traverse(o=>{
             if(!o.geometry) return;
             const {position,normal}=o.geometry.attributes;
             assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite),car.name);
           });
-          const geometry=distantDesign(data).children[0].geometry;
-          assert.notEqual(geometry,raceShell);
-          shapes.add(createHash('sha256').update(geometry.attributes.position.array).digest('hex'));
+          const [paint,trim]=distantDesign(data).children;
+          assert.equal(paint.geometry===raceShell,variant===car.preferred);
+          const pos=trim.geometry.attributes.position;
+          details.add(createHash('sha256').update(pos.array).digest('hex'));
+          // Measure the generated edges, including rolled lips and feet.
+          let overhang=0,wing=0;
+          for(let j=0;j<pos.count;j++) {
+            const x=pos.getX(j),y=pos.getY(j);
+            if(y<.31) overhang=Math.max(overhang,shell.tail-x);
+            if(x<-1.9 && y>1) wing=Math.max(wing,Math.abs(pos.getZ(j)));
+          }
+          assert.ok(overhang>.09 && overhang<.135,'diffuser extension '+overhang);
+          if(variant===3) assert.ok(Math.abs(overhang-.123)<.003);
+          if(id==='porsche') assert.ok(wing>1.04 && wing<1.13);
+          else assert.ok(Math.abs(wing-.996)<.003);
         } finally { data.dispose(); }
       }
-      assert.equal(shapes.size,4);
+      assert.equal(details.size,4);
       assert.equal(distantDesign(approved.userData).children[0].geometry,raceShell);
-      assert.equal(approved.userData.design,3);
+      assert.equal(approved.userData.design,2);
+      assert.equal(approved.userData.livery,id==='porsche'?1:2);
+      assert.equal('#'+approved.userData.paint.color.getHexString(),id==='porsche'?'#e2e5e4':'#022b29');
     } finally { approved.userData.dispose(); }
+  });
+  await t.test('all four 911 finishes share Candidate 3 geometry and retain independent graphics',()=>{
+    const body=new Set(), graphics=new Set(), colors=new Set();
+    for(let livery=0;livery<4;livery++) {
+      const car=buildDesign('porsche',defaultDesign.porsche,{low:true,livery});
+      const data=car.userData;
+      try {
+        assert.equal(data.design,2);
+        assert.equal(data.livery,livery);
+        assert.equal('#'+data.paint.color.getHexString(),STUDIES.porsche.options[livery][1]);
+        colors.add(data.paint.color.getHexString());
+        const [shell,decals]=distantDesign(data).children;
+        const hash=mesh=>createHash('sha256').update(mesh.geometry.attributes.position.array).digest('hex');
+        body.add(hash(shell));
+        graphics.add(hash(decals));
+      } finally { data.dispose(); }
+    }
+    assert.equal(body.size,1);
+    assert.equal(graphics.size,4);
+    assert.equal(colors.size,4);
+    assert.equal(studyLivery('porsche',2),1);
+    assert.equal(studyLivery('porsche',2,99),1);
+    assert.equal(studyLivery('aston',2,1),2);
+    assert.equal(studyLivery('porsche',3,1),3);
   });
 });
 
-test('Round 6 has only Porsche and Aston Martin and eight distinct rendered cards', () => {
-  assert.equal(revision,6);
-  assert.deepEqual(Object.keys(STUDIES),['porsche','aston']);
-  assert.ok(!validStudy('f1',0) && !validStudy('constructor',0));
-  const renders=new Set();
+test('all seven playable cars offer only the installed version and a dated historical comparison', () => {
+  assert.deepEqual(Object.keys(lineup),Object.keys(VEHICLES));
+  assert.deepEqual(versions,['Current','Previous']);
+  assert.equal(lineup.porsche.name,'Porsche 911 RSR');
+  assert.equal(lineup.porsche.previousName,'Porsche 911 GT3 R');
   const dir=new URL('../showroom/previews/',import.meta.url);
-  assert.equal(readdirSync(dir).filter(file=>file.endsWith('.webp')).length,8);
-  for(const [id,{options}] of Object.entries(STUDIES)) {
-    assert.deepEqual(options.map(([name])=>name),['Candidate 1','Candidate 2','Candidate 3','Candidate 4']);
-    for (const i of options.keys()) {
-      assert.ok(validStudy(id,i));
-      const image=readFileSync(new URL(id+'-'+(i+1)+'.webp',dir));
-      assert.equal(image.toString('ascii',8,12),'WEBP');
-      renders.add(createHash('sha256').update(image).digest('hex'));
+  const renders=new Set(), files=[];
+  for(const [id,car] of Object.entries(lineup)) {
+    const lmp=id==='lmp2';
+    assert.equal(car.predecessor,lmp);
+    assert.equal(car.previousId,lmp?'hybrid':id);
+    assert.equal(car.date,'Dec 8, 2026');
+    for (const i of versions.keys()) {
+      assert.equal(hasLiveries(id,i),id==='porsche' && i===CURRENT);
+      for (const choice of hasLiveries(id,i)?[0,1,2,3]:[undefined]) {
+        const file=previewName(id,i,choice)+'.webp';
+        files.push(file);
+        const image=readFileSync(new URL(file,dir));
+        assert.equal(image.toString('ascii',8,12),'WEBP');
+        renders.add(createHash('sha256').update(image).digest('hex'));
+      }
     }
-    assert.ok(!validStudy(id,4) && !validStudy(id,-1) && !validStudy(id,'1'));
   }
-  assert.equal(renders.size,8);
+  assert.equal(previewName('porsche',CURRENT),previewName('porsche',CURRENT,1));
+  assert.equal(renders.size,17);
+  assert.deepEqual(readdirSync(dir,{recursive:true}).filter(f=>f.endsWith('.webp')).sort(),files.sort());
 });
 
-test('old choices and pins remain archived while new feedback and trial models round trip independently', t => {
+test('links cannot select retired designs or change bodies through a livery',()=>{
+  const parse=s=>parseSelection(new URLSearchParams(s),3);
+  assert.deepEqual(parse('car=aston&design=4&round=9&compare=1'),{id:'aston',index:CURRENT,comparing:false,livery:3});
+  assert.equal(parse('car=constructor&version=4').id,'porsche');
+  assert.equal(parse('car=f2&version=9').index,CURRENT);
+  assert.deepEqual(parse('car=porsche&version=previous&compare=1&livery=2'),{id:'porsche',index:PREVIOUS,comparing:true,livery:1});
+  for(const id of Object.keys(VEHICLES)) {
+    assert.equal(parse('car='+id).index,CURRENT);
+    assert.equal(parse('car='+id+'&version=previous').index,PREVIOUS);
+  }
+});
+
+test('old picks stay archived, and comments, pins and livery choices persist independently', t => {
   const data = new Map();
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
@@ -118,43 +230,75 @@ test('old choices and pins remain archived while new feedback and trial models r
   data.set('apex-showroom-picks-v1','{"f1":0}');
   data.set('apex-showroom-picks-v2',JSON.stringify(previous));
   data.set('apex-showroom-review-v2',JSON.stringify({notes:[oldPin],favorites:previous}));
+  const last={porsche:3,aston:0};
+  data.set('apex-showroom-picks-v3',JSON.stringify(last));
+  data.set('apex-showroom-review-v3',JSON.stringify({favorites:last,notes:[{...oldPin,text:'Keep lights'}]}));
+  const fourth={porsche:3,aston:3};
+  data.set('apex-showroom-picks-v4',JSON.stringify(fourth));
+  data.set('apex-showroom-review-v4',JSON.stringify({favorites:fourth,notes:[{...oldPin,text:'Shorter diffuser'}]}));
+  const third={porsche:2,aston:2};
+  data.set('apex-showroom-picks-v5',JSON.stringify(third));
+  data.set('apex-showroom-review-v5',JSON.stringify({notes:[{...oldPin,index:2,text:'Keep all liveries'}]}));
+  const retired={porsche:0,aston:3,porscheLivery:0};
+  data.set('apex-showroom-picks-v6',JSON.stringify(retired));
+  data.set('apex-showroom-review-v6',JSON.stringify({notes:[oldPin]}));
   const review=readReview();
-  assert.deepEqual(review,{favorites:{},picks:{},notes:[],drafts:{}});
+  assert.deepEqual(review,{notes:[],drafts:{}});
+  assert.equal(readLivery(),1);
   const clean=report(review).json;
-  assert.equal(clean.revision,6);
+  assert.equal(clean.revision,10);
+  assert.deepEqual(clean.previousRound.picks,retired);
   assert.deepEqual(clean.previousRound.notes,[oldPin]);
-  assert.deepEqual(clean.previousRound.previousRound.picks,{f1:0});
+  assert.equal(clean.previousRound.revision,9);
+  const round8=clean.previousRound.previousRound, round7=round8.previousRound, round6=round7.previousRound;
+  assert.equal(round8.revision,8);
+  assert.deepEqual(round8.picks,third);
+  assert.equal(round8.notes[0].text,'Keep all liveries');
+  assert.equal(round7.revision,7);
+  assert.deepEqual(round7.picks,fourth);
+  assert.equal(round7.notes[0].text,'Shorter diffuser');
+  assert.equal(round6.revision,6);
+  assert.deepEqual(round6.picks,last);
+  assert.equal(round6.notes[0].text,'Keep lights');
+  assert.deepEqual(round6.previousRound.notes,[oldPin]);
+  assert.deepEqual(round6.previousRound.previousRound.picks,{f1:0});
+  assert.equal(clean.cars.length,7);
   for(const car of clean.cars) {
-    assert.deepEqual(car.approved,{revision:5,index:3});
-    assert.ok(car.designs.every(d=>!d.inGame));
+    assert.deepEqual(car.designs.map(d=>d.inGame),[true,false]);
+    assert.deepEqual(car.designs.map(d=>d.name),versions);
   }
-  review.favorites.porsche=2;
-  review.picks.porsche=0;
-  review.picks.aston=3;
-  const note={car:'porsche',index:2,type:'Like',part:'Taillights',text:'Keep this lens',
+  const note={car:'porsche',index:CURRENT,livery:3,type:'Like',part:'Taillights',text:'Keep this lens',
     pin:[-2,.71,.63],camera:{view:'quarter',yaw:-141,lift:10,zoom:1.24,pan:[0,0]}};
-  review.notes.push(note);
-  review.drafts['aston-3']={part:'Headlights',text:'Narrow the lens'};
+  const old={...note,car:'f1',index:PREVIOUS,text:'Earlier nose'};
+  review.notes.push(note,old);
+  review.drafts[draftId('aston',PREVIOUS)]={part:'Headlights',text:'Narrow the lens'};
+  for(const livery of [1,2]) review.drafts[draftId('porsche',CURRENT,livery)]={livery,part:'Paint and graphics',text:'Paint '+(livery+1)};
   assert.equal(writeReview(review),true);
   assert.deepEqual(readReview(),review);
+  assert.equal(readLivery(),1);
+  assert.equal(saveLivery(0),true);
+  assert.equal(readLivery(),0);
   const {summary,json}=report(readReview());
-  const [porsche,aston]=json.cars;
-  assert.equal(porsche.designs[2].favorite,true);
-  assert.equal(porsche.designs[2].inGame,false);
-  assert.deepEqual(porsche.designs[2].comments,[note]);
-  assert.equal(porsche.designs[0].inGame,true);
-  assert.equal(aston.designs[3].inGame,true);
-  assert.deepEqual(aston.designs[3].draft,review.drafts['aston-3']);
+  const find=id=>json.cars.find(car=>car.id===id).designs;
+  assert.deepEqual(find('porsche')[CURRENT].comments,[note]);
+  assert.equal(find('porsche')[CURRENT].livery,0);
+  assert.equal(find('porsche')[PREVIOUS].livery,undefined);
+  assert.deepEqual(find('f1')[PREVIOUS].comments,[old]);
+  assert.deepEqual(find('aston')[PREVIOUS].draft,review.drafts[draftId('aston',PREVIOUS)]);
   assert.match(summary,/Keep this lens/);
   assert.match(summary,/pin -2, 0.71, 0.63/);
   assert.match(summary,/quarter/);
-  assert.deepEqual(JSON.parse(data.get('apex-showroom-picks-v2')),previous);
-  delete review.picks.porsche;
-  assert.equal(writeReview(review),true);
-  assert.deepEqual(readPicks(),{aston:3});
-  data.set(PICK_KEY,'{"f1":0,"porsche":5,"mclaren":2,"aston":2}');
-  assert.deepEqual(readPicks(),{aston:2});
-  data.set(PICK_KEY,'{');
-  assert.deepEqual(readPicks(),{});
-  assert.deepEqual(readReview().notes,[note]);
+  assert.match(summary,/Livery 4 · Ice blue/);
+  assert.match(summary,/In game · Livery 1/);
+  assert.match(summary,/Livery 2 .*Paint 2/);
+  assert.match(summary,/Livery 3 .*Paint 3/);
+  assert.deepEqual(JSON.parse(data.get('apex-showroom-picks-v6')),retired);
+  data.delete('apex-porsche-livery-v1');
+  data.set('apex-showroom-picks-v6','{"porsche":2,"porscheLivery":3}');
+  assert.equal(readLivery(),3);
+  data.set('apex-showroom-picks-v6','{"porsche":2,"porscheLivery":99}');
+  assert.equal(readLivery(),1);
+  data.set('apex-showroom-picks-v6','{');
+  assert.equal(readLivery(),1);
+  assert.deepEqual(readReview(),review);
 });

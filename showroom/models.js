@@ -1,0 +1,29 @@
+import { buildDesign } from '../src/render/designs/index.js';
+import { CARS, defaultDesign } from '../src/render/designs/catalog.js';
+import { studyLivery } from '../src/render/designs/studies/catalog.js';
+import { buildClassicCar } from '../src/render/carmodel.js';
+import { hybrid } from './previous-hybrid.js';
+import { CURRENT, lineup, versions } from './catalog.js';
+
+let originalHybrid;
+
+export function showModel(id,version,{clay,onboard,livery}={}) {
+  if(!Object.hasOwn(lineup,id) || !Number.isInteger(version) || !versions[version])
+    throw new RangeError('Unknown showroom model');
+  if(version===CURRENT && defaultDesign[id]!=null) {
+    return buildDesign(id,defaultDesign[id],{clay,onboard,livery});
+  }
+  const {number,predecessor}=lineup[id];
+  const palette=CARS[id].options[studyLivery(id,defaultDesign[id])];
+  const team={name:'Apex GP',pace:0,liveryKey:'showroom/'+id,
+    color:clay?'#aaa9a7':palette[1],color2:clay?'#aaa9a7':palette[3]};
+  if(predecessor) originalHybrid ??= {...hybrid('hybrid'),id:'hybrid',params:{a:1.68,b:1.46}};
+  const mesh=buildClassicCar(team,number,'#f53039',id,0,{archive:true,shell:predecessor?originalHybrid:null,clay});
+  // The studio supplies its own contact shadows. The classic builder
+  // already installs a driver, mirrors and a working wheel display.
+  const data=mesh.userData;
+  data.blob.visible=false;
+  data.driver.visible=false;
+  mesh.name=lineup[id].previousName;
+  return mesh;
+}

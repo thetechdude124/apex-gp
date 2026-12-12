@@ -8,8 +8,7 @@ import * as THREE from 'three';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign, hasRivalShells } from './designs/index.js';
 import { fitRival } from './rivals.js';
-import { validPick, defaultDesign } from './designs/catalog.js';
-import { validStudy } from './designs/studies/catalog.js';
+import { defaultDesign } from './designs/catalog.js';
 import { sportsShell } from './sportscar.js';
 import { VEHICLES } from '../sim/vehicles.js';
 import { f1 } from './cars/f1.js';
@@ -924,9 +923,9 @@ export function fitShowroomDriver(group, team, display) {
   return driver;
 }
 
-function raceDesign(team, number, compound, vehicle, index, lodDistance, study=false) {
+function raceDesign(team, number, compound, vehicle, index, lodDistance, livery) {
   const rival = lodDistance > 0, own = [];
-  const group = buildDesign(vehicle, index, { study, low: rival, team, number, compound });
+  const group = buildDesign(vehicle, index, { livery, low: rival, team, number, compound });
   const data = group.userData;
   const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(.55), roughness: .92 });
   own.push(suit);
@@ -955,23 +954,28 @@ function raceDesign(team, number, compound, vehicle, index, lodDistance, study=f
 }
 
 // ------------------------------------------------------------------ assemble a car
-export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1', lodDistance = 0, design = defaultDesign[vehicle]) {
-  if (validStudy(vehicle, design?.study)) return raceDesign(team, number, compoundColor, vehicle, design.study, lodDistance, true);
-  if (validPick(vehicle, design)) return raceDesign(team, number, compoundColor, vehicle, design, lodDistance);
-  const closed = VEHICLES[vehicle].classId === 'gt3';
+export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1', lodDistance = 0, livery) {
+  const design = defaultDesign[vehicle];
+  if (design != null) return raceDesign(team, number, compoundColor, vehicle, design, lodDistance, livery);
+  return buildClassicCar(team, number, compoundColor, vehicle, lodDistance);
+}
+
+// Shared by the Hybrid, the safety car and the historical showroom models.
+export function buildClassicCar(team, number, compoundColor, vehicle, lodDistance = 0, { shell, archive=false, clay=false } = {}) {
+  const closed = !!shell || VEHICLES[vehicle].classId === 'gt3';
   const G = wheelGeometry(), S = shared(), L = liveryOf(team);
   const group = new THREE.Group(), own = [];
   const add = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; group.add(m); return m; };
   const rival = lodDistance > 0;
-  const sport = closed ? sportsShell(vehicle, rival) : null;
+  const sport = closed ? shell || sportsShell(vehicle, rival) : null;
   const bodyGeo = closed ? sport.geometry : buildGeometry(vehicle, rival);
   const paint = new THREE.MeshPhysicalMaterial(FINISH[L.finish] || FINISH.gloss);
   own.push(paint);
   let halo = null, suitMat = null;
   if (closed) {
-    if (bodyGeo.paint.attributes.uv) { // bodies built with the kit carry livery UVs: stripes, numbers and partner names come from one texture
-      const p = VEHICLES[vehicle].params;
-      const livery = closedLivery(team, number, vehicle, { a: p.a, b: p.b, door: sport.door, eye: sport.eye, mirror: [sport.mirrorX, sport.mirrorY] }, lodDistance ? 1024 : 2048);
+    if (!clay && bodyGeo.paint.attributes.uv) { // bodies built with the kit carry livery UVs: stripes, numbers and partner names come from one texture
+      const p = shell?.params ?? VEHICLES[vehicle].params;
+      const livery = closedLivery(team, number, shell?.id ?? vehicle, { a: p.a, b: p.b, door: sport.door, eye: sport.eye, mirror: [sport.mirrorX, sport.mirrorY] }, lodDistance ? 1024 : 2048);
       paint.map = livery.tex; own.push({ dispose: livery.release });
     } else paint.color.set(team.color);
     const accent = new THREE.MeshStandardMaterial({ color: team.color2, roughness: 0.34, metalness: 0.24 });
@@ -997,8 +1001,10 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
       own.push(suitMat); add(bodyGeo.suit, suitMat, false);
     }
   } else {
-    const livery = liveryTexture(team);
-    paint.map = livery.tex; own.push({ dispose: livery.release });
+    if (!clay) {
+      const livery = liveryTexture(team);
+      paint.map = livery.tex; own.push({ dispose: livery.release });
+    }
     add(bodyGeo.black, S.black, false); add(bodyGeo.chrome, S.chrome, false);
     halo = add(bodyGeo.halo, S.carbon);
     if (bodyGeo.suit) { // the driver's overalls
@@ -1007,6 +1013,7 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
     }
     if (vehicle === 'f2') group.scale.set(0.87, 1.02, 0.96);
   }
+  if (clay) { paint.color.set(0xaaa9a7); paint.roughness = .61; paint.metalness = .05; paint.clearcoat = .09; }
   add(bodyGeo.paint, paint);
   add(bodyGeo.carbon, S.carbon);
   const mirrors = [1, -1].map((side) => {
@@ -1018,7 +1025,7 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
     return { mesh: m, side };
   });
 
-  if (!lodDistance && VEHICLES[vehicle].classId === 'gt3') {
+  if (!archive && !lodDistance && VEHICLES[vehicle].classId === 'gt3') {
     mirrors.push(rearview(group, sport.eye, S.black, S.chrome, g => own.push(g)));
   }
 
@@ -1033,16 +1040,18 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
   const flapPivot = closed ? null : new THREE.Group();
   if (flapPivot) {
     flapPivot.position.set(-2.585, 1.005, 0);
-    const flapTex = flapTexture(team);
+    const flapTex = clay ? null : flapTexture(team);
     const flapMat = new THREE.MeshPhysicalMaterial({ map: flapTex, ...(FINISH[L.finish] || FINISH.gloss) });
-    own.push(flapTex, flapMat);
+    if (clay) flapMat.color.set(0xaaa9a7);
+    else own.push(flapTex);
+    own.push(flapMat);
     const flap = new THREE.Mesh(bodyGeo.flap, flapMat); flap.castShadow = true;
     flapPivot.add(flap);
     group.add(flapPivot);
   }
 
   // race number: on the engine-cover fin (both sides) and on top of the nose
-  {
+  if (!clay) {
     const finCol = { aurora: L.accent, vanta: L.accent, fulmine: L.accent, halcyon: '#f4f6fb', kestrel: L.deep, nordline: '#ffffff', solace: L.accent, ironbark: L.third, meridian: L.accent, tundra: L.accent }[L.style] || L.accent;
     const noseCol = { kestrel: L.deep, nordline: L.deep, meridian: L.deep }[L.style] || finCol;
     const mk = (col) => { const t = numberTexture(number, col); const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); own.push(t, m); return m; };
@@ -1095,7 +1104,8 @@ export function buildCar(team, number, compoundColor = '#ffd400', vehicle = 'f1'
   own.push(coverMat);
   const wheels = [];
   const swMat = sidewallMat(compoundColor);
-  const axles = closed ? [VEHICLES[vehicle].params.a, -VEHICLES[vehicle].params.b] : [FRONT_X, REAR_X];
+  const params = shell?.params ?? VEHICLES[vehicle].params;
+  const axles = closed ? [params.a, -params.b] : [FRONT_X, REAR_X];
   for (const [ax, az, width, front] of [[axles[0], FRONT_Z, FRONT_W, true], [axles[1], REAR_Z, REAR_W, false]]) {
     for (const side of [1, -1]) {
       const steer = new THREE.Group();

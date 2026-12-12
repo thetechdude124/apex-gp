@@ -20,7 +20,7 @@
     <span class="section">Showroom</span>
     <nav id="cars" aria-label="Car selection"></nav>
     <div class="actions">
-      <button id="export" class="outline" title="Export review" aria-label="Export review"><i data-icon="export"></i><span>Export review</span></button>
+      <button id="export" class="outline" title="Export review" aria-label="Export review"><i data-icon="export"></i><span>Export</span></button>
       <a href="../" id="back" class="plain" title="Back to game" aria-label="Back to game"><span>Game</span><i data-icon="arrow"></i></a>
     </div>
   </header>
@@ -37,7 +37,21 @@
         <div class="sub"><span id="designId"></span><i></i><strong id="name"></strong></div>
       </div>
       <div class="tools">
-        <button class="outline" id="compare" aria-pressed="false" title="Compare two designs" aria-label="Compare designs"><i data-icon="compare"></i><span>Compare</span></button>
+        <label class="outline details" title="Inspect a part">
+          <i data-icon="focus"></i><span id="detailName">Close-ups</span>
+          <select aria-label="Inspect a part" id="partView">
+            <option value="">Whole car</option>
+            <option value="lights" data-formula="Rain light">Taillights</option>
+            <option value="diffuser">Diffuser</option>
+            <option value="wing">Rear wing</option>
+            <option value="skirt" data-formula="Sidepod">Side skirt</option>
+            <option value="splitter" data-formula="Front wing">Splitter</option>
+            <option value="headlamp" data-formula="Front suspension">Headlight</option>
+            <option value="lampSide" data-formula="Front wheel">Headlight profile</option>
+            <option value="tailSide">Rear profile</option>
+          </select>
+        </label>
+        <button class="outline" id="compare" aria-pressed="false" title="Compare current and previous versions" aria-label="Compare current and previous versions"><i data-icon="compare"></i><span>Compare</span></button>
         <button class="outline" id="feedback" aria-controls="panel" aria-expanded="false" aria-label="Feedback" title="Feedback"><i data-icon="message"></i><span>Feedback</span><small id="count" hidden></small></button>
       </div>
       <div id="pairs" hidden></div>
@@ -61,13 +75,18 @@
         </div>
       </div>
     </section>
-    <section class="options" aria-label="Design options">
-      <div class="option-head">
-        <h2>Candidates</h2>
-        <p id="feature"></p>
-        <button id="pick" class="primary" aria-pressed="false" title="Use this design with your team colors in races"><i data-icon="flag"></i><span>Use in game</span></button>
+    <section class="options" aria-label="Car versions">
+      <div id="cards" role="group" aria-label="Choose a version"></div>
+      <div id="paint" hidden>
+        <div class="finish"><span class="label">Livery</span><strong id="liveryName"></strong></div>
+        <div id="liveries" role="group" aria-label="Porsche livery"></div>
+        <button id="pick" class="primary"></button>
       </div>
-      <div id="cards" role="group" aria-label="Select a design"></div>
+      <dl id="specs" aria-label="Game specifications">
+        <div><dt class="label">Mass</dt><dd id="mass"></dd></div>
+        <div><dt class="label">Wheelbase</dt><dd id="wheelbase"></dd></div>
+        <div><dt class="label">Gears</dt><dd id="gears"></dd></div>
+      </dl>
     </section>
   </main>
   <aside id="panel" hidden aria-labelledby="panelTitle">
@@ -101,7 +120,7 @@
   </aside>
   <dialog id="share" aria-labelledby="shareTitle">
     <div class="panel-head"><h2 id="shareTitle">Export review</h2><button class="plain" aria-label="Close export" id="dismiss"><i data-icon="close"></i></button></div>
-    <p>The summary covers both cars in Round 6. The JSON file also includes any earlier reviews saved in this browser.</p>
+    <p>The summary includes feedback on all seven cars. The JSON file also includes earlier reviews saved in this browser.</p>
     <pre id="summary" tabindex="0"></pre>
     <div class="submit-row"><button id="copy" class="outline"><i data-icon="copy"></i>Copy summary</button><button class="primary" id="download"><i data-icon="export"></i>Download JSON</button></div>
   </dialog>

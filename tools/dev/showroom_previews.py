@@ -8,9 +8,16 @@ import sys
 root = Path(__file__).resolve().parents[2]
 directory = root / 'showroom' / 'previews'
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
-cars = json.loads(subprocess.check_output([
+shots = json.loads(subprocess.check_output([
     'node', '--input-type=module', '-e',
-    "import { STUDIES as CARS } from './src/render/designs/studies/catalog.js'; console.log(JSON.stringify(Object.keys(CARS)));",
+    """import { liveries } from './src/render/designs/studies/catalog.js';
+       import { lineup, versions, hasLiveries, previewName } from './showroom/catalog.js';
+       const shots=[];
+       for(const id of Object.keys(lineup)) for(const i of versions.keys()) {
+         for(const livery of hasLiveries(id,i)?liveries.keys():[0])
+           shots.push([id,i,livery,previewName(id,i,livery)]);
+       }
+       console.log(JSON.stringify(shots));""",
 ], cwd=root))
 directory.mkdir(exist_ok=True)
 steps = ['wait:1', """eval:(async()=>{
@@ -20,12 +27,11 @@ steps = ['wait:1', """eval:(async()=>{
   s.yaw=-54;
   s.lift=11;
 })()"""]
-for car in cars:
-    for design in range(4):
-        steps.append(f"""eval:(()=>{{
+for car, design, livery, name in shots:
+    steps.append(f"""eval:(()=>{{
           const s=window.cards;
-          s.load('{car}',[{design}]); s.draw(true);
-          return 'image:{car}-{design+1}:'+s.renderer.domElement.toDataURL('image/webp',.91).split(',')[1];
+          s.load('{car}',[{design}],false,{livery}); s.draw(true);
+          return 'image:{name}:'+s.renderer.domElement.toDataURL('image/webp',.91).split(',')[1];
         }})()""")
 result = subprocess.run([
     sys.executable, 'tools/dev/cdp.py', f'http://127.0.0.1:{port}/showroom/',
@@ -41,8 +47,10 @@ for line in result.stdout.splitlines():
         images[name] = data
     else:
         print(line[:200])
-if len(images) != len(cars) * 4:
+if images.keys() != {shot[3] for shot in shots}:
     raise RuntimeError('Missing renders. Check server and WebGL.')
 for name, data in images.items():
-    (directory / (name + '.webp')).write_bytes(data)
-print(f'Rendered {len(images)} designs to {directory}')
+    path = directory / (name + '.webp')
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(data)
+print(f'Rendered {len(images)} design and livery previews to {directory}')

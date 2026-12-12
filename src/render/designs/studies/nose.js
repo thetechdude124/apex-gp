@@ -1,7 +1,9 @@
 import { abs,cos,mix,PI,sides,sin } from '../surfaces.js';
 import { aperture } from '../cabin.js';
 import { lampCase } from '../optics.js';
-import { blend,join,line } from './skin.js';
+import { stripes } from './markings.js';
+import { splitter } from './floor.js';
+import { join,line } from './skin.js';
 
 // Curved projection glass and an aluminium reflector, seen through a
 // common smoke lens. The two Vantage optics are staggered diagonally.
@@ -14,84 +16,122 @@ function lens(k,at,x,y,rx,ry,brightness) {
   ring(m.chrome,.937,.848,.02,.016);
   if(!k.low) {
     surface(m.metal,64,4,(u,t)=>point(u,.85-.234*t,.016+.003*sin(PI*32*u)));
-    surface(m.lens,36,8,(u,t)=>point(u,t*.845,.033-.017*t*t));
-    for(let j=0;j<5;j++) {
+    surface(m.lens,36,8,(u,t)=>point(u,t*.845,(brightness?.028:.033)-(brightness?.012:.017)*t*t));
+    if(!brightness) for(let j=0;j<5;j++) {
       const z=y+ry*(j-2)*.197;
       surface(m.mesh,13,2,(u,t)=>at(x+rx*(u-.5)*1.003,z+t*ry*.061,.033));
     }
     surface(m.chrome,22,3,(u,t)=>point(.078+.291*u,.787+.046*t,.026));
   }
-  if(brightness) ring(m.light,.676,0,.031,.035);
-  else ring(m.metal,.221,.11,.033,.034);
+  if(brightness) {
+    // Keep the four light guides behind the curved cover even at their
+    // outer edge. A clear iris separates the guide from the emitter.
+    ring(m.chrome,.713,.572,.023,.026);
+    ring(m.light,.572,.367,.026,.029);
+    ring(m.light,.227,0,.029,.03);
+  } else ring(m.metal,.221,.11,.033,.034);
 }
 
-function lamps(k,spec,{rsr,nose,deck},s) {
-  const {m,tube,surface}=k, v=spec.variant;
+// Keep the four LED optics circular and aimed forwards. Projecting the
+// individual reflectors onto the hood used to stretch and bury them.
+function rsrLamps(k,spec,{lamp},s) {
+  const {m,surface,tube}=k;
+  const at=(u,v,d=0)=>{
+    const [x,y,z]=lamp.point(u,v,d);
+    return [x,y,z*s];
+  };
+  if(s>0) spec.lampAt=at(0,0,.042);
+  const rim=(u,r,d=0)=>at(r*cos(u*2*PI),r*sin(u*2*PI),d);
+  const band=(mat,from,to,a,b)=>surface(mat,80,4,(u,t)=>rim(u,mix(from,to,t),mix(a,b,t)));
+  band(m.inner,1.047,1.013,-.004,.008);
+  band(m.rubber,1.013,.984,.008,.012);
+  band(m.mesh,.984,.949,.012,.013);
+  band(m.chrome,.949,.925,.013,.012);
+  band(m.black,.925,.883,.012,.003);
+  band(m.lens,.883,0,.003,.007);
+  for(const side of sides) {
+    // Brushed fins, black shields and a bifocal centre column.
+    surface(m.mesh,7,20,(u,t)=>at(side*(.194+.176*u),1.496*t-.748,.009+.005*sin(PI*u)));
+    for(let i=0;i<5;i++) {
+      const v=(i-2)*.091;
+      surface(i===2?m.metal:m.mesh,10,2,(u,t)=>at(side*(.287+.565*u),v+.021*t,.011+.003*t));
+    }
+  }
+  lens(k,at,0,.134,.317,.268,false);
+  lens(k,at,0,-.305,.235,.171,false);
+  const spacing=spec.variant===1?.511:.47;
+  for(const a of sides) for(const b of sides) {
+    const x=a*spacing,y=b*.396;
+    lens(k,at,x,y,.167,.149,true);
+    if(!k.low) {
+      for(let j=-2;j<=2;j++) surface(m.chrome,2,3,(u,t)=>
+        at(x+.034*(j+.45*u),b*(.139+.062*t),.018));
+      // Bright crescent at the bevel outside the projector glass.
+      surface(m.chrome,24,3,(u,t)=>{
+        const theta=PI*(.117+.773*u);
+        return at(x+(.116+.009*t)*cos(theta),y+(.103+.009*t)*sin(theta),.028);
+      });
+    }
+  }
+  const arc=(mat,a,b,r,width)=>tube(mat,line(38,u=>rim(mix(a,b,u),r,.018)),width);
+  arc(m.chrome,.039,.452,.868,.0027);
+  arc(spec.variant===2?m.light:m.metal,.571,.929,.865,.0031);
+  if(spec.variant===1 || spec.variant===3) {
+    arc(m.light,.602,.698,.851,.0034);
+    arc(m.light,.802,.898,.851,.0034);
+  }
+  if(!k.low) {
+    surface(m.cover,80,21,(u,t)=>rim(u,.95*t,.014+.041*(1-t*t)));
+    for(let j=0;j<14;j++) {
+      const a=.704+j*.0065;
+      surface(m.metal,2,4,(u,t)=>rim(a+.003*u,.731+.085*t,.016));
+    }
+  }
+}
+
+function lamps(k,spec,shell,s) {
+  if(shell.rsr) return rsrLamps(k,spec,shell,s);
+  const {m,tube,surface}=k;
   const at=(u,t,d=0)=>{
-    const z=rsr?.679+.134*u+.012*t:.689+.133*u*(1-.04*t)+.027*t;
-    const cx=nose-(rsr?.258:.185);
-    const x=rsr ? cx-(.158+.008*(v===2))*t-.019*u+.009*u*t
-      : cx-(v===3?.146:.18)*t-.046*u-.026*u*t-.008*t*t;
-    const [px,y]=deck(x,z);
+    const z=.689+.133*u*(1-.04*t)+.027*t;
+    const x=shell.nose-.185-.146*t-.046*u-.026*u*t-.008*t*t;
+    const [px,y]=shell.deck(x,z);
     return [px+.002+.655*d,y+.003+.765*d,s*(z+d*.111)];
   };
   if(s>0) spec.lampAt=at(0,0,.034);
-  const ring=lampCase(k,at,rsr?.968:.562);
+  const ring=lampCase(k,at,.562);
   const arc=(mat,start,end,rad,radius,d=.017)=>tube(mat,line(38,u=>ring(mix(start,end,u),rad,d)),radius);
-  if(rsr) {
-    // Cross-shaped central optics and four separate running lights.
-    for(const q of sides) {
-      surface(m.metal,12,4,(u,t)=>at(.923*(2*u-1),q*(.112+.013*t),.013));
-      surface(m.mesh,4,12,(u,t)=>at(q*(.156+.254*u),(2*t-1)*.823,.012+.006*sin(PI*u)));
-    }
-    lens(k,at,0,.109,.284,.322,false);
-    lens(k,at,0,-.341,.19,.158,false);
-    for(const a of sides) for(const b of sides) {
-      lens(k,at,a*.454,b*.428,v===1?.154:.139,v===1?.151:.135,true);
-      if(!k.low) for(let j=-2;j<=2;j++) {
-        surface(m.chrome,3,3,(u,t)=>at(a*(.341+j*.034+.017*u),b*(.161+.08*t),.02));
-      }
-    }
-    arc(m.chrome,.047,.386,.878,.0027);
-    if(v===1 || v===3) arc(m.light,.618,.882,.829,.0041);
-  } else {
-    // The dark mask extends below the smaller projector. Only the
-    // running-light blades follow the outside of the clear cover.
-    surface(m.mesh,23,8,(u,t)=>at(-.88+.894*u,-.676+.914*t-.078*u,.013));
-    lens(k,at,-.365,-.322,.409,.412,false);
-    lens(k,at,.339,.172,.359,.452,false);
-    if(!k.low) for(const [x,y] of [[-.365,-.322],[.339,.172]]) {
-      // Fresnel highlights at the lip of each projected beam.
-      for(let j=0;j<3;j++) surface(m.chrome,15,3,(u,t)=>{
-        const a=.524*PI*u+.221*PI, r=.18+.018*j+.012*t;
-        return at(x+r*cos(a),y+r*sin(a),.034);
-      });
-    }
-    arc(m.chrome,.023,.271,.85,.0035);
-    arc(m.metal,.596,.841,.844,.002);
-    if(v===1 || v===2) {
-      arc(m.light,.058,.338,.88,.0045);
-      arc(m.light,.598,.827,.836,.0031);
-    } else {
-      arc(m.light,.083,.312,.855,.0033);
-      if(v===3) arc(m.light,.68,.812,.843,.003);
-    }
-    if(!k.low) for(let j=0;j<6;j++) {
-      surface(m.metal,5,3,(u,t)=>at(.161+.078*j+.047*u,-.513+.146*t+.023*j,.017));
-    }
+  // The dark mask extends below the smaller projector. Only the
+  // running-light blades follow the outside of the clear cover.
+  surface(m.mesh,23,8,(u,t)=>at(-.88+.894*u,-.676+.914*t-.078*u,.013));
+  lens(k,at,-.365,-.322,.409,.412,false);
+  lens(k,at,.339,.172,.359,.452,false);
+  if(!k.low) for(const [x,y] of [[-.365,-.322],[.339,.172]]) {
+    // Fresnel highlights at the lip of each projected beam.
+    for(let j=0;j<3;j++) surface(m.chrome,15,3,(u,t)=>{
+      const a=.524*PI*u+.221*PI, r=.18+.018*j+.012*t;
+      return at(x+r*cos(a),y+r*sin(a),.034);
+    });
+  }
+  arc(m.chrome,.023,.271,.85,.0035);
+  arc(m.metal,.596,.841,.844,.002);
+  arc(m.light,.041,.355,.869,.0052);
+  arc(m.light,.68,.812,.843,.003);
+  if(!k.low) for(let j=0;j<6;j++) {
+    surface(m.metal,5,3,(u,t)=>at(.161+.078*j+.047*u,-.513+.146*t+.023*j,.017));
   }
 }
 
 // The grille is an opening with a return, two internal vanes and a fine
 // radiator behind it. The painted lip ends at the same curve as the return.
-function radiator(k,{variant:v},{mouth,chin,front,opening,rsr}) {
+function radiator(k,{mouth,chin,front,opening,rsr}) {
   const {m,tube,surface}=k;
   const at=(f,t,d=0)=>{
     const z=opening*f;
     return front(z,mix(chin(z),mouth(z),t),d);
   };
   const across=u=>sin(PI*(u-.5));
-  const depth=rsr?.119:.099;
+  const depth=rsr?.137:.108;
   surface(m.black,133,16,(u,t)=>at(across(u),t,-depth));
   for(const f of [0,1]) {
     surface(m.carbon,152,8,(u,t)=>at(across(u),f,-depth*t));
@@ -115,126 +155,113 @@ function radiator(k,{variant:v},{mouth,chin,front,opening,rsr}) {
       for(let y=0;y<h;y+=6) g.fillRect(0,y,w,1);
     },(u,t)=>at(across(u),t,-depth+.005),4.14,96,12);
   }
-  for(const y of rsr?[.727]:[.273,.828]) {
+  for(const y of rsr?[.781]:[.273,.828]) {
     const blade=(u,t)=>at((rsr?.88:.952)*across(u),y-.045*t,-.084+.062*t);
     surface(m.carbon,56,7,blade);
     tube(m.mesh,line(55,u=>blade(u,1)),.007);
   }
-  if(rsr) for(const s of sides) {
-    for(const edge of [.451,.573,.85]) {
+  if(!rsr) return;
+  // The shell turns inwards at the chin. The side cooling feeds flank
+  // a tri-part radiator, with visible rolled edges on the carbon spars.
+  for(const s of sides) {
+    const bridge=(u,t,d=0)=>at(s*(.534+.073*u+.042*t),t,d+.002);
+    surface(m.carbon,9,27,(u,t)=>bridge(u,t,.009*sin(PI*u)));
+    for(const f of [0,1]) surface(m.inner,4,18,(u,t)=>bridge(f,t,-depth*u));
+    const cheek=(u,t,d=0)=>at(s*(.922-.036*t+.074*u),t,d);
+    surface(m.carbon,8,21,(u,t)=>cheek(u,t,.004*sin(PI*u)));
+    surface(m.carbon,9,19,(u,t)=>cheek(0,t,-u*depth));
+    for(const edge of [.229,.463,.852]) {
       const post=(u,t)=>at(s*(edge+.023*t+.027*(u-.5)),t,-.017+.005*sin(u*PI));
       surface(m.carbon,7,17,post);
       tube(m.mesh,line(21,t=>post(1,t)),.004);
     }
-    const duct=(u,t,d=0)=>at(s*(.708+.128*u),.475+.372*t,-.032+d);
+    const duct=(u,t,d=0)=>at(s*(.739+.104*u),.475+.372*t,-.032+d);
     aperture(k,duct,m.carbon,m.inner,.13,.474);
     aperture(k,(u,t,d)=>duct(.44*u,.403*t,.007+d),m.mesh,m.black,.11,.981);
-    if(v===1 || v===2) surface(m.mesh,14,5,(u,t)=>at(s*(.013+.396*u),.281+.042*t,-.021+.024*t));
   }
 }
 
-function bonnet(k,{variant:v},{deck,nose,rsr,roof},s) {
-  const {m,surface,tube}=k;
-  const seam=u=>{
-    const z=rsr?.415+.156*u-.03*sin(u*PI):.406+.325*u-.031*sin(PI*u);
-    return deck(mix(nose-(rsr?.146:.111),roof[0]+.032,u),s*z,.002);
+
+// Bonnet catches, shoulder seams and swept heat extractors. The painted
+// ramps and their vertical returns terminate at the same curved throat.
+function hood(k,spec,{rsr,nose,roof,deck},s) {
+  const {m,surface,tube,rod}=k;
+  const cut=rsr?.457:.379;
+  const corner=nose-(rsr?.165:.106);
+  const tuck=rsr?.036:.053;
+  tube(m.inner,line(43,t=>deck(mix(corner,roof[0]+.016,t),
+    s*mix(cut,.739,t**1.64),.002)),.0021);
+  tube(m.inner,line(26,u=>deck(corner+tuck*(1-u*u),s*cut*u,.002)),.0021);
+  const latch=(u,t,d)=>deck(corner-(rsr?.085:.13)+.029*t+.011*u,
+    s*((rsr?.374:.425)+.054*u-.006*t),d+.004);
+  aperture(k,latch,m.mesh,m.inner,.082,.681);
+  rod(m.metal,latch(-.542,0,.007),latch(.542,0,.007),.0028);
+  rod(m.red,latch(-.514,0,.009),latch(0,0,.009),.003);
+
+  const duct=(u,t,d=0)=>{
+    const w=rsr?.324:.277;
+    const z=(rsr?.107:.279)+w*u+(rsr?.029:-.078)*t;
+    const x=rsr?1.719-.583*t-.105*u*u+.042:1.608-.643*t+.073*u-.062*u*u;
+    return deck(x,z*s,.004+d);
   };
-  tube(m.inner,line(64,seam),.0023);
-  tube(m.inner,line(36,u=>deck(nose-(rsr?.146:.111)+.035*(1-u*u),s*u*(rsr?.415:.406),.002)),.0023);
-  const lock=(u,t,d=0)=>deck(nose-(rsr?.242:.155)-(rsr?.028:.043)*t,s*((rsr?.345:.48)+.04*u+.009*t),.003+d);
-  aperture(k,lock,m.mesh,m.black,.093,.641);
-  if(!k.low) {
-    tube(m.metal,[lock(-.471,0,.01),lock(.416,0,.01)],.003);
-    for(const z of [-.633,.633]) k.rod(m.metal,lock(z,0),lock(z,0,.014),.004);
+  aperture(k,(u,t,d)=>duct(.5+.489*u,.5+.486*t,d),m.trim,m.black,.046,.347);
+  const scoop=(u,t)=>duct(.024+.944*u,.054+.364*t,.012+(rsr?.032:.023)*(1-t)*sin(PI*u)**.541);
+  surface(m.paint,28,9,scoop);
+  join(k,m.carbon,28,u=>scoop(u,0),u=>duct(.024+.944*u,.054));
+  const n=rsr?2:1;
+  for(let j=0;j<n;j++) {
+    const vane=(u,t)=>duct(.071+.851*u,.456+.449*(j+.55*t)/n,.007+.029*t);
+    surface(m.carbon,28,7,vane);
+    tube(m.mesh,line(23,u=>vane(u,1)),.003);
   }
-  // Air is exhausted up the bonnet. A rolled front edge, black throat
-  // and ramp finish together at the rear of each panel.
-  const outlet=(u,t,d=0)=>{
-    const lo=rsr ? .091:.299, hi=rsr?.473:.616;
-    const x=rsr?mix(1.682,1.151,t):mix(1.533,.924,t);
-    const z=mix(lo,hi,u)*(rsr?.926+.069*t:1-.177*t);
-    return deck(x-.073*u*u+.086*(1-t)*(1-u)+.04*(v===3),s*z,.004+d);
-  };
-  const vent=(u,t,d=0)=>outlet(.5+.482*u,.505+.48*t,d);
-  aperture(k,vent,m.carbon,m.black,.041,.267);
-  const blade=(u,t)=>outlet(.04+.917*u,.027+t*.405,.012+(rsr?.039:.024)*(1-t)*sin(PI*u)**.37);
-  surface(m.paint,34,9,blade);
-  join(k,m.carbon,34,u=>outlet(.04+.917*u,.027,.004),u=>blade(u,0));
-  const n=[1,4,3,2][v];
-  for(let j=0;j<n;j++) surface(m.carbon,34,5,(u,t)=>
-    outlet(.069+.857*u,.481+.424*(j+.592*t)/n,.009+.024*t));
-  if(!rsr) {
-    const port=(u,t,d=0)=>deck(roof[0]+.324+.043*t,s*(.159+u*(.058-.021*t)),.005+d);
-    aperture(k,port,m.trim,m.black,.097,.486);
-    // The raised outer fender carries five individual slot exits.
-    for(let j=0;j<5;j++) {
-      const slot=(u,t,d=0)=>deck(1.143+.064*j+.044*t,s*(.869+.058*u),d+.005);
-      surface(m.inner,13,6,(u,t)=>slot(2*u-1,t));
-      surface(m.carbon,18,6,(u,t)=>slot(2*u-1,t,.029*sin(PI*u)**.51*(1-t)));
-      join(k,m.mesh,18,u=>slot(2*u-1,0),u=>slot(2*u-1,0,.029*sin(PI*u)**.51));
-    }
+  if(!rsr) for(let j=0;j<6;j++) {
+    const slot=(u,t,d)=>deck(spec.a-.271+.064*j+.046*t,s*(.858+(u-.5)*.123),.004+d);
+    const rim=u=>slot(u,0,.022*sin(PI*u)**.53);
+    surface(m.black,18,4,(u,t)=>slot(u,t,0));
+    surface(m.carbon,18,6,(u,t)=>slot(u,t,.022*sin(PI*u)**.53*(1-t)));
+    join(k,m.mesh,18,rim,u=>slot(u,0,0));
   }
 }
 
-function splitter(k,{a,variant:v,radius},{nose,rsr,front}) {
-  const {m,tube,surface}=k;
-  const half=[1.029,1.026,1.067,1.052][v];
-  const point=(f,t,d=0)=>{
-    const u=abs(f);
-    const x=nose+(rsr?.122:.098)+[0,-.017,.035,.066][v]-.114*u*u-.213*u**10;
-    return [mix(x,a+radius+.021,t),.032+.014*u**5+.022*u**22+d,f*(half-.016*t)];
-  };
-  for(const h of [0,.047]) surface(m.carbon,94,16,(u,t)=>point(2*u-1,t,h));
-  const lip=(u,t)=>point(2*u-1,0,t*.047);
-  surface(m.carbon,96,5,lip);
-  tube(rsr?m.mesh:m.accent,line(87,u=>lip(u,.5)),rsr?.004:.006);
+export function noseDetails(k,spec,shell) {
+  const {rsr,nose,deck,front,flank}=shell, {m,surface,rod,tube}=k;
+  radiator(k,shell);
+  splitter(k,spec,shell);
   for(const s of sides) {
-    join(k,m.carbon,20,t=>point(s,t),t=>point(s,t,.047));
-    join(k,m.carbon,28,u=>point(s*u,1),u=>point(s*u,1,.047));
-    if(!rsr || v===2) {
-      for(const height of [.147,.224]) {
-        const plane=(u,t)=>{
-          const f=.84+.16*u, root=front(s*f*.923,height+.039*u,.002);
-          const tip=point(s*(.854+.143*u),.013+.953*u);
-          const end=blend(root,tip,t);
-          return [end[0],root[1]-.018*t+.102*u*u*t,end[2]+s*.019*t];
-        };
-        surface(m.carbon,37,7,plane);
-        tube(m.mesh,line(36,u=>plane(u,1)),.003);
-      }
-    }
-  }
-}
-
-export function noseDetails(k,spec,skin) {
-  const {rsr,nose,deck,front}=skin, {m,surface}=k;
-  radiator(k,spec,skin);
-  splitter(k,spec,skin);
-  for(const s of sides) {
-    lamps(k,spec,skin,s);
-    bonnet(k,spec,skin,s);
+    lamps(k,spec,shell,s);
+    hood(k,spec,shell,s);
     if(!rsr) {
-      const vent=(u,t,d=0)=>front(s*(.843+.057*u*(1+.174*t)-.036*t),.261+.114*t,.006+d);
-      aperture(k,vent,m.paint,m.black,.106,.548);
-      for(let j=0;j<4;j++) surface(m.inner,11,3,(u,t)=>vent(1.552*u-.776,.565-.364*j-.092*t,.009+.012*t));
+      const vent=(u,t,d=0)=>front(s*(.829+.068*u*(1+.093*t)-.043*t),.267+.124*t,.007+d);
+      aperture(k,vent,m.trim,m.black,.081,.477);
+      for(let j=0;j<4;j++) surface(m.carbon,15,5,(u,t)=>vent(1.549*u-.775,.649-.399*j-.066*t,.008+.026*t));
+      const duct=(u,t,d)=>deck(.903+.062*t,.176*s+(.056+.021*t)*s*u,d+.004);
+      aperture(k,duct,m.carbon,m.inner,.105,.611);
     } else {
-      const slot=(u,t,d=0)=>front(s*(.874+.016*u+.019*t),.288+.039*t,.004+d);
-      aperture(k,slot,m.metal,m.inner,.146,.391);
+      const lock=(u,t,d)=>flank(nose-.241+.021*u-.023*t,.307+.047*t,s,.005+d);
+      aperture(k,lock,m.metal,m.black,.119,.543);
+      rod(m.mesh,lock(0,-.563,.009),lock(0,.518,.009),.005);
+      tube(m.inner,line(38,u=>flank(mix(spec.a+.348,nose,u),.379-.085*u**1.38,s,.002)),.00165);
     }
   }
   if(rsr) {
-    const lip=(u,t)=>deck(nose-.122-.048*t-.036*u*u,.406*u,.006+.02*t*(1-u**8));
-    surface(m.paint,46,6,(u,t)=>lip(2*u-1,t));
-    for(const s of spec.variant===1 || spec.variant===2 ? [-1,1] : [0]) {
-      surface(m.accent,8,6,(u,t)=>{
-        const [x,y,z]=lip(.081*(s?s*(.647+.269*u):2*u-1)/.406,t);
-        return [x,y+.002,z];
-      });
-    }
-    join(k,m.inner,46,u=>lip(2*u-1,1),u=>deck(nose-.177-.036*(2*u-1)**2,.406*(2*u-1),.004));
-    const port=(u,t,d=0)=>deck(nose-.342+.065*t,u*(.042-.013*t),.006+d);
-    aperture(k,port,m.carbon,m.black,.15,.43);
+    const lip=(z,t)=>{
+      const u=z/.435;
+      return deck(nose-.123-.042*t-.045*u*u,z,.004+.017*t*(1-u**6));
+    };
+    surface(m.paint,56,6,(u,t)=>lip(.87*(u-.5),t));
+    stripes(k,spec,(z,t)=>{
+      const [x,y]=lip(z,t);return [x,y+.002,z];
+    },6);
+    join(k,m.inner,48,u=>lip(.87*(u-.5),1),
+      u=>deck(nose-.177-.046*(2*u-1)**2,.87*(u-.5),.003));
+    const scoop=(u,t,d)=>deck(nose-.336+.073*t,(.039-.014*t)*u,.005+d);
+    aperture(k,scoop,m.trim,m.black,.118,.456);
+    const slot=(u,t,d)=>front(-.338+.065*u,.342+.01*t,.006+d);
+    aperture(k,slot,m.mesh,m.inner,.113,.331);
+    const [x,y,z]=slot(0,0,.017);
+    rod(m.metal,[x-.068,y,z],[x+.009,y,z],.009);
+    tube(m.red,line(19,u=>[x+.015+.021*cos(2*PI*u*19/20),y-.024+.026*sin(2*PI*u*19/20),z]),.004,true);
   }
-  const badge=(u,t,d=0)=>deck(nose-(rsr?.179:.049)+.02*t,u*(rsr?.018+.006*t:.07+.019*t),.004+d);
-  aperture(k,badge,m.chrome,rsr?m.gold:m.mesh,.17,rsr?.731:.454);
+  const badge=(u,t,d)=>deck(nose-(rsr?.202:.052)+.021*t,(rsr?.018+.005*t:.064+.02*t)*u,.006+d);
+  aperture(k,badge,m.chrome,rsr?m.gold:m.mesh,.166,rsr?.715:.439);
 }
