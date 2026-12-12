@@ -69,6 +69,7 @@ export const barcelona = {
   blurb: 'The 4.657 km Spanish GP layout. Hold the long right at Renault, crest Campsa and take the fast final turns onto the pit straight.',
   width: 13, scenery: 'catalan', time: 'day', kerbZones: [],
   surveyLength: length,
+  trialRollBack: 810, // Europcar and New Holland
   surveyPoint(s) {
     const p = frame(timing.grid + s);
     return [p.x, -p.z];

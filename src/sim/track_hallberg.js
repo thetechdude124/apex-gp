@@ -9,6 +9,7 @@ export const hallberg = {
   blurb: 'Use DRS down the long forest straight, brake hard for the hairpin, then carry speed through the fast bends into a tight final sector.',
   width: 12.5,
   startOffset: 340,
+  trialRollBack: 640, // T14 braking, then the final left
   wallBase: 14,
   runoff: 24,
   poly: [

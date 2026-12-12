@@ -3,9 +3,9 @@ import { CAR } from './physics.js';
 
 export const CLASSES = { f1: 'F1', f2: 'F2', hybrid: 'Hybrid prototype', gt3: 'GT3' };
 export const SETUPS = {
-  low: { lift: 0.83, drag: 0.91 },
-  balanced: { lift: 1, drag: 1 },
-  high: { lift: 1.18, drag: 1.10 },
+  low: { name: 'Low', detail: 'Straight-line speed', lift: 0.83, drag: 0.91 },
+  balanced: { name: 'Medium', detail: 'Balanced', lift: 1, drag: 1 },
+  high: { name: 'High', detail: 'Cornering grip', lift: 1.18, drag: 1.10 },
 };
 
 const gt3 = {
@@ -44,7 +44,7 @@ export function roomVehicle(requested, hostVehicle, fieldType) {
 export function carParams(vehicle = 'f1', setup = 'balanced', human = false) {
   const id = vehicleId(vehicle);
   const preset = Object.hasOwn(SETUPS, setup) ? setup : 'balanced';
-  const p = { ...CAR, ...VEHICLES[id].params, profileKey: id + '/' + preset };
+  const p = { ...CAR, ...VEHICLES[id].params, downforce: preset, profileKey: id + '/' + preset };
   p.L = p.a + p.b;
   p.ClA *= SETUPS[preset].lift;
   p.CdA *= SETUPS[preset].drag;

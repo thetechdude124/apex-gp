@@ -1,7 +1,7 @@
 // Race manager: physics substeps, track surfaces, walls, car-to-car contact,
 // slipstream/dirty air, DRS detection, laps/sectors/gaps, track limits, results.
 import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, tyreGrip, warmGrip, WARM } from './physics.js';
-import { VEHICLES, vehicleId, carParams } from './vehicles.js';
+import { SETUPS, VEHICLES, vehicleId, carParams } from './vehicles.js';
 import { project } from './trackgen.js';
 import { AIDriver, laneOf } from './ai.js';
 
@@ -25,6 +25,9 @@ export class Race {
     this.opts = opts;
     this.laps = opts.laps ?? 5;
     this.mode = opts.mode ?? 'race'; // 'race' | 'trial'
+    // One-shot qualifying also runs on an empty track with a rolling start.
+    this.isTimeTrial = this.mode === 'trial' && !opts.qualifying;
+    if (this.isTimeTrial) this.trialLaps = [];
     this.time = 0;
     this.raceTime = 0;
     this.state = 'grid'; // grid -> lights -> racing -> finished
@@ -48,7 +51,7 @@ export class Race {
     this.lightsAt = null;
     // track limits: 'on' | 'off' (off: never warned, never penalised, laps always count)
     this.trackLimits = (opts.trackLimits ?? D.trackLimits) === 'off' ? 'off' : 'on';
-    this.pitRule = this.mode === 'race' ? (opts.pits ?? 'off') : 'off';
+    this.pitRule = this.isTimeTrial ? 'optional' : this.mode === 'race' ? (opts.pits ?? 'off') : 'off';
     if (this.pitRule === 'required' && this.laps < 3) this.pitRule = 'optional';
     // tyre life is scaled to the race distance; with pit stops switched off every set lasts the race
     this.wearLaps = Math.max(this.laps, 5) * (this.pitRule === 'off' ? 1.8 : 1);
@@ -110,10 +113,18 @@ export class Race {
       e.box = boxOf.get(g.team);
       this.entries.push(e);
       // grid slot
-      const back = this.mode === 'trial' ? (opts.rollBack ?? 60) : 12 + k * 8;
-      const side = this.mode === 'trial' ? 0 : (k % 2 === 0 ? 1 : -1) * 2.7 * this.poleSide();
+      const rolling = this.mode === 'trial';
+      const back = rolling ? (opts.rollBack ?? T.def.trialRollBack ?? 60) : 12 + k * 8;
+      const runUp = this.isTimeTrial && opts.rollBack == null;
+      const side = runUp ? T.rl.alpha[Math.round((T.length - back) / T.ds)]
+        : rolling ? 0 : (k % 2 === 0 ? 1 : -1) * 2.7 * this.poleSide();
       e.gridS = T.length - back; e.gridD = side;
-      this.place(e, e.gridS, side, this.mode === 'trial' ? (opts.rollV ?? 40) : 0);
+      this.place(e, e.gridS, side, rolling ? (opts.rollV ?? (runUp && this.wet ? 34 : 40)) : 0);
+      // Some approaches (Spa, Imola) start just past the DRS detection line.
+      if (runUp && body.p.drsCd) {
+        const zone = T.drs.find(z => z.detect <= e.idx && e.idx < z.start);
+        if (zone) { e.drsAvail = true; e.drsArmedFor = zone.start; }
+      }
       e.plan = this.planStop(e);
       if (!e.isPlayer && !e.remote) {
         e.ai = new AIDriver(e, this, g);
@@ -170,7 +181,7 @@ export class Race {
   // the car's maximum, so braking zones start earlier and there is margin for error.
   humanProfile(grip = 1) {
     const kg = Math.round(grip * 50) / 50, line = this.drivingLine();
-    const key = line === this.T.rl ? kg : 'exit:' + kg;
+    const key = (this.player?.body.p.profileKey ?? '') + (line === this.T.rl ? ':' : ':exit:') + kg;
     this._human = this._human || new Map();
     if (!this._human.has(key)) this._human.set(key, computeProfile(this.T, line, this.player?.body.p ?? CAR, 0.93, kg, 0.6).v);
     return this._human.get(key);
@@ -193,6 +204,10 @@ export class Race {
   // has used so far when the two-compound rule applies.
   nextCompound(e, lap = e.lap) {
     if (this.wantWets()) return 'W'; // in the rain it is wets (and the two-compound rule is waived)
+    if (this.isTimeTrial) {
+      const dry = this.opts.grid[e.id].compound;
+      return ['S', 'M', 'H'].includes(dry) ? dry : 'M';
+    }
     const rest = Math.max(0, this.laps - lap) / this.wearLaps;
     let c = rest < 0.55 ? 'S' : rest < 0.9 ? 'M' : 'H';
     if (this.pitRule === 'required' && e.used.size < 2 && e.used.has(c)) c = { S: 'M', M: rest < 0.42 ? 'S' : 'H', H: 'M' }[c];
@@ -245,6 +260,7 @@ export class Race {
 
   // called as a car starts lap e.lap: decide whether it comes in at the end of this lap
   strategy(e) {
+    if (this.mode !== 'race') return;
     if (e.driveThroughDue && (!e.isPlayer || e.autopilot)) { e.pitReq = true; return; }
     if (this.pitRule === 'off' || !this.racing || e.finishedAt != null) return;
     const left = this.laps - e.lap + 1; // laps still to run, including this one
@@ -275,9 +291,9 @@ export class Race {
   }
 
   requestPit(e, on = !e.pitReq) {
-    if (this.pitRule === 'off' || this.mode !== 'race' || e.pit || e.finishedAt != null) return false;
+    if (this.pitRule === 'off' || e.pit || e.finishedAt != null) return false;
     e.pitReq = on;
-    if (on && e.isPlayer && e.stops === 0 && Math.max(1, e.lap) < e.plan.window[0]) this.events.push({ t: this.time, type: 'warn', text: `PIT WINDOW OPENS ON LAP ${e.plan.window[0]}: A STOP NOW WILL BE SLOW` });
+    if (this.mode === 'race' && on && e.isPlayer && e.stops === 0 && Math.max(1, e.lap) < e.plan.window[0]) this.events.push({ t: this.time, type: 'warn', text: `PIT WINDOW OPENS ON LAP ${e.plan.window[0]}: A STOP NOW WILL BE SLOW` });
     return true;
   }
 
@@ -423,7 +439,23 @@ export class Race {
   enterPit(e, r, dl) {
     const P = this.T.pit;
     const driveThrough = e.driveThroughDue > 0;
-    const stop = !driveThrough && this.pitRule !== 'off' && this.mode === 'race' && e.finishedAt == null;
+    const box = P.boxes[e.box];
+    const stop = !driveThrough && this.pitRule !== 'off' && e.finishedAt == null && r < box;
+    if (this.isTimeTrial) {
+      // Abandon the in-lap. Timing resumes on the first crossing on track.
+      e.lapStart = e.lapTrace = null;
+      e.curSectors = [];
+      e.sectorIdx = 0;
+      e.lapValid = true;
+      e.pitReq = false;
+    }
+    e.pit = { phase: 'in', driveThrough, r, r0: r, off: dl - P.lat(r), blend: Math.max(12, Math.min(70, P.nose0 - 6 - r)), v: e.body.speed(),
+      box, stop, serviced: !stop, stopT: 0, dur: this.isTimeTrial ? 2.5 : this.stopDuration(e, stop), t: 0, lat: dl, to: stop ? this.nextCompound(e) : null };
+    e.drsAvail = false;
+    if (e.isPlayer) this.events.push({ t: this.time, type: 'radio', text: P.releaseAtLimit ? 'PIT ENTRY · ASSIST ON' : 'PIT LANE: LIMITER ON' });
+  }
+
+  stopDuration(e, stop) {
     let dur = 2.15 + Math.random() * 0.7;
     if (Math.random() < 0.07) dur += 1.2 + Math.random() * 2;     // slow stop
     if (!e.pitReq) dur += 2.5;                                     // crew was not expecting the car
@@ -431,10 +463,17 @@ export class Race {
     // Before a driver's pit window opens the new set is not ready: the stop still counts, but it
     // is slow. (Stopping on lap 1 into clear air while the field queues later is not a free win.)
     if (stop && e.stops === 0 && e.lap < e.plan.window[0] && !this.wrongTyres(e)) { dur += 3.5; if (e.isPlayer) this.events.push({ t: this.time, type: 'warn', text: 'EARLY STOP: TYRES NOT READY, SLOW STOP' }); }
-    e.pit = { phase: 'in', driveThrough, r, r0: r, off: dl - P.lat(r), blend: Math.max(12, Math.min(70, P.nose0 - 6 - r)), v: e.body.speed(),
-      box: P.boxes[e.box], stop, serviced: !stop, stopT: 0, dur, t: 0, lat: dl, to: stop ? this.nextCompound(e) : null };
-    e.drsAvail = false;
-    if (e.isPlayer) this.events.push({ t: this.time, type: 'radio', text: P.releaseAtLimit ? 'PIT ENTRY · ASSIST ON' : 'PIT LANE: LIMITER ON' });
+    return dur;
+  }
+
+  get inGarage() { return !!this.player?.pit?.awaitingSetup; }
+
+  leaveGarage(downforce) {
+    if (!this.inGarage || !Object.hasOwn(SETUPS, downforce)) return false;
+    const e = this.player;
+    e.body.p = carParams(e.vehicle, downforce, true);
+    e.pit.awaitingSetup = false;
+    return true;
   }
 
   pitLat(p, r) {
@@ -450,6 +489,7 @@ export class Race {
 
   pitStep(e, dt) {
     const T = this.T, P = T.pit, p = e.pit, b = e.body;
+    if (p.awaitingSetup) return;
     const manual = P.exitPath && e.isPlayer && !e.autopilot && e.finishedAt == null;
     const manualExit = P.releaseAtLimit && e.isPlayer && !e.autopilot;
     const release = manual || manualExit ? P.lim1 : P.x1;
@@ -506,7 +546,10 @@ export class Race {
         // team mate still on the marks: queue behind
         if (this.entries.some((o) => o !== e && o.pit && o.box === e.box && o.pit.phase === 'stop')) db -= 7.5;
         vmax = Math.min(vmax, Math.sqrt(2 * 7 * Math.max(0, db)) + 0.5);
-        if (p.box - p.r < 0.12) { p.phase = 'stop'; p.r = p.box; p.v = 0; }
+        if (p.box - p.r < 0.12) {
+          p.phase = 'stop'; p.r = p.box; p.v = 0;
+          if (this.isTimeTrial && e.isPlayer) { p.awaitingSetup = true; e.snap = true; }
+        }
       }
       // keep a gap to a car ahead in the lane
       for (const o of this.entries) {
@@ -532,6 +575,9 @@ export class Race {
     p.lat = lat;
     const A = posAt(p.r, this._pa || (this._pa = {}));
     const B = posAt(p.r + 1, this._pb || (this._pb = {}));
+    // Silverstone's shortcut leaves the nearest track segment back at Vale.
+    // Resume projection on the pit straight so the line is crossed in the lane.
+    if (P.bypass && p.r >= P.e1) e.idx = A.i;
     const stepLen = Math.max(0.25, Math.hypot(B.x - A.x, B.y - A.y));
     p.h = A.h; p.grade = (B.h - A.h) / stepLen;
     const psi = P.followApron && p.phase === 'stop'
@@ -580,6 +626,7 @@ export class Race {
 
   // advance simulation by frame dt with player input
   update(frameDt, playerInput) {
+    if (this.inGarage) return;
     frameDt = Math.min(frameDt, 0.05);
     if (this.clock) {
       // keep this machine's race on the shared clock: nudge small differences away, and when this
@@ -600,6 +647,7 @@ export class Race {
       this.shiftUp = this.shiftDown = false;
       this.acc -= SUBSTEP;
       steps++;
+      if (this.inGarage) { this.acc = 0; break; }
     }
     // render pose = interpolation between the last two physics states (smooth at any refresh rate)
     const al = Math.min(1, this.acc / SUBSTEP);
@@ -897,12 +945,17 @@ export class Race {
         const maxEnter = P.entryEnd ?? P.nose0;
         if (r > P.e0 && r < maxEnter && Math.abs(wrapPi(herr)) < 0.5 && v > 4) {
           const path = P.lat(r);
-          const early = r < P.e0 + 65 && dl > path - 3.5 && (dl > w2 + 1.2 || (e.pitReq && dl > w2 - 4.5));
+          // With no pit call, a time trial driver must actually cross the pit-side edge.
+          const edge = this.isTimeTrial ? (T.halfWidth?.[e.idx] ?? w2) : w2 + 1.2;
+          const early = r < P.e0 + 65 && dl > path - 3.5 && (dl > edge || (e.pitReq && dl > w2 - 4.5));
           if (early || (r >= P.e0 + 65 && dl > P.wallD - 1)) { this.enterPit(e, r, dl); continue; }
         }
         if (e.pitReq && e.isPlayer && !e.autopilot && prevIdx !== e.idx) {
-          const i0 = Math.round(((P.e0 + T.length) % T.length) / T.ds);
-          if (prevIdx < i0 + 40 && e.idx >= i0 + 40 && e.idx - prevIdx < 50) this.events.push({ t: this.time, type: 'warn', text: 'PIT ENTRY MISSED' });
+          const missed = this.isTimeTrial ? Math.ceil((T.length + maxEnter) / T.ds) : Math.round((T.length + P.e0) / T.ds) + 40;
+          if (prevIdx < missed && e.idx >= missed && e.idx - prevIdx < 50) {
+            if (this.isTimeTrial) e.pitReq = false;
+            this.events.push({ t: this.time, type: 'warn', text: 'PIT ENTRY MISSED' });
+          }
         }
       }
       // Track limits. Only excursions that gain something count: all four wheels clearly over the
@@ -922,7 +975,7 @@ export class Race {
             e.limits++;
             if (e.limits % 4 === 0) { e.penalty += 3; if (e.isPlayer) this.events.push({ t: this.time, type: 'pen', text: '+3s PENALTY: TRACK LIMITS' }); }
             else if (e.isPlayer) this.events.push({ t: this.time, type: 'warn', text: `TRACK LIMITS WARNING ${e.limits % 4}/3` });
-          } else if (e.isPlayer && wasValid) this.events.push({ t: this.time, type: 'warn', text: 'LAP INVALIDATED' }); // said once per lap; e.lapValid stays false until the line
+          } else if (e.isPlayer && wasValid && e.lapStart != null) this.events.push({ t: this.time, type: 'warn', text: 'LAP INVALIDATED' }); // said once per lap; e.lapValid stays false until the line
         }
       }
     }
@@ -1025,7 +1078,10 @@ export class Race {
     // crossed the line?
     const crossed = prevIdx > N * 0.8 && e.idx < N * 0.2;
     const back = prevIdx < N * 0.2 && e.idx > N * 0.8;
-    if (back) { e.lap--; }
+    if (back) {
+      e.lap--;
+      if (this.isTimeTrial) e.lapStart = null; // re-crossing the line cannot set a time
+    }
     if (crossed) {
       e.lap++;
       // interpolate the exact crossing instant inside this substep (1 ms timing, not 4 ms)
@@ -1036,6 +1092,9 @@ export class Race {
         const lt = tCross - e.lapStart;
         e.lastLap = lt;
         e.lastLapValid = e.lapValid;
+        if (this.isTimeTrial && e.isPlayer && e.lapValid) {
+          this.trialLaps.push({ lap: e.lap - 1, time: lt, downforce: e.body.p.downforce });
+        }
         if (e.lapValid && (e.bestLap == null || lt < e.bestLap)) {
           e.bestLap = lt;
           e.bestTrace = e.lapTrace;
@@ -1044,12 +1103,12 @@ export class Race {
         this.closeSector(e, 2);
         e.lastSectors = e.curSectors.slice();
       }
-      e.lapStart = tCross;
+      e.lapStart = this.isTimeTrial && e.pit ? null : tCross;
       e.sectorStart = tCross;
       e.sectorIdx = 0;
       e.curSectors = [];
       e.lapValid = true;
-      e.lapTrace = new Float32Array(Math.ceil(N / 10));
+      e.lapTrace = e.lapStart == null ? null : new Float32Array(Math.ceil(N / 10));
       if (this.mode === 'race' && this.racing && e.finishedAt == null) {
         if (e.lap > this.laps || this.leaderFinished) this.finish(e, tCross);
         else if (e.driveThroughDue && e.lap > e.driveThroughDue && !e.pit?.driveThrough) this.disqualify(e, tCross);
@@ -1070,7 +1129,7 @@ export class Race {
       }
     }
     // DRS detection
-    if (e.body.p.drsCd) for (const z of T.drs) {
+    if (e.body.p.drsCd && !(this.isTimeTrial && e.pit)) for (const z of T.drs) {
       if (prevIdx < z.detect && e.idx >= z.detect && e.idx - prevIdx < 50) {
         e.drsAvail = false;
         if (this.mode === 'trial') e.drsAvail = true;

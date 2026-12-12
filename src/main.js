@@ -3,7 +3,7 @@ import { setupSunShadows } from './render/shadows.js'; // (must load before anyt
 import { createPipeline } from './render/post.js';
 import { EnvProbe } from './render/probe.js';
 import { TRACKS } from './sim/tracks.js';
-import { VEHICLES, vehicleId, rivalVehicle, roomVehicle, CLASSES } from './sim/vehicles.js';
+import { VEHICLES, vehicleId, rivalVehicle, roomVehicle, CLASSES, SETUPS } from './sim/vehicles.js';
 import { buildTrack } from './sim/trackgen.js';
 import { Race } from './sim/race.js';
 import { AIDriver } from './sim/ai.js';
@@ -26,6 +26,7 @@ import { buildHeadlights } from './render/headlights.js';
 import { Audio } from './audio.js';
 import { Radio } from './radio.js';
 import { HUD, fmtTime } from './hud.js';
+import { TrialGarage } from './trialGarage.js';
 import { TEAMS } from './teams.js';
 import { InputFilter } from './inputfilter.js';
 import { aiParams } from './sim/difficulty.js';
@@ -211,6 +212,7 @@ const keys = new Set();
 const pressed = new Set();
 let fifthLightShownAt = null, greenShownAt = null, throttleEdgeAt = null, pauseLaunchAt = null;
 addEventListener('keydown', (e) => {
+  if (garage.isOpen) return; // native tab, radio and button controls
   const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'range';
   if (options.isOpen) {
     if (!options.capture && (e.code === 'Tab' || (e.target.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.code)))) return;
@@ -285,6 +287,15 @@ function readInput(dt, v) {
 const audio = new Audio();
 const radio = new Radio(audio, (text) => { const el = $('radio'); if (text) $('radioTxt').textContent = `“${text}”`; el.classList.toggle('show', !!text); });
 const hud = new HUD();
+const garage = new TrialGarage(downforce => {
+  if (!race.leaveGarage(downforce)) return false;
+  camera.clearViewOffset();
+  lineGrip = -1; // refresh the racing line for the new aero profile
+  radio.reset(race);
+  paused = false;
+  hud.show(true);
+  return true;
+});
 const effects = new Effects(scene);
 const trackCache = new Map();
 let world = null, race = null, cars = [], player = null, ghost = null, headlights = null, flagFx = null, scCar = null;
@@ -419,11 +430,20 @@ function setupMenu() {
   const nextPreview = () => { const job = previews.shift(); if (job) { job(); setTimeout(nextPreview, 30); } };
   setTimeout(nextPreview, 50);
   $('vehicle').innerHTML = vehicleOptions();
+  for (const [id, preset] of Object.entries(SETUPS)) {
+    $('downforce').add(new Option(`${preset.name} · ${preset.detail.toLowerCase()}`, id));
+  }
   const teamSel = $('team');
   TEAMS.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t.name; teamSel.appendChild(o); });
   // the few things on the menu itself; they are remembered like every other setting
   const modeSeg = $('mode');
-  const setMode = (v) => { modeSeg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === v)); cfg.set('mode', v); syncGridPosition(); for (const id of ['laps', 'grid', 'fieldType', 'weather', 'diff']) $(id).closest('label').style.display = v === 'trial' && id !== 'weather' ? 'none' : ''; };
+  const setMode = (v) => {
+    modeSeg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+    cfg.set('mode', v);
+    syncGridPosition();
+    $('trialHint').hidden = v !== 'trial';
+    for (const id of ['laps', 'grid', 'fieldType', 'diff']) $(id).closest('label').style.display = v === 'trial' ? 'none' : '';
+  };
   modeSeg.querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
   for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'quality', 'time']) {
     const el = $(id);
@@ -678,7 +698,7 @@ function buildGrid(s) {
 
 // One-shot qualifying: every rival's flying lap is driven for real by its AI on an empty track
 // (same rolling start as the player gets), so the times match the pace they will race at.
-const QUALI_ROLL = { rollBack: 280, rollV: 55 };
+const QUALI_ROLL = { qualifying: true, rollBack: 280, rollV: 55 };
 function simulateQuali(T, field, weather, vehicle) {
   const idle = { throttle: 0, brake: 0, steer: 0 };
   const eventField = [...field, { vehicle }];
@@ -852,7 +872,9 @@ function startSession(s, inspectionPose) {
       if (AUTO.get('autopilot')) setTimeout(() => window.__apex.autopilot(), 300);
     }
     const wxNote = { wet: 'RAIN', raining: 'DRY NOW · RAIN EXPECTED', drying: 'WET NOW · DRYING LATER' }[weather];
-    hud.toast(wxNote && !isQuali ? `${wxNote} · ${s.laps} LAPS` : isQuali ? (wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP') : s.mode === 'race' ? `${T.name.toUpperCase()} · ${s.laps} LAPS` : `TIME TRIAL · ${T.name.toUpperCase()}`);
+    if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote || T.name.toUpperCase()}`);
+    else if (isQuali) hud.toast(wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP');
+    else hud.toast(`${wxNote || T.name.toUpperCase()} · ${s.laps} LAPS`);
     // A saved view opens once in a real session, so leaving it works just like a manual pause.
     if (inspectionPose != null && canInspectSession()) {
       updateCamera(0);
@@ -1375,6 +1397,7 @@ function frame(now) {
 function liveFrame(dt, hit, handsOff = false) {
   const mp = !!settings.net;
   const inp = handsOff ? HANDS_OFF : readInput(dt, player.body.speed());
+  if (race.isTimeTrial && hit('pit')) race.requestPit(player);
   if (!handsOff && hit('reset') && race.racing && !player.launchPending && player.finishedAt == null && !player.pit && !player.autopilot) { race.recover(player); hud.toast('RESET TO TRACK'); }
   if (!handsOff && (hit('flashback') || padFlash)) { if (mp) hud.toast('NO FLASHBACK IN AN ONLINE RACE'); else startRewind(); }
   if (introT > 0) {
@@ -1402,7 +1425,7 @@ function liveFrame(dt, hit, handsOff = false) {
   if (race.state === 'racing' && world.lightsOn) { world.lightsOn = 0; audio.beep(1320, 0.3, 0.25); }
   syncCars(dt); flagFx?.update(race, performance.now() / 1000); scCar?.update(race, dt, performance.now() / 1000);
   drawMfd();
-  world.line.mesh.visible = lineOn && !player.pit && !podium;
+  world.line.mesh.visible = lineOn && !player.pit && !podium && !(race.isTimeTrial && pitFx.guide.visible);
   if (world.line.mesh.visible) world.line.update(player.idx, player.body.speed());
   emitEffects(dt);
   world.weather?.setState(race.wetness, race.rain);
@@ -1414,7 +1437,7 @@ function liveFrame(dt, hit, handsOff = false) {
   hud.update(race, player, dt);
   radio.voice = cfg.get('radio') !== 'off';
   radio.update(race, player, dt, !replay && !rewind && !paused && !podium);
-  timeTrial(dt);
+  timeTrial();
   if (player.finishedAt == null) resultsShown = 0; // (a flashback out of a crash)
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
     resultsShown += dt;
@@ -1566,10 +1589,17 @@ function replayFrame(dt) {
 }
 let snapSoon = false;
 
-// Pit stops need no button: while the stop is still to be made and the window is open (or
-// overdue), putting the car on the pit-side white line at the pit entry is the request.
+// Time Trial drivers can request guidance at any time. A Grand Prix request is
+// automatic at the pit-side white line while a stop is due.
 function pitFlow() {
   const T = race.T, P = T.pit;
+  if (race.isTimeTrial) {
+    hud.pitBanner = null;
+    const r = P.rel(player.s);
+    const approach = player.pitReq && !player.pit && r > P.e0 - 260 && r < (P.entryEnd ?? P.nose0);
+    pitFx.guide.visible = approach;
+    return approach;
+  }
   const wrong = race.wrongTyres(player); // the weather has turned: these tyres no longer suit the track
   const due = race.mode === 'race' && race.pitRule !== 'off' && race.racing && (player.stops === 0 || wrong) && player.finishedAt == null && !player.pit && !player.autopilot;
   const lap = Math.max(1, player.lap), [w0, w1] = player.plan.window;
@@ -1666,10 +1696,35 @@ function gpLook() {
   return [...pads].some((p) => p && p.connected && p.buttons[1]?.pressed);
 }
 
-function timeTrial(dt) {
-  if (race.mode !== 'trial') return;
+// Centre the stationary car in the space beside the menu on wider screens.
+function frameGarage() {
+  const panel = garage.dialog.getBoundingClientRect();
+  const shift = innerWidth > 800 ? panel.right / 2 : 0;
+  camera.setViewOffset(innerWidth, innerHeight, -shift, 0, innerWidth, innerHeight);
+}
+addEventListener('resize', () => { if (garage.isOpen) frameGarage(); });
+
+function timeTrial() {
+  if (!race.isTimeTrial) return;
+  if (race.inGarage && !rewind) {
+    paused = true;
+    redrawStatic = true;
+    keys.clear();
+    pressed.clear();
+    inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
+    audio.silence();
+    radio.stop();
+    hud.show(false);
+    garage.open(race);
+    frameGarage();
+  }
   const b = player.body;
-  if (player.lapStart == null) return;
+  if (player.lapStart == null) {
+    // Discard the in-lap and keep the existing best ghost for the next flying lap.
+    if (trialRec.length) trialRec = [];
+    trialGhost.visible = false;
+    return;
+  }
   const t = race.time - player.lapStart;
   if (!trialRec.lapStart || trialRec.lapStart !== player.lapStart) {
     // new lap started: if last lap was the best, keep its recording as the ghost

@@ -55,7 +55,7 @@ const ONOFF = [['on', 'ON'], ['off', 'OFF']];
 // [tab, key, label, type, options/range, note]
 const ROWS = [
   ['race', 'opps', 'Opponents', 'range', [0, 19, 1]],
-  ['race', 'pits', 'Pit stop', 'seg', [['required', 'ONE STOP'], ['off', 'NONE']], 'One stop: every driver must change tyres once, inside their pit window.'],
+  ['race', 'pits', 'Grand Prix pit stop', 'seg', [['required', 'ONE STOP'], ['off', 'NONE']], 'One stop requires a tyre change during the race. Time Trial always allows optional stops.'],
   ['race', 'tyres', 'Starting tyres', 'seg', [['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD']], 'Soft is fastest and wears soonest; hard is slowest and lasts longest.'],
   ['race', 'damage', 'Damage', 'seg', [['on', 'ON'], ['off', 'OFF']], 'On: a hard hit on a barrier or another car breaks the front wing (less grip until you pit for a new one); a very hard one ends your race. Rivals crash too. Not in online races.'],
   ['race', 'safetycar', 'Safety car', 'seg', [['on', 'ON'], ['off', 'OFF']], 'On: a car wrecked beside the track brings out the safety car. Nobody may overtake until the green flag. Not in online races.'],

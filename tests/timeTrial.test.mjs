@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AIDriver } from '../src/sim/ai.js';
+import { Race } from '../src/sim/race.js';
+import { takeSnapshot, restoreSnapshot } from '../src/sim/snapshot.js';
+import { buildTrack } from '../src/sim/trackgen.js';
+import { TRACKS } from '../src/sim/tracks.js';
+import { carParams } from '../src/sim/vehicles.js';
+
+const circuits = TRACKS.map(def => buildTrack(def));
+const idle = { throttle: 0, brake: 0, steer: 0 };
+const grid = [{ isPlayer: true, vehicle: 'f1', compound: 'S', setup: { downforce: 'balanced', diff: 35 } }];
+
+function advance(race, done) {
+  for (let i = 0; !done() && i < 60 * 40; i++) race.update(1 / 60, idle);
+  assert.ok(done(), `${race.T.id} timed out at ${race.player.s} m`);
+}
+
+test('short rolling approaches lead into the last turns and a flying start on every circuit', t => {
+  t.mock.method(Math, 'random', () => 0.5);
+  // Approximate distance from the first apex of the final sequence to the line.
+  const apex = { vallmar: 740, hallberg: 532, spielberg: 652, montmelo: 704, imola: 764, spa: 368, bahrain: 640, silverstone: 486 };
+  for (const track of circuits) for (const weather of ['dry', 'wet']) {
+    const race = new Race(track, { mode: 'trial', grid, weather });
+    const { player: e, T } = race;
+    const run = T.length - e.s - apex[T.id];
+    assert.ok(run >= 95 && run <= (T.id === 'silverstone' ? 300 : 125), T.id);
+    assert.ok(T.pit.rel(e.s) < T.pit.e0, T.id);
+    assert.ok(Math.abs(T.kappa[e.idx]) < 1 / 500 && Math.abs(e.d - T.rl.alpha[e.idx]) < 0.3, T.id);
+    assert.ok(e.body.speed() > 30 && !e.launchPending && e.lapStart == null);
+    e.autopilot = true;
+    e.ai = new AIDriver(e, race, { skill: .97, consistency: 1 });
+    advance(race, () => e.lap === 1);
+    assert.ok(!e.impact && !race.recoveries && !e.pit && e.lapStart > 0 && e.lastLap == null, T.id);
+    assert.deepEqual(race.trialLaps, []);
+    if (T.id === 'spa') assert.ok(e.body.drsOpen, 'Spa starts after DRS detection');
+  }
+});
+
+function pit(race, request) {
+  const { T, player: e } = race, P = T.pit;
+  const s = T.length + P.e0 + 5;
+  const width = T.halfWidth?.[Math.floor(s / T.ds)] ?? T.width / 2;
+  race.place(e, s, P.side * (request ? P.edgeD : width + .4), 30);
+  if (request) assert.ok(race.requestPit(e));
+  race.update(1 / 60, idle);
+  assert.ok(e.pit?.stop && e.lapStart == null, T.id);
+  advance(race, () => race.inGarage);
+  const box = P.pos(P.boxes[e.box], P.side * P.boxD);
+  assert.ok(Math.hypot(e.body.X - box.x, e.body.Y - box.y) < .01, T.id);
+  assert.equal(e.body.speed(), 0);
+  assert.equal(e.pit.phase, 'stop');
+}
+
+test('driving into any pit lane holds the box until release, regardless of Grand Prix rules', () => {
+  for (const T of circuits) {
+    const race = new Race(T, { mode: 'trial', pits: 'off', grid });
+    const e = race.player;
+    assert.equal(race.pitRule, 'optional');
+    assert.equal(race.leaveGarage('high'), false);
+    assert.ok(race.requestPit(e) && e.pitReq);
+    assert.ok(race.requestPit(e) && !e.pitReq);
+    pit(race, false);
+    assert.equal(race.leaveGarage('unknown'), false);
+    const t = race.time, oldLine = race.humanProfile();
+    for (let i = 0; i < 300; i++) race.update(.05, { ...idle, throttle: 1 });
+    assert.equal(race.time, t);
+    assert.equal(e.pit.stopT, 0);
+    assert.equal(e.stops, 0);
+    assert.ok(race.leaveGarage('high'));
+    assert.equal(race.leaveGarage('low'), false);
+    assert.deepEqual(e.body.p, carParams('f1', 'high', true));
+    assert.equal(e.body.diff, 35);
+    assert.notEqual(race.humanProfile(), oldLine);
+    advance(race, () => !e.pit);
+    assert.equal(e.stops, 1);
+    assert.equal(e.body.compound, 'S');
+    assert.ok(e.pitExit && e.body.speed() > 20 && !e.pitReq);
+    assert.equal(e.lapStart, null, T.id);
+    assert.equal(e.lastLap, null);
+    assert.equal(e.bestLap, null);
+    assert.deepEqual(race.trialLaps, []);
+  }
+});
+
+// Jump over the rest of the circuit, then drive through the actual timing beam.
+function cross(race, seconds) {
+  race.time += seconds;
+  race.place(race.player, race.T.length - .2, 0, 40);
+  race.update(1 / 60, idle);
+}
+
+test('only valid flying laps rank, with the setup used at the time, across visits and rewinds', () => {
+  const race = new Race(circuits[0], { mode: 'trial', grid, pits: 'required' });
+  const e = race.player;
+  cross(race, 10);
+  cross(race, 82);
+  const first = e.bestLap, trace = e.bestTrace;
+  e.lapValid = false;
+  cross(race, 79);
+  assert.equal(e.lastLapValid, false);
+  assert.deepEqual(race.trialLaps, [{ lap: 1, time: first, downforce: 'balanced' }]);
+  const snap = takeSnapshot(race);
+  pit(race, true);
+  assert.ok(race.leaveGarage('low'));
+  advance(race, () => !e.pit);
+  cross(race, 65);
+  assert.equal(e.bestLap, first);
+  assert.equal(e.bestTrace, trace);
+  assert.equal(race.trialLaps.length, 1);
+  const flyingLap = e.lap;
+  cross(race, 80);
+  assert.ok(e.bestLap < first);
+  assert.deepEqual(race.trialLaps[1], { lap: flyingLap, time: e.bestLap, downforce: 'low' });
+  pit(race, true);
+  assert.ok(race.leaveGarage('high'));
+  advance(race, () => !e.pit);
+  assert.equal(e.stops, 2);
+  assert.equal(race.trialLaps.length, 2);
+  assert.ok(!race.events.some(ev => /WINDOW|EARLY STOP|PENALTY/.test(ev.text)));
+  restoreSnapshot(race, snap);
+  assert.equal(race.trialLaps.length, 1);
+  assert.equal(e.bestLap, first);
+  assert.equal(e.body.p.downforce, 'balanced');
+});
+
+test('qualifying keeps its own roll and cannot open the garage', () => {
+  const T = circuits[0];
+  const race = new Race(T, { mode: 'trial', qualifying: true, rollBack: 280, rollV: 55, grid });
+  const e = race.player;
+  assert.equal(e.gridS, T.length - 280);
+  assert.equal(e.gridD, 0);
+  assert.equal(e.body.speed(), 55);
+  assert.equal(race.requestPit(e), false);
+  race.enterPit(e, T.pit.e0, T.pit.edgeD);
+  assert.equal(e.pit.stop, false);
+  advance(race, () => !e.pit);
+  assert.equal(e.stops, 0);
+});

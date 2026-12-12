@@ -17,6 +17,7 @@ export const TRACKS = [
     blurb: 'Fast and flowing. A 1.1 km pit straight into a heavy T1 stop, a tight hairpin, a chicane and high-speed esses.',
     width: 14,
     startOffset: 520,
+    trialRollBack: 840, // metres before the timing line, approaching the last two rights
     poly: [
       [0, 0, 95],
       [1250, 0, 42],

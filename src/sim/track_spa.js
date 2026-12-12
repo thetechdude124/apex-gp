@@ -234,6 +234,7 @@ export const spa = {
   id: 'spa', name: 'Circuit de Spa-Francorchamps', country: 'Stavelot, Belgium',
   blurb: 'The 7.004 km Belgian GP course by day or night. Climb Raidillon, sweep through Pouhon and thread the Bus Stop chicane.',
   surveyLength: n, surveyPoint, shapeRoad, finishRoad, width: 12.6, lineMargin: 1.7,
+  trialRollBack: start - 192 + 100, // 100 m before the first Bus Stop apex
   elev: SPA_ELEVATION, elevSmooth: 1, kerbZones: [], wallCurvCap: true,
   sectorMetres: [2687 - start, 5493 - start],
   drsMetres: [{ detect: 668, start: 1515, end: 2220 }, { detect: 6455, start: 6745, end: 195 }],

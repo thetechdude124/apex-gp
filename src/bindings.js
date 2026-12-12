@@ -12,6 +12,7 @@ export const ACTIONS = [
   ['ers', 'Overtake boost (ERS)', ['ShiftLeft', 'ShiftRight']],
   ['flashback', 'Flashback (rewind 10 s)', ['KeyF']],
   ['reset', 'Reset to track', ['KeyR']],
+  ['pit', 'Time Trial pit request', ['KeyP']],
   ['camera', 'Change camera', ['KeyC']],
   ['lookBack', 'Look back', ['KeyB']],
   ['fovUp', 'Field of view wider', ['BracketRight']],

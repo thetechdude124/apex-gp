@@ -97,11 +97,11 @@ const PAGES = [
   {
     title: 'The pit stop',
     body: `${pitSvg}
-      <p>Every driver has to make <b>one pit stop</b> for new tyres during the race. The panel at the bottom left tells you which laps to do it on
-      (your <b class="g">pit window</b>) and which tyres you will get. There is nothing to choose.</p>
-      <p><b>How:</b> there is no button. When your window opens a banner tells you; at the end of that lap keep to the pit side of the
-      track and follow the <b class="b">blue arrows</b> into the pit entry. From there the car drives itself: speed limiter, stop, the crew
-      swaps all four tyres in about 2.5 seconds, and you get control back at the pit exit.</p>
+      <p>In <b>Time Trial</b>, drive into the pits on any lap. Press ${key('P')} for <b class="b">blue entry arrows</b>.
+      The car stops at your box. Choose <b>Setup</b> to change downforce or <b>Leaderboard</b> to compare laps.
+      Select <b>Return to track</b> and finish your out lap to restart the clock.</p>
+      <p>In a <b>Grand Prix</b> with a required stop, the bottom-left panel shows your <b class="g">pit window</b> and next tyres.
+      Follow the blue arrows into the lane. The car drives itself through the stop and you take control at pit exit.</p>
       <p><span class="tyre s">S</span> Soft is fastest but wears out soonest, <span class="tyre m">M</span> Medium is the balance,
       <span class="tyre h">H</span> Hard is slowest and lasts longest. The tyre % in the HUD shows what is left; worn tyres have less grip, which is why
       the stop matters.</p>

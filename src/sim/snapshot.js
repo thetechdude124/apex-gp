@@ -37,7 +37,8 @@ export function takeSnapshot(race) {
     order: race.order ? race.order.map((e) => e.id) : null,
     finishOrder: race.finishOrder.map((e) => e.id),
     bestBy: race.bestBy ? race.bestBy.id : null,
-    cars: race.entries.map((e) => ({ e: snap(e, ENTRY_SKIP), b: snap(e.body, BODY_SKIP), ai: e.ai ? snap(e.ai, AI_SKIP) : null, hadAi: !!e.ai })),
+    // The garage swaps the parameter object as a whole, so keep its original reference.
+    cars: race.entries.map((e) => ({ e: snap(e, ENTRY_SKIP), b: snap(e.body, BODY_SKIP), params: e.body.p, ai: e.ai ? snap(e.ai, AI_SKIP) : null, hadAi: !!e.ai })),
   };
 }
 
@@ -53,6 +54,7 @@ export function restoreSnapshot(race, s) {
     for (const key of Object.keys(e)) if (!ENTRY_SKIP.has(key) && !(key in c.e)) delete e[key];
     put(e, c.e);
     put(e.body, c.b);
+    e.body.p = c.params;
     if (e.ai && c.ai) { put(e.ai, c.ai); e.ai.near = []; e.ai.ahead = null; e.ai.corner = null; e.ai.gq = -1; e.ai.thinkT = 1; }
     else if (e.ai && !c.hadAi && e.isPlayer) { e.ai = null; }
     // the render pose follows the restored physics state immediately

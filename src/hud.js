@@ -128,7 +128,7 @@ export class HUD {
       $('lap').innerHTML = player.lap < 1 ? 'OUT <b>LAP</b>' : `FLYING LAP <b>${Math.min(2, race.quali.attempts + 1)}</b>/2`;
     } else {
       $('pos').innerHTML = `<b>TT</b>`;
-      $('lap').innerHTML = `LAP <b>${Math.max(1, player.lap)}</b>`;
+      $('lap').innerHTML = player.lapStart == null ? 'OUT <b>LAP</b>' : `LAP <b>${player.lap}</b>`;
     }
     // weather: what it is doing now and what the track is like
     {
@@ -138,7 +138,7 @@ export class HUD {
     }
     const cur = player.lapStart != null ? race.time - player.lapStart : 0;
     $('curlap').textContent = fmtTime(cur);
-    $('curlap').classList.toggle('invalid', !player.lapValid);
+    $('curlap').classList.toggle('invalid', !player.lapValid && player.lapStart != null);
     $('lapinv').style.display = !player.lapValid && player.lapStart != null && race.mode !== 'race' ? 'block' : 'none';
     $('lastlap').textContent = fmtTime(player.lastLap);
     $('bestlap').textContent = fmtTime(player.bestLap);
@@ -280,6 +280,14 @@ export class HUD {
         cls = 'released';
         const merge = route.long ? 'Follow the exit lane up Raidillon.' : 'Merge left when clear.';
         html = `<div class="h"><span class="ok">YOU HAVE CONTROL</span></div><div class="s">${merge}</div>`;
+      } else if (race.isTimeTrial && !player.pit) {
+        const r = T.pit.rel(player.s), side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
+        const key = bindings.text('pit');
+        if (player.pitReq || (r > T.pit.e0 - 500 && r < (T.pit.entryEnd ?? T.pit.nose0))) {
+          cls = 'req';
+          const prompt = player.pitReq ? 'Follow the blue arrows' : 'Setup &amp; lap times';
+          html = `<div class="h">PIT ENTRY <span>${side}</span></div><div class="s">${prompt} · <kbd>${key}</kbd> ${player.pitReq ? 'cancel' : 'show guide'}</div>`;
+        }
       } else if (player.driveThroughDue && !player.dsq) {
         cls = 'late';
         html = `<div class="h"><span class="need">FALSE START</span><small>drive-through</small></div><div class="s">${player.pit ? 'Follow the limiter to pit exit to clear the penalty.' : 'Enter the pit lane by the end of lap ' + player.driveThroughDue + ' to avoid disqualification.'}</div>`;

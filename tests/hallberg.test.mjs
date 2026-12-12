@@ -159,15 +159,17 @@ test('Hallberg time trials use DRS and mix fast, medium and slow turns in the la
     e.ai = new AIDriver(e, race, { skill: 0.97, consistency: 1, aggression: 0.5 });
     e.autopilot = true;
     const speeds = [];
-    let opened;
+    let opened, crossedWithDrs = false;
     for (let tick = 0; tick < 9000 && !e.lastLap; tick++) {
       race.update(1 / 60, { steer: 0, throttle: 0, brake: 0 });
       if (e.lap !== 1) continue;
-      if (e.body.drsOpen) opened ??= e.s;
+      if (e.s < 4) crossedWithDrs = e.body.drsOpen;
+      if (e.s > 434 && e.body.drsOpen) opened ??= e.s;
       if (e.s > 2590 && e.s < 2850) assert.ok(!e.body.drsOpen);
       speeds[Math.round(e.s / 2)] = e.body.speed() * 3.6;
     }
     assert.ok(e.lastLapValid && e.lastSectors.length === 3 && !race.recoveries, T.id + ' ' + weather);
+    assert.ok(crossedWithDrs, 'the run-up now includes the pit-straight detection point');
     assert.ok(Math.abs(opened - 1908) < 4);
     if (weather === 'dry') {
       const [fast1, fast2, medium, slow] = apexes.map(s => speeds[Math.round(s / 2)]);

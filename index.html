@@ -264,6 +264,35 @@
   .olink { background: none; border: 0; color: #8b919c; text-decoration: underline; padding: 8px 0; font-size: 12.5px; } .olink:hover { color: #fff; }
   .ofov { display: grid; grid-template-columns: 90px 1fr 46px; gap: 10px; align-items: center; font-size: 13.5px; color: #d3d6dc; margin-bottom: 6px; } .ofov input { accent-color: var(--red); } .ofov b { text-align: right; color: #fff; }
   .obox kbd { font: 800 11px/1 inherit; background: #f4f4f4; color: #000; border-radius: 3px; padding: 2px 6px; } .onote { color: #8b919c; font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
+  /* ---------- TIME TRIAL PIT BOX ---------- */
+  #trialGarage { width: min(440px, 94vw); margin: auto auto auto min(5vw, 80px); padding: 22px; color: #fff; background: #101219fa; box-shadow: 0 16px 56px #0007; font-variant-numeric: tabular-nums; }
+  #trialGarage::backdrop { background: linear-gradient(90deg, #040509af, #04050933 68%); }
+  #trialGarage header { display: flex; align-items: center; justify-content: space-between; }
+  #trialGarage header div:last-child { text-align: right; }
+  #trialGarage header small, #trialGarage h3 { display: block; color: #adb4c1; font-size: 11px; font-weight: 800; letter-spacing: 1.6px; }
+  #trialGarage h2 { font-size: 30px; font-weight: 900; font-style: italic; margin: 2px 0 0; }
+  #trialBest { display: block; margin-top: 4px; font-size: 22px; color: #d599ff; }
+  #trialVenue { margin: 6px 0 0; color: #d3d8e1; font-size: 13px; line-height: 1.4; }
+  #trialGarage .otabs button { flex: 1; padding: 12px 6px; }
+  #trialGarage :focus-visible { outline: 2px solid #ddd; outline-offset: -2px; }
+  #trialGarage [role=tabpanel] { height: 192px; overflow: auto; }
+  #trialGarage h3 { margin: 12px 0 10px; }
+  #trialWings label { display: flex; align-items: center; padding: 12px; gap: 10px; margin-bottom: 6px; border-radius: 6px; background: #1a1d26; border: 1px solid #303542; cursor: pointer; }
+  #trialWings label:hover { border-color: #788599; }
+  #trialWings label:has(:checked) { border-color: #ff463e; background: #321a21; }
+  #trialWings input { accent-color: var(--red); width: 16px; height: 16px; margin: 0; cursor: pointer; }
+  #trialWings span { margin-left: auto; font-size: 13px; color: #c4c8d0; }
+  #trialBoard table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  #trialBoard th, #trialBoard td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 3px; }
+  #trialBoard th { position: sticky; top: 0; background: #101219; color: #adb4c1; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; }
+  #trialBoard :is(td, th):nth-last-child(-n+2) { text-align: right; }
+  #trialBoard td:nth-child(4) { font-weight: 800; }
+  #trialBoard tbody tr:first-child { color: #d599ff; font-weight: 800; }
+  #trialEmpty { margin: 50px 0 0; text-align: center; font-size: 14px; color: #c4c8d0; }
+  #trialReturn { width: 100%; background: var(--red); color: #fff; border: 0; border-radius: 6px; margin: 14px 0 0; padding: 14px 8px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; }
+  #trialReturn:hover { filter: brightness(1.18); }
+  #trialGarage .onote { text-align: center; color: #bbc1cd; }
+  @media (max-width: 800px) { #trialGarage { margin: auto; padding: 16px; } }
   /* ---------- BIRD'S EYE ---------- */
   .circuitStep { display: flex; align-items: center; }
   .circuitStep .inspectBtn { margin-left: auto; padding: 7px 14px; }
@@ -357,6 +386,7 @@
     <div class="settings">
       <div class="step full"><b>2</b> Set up your race</div>
       <label class="full">Mode<div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX</button><button data-v="trial">TIME TRIAL</button></div></label>
+      <div id="trialHint" class="full help" hidden>Start before the final turns. Drive into the pits on any lap to change downforce or compare your times.</div>
       <fieldset class="full seg-field hidden" id="trackTimeField"><legend id="trackTimeLegend">Session lighting</legend><div class="seg-radios" id="trackTimeOpts"></div></fieldset>
       <label>Your car<select id="vehicle"></select></label>
       <label>Team<select id="team"></select></label>
@@ -375,7 +405,7 @@
       <details class="full" id="more"><summary>More race options<small>grid classes · downforce · graphics · driver name</small></summary>
         <div class="moregrid">
           <label>Grid classes<select id="fieldType"><option value="single">My class only</option><option value="mixed">Multi-class</option></select></label>
-          <label>Downforce<select id="downforce"><option value="low">Low · straight-line speed</option><option value="balanced">Medium · balanced</option><option value="high">High · cornering grip</option></select></label>
+          <label>Downforce<select id="downforce"></select></label>
           <label>Graphics<select id="quality"><option value="low">Low · smoothest on slower computers</option><option value="med">Medium</option><option value="high">Ultra · best looking</option></select></label>
           <label>Driver name<input type="text" id="dname" maxlength="24" placeholder="Your name" autocomplete="off" spellcheck="false"></label>
         </div>
@@ -422,6 +452,32 @@
   <div id="toast"></div>
   <div id="camhint">C: camera · L: racing line · H: how to play · ESC: pause</div>
 </div>
+
+<dialog id="trialGarage" class="obox" aria-labelledby="trialTitle">
+  <header>
+    <div><small>TIME TRIAL</small><h2 id="trialTitle">PIT BOX</h2></div>
+    <div><small>SESSION BEST</small><b id="trialBest"></b></div>
+  </header>
+  <p id="trialVenue"></p>
+  <div class="otabs" role="tablist" aria-label="Pit box">
+    <button role="tab" id="trialSetupTab" aria-controls="trialSetup">SETUP</button>
+    <button role="tab" id="trialBoardTab" aria-controls="trialBoard">LEADERBOARD</button>
+  </div>
+  <section id="trialSetup" role="tabpanel" aria-labelledby="trialSetupTab">
+    <h3 id="trialWingLabel">Downforce</h3>
+    <div id="trialWings" role="radiogroup" aria-labelledby="trialWingLabel"></div>
+  </section>
+  <section id="trialBoard" role="tabpanel" aria-labelledby="trialBoardTab" tabindex="0" hidden>
+    <h3>Valid laps this session</h3>
+    <p id="trialEmpty">Complete a valid flying lap to set your first time.</p>
+    <table aria-label="Session lap times">
+      <thead><tr><th>Pos</th><th>Lap</th><th>Downforce</th><th>Time</th><th>Gap</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <button id="trialReturn">RETURN TO TRACK ▸</button>
+  <p class="onote">Timing resumes at the end of your out lap.</p>
+</dialog>
 
 <div id="pause">
   <h2 id="pTitle">PAUSED</h2>

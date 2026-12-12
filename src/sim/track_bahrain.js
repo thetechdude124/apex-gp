@@ -98,6 +98,7 @@ export const bahrain = {
   id: 'bahrain', name: 'Bahrain International Circuit', country: 'Sakhir, Bahrain',
   blurb: '5.412 km across the Sakhir desert. Brake downhill through Turns 9 and 10, then climb back to the fast sweep over the crest at 12.',
   path, width: 14, lineMargin: 1.7, smooth: 190, wallCurvCap: true,
+  trialRollBack: 760, // approach to T14 and T15
   elev, elevSmooth: 42, camber, kerbZones, shapeRoad, finishRoad,
   pitSpec: {
     side: R, e0: -478, e1: -350, nose0: -364, lim0: -314, lim1: 76,

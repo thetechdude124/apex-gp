@@ -22,7 +22,11 @@ On any circuit, pause a single-player **Time Trial** or **Grand Prix** race with
 
 Click the map to jump to a corner. Move with **WASD**, descend with **Q**, climb with **E**, and hold **Shift** to fly faster. Scroll or press **− / +** to adjust speed. Drag or use the arrow keys to look around. **T** switches between tilted and overhead views, **R** returns to your section of track, and **H** hides the controls for screenshots. **Copy view** links to the same camera position and angle in a new paused session. **Esc** returns to the pause menu.
 
-Choose low, balanced, or high downforce before a session. In **Advanced settings → Driving aids**, adjust differential openness from 0% (most stable) to 100% (most rotation).
+Choose low, medium or high downforce before a session. In **Advanced settings → Driving aids**, adjust differential openness from 0% (most stable) to 100% (most rotation).
+
+**Time Trial** starts on the approach to the final turns. At Spa you start 100 m before the first Bus Stop apex. Cross the timing line to start your first flying lap.
+
+Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. The car stops at your box. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and the assisted pit exit. The clock restarts when you finish the out lap. Your best time and ghost carry over.
 
 Enter your driver name and choose a random or custom starting position. With Random weather selected, check the forecasts to include in the draw.
 
