@@ -8,13 +8,13 @@
 //   measure.html?car=porsche&opt=1&steady=7000,1,4            held rpm, throttle, gear: level of each engine order
 // Results are also left in window.__out. opt counts from 1 (the first candidate).
 import { carParams } from '../../src/sim/vehicles.js';
-import { VOICES, ORIGINALS, CLOSED } from '../../src/sound/voices.js';
-import { createRig } from '../../src/sound/rig.js';
+import { ROUNDS, CLOSED } from '../../src/sound/voices.js';
+import { createRig, meshHz } from '../../src/sound/rig.js';
 import { createDrive } from '../drive.js';
 
 const Q = new URLSearchParams(location.search), car = Q.get('car') || 'porsche', opt = (+Q.get('opt') || 1) - 1, cam = Q.get('cam') || 'COCKPIT';
 const secs = +Q.get('secs') || 16, SR = 48000, steady = Q.get('steady')?.split(',').map(Number);
-const voice = (Q.get('round') === '1' ? ORIGINALS : VOICES)[car][opt], p = carParams(car);
+const voice = (ROUNDS[+Q.get('round')] || ROUNDS[3])[car][opt], p = carParams(car);
 const ctx = new OfflineAudioContext(2, SR * (steady ? 2 : secs), SR);
 const rig = await createRig(ctx, { voice, car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[car] }, out: ctx.destination });
 rig.camera(cam);
@@ -60,7 +60,8 @@ if (steady) {
   for (let k = 1; k < m.length; k++) { const f = k * hz, pw = m[k] * m[k]; tot += pw; cen += pw * f; for (let b = 0; b < e.length; b++) if (f >= bands[b] && f < bands[b + 1]) e[b] += pw; }
   out.centroid = Math.round(cen / tot); out.bands = Object.fromEntries(e.map((v, b) => [`${bands[b]}-${bands[b + 1]}`, Math.round(100 * v / tot)]));
   {
-    const gearHz = steady[2] ? f1 * voice.trans.teeth[steady[2] - 1] : 0, speed = steady[2] ? (steady[0] / p.rpmMax) * p.gears[steady[2] - 1] : 0, finHz = speed / (2 * Math.PI * 0.34) * voice.trans.finalTeeth;
+    const speed = steady[2] ? (steady[0] / p.rpmMax) * p.gears[steady[2] - 1] : 0, wheel = speed / (2 * Math.PI * 0.34);
+    const gearHz = meshHz(voice.trans, steady[2], f1, wheel), finHz = wheel * voice.trans.finalTeeth;
     let eng = 0, whine = 0, nz = 0;
     for (let k = 3; k * hz < 10000; k++) {
       const f = k * hz, pw = m[k] * m[k], near = (base) => base > 0 && Math.abs(f / base - Math.round(f / base)) * base < Math.max(3 * hz, f * 0.006) && Math.round(f / base) >= 1;

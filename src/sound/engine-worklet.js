@@ -60,6 +60,12 @@ class Engine extends AudioWorkletProcessor {
       delay: Math.min(MASK, Math.round(ms * sampleRate / 1000)), wall: 0,
     }));
     this.head = 0;
+    if (ex.collector) {
+      this.secondary = new Float32Array(Math.max(2, Math.round(ex.collector.ms * sampleRate / 1000)));
+      this.secondaryHead = this.reflected = 0;
+      this.lossK = pole(ex.collector.hz);
+      this.bark = bandpass(ex.collector.hz * .62, 1.55);
+    }
     this.wallK = pole(3300);
     this.formants = ex.formants.map(([f, q, gain]) => ({ filter: bandpass(f, q), gain }));
     this.pressure = this.ex1 = this.ex2 = this.dc = 0;
@@ -82,6 +88,13 @@ class Engine extends AudioWorkletProcessor {
     this.knock = bandpass(voice.mech.hz * .34, 1.45);
     this.tick = 0;
     this.gearHz = this.finalHz = this.gear = this.final = this.motor = 0;
+    const spur = voice.trans.straight;
+    if (spur) {
+      this.counter = this.contact = 0;
+      this.case = bandpass(spur.caseHz, 3.2);
+      this.bearing = bandpass(spur.caseHz * .48, 2.1);
+      this.contactK = pole(47);
+    }
     this.spool = this.load * clamp((this.rpm / voice.rpmMax - .32) * 2.4);
     this.release = this.surge = 0;
     if (voice.turbo) {
@@ -124,6 +137,31 @@ class Engine extends AudioWorkletProcessor {
     c.width = width * (1 + .115 * this.rand());
     c.age = overshoot - c.runner * cyclesPerSec - (.013 + .006 * idle) * (1 + this.rand());
     this.tick = .42 + .37 * c.amp;
+  }
+
+  // Gear and crown wheel have independent phases. The selected gear drops
+  // in pitch on an upshift, while the crown wheel tracks road speed.
+  straightCut(trans, force) {
+    const s = trans.straight;
+    this.counter += this.finalHz * s.ratio / (trans.finalTeeth * sampleRate);
+    if (this.counter >= 1) this.counter--;
+    const coast = Math.max(0, -this.drive), drive = Math.max(0, this.drive);
+    // Unload both faces on the cut. The opposite face takes up the load
+    // when the wheels start driving the engine.
+    const load = (drive + s.coast * coast) * (1 - this.cut);
+    this.contact += (load - this.contact) * this.contactK;
+    const runout = Math.sin(TAU * this.counter);
+    const a = TAU * this.gear + .24 * runout + .32 * this.flow + .18 * force;
+    const tooth = Math.sin(a) + (s.edge + .18 * coast) * Math.sin(2 * a + .7);
+    const chatter = (this.rasp - this.raspLow) * (.12 + .38 * force);
+    const input = (tooth + chatter) * (.81 + .16 * runout + .32 * force + .34 * this.grain);
+    const crown = Math.sin(TAU * this.final + .14 * runout) * (1 + .45 * this.grain);
+    const primary = .71 * input + .62 * tick(this.case, input);
+    const secondary = .76 * crown + .5 * tick(this.bearing, crown);
+    const pressure = .054 + this.contact;
+    return trans.gain * clamp(this.finalHz / 225) * (
+      clamp(this.gearHz / 180) * primary * pressure +
+      s.final * secondary * (pressure + .16 * coast + .09));
   }
 
   process(inputs, outputs, p) {
@@ -217,12 +255,26 @@ class Engine extends AudioWorkletProcessor {
       const l = pipeL.data[h] = left * jet - ex.refl * pipeL.wall;
       const r = pipeR.data[h] = right * jet - ex.refl * pipeR.wall;
       this.head = (h + 1) & MASK;
-      const collector = l * ex.bal[0] + r * ex.bal[1];
+      let collector = l * ex.bal[0] + r * ex.bal[1];
+      if (this.secondary) {
+        // Return the low-passed pressure wave from the common outlet to
+        // both banks. A closing throttle exposes the last few reflections.
+        const k = this.secondaryHead, path = ex.collector;
+        this.reflected += (this.secondary[k] - this.reflected) * this.lossK;
+        this.secondary[k] = collector - (.44 - .17 * load) * this.reflected;
+        this.secondaryHead = k + 1 === this.secondary.length ? 0 : k + 1;
+        collector -= path.amount * this.reflected;
+      }
       this.ex1 += (collector - this.ex1) * lp;
       this.ex2 += (this.ex1 - this.ex2) * lp;
       this.pressure += (this.ex2 - this.pressure) * this.dcK;
       const wave = Math.tanh((this.ex2 - this.pressure) * ex.drive);
       let tail = .49 * wave;
+      if (this.secondary) {
+        // The sharp leading edge excites the collector as the throttle
+        // reopens. Use cylinder energy so it disappears on an ignition cut.
+        tail += tick(this.bark, wave) * ex.collector.bite * (load * rf + surge);
+      }
       for (let j = 0; j < this.formants.length; j++) {
         const f = this.formants[j];
         tail += tick(f.filter, wave) * f.gain;
@@ -262,17 +314,21 @@ class Engine extends AudioWorkletProcessor {
       this.tick *= this.tickDecay;
       block[i] = (tick(this.valves, valve) + tick(this.knock, valve) + .4 * body) * this.v.mech.gain;
 
-      // Only a trace of tooth mesh. Modulating it with the torque pulses
-      // keeps a fixed gear from turning into a sustained whistle.
+      // Keep both mesh phases moving even while the gears are unloaded.
       this.gearHz += (gearT - this.gearHz) * this.gearK;
       this.finalHz += (finalT - this.finalHz) * this.gearK;
       this.gear += this.gearHz * (1 + .004 * this.flow) / sr;
       this.final += this.finalHz / sr;
       if (this.gear >= 1) this.gear--;
       if (this.final >= 1) this.final--;
-      const torque = .14 + Math.abs(this.drive) * (.55 + .64 * force);
-      let mesh = (this.gearHz > 20 ? Math.sin(this.gear * TAU) : 0) + .58 * Math.sin(this.final * TAU);
-      mesh *= clamp(this.finalHz / 220) * trans.gain * torque;
+      let mesh;
+      if (trans.straight) {
+        mesh = this.straightCut(trans, force);
+      } else {
+        const torque = .14 + Math.abs(this.drive) * (.55 + .64 * force);
+        mesh = (this.gearHz > 20 ? Math.sin(this.gear * TAU) : 0) + .58 * Math.sin(this.final * TAU);
+        mesh *= clamp(this.finalHz / 220) * trans.gain * torque;
+      }
       if (elec) {
         this.motor += 2 * cycles * elec.order / sr;
         if (this.motor >= 1) this.motor--;

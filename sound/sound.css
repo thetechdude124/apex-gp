@@ -69,7 +69,7 @@ section, dialog { min-width: 0; border-radius: 13px; border: 1px solid #303136; 
 input[type=range] { height: 5px; border: 0; border-radius: 10px; accent-color: var(--accent); cursor: pointer; margin: 15px 0 }
 output { text-align: right; font-size: 12px; width: 4ch; letter-spacing: 0 }
 #profiles { padding: 21px; display: flex; flex-direction: column; gap: 14px }
-.heading { display: flex; justify-content: space-between; align-items: center }
+.heading { display: flex; gap: 6px; flex-wrap: wrap; justify-content: space-between; align-items: center }
 .heading h2 { font-size: 18px; letter-spacing: -.4px }
 #list { display: grid; gap: 8px; flex: 1 }
 .profile { width: 100%; text-align: left; background: #202125; border: 1px solid #34353a; padding: 11px 13px; display: grid; grid-template-columns: 28px 1fr auto; column-gap: 12px; align-items: start }
@@ -163,8 +163,10 @@ dialog button.primary { float: right }
 #references kbd { font: 700 13px var(--mono); padding: 6px 8px; border-radius: 5px; background: #131417; color: var(--accent) }
 #references small { display: block; color: var(--dim); font: 500 10px var(--mono); letter-spacing: .55px; text-transform: uppercase; margin-bottom: 3px }
 #references button.saved::after { content: '✓'; color: var(--accent); margin-left: auto }
-#rounds button { height: 27px; padding: 0 10px; font-size: 12px }
-#rounds [aria-pressed=true] { color: #ff986d }
+#rounds button { height: 27px; padding: 0 7px; font-size: 12px }
+#gearMix { margin: 0 16px 13px }
+#gearHint { color: var(--dim); text-align: center; font-size: 13px; padding: 0 8px 10px }
+#gearMix [aria-pressed=true], #rounds [aria-pressed=true] { color: #ff986d }
 #actions { display: flex; gap: 12px }
 #rank button { min-width: 48px; height: 36px }
 #rank button[aria-pressed=true] { color: #121a17; background: #89e1b3 }
@@ -182,7 +184,7 @@ dialog button.primary { float: right }
   #references small { font-size: 9px; letter-spacing: 0 }
   #references kbd { padding: 5px }
   .heading h2 { font-size: 16px }
-  #rounds button { padding: 0 7px }
+  #rounds button { padding: 0 5px }
   #actions { gap: 7px }
   #rank button { min-width: 39px }
 }

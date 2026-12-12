@@ -10,6 +10,14 @@
 // cabin, the car's own bodywork, or a hundred metres of air.
 const WHEEL_R = 0.34;
 
+// The straight-cut set is driven from the output shaft. During launch and a
+// blipped downshift the engine can flare without the wheels speeding up.
+export function meshHz(tr, gear, rps, wheel) {
+  if (gear < 1) return 0;
+  const teeth = tr.teeth[Math.min(gear, tr.teeth.length) - 1];
+  return (tr.straight ? wheel * tr.straight.ratio : rps) * teeth;
+}
+
 // [exhaust, intake, mechanical, transmission, turbo, wind, wing, floor, tyres] gains, exhaust low-pass (Hz),
 // everything low-pass (Hz), cabin boom (dB at ~115 Hz), reverb send
 const MIX = {
@@ -141,8 +149,10 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
 
   return {
     node, voice: v,
-    camera(name) {
+    camera(name, gearbox = 'mix') {
       cam = name; mix = TABLE[name] || mix;
+      if (gearbox === 'only') mix = { ...mix, g: mix.g.map((g, i) => i === 3 ? g : 0) };
+      if (gearbox === 'off') mix = { ...mix, g: mix.g.map((g, i) => i === 3 ? 0 : g) };
       T(exLp.frequency, mix.exLp, 0.05); T(allLp.frequency, mix.lp, 0.05); T(boom.gain, mix.boom, 0.05);
       for (let i = 0; i < 5; i++) T(ch[i].gain, mix.g[i], 0.05);
     },
@@ -153,7 +163,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
       T(P('rpm'), rpm, 0.012); T(P('load'), s.throttle, 0.012); T(P('cut'), s.cut ? 1 : 0, 0.002);
       T(P('drive'), s.drive ?? 0, 0.02); T(P('regen'), s.regen ?? 0, 0.03); T(P('pitch'), s.pitch ?? 1, 0.03);
       if (tr) {
-        T(P('gearHz'), s.gear >= 1 ? rps * tr.teeth[Math.min(tr.teeth.length - 1, s.gear - 1)] : 0, 0.008);
+        T(P('gearHz'), meshHz(tr, s.gear, rps, wheel), tr.straight ? .003 : .008);
         T(P('finalHz'), wheel * tr.finalTeeth, 0.02);
       }
       // air: grows with the square of the speed; an open DRS flap sheds less and at a lower pitch
@@ -176,8 +186,10 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
     shift(dir) {
       if (gone) return;
       const k = mix.g[3], body = mix.g[2] + 0.2;
-      burst('bandpass', dir > 0 ? 2100 : 1700, 0, 1.4, 0.25 * k, 0.045, 0.002);
-      thud(dir > 0 ? 150 : 120, 55, 0.21 * body, 0.07);
+      if (k) {
+        burst('bandpass', dir > 0 ? 2100 : 1700, 0, 1.4, 0.25 * k, 0.045, 0.002);
+        thud(dir > 0 ? 150 : 120, 55, 0.21 * body, 0.07);
+      }
       if (dir < 0) burst('lowpass', 500, 220, 0.6, 0.22 * mix.g[0], 0.11, 0.008);
     },
     // parked: silent and not computing, but ready to be handed to another car at once

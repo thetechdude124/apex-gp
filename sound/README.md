@@ -4,21 +4,30 @@ Open [Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) or choose **E
 
 For local listening, run `python3 tools/dev/serve.py 8123` from the repository root. Open [the local lab](http://127.0.0.1:8123/sound/) in a browser with AudioWorklet support. Use localhost or HTTPS so the browser can load the audio processor.
 
-## Round 2
+## Round 3
 
-Press **1–4** for the new versions. **A** switches to the first pick from Round 1. **B** switches to the second pick where available. Press the same letter again to return to the numbered profile at the current RPM. The **Round 1** tab keeps the full original set, and links shared before Round 2 still play the same sounds.
+Start with the [Porsche Sprint cockpit](http://127.0.0.1:8123/sound/?round=3&car=porsche&cam=1&opt=2&mode=auto) and press **Start engine**. Switch between **Full mix**, **Gears only** and **Gears off** while the same lap plays. The gears are silent at a standstill and in Free rev. These listening controls only affect the lab.
 
-| Car | A · Race default | B · Second pick |
+| Porsche profile | What to listen for |
+| --- | --- |
+| 1 · Six-speed | The gear pitch drops on upshifts while the flat-six climbs back through the revs. |
+| 2 · Sprint | The strongest whine under power, with a sharper top end. |
+| 3 · Overrun | The whine comes forward on lift and under engine braking. |
+| 4 · Final drive | A lower tone keeps climbing with road speed through each shift. |
+
+Press **1–4** for the new versions, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
+
+| Car | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- |
-| F1 | 4 · Aston Martin airbox | 2 · Aston Martin Mercedes |
-| F2 | 4 · Turbo inlet | 3 · Long headers |
-| Prototype | 2 · Twin-turbo V6 | 3 · Twin-turbo V8 |
-| Porsche | 4 · Endurance | 2 · Intake trumpets |
-| McLaren | 3 · Long primaries | — |
-| Ferrari | 3 · Split banks | — |
-| Aston Martin GT3 | 4 · Endurance | 1 · Cross-plane V8 |
+| F1 | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
+| F2 | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
+| Prototype | 2 · V6 Endurance | 3 · V8 Low boost |
+| Porsche | 4 · Long trumpets | 1 · Endurance Flat-six |
+| McLaren | 1 · Long primaries Pulse | 2 · Long primaries Bass |
+| Ferrari | 1 · Split banks Pulse | 2 · Split banks Low growl |
+| Aston Martin GT3 | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
 
-Use **1st** and **2nd** to rank new versions independently of what plays in races. Press a rank again to clear it. Open **Notes** for a copyable summary or export the review.
+Use **1st** and **2nd** to rank versions independently for each round. Press a rank again to clear it. Open **Notes** to copy the current round’s results or export all your reviews.
 
 ## Compare sounds
 
@@ -26,23 +35,25 @@ Use **1st** and **2nd** to rank new versions independently of what plays in race
 2. Press **1–4** or select a profile to switch while the car keeps moving. **Hold RPM** lets you compare at a fixed speed and load. Try lifting the load slider after holding it at 100%.
 3. **You drive** uses W / ↑ and S / ↓ for the throttle and brake. **Free rev** puts the car in neutral. Touch controls appear in both modes.
 4. Press **C** to change the microphone, **M** to mute or **Space** to pause. Trackside follows a moving car through a fly-by. Restart returns Auto lap to the same standing start.
-5. **Use in game** saves one choice per car. Load the game in the same browser on the same site and port to hear your choices. A bookmarked profile is saved. Clear it to return to the Round 1 winner for that car. Local choices and the hosted game have separate storage.
+5. **Use in game** saves one choice per car. Load the game in the same browser on the same site and port to hear your choices. A bookmarked profile is saved. Clear it to return to the race default. The Porsche uses Round 3 #1 and the other cars use the Round 2 winners. Local choices and the hosted game have separate storage.
 
 The address bar links to the current car, profile, microphone and mode. Sharing that link leaves the recipient’s game choices alone. **Notes** keeps comments per profile and can download a JSON review.
 
 ## What the profiles model
 
-The sounds are original real-time syntheses. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). Both rounds use turbo V6s with electric assist. Round 2 explores the two Aston Martin profiles.
+The sounds are original real-time syntheses. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
-The hybrid prototype’s second round focuses on the twin-turbo V6 and V8. Each GT3 retains its own layout across all four profiles. The game’s rev counter and the engine processor use the same crank speed.
+The hybrid prototype’s latest round focuses on the twin-turbo V6 and V8. Each GT3 retains its own layout across all four profiles. The game’s rev counter and the engine processor use the same crank speed.
+
+Round 3 adds a reflected pressure wave from the exhaust collector and varies its response when power returns. The Porsche models a six-speed straight-cut transaxle with separate gear and final-drive tones. Each depends on wheel speed, load and the direction of torque. Gear tooth counts and housing resonances are approximations for the game.
 
 ## Development
 
-- `src/sound/voices.js` defines both sets of profiles and the Round 1 rankings. The game uses the top pick unless the player saves a different profile.
+- `src/sound/voices.js` defines all three rounds, their reference pairs and the race defaults.
 - `src/sound/engine-worklet.js` generates the cylinder pulses, reflected waves in two exhaust pipes, intake, mechanical sounds, gearbox, electric motor and turbo. The game and lab both mix those channels through `src/sound/rig.js`.
 - `sound/drive.js` exercises the engines with the game’s gear ratios, power, mass and drag. No race physics changes are needed.
 - `sound/tools/renders.html` creates the static car art from the game models. Click a car to save its WebP into `sound/cars/`.
 
-Run `node --test tests/sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=f1&opt=1&cam=COCKPIT&secs=15) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=f2&opt=1&steady=7500,1,4). The option numbers match the keys in Round 2. Add `&round=1` to measure an original.
+Run `node --test tests/sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=f1&opt=1&cam=COCKPIT&secs=15) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=f2&opt=1&steady=7500,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.

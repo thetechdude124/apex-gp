@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VOICES, ORIGINALS, REFERENCES, PICKS, voiceFor } from '../src/sound/voices.js';
+import { VOICES, ROUNDS, REFERENCES, PICKS, voiceFor } from '../src/sound/voices.js';
 import { carParams, VEHICLES } from '../src/sim/vehicles.js';
+import { meshHz } from '../src/sound/rig.js';
 import { createDrive } from '../sound/drive.js';
 
 // Run the actual processor with the small part of the worklet host it consumes.
@@ -13,30 +14,38 @@ globalThis.registerProcessor = (name, processor) => {
 };
 await import('../src/sound/engine-worklet.js');
 
-test('ranked originals stay selectable, with each winner as the race default', () => {
-  const expected = {
+test('each round builds on the correct pair of ranked references', () => {
+  const expected = [{
     f1: ['amr25', 'amr24'], f2: ['intake24', 'deep24'], hybrid: ['v6-boost', 'v8-boost'],
     porsche: ['touring', 'trumpets'], mclaren: ['bass'], ferrari: ['bank'], aston: ['low', 'vantage'],
-  };
-  for (const [car, ids] of Object.entries(expected)) {
-    assert.deepEqual(REFERENCES[car].map(v => v.id), ids);
-    assert.equal(voiceFor(car, {}).id, ids[0]);
-    assert.deepEqual(new Set(VOICES[car].map(v => v.sourceId)), new Set(ids));
-    for (const v of VOICES[car]) {
-      const source = REFERENCES[car].find(o => o.id === v.sourceId);
-      assert.deepEqual(v.cyl, source.cyl);
-      assert.ok(v.intake.returnMs > 0);
+  }, {
+    f1: ['am-flow', 'am-paired'], f2: ['meca-long', 'meca-roll'], hybrid: ['proto6-distance', 'proto8-pull'],
+    porsche: ['boxer-resonance', 'boxer-road'], mclaren: ['long-pulse', 'long-depth'],
+    ferrari: ['split-pulse', 'split-depth'], aston: ['low-cruise', 'low-bark'],
+  }];
+  for (const [i, picks] of expected.entries()) {
+    for (const [car, ids] of Object.entries(picks)) {
+      const sources = REFERENCES[i + 1][car], children = ROUNDS[i + 2][car];
+      assert.deepEqual(sources.map(v => v.id), ids);
+      assert.deepEqual(new Set(children.map(v => v.sourceId)), new Set(ids));
+      for (const v of children) {
+        const source = sources.find(o => o.id === v.sourceId);
+        assert.deepEqual(v.cyl, source.cyl);
+        assert.ok(v.intake.returnMs > 0);
+      }
     }
+  }
+  for (const [car, [winner]] of Object.entries(expected[1])) {
+    assert.equal(voiceFor(car, {}).id, car === 'porsche' ? 'boxer-sequential' : winner);
   }
 });
 
 test('four profiles per round per vehicle, with distinct save IDs and the same rev range', () => {
   assert.deepEqual(Object.keys(VOICES).sort(), Object.keys(VEHICLES).sort());
-  for (const [car, voices] of Object.entries(VOICES)) {
-    assert.equal(voices.length, 4);
-    assert.equal(ORIGINALS[car].length, 4);
-    const all = [...ORIGINALS[car], ...voices];
-    assert.equal(new Set(all.map(v => v.id)).size, 8);
+  for (const car of Object.keys(VOICES)) {
+    for (const set of Object.values(ROUNDS)) assert.equal(set[car].length, 4);
+    const all = Object.values(ROUNDS).flatMap(set => set[car]);
+    assert.equal(new Set(all.map(v => v.id)).size, 12);
     assert.equal(voiceFor(car, { [car]: 'obsolete' }).id, PICKS[car]);
     for (const v of all) {
       assert.equal(voiceFor(car, { [car]: v.id }), v);
@@ -54,7 +63,7 @@ test('four profiles per round per vehicle, with distinct save IDs and the same r
 
 function render(car, voice, rate) {
   globalThis.sampleRate = rate;
-  const { rpmMax, rpmIdle } = carParams(car);
+  const { rpmMax, rpmIdle, gears } = carParams(car);
   const engine = new Engine({ processorOptions: { voice: { ...voice, rpmMax, rpmIdle }, seed: 12345 } });
   const channels = Array.from({ length: 5 }, () => new Float32Array(128));
   const param = Object.fromEntries(Engine.parameterDescriptors.map(p => [p.name, [p.defaultValue]]));
@@ -66,8 +75,9 @@ function render(car, voice, rate) {
     param.load[0] = load;
     param.drive[0] = load || -.65;
     param.cut[0] = block >= 190 && block < 204 ? 1 : 0;
-    param.gearHz[0] = rpm / 60 * voice.trans.teeth[3];
-    param.finalHz[0] = rpm / 10;
+    const wheel = block < 40 ? 0 : gears[3] * .9 / (2 * Math.PI * .34);
+    param.gearHz[0] = meshHz(voice.trans, 4, rpm / 60, wheel);
+    param.finalHz[0] = wheel * voice.trans.finalTeeth;
     param.regen[0] = block > 245 ? .7 : 0;
     param.pitch[0] = block > 255 ? .8 : 1;
     assert.equal(engine.process([], [channels], param), true);
@@ -94,9 +104,60 @@ function render(car, voice, rate) {
 }
 
 for (const rate of [44100, 48000]) {
+  test('911 gear mesh follows wheel speed, shifts and torque at ' + rate + ' Hz', () => {
+    globalThis.sampleRate = rate;
+    const { rpmMax, rpmIdle } = carParams('porsche');
+    const wheel = 20; // wheel rotations per second at about 154 km/h
+    const rms = samples => Math.sqrt(samples.reduce((s, y) => s + y*y, 0) / samples.length);
+    const amplitude = (samples, hz) => {
+      let re = 0, im = 0;
+      for (const [i, y] of samples.entries()) {
+        const phase = 2 * Math.PI * i * hz / rate;
+        re += y * Math.cos(phase);
+        im += y * Math.sin(phase);
+      }
+      return 2 * Math.hypot(re, im) / samples.length;
+    };
+    for (const voice of VOICES.porsche) {
+      const tr = voice.trans;
+      const engine = new Engine({ processorOptions: { voice: { ...voice, rpmMax, rpmIdle }, seed: 721 } });
+      const channels = Array.from({ length: 5 }, () => new Float32Array(128));
+      const params = Object.fromEntries(Engine.parameterDescriptors.map(p => [p.name, [p.defaultValue]]));
+      function play(gear, drive, cut = 0) {
+        const rpm = gear === 3 ? 7750 : 6180;
+        params.rpm[0] = rpm;
+        params.drive[0] = drive;
+        params.load[0] = Math.max(0, drive);
+        params.cut[0] = cut;
+        params.gearHz[0] = meshHz(tr, gear, rpm / 60, gear ? wheel : 0);
+        params.finalHz[0] = gear ? wheel * tr.finalTeeth : 0;
+        const samples = [];
+        for (let i = 0; i < 80; i++) {
+          engine.process([], [channels], params);
+          if (i >= 32) samples.push(...channels[3]);
+        }
+        return samples;
+      }
+      const thirdHz = meshHz(tr, 3, 120, wheel), fourthHz = meshHz(tr, 4, 120, wheel);
+      assert.ok(thirdHz > fourthHz && fourthHz > 1000);
+      assert.equal(thirdHz, meshHz(tr, 3, 100, wheel));
+      assert.equal(meshHz(tr, 0, 120, wheel), 0);
+      assert.equal(rms(play(0, 1)), 0);
+      const third = play(3, 1), cut = play(4, 1, 1), fourth = play(4, 1), coast = play(4, -.8);
+      assert.ok(rms(fourth) > .035 && rms(fourth) < .12, voice.id);
+      assert.ok(rms(cut) < .25 * rms(fourth), voice.id + ' unload on cut');
+      assert.ok(rms(coast) > .5 * rms(fourth), voice.id + ' engine braking');
+      assert.ok(amplitude(third, thirdHz) > 5 * amplitude(third, fourthHz));
+      assert.ok(amplitude(fourth, fourthHz) > 5 * amplitude(fourth, thirdHz));
+      for (const samples of [third, fourth, coast]) {
+        assert.ok(amplitude(samples, wheel * tr.finalTeeth) > .01, voice.id + ' final drive');
+      }
+    }
+  });
+
   test('all engines render distinct, finite audio through idle, load, cut and lift at ' + rate + ' Hz', () => {
-    for (const [car, voices] of Object.entries(VOICES)) {
-      const signals = [...ORIGINALS[car], ...voices].map(v => render(car, v, rate));
+    for (const car of Object.keys(VOICES)) {
+      const signals = Object.values(ROUNDS).flatMap(set => set[car]).map(v => render(car, v, rate));
       for (let i = 1; i < signals.length; i++) {
         for (let j = 0; j < i; j++) {
           const delta = signals[i].reduce((sum, x, k) => sum + (x - signals[j][k]) ** 2, 0);

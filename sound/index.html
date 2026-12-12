@@ -46,7 +46,6 @@
           <div><b id="kph">0</b> km/h</div>
         </div>
       </div>
-      <div id="references" aria-label="Previous picks"></div>
       <div id="transport">
         <button id="start" class="primary"><svg><use href="#play"/></svg><span>Start engine</span></button>
         <button id="restart" title="Restart from idle" aria-label="Restart from idle"><svg><use href="#rewind"/></svg></button>
@@ -54,11 +53,18 @@
         <input type="range" id="vol" min="0" max="100" value="55" aria-label="Volume">
         <output id="volumeLabel" for="vol">55%</output>
       </div>
+      <div id="gearMix" class="group" aria-label="Porsche gearbox" hidden>
+        <button data-mix="mix">Full mix</button>
+        <button data-mix="only">Gears only</button>
+        <button data-mix="off">Gears off</button>
+      </div>
+      <div id="gearHint" hidden></div>
+      <div id="references" aria-label="Previous picks"></div>
     </section>
     <section id="profiles">
       <div class="heading"><h2>Sound profiles</h2>
         <div class="group" id="rounds" aria-label="Listening round">
-          <button data-round="1">Round 1</button><button data-round="2">Round 2</button>
+          <button data-round="1">Round 1</button><button data-round="2">Round 2</button><button data-round="3">Round 3</button>
         </div>
       </div>
       <div id="list"></div>
