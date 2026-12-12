@@ -4,10 +4,55 @@ import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { Race } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
+import { hallbergPracticeEnabled, startHallbergRun, updateHallbergRun } from '../src/sim/hallbergPractice.js';
 
 const track = id => buildTrack(TRACKS.find(t => t.id === id));
 const original = track('hallberg');
 const layouts = ['hallberg-a', 'hallberg-b', 'hallberg-c'].map(track);
+
+test('weekend starts are confined to solo Hallberg variant trials and expire Monday in New York', () => {
+  const grid = [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }];
+  const trial = new Race(layouts[0], { mode: 'trial', grid });
+  const end = Date.parse('2026-12-14T05:00:00Z');
+  assert.ok(hallbergPracticeEnabled(trial, end - 1));
+  assert.ok(!hallbergPracticeEnabled(trial, end));
+  assert.ok(!hallbergPracticeEnabled(trial, Date.parse('2026-12-11T04:59:59Z')));
+  for (const override of [{ T: original }, { mode: 'race' }, { quali: {} }, { clock: () => 1 }]) {
+    assert.ok(!hallbergPracticeEnabled({ ...trial, ...override }, end - 1));
+  }
+});
+
+test('both Hallberg starts reach the finish with a sector split and no partial lap record', t => {
+  t.mock.method(Math, 'random', () => 0.5);
+  for (const T of layouts) {
+    const grid = [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }];
+    const race = new Race(T, { mode: 'trial', grid });
+    const e = race.player;
+    for (const sector3 of [false, true]) {
+      startHallbergRun(race, sector3);
+      assert.ok(Math.abs(e.s - (sector3 ? 2932 : 1250)) < 1);
+      assert.ok(e.hallbergRun.waiting && !e.body.drsOpen && !e.drsAvail);
+      assert.equal(race.leaderCP.size, 0);
+      assert.equal(e.lapStart, null);
+      assert.equal(e.rX, e.body.X);
+      e.hallbergRun.waiting = false;
+      e.ai = new AIDriver(e, race, { skill: 0.97, consistency: 1, aggression: 0.5 });
+      e.autopilot = true;
+      let backStraightDRS = false;
+      for (let tick = 0; tick < 6000 && e.hallbergRun; tick++) {
+        race.update(1 / 60, { throttle: 0, brake: 0, steer: 0 });
+        updateHallbergRun(race);
+        if (e.s > 1908 && e.s < 2530 && e.body.drsOpen) backStraightDRS = true;
+      }
+      assert.equal(backStraightDRS, !sector3);
+      assert.ok(e.lastSectors[2] > 25 && e.lastSectors[2] < 40);
+      assert.ok(e.lapStart > 0 && e.lap === 1 && e.lapValid);
+      assert.equal(e.bestLap, null);
+      assert.equal(e.lastLap, null);
+      assert.ok(!race.recoveries);
+    }
+  }
+});
 
 test('Hallberg keeps the pit straight and shifts the hairpin and fast pair 100 m down the straight', () => {
   assert.ok(Math.abs(original.length - 4248) < 1);

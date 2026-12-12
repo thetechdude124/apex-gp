@@ -156,6 +156,12 @@
   #radioTxt { margin-top: 7px; font-size: 15px; line-height: 1.32; font-weight: 700; font-style: italic; color: #fff; }
   #toast.radio { border-color: #35b6ff; font-size: 19px; } #toast.pen { border-color: #ff3b30; }
   #camhint { position: absolute; left: 18px; bottom: 16px; color: rgba(255,255,255,0.45); font-size: 12px; }
+  #hallbergTest { position: absolute; left: 18px; bottom: 42px; padding: 10px 12px; border-left: 3px solid #ffb444; }
+  #hallbergTest strong { display: block; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+  #hallbergTest button { pointer-events: auto; background: #252935; border: 1px solid #535764; color: white; padding: 6px 8px; border-radius: 4px; font-weight: 700; font-size: 13px; }
+  #hallbergTest button:hover { background: #464d60; }
+  #hallbergTest kbd { color: #ffca75; font: inherit; margin-right: 5px; }
+  #hallbergGo { margin-top: 8px; color: #67edb4; font-size: 13px; font-weight: 700; }
   /* big DRS indicator, centre bottom */
   #drsbig { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: none; align-items: center; gap: 12px; padding: 9px 18px; border-radius: 6px; background: var(--bg); border: 2px solid #3a3f4a; font-weight: 900; font-style: italic; letter-spacing: 1.5px; font-size: 17px; white-space: nowrap; }
   #drsbig b { font-size: 26px; padding: 2px 12px; border-radius: 4px; background: #2a2d36; color: #777; font-style: normal; }
@@ -392,6 +398,12 @@
   <div id="flag"></div>
   <div id="dmg"></div>
   <div id="toast"></div>
+  <div id="hallbergTest" class="panel" hidden>
+    <strong id="hallbergName"></strong>
+    <button id="hallbergT4"><kbd>4</kbd>From Turn 4</button>
+    <button id="hallbergS3"><kbd>3</kbd>Retry sector 3</button>
+    <div id="hallbergGo">Press the throttle to drive</div>
+  </div>
   <div id="camhint">C: camera · L: racing line · H: how to play · ESC: pause</div>
 </div>
 

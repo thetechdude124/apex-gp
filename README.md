@@ -1,5 +1,29 @@
 # APEX GRAND PRIX
 
+## Hallberg weekend test · December 11–13, 2026
+
+Run this branch from your local copy of the repository. The published game uses the main branch.
+
+```sh
+git fetch origin
+git switch codex/hallberg-weekend
+python3 tools/dev/serve.py 8136
+```
+
+With the server running, choose a dry F1 Time Trial below. Each layout adds 100 m before the Turn 8 hairpin. DRS opens as you exit Turn 6.
+
+| Drive | Lap | After the fast right-left |
+| --- | --- | --- |
+| [A · Chicane](http://127.0.0.1:8136/?auto=hallberg-a&mode=trial&vehicle=f1) | 4.804 km | Brake for a right-left chicane, then sweep left over the crest. |
+| [B · West Loop](http://127.0.0.1:8136/?auto=hallberg-b&mode=trial&vehicle=f1) | 5.058 km | Take a sweeping right into a second hairpin. |
+| [C · Infield](http://127.0.0.1:8136/?auto=hallberg-c&mode=trial&vehicle=f1) | 4.859 km | Link two medium bends, then brake for two tight turns. |
+
+Press the throttle to release the rolling start. Press **4** to repeat the approach from before Turn 4 or **3** to retry sector 3 just after the hairpin. You can also click the two buttons at the lower left. **R** still recovers the car nearby.
+
+The timer restarts at the sector 3 line. Your split appears in the third sector box at the finish, where a full timed lap begins. The shortcuts and special starts apply only to solo Time Trials on A, B and C until midnight Eastern at the start of Monday, December 14. All three layouts stay available afterward.
+
+## Game guide
+
 A browser racing game with fictional teams and a mix of original and real-world circuits. Race F1, F2, hybrid prototypes, or a GT3 from Porsche, McLaren, Ferrari, or Aston Martin. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
 
 [Play Apex Grand Prix](https://thetechdude124.github.io/apex-gp/)

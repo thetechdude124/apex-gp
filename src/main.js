@@ -3,6 +3,7 @@ import { setupSunShadows } from './render/shadows.js'; // (must load before anyt
 import { createPipeline } from './render/post.js';
 import { EnvProbe } from './render/probe.js';
 import { TRACKS } from './sim/tracks.js';
+import { hallbergPracticeEnabled, startHallbergRun, updateHallbergRun } from './sim/hallbergPractice.js';
 import { VEHICLES, vehicleId, rivalVehicle, roomVehicle, CLASSES } from './sim/vehicles.js';
 import { buildTrack } from './sim/trackgen.js';
 import { Race } from './sim/race.js';
@@ -300,6 +301,7 @@ let camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camVel = new TH
 let shake = 0;
 let tvSpots = [];
 let trialGhost = null, trialRec = [], bestRec = null;
+let hallbergTest = false, hallbergRetry = null;
 let pitFx = null, lineGrip = 1, drsWas = '', lineOn = true;
 let podium = null, podiumT = 0, pitCam = false;
 let boosting = false, bottoming = 0;
@@ -447,6 +449,8 @@ function setupMenu() {
   $('mpBtn').onclick = () => lobby.open();
   $('pResume').onclick = () => togglePause(false);
   $('pRestart').onclick = () => { togglePause(false); startSession(settings); };
+  $('hallbergT4')?.addEventListener('click', () => { hallbergRetry = 't4'; });
+  $('hallbergS3')?.addEventListener('click', () => { hallbergRetry = 's3'; });
   $('pMenu').onclick = () => { togglePause(false); if (settings?.net) netQuit(); else toMenu(); };
   $('pReplay').onclick = () => startReplay('pause');
   $('howto').onclick = () => tutorial.open();
@@ -754,6 +758,13 @@ function startSession(s) {
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
     player = race.player;
+    hallbergTest = !s.net && !showroom && hallbergPracticeEnabled(race);
+    hallbergRetry = null;
+    if ($('hallbergTest')) $('hallbergTest').hidden = !hallbergTest;
+    if (hallbergTest) {
+      startHallbergRun(race);
+      if ($('hallbergName')) $('hallbergName').textContent = T.name;
+    }
     $('radio').style.setProperty('--team', player.color || '#35b6ff');
     const prof = race.profileFor(1.0).I.v;
     lineGrip = 1; drsWas = '';
@@ -1296,10 +1307,39 @@ function frame(now) {
   pressed.clear(); padFlash = false;
 }
 
+// Restart within the loaded world. Keep completed best laps, but never
+// replay, rewind or record a ghost across a jump to another part of the lap.
+function retryHallberg(sector3) {
+  startHallbergRun(race, sector3);
+  trialRec = [];
+  trialGhost.visible = false;
+  recorder = new Recorder(1);
+  snaps = []; snapT = holdT = 0;
+  inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
+  lastGear = player.body.gear;
+  drsWas = '';
+  effects.clear();
+  syncCars(0);
+  snapCamera();
+}
+
 // one frame of normal play
 function liveFrame(dt, hit, handsOff = false) {
   const mp = !!settings.net;
+  if (hallbergTest && !hallbergPracticeEnabled(race)) {
+    hallbergTest = false;
+    if ($('hallbergTest')) $('hallbergTest').hidden = true;
+  }
+  if (hallbergTest && !player.autopilot) {
+    if (pressed.has('Digit3')) hallbergRetry = 's3';
+    if (pressed.has('Digit4')) hallbergRetry = 't4';
+    if (hallbergRetry) retryHallberg(hallbergRetry === 's3');
+    hallbergRetry = null;
+  }
   const inp = handsOff ? HANDS_OFF : readInput(dt, player.body.speed());
+  const run = player.hallbergRun;
+  if (run?.waiting && (inp.rawThrottle > 0.05 || player.autopilot)) run.waiting = false;
+  if (hallbergTest && $('hallbergGo')) $('hallbergGo').hidden = !run?.waiting;
   if (!handsOff && hit('reset') && race.racing && !player.launchPending && player.finishedAt == null && !player.pit && !player.autopilot) { race.recover(player); hud.toast('RESET TO TRACK'); }
   if (!handsOff && (hit('flashback') || padFlash)) { if (mp) hud.toast('NO FLASHBACK IN AN ONLINE RACE'); else startRewind(); }
   if (introT > 0) {
@@ -1307,8 +1347,9 @@ function liveFrame(dt, hit, handsOff = false) {
     if (introT <= 0 && race.state === 'grid' && !mp) race.start(); // (online the host starts the lights for everyone)
   }
   if (holdT > 0) holdT -= dt; // a beat to get your hands back on the wheel after a flashback
-  else {
+  else if (!run?.waiting) {
     race.update(dt, inp);
+    if (run) updateHallbergRun(race);
     if (podium && !mp) { for (let k = 0; k < 3; k++) race.update(dt, inp); } // the rest of the field finishes while the ceremony runs
     if (mp) net.frame(dt); // send this machine's cars to the room
     // flashback buffer (last ~16 s) and the replay recording

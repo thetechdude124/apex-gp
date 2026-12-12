@@ -127,6 +127,9 @@ export class HUD {
     } else if (race.quali) {
       $('pos').innerHTML = `<b>Q</b>`;
       $('lap').innerHTML = player.lap < 1 ? 'OUT <b>LAP</b>' : `FLYING LAP <b>${Math.min(2, race.quali.attempts + 1)}</b>/2`;
+    } else if (player.hallbergRun) {
+      $('pos').innerHTML = '<b>TT</b>';
+      $('lap').textContent = player.hallbergRun.sector3 ? 'SECTOR 3' : 'TURN 4 RUN';
     } else {
       $('pos').innerHTML = `<b>TT</b>`;
       $('lap').innerHTML = `LAP <b>${Math.max(1, player.lap)}</b>`;
@@ -137,7 +140,8 @@ export class HUD {
       const txt = race.weatherPlan === 'dry' ? '' : r > 0.5 ? (w > 0.6 ? 'RAIN · WET TRACK' : 'RAIN STARTING') : w > 0.6 ? 'WET TRACK' : w > 0.12 ? 'DRYING · DAMP TRACK' : race.changing ? 'DRY' : 'DRY · RAIN EXPECTED';
       if (txt !== this.wxTxt) { this.wxTxt = txt; const el = $('wx'); el.textContent = txt; el.style.display = txt ? 'block' : 'none'; el.className = 'panel' + (w > 0.5 || r > 0.5 ? ' wet' : ''); }
     }
-    const cur = player.lapStart != null ? race.time - player.lapStart : 0;
+    const start = player.lapStart ?? player.hallbergRun?.start;
+    const cur = start != null ? race.time - start : 0;
     $('curlap').textContent = fmtTime(cur);
     $('curlap').classList.toggle('invalid', !player.lapValid);
     $('lapinv').style.display = !player.lapValid && player.lapStart != null && race.mode !== 'race' ? 'block' : 'none';
