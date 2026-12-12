@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Batch, splitForCulling } from '../batch.js';
+import { Batch, lin, splitForCulling } from '../batch.js';
 import { ribbon, camberY } from '../ribbons.js';
 import { grassSurface, gravelSurface, GRAVEL_TILE } from '../surface.js';
 import { cnv, canvasTex, rng } from '../scenery_textures.js';
 import * as TX from '../textures.js';
-import { profiles, deterrent, kerbVertex, ridgeWidth, shoulderY } from '../../sim/spielberg_surface.js';
+import { profiles, deterrent, kerbVertex, ridgeOffset, ridgeWidth, shoulderY } from '../../sim/spielberg_surface.js';
 import { buildPerimeter } from './perimeter.js';
 
 const material = options => new THREE.MeshStandardMaterial(options);
@@ -97,17 +97,17 @@ function kerbs(root, T, side, mats) {
     };
     function sweep(section, mould, mat, repeat) {
       const origin = section[0][0], span = section.at(-1)[0] - origin;
-      const contrast = mat === mats.kerbStep;
+      const contrast = mat === mats.kerbStep, yellow = mat === mats.sausage;
       const uAt = k => {
         const u = (section[k][0] - origin) / span;
         return contrast ? (u + (i * T.ds > 2850 ? 1 : 0)) * 0.5 : u;
       };
       let prev;
       for (let r = 0; r < mould.length; r++) {
-        const b = mould[r], pts = section.map(([x], k) => point(x, b.f, b.heights[k]));
+        const b = mould[r], pts = section.map(([x], k) => point(yellow ? ridgeOffset(b, x) : x, b.f, b.heights[k]));
         if (r) {
           const a = mould[r - 1];
-          const tint = b.heights[1] < a.heights[1] && b.m - a.m < 0.15 ? 0.72 : 1;
+          const tint = b.heights[1] < a.heights[1] && b.m - a.m < (yellow ? 0.05 : 0.15) ? 0.72 : 1;
           for (let k = 1; k < section.length; k++) {
             // Reverse the lateral order on the left for upward normals.
             const u = uAt(k - 1), v = uAt(k);
@@ -122,7 +122,7 @@ function kerbs(root, T, side, mats) {
     }
     const contrast = type === 3 || type === 4 || type === 6;
     sweep(p.section, rows, contrast ? mats.kerbStep : mats.kerb, contrast ? 3 : 6 * p.pitch);
-    if (e.ridges[i]) sweep(deterrent, e.ridges[i], mats.sausage, 3.6);
+    if (e.ridges[i]) sweep(deterrent, e.ridges[i], mats.sausage, e.ridges[i][0].pitch);
   }
   B.flush(root, () => ({ cast: false }));
 }
@@ -203,6 +203,67 @@ function shoulders(root, T, side, mats) {
   }), mats.drain);
 }
 
+// Open Boxenstraße. Sweep the painted borders and grass banks on the
+// bypass samples so the edges stay joined on the downhill right-hander.
+function pitEntry(root, T, asp, verge) {
+  const P = T.pit, bp = P.bypass, B = new Batch();
+  const road = material({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.28, 0.28),
+    color: 0xd6d8dc, roughness: 0.93, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const paint = material({ vertexColors: true, roughness: 0.7, normalMap: asp.normal,
+    normalScale: new THREE.Vector2(0.24, 0.24), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const white = lin('#f2f1eb'), green = lin('#038757'), red = lin('#d61d38'), blue = lin('#24244b');
+  const dt = bp.len / bp.M, split = (P.entryEnd - P.e0) / (P.e1 - P.e0);
+  const at = (q, d, y) => {
+    const p = q === bp.M ? P.pos(P.e1, P.side * (P.laneD + d)) : bp.sample(q / bp.M, d);
+    return [p.x, p.h + y, -p.y];
+  };
+  const border = (u, side) => {
+    const taper = THREE.MathUtils.smoothstep(u, 0.87, 1);
+    const line = 3.45 - 0.35 * taper;
+    const start = side < 0 ? split : 0.06;
+    const width = (bp.halfW - line - 0.1) * (1 - taper) * THREE.MathUtils.smoothstep(u, start, start + 0.03);
+    return [line - 0.1, line + 0.1, line + 0.1 + width * 0.82, line + 0.1 + width,
+      bp.halfW, bp.halfW + 1.2, bp.halfW + 6].map(d => side * d);
+  };
+  for (let q = 0; q < bp.M; q++) {
+    const u = q / bp.M, s = q * dt;
+    // Let the circuit apron carry the first few metres across the racing line.
+    if (u >= 0.11) {
+      const w = bp.halfW;
+      B.quad(road, at(q, -w, -0.012), at(q, w, -0.012), at(q + 1, w, -0.012), at(q + 1, -w, -0.012),
+        { uv: [-w / 7, s / 7, w / 7, (s + dt) / 7] });
+    }
+    for (const side of [-1, 1]) {
+      if (u < (side < 0 ? 0.08 : 0.02)) continue;
+      const a = border(u, side), b = border((q + 1) / bp.M, side);
+      const strip = (mat, k, color, h, endH = h) => {
+        const tile = mat === verge ? 18 : 7;
+        const p = at(q, a[k], h), r = at(q, a[k + 1], endH);
+        const t = at(q + 1, b[k + 1], endH), v = at(q + 1, b[k], h);
+        const uv = [a[k] / tile, s / tile, a[k + 1] / tile, (s + dt) / tile];
+        if (side > 0) B.quad(mat, p, r, t, v, { color, uv });
+        else B.quad(mat, r, p, v, t, { color, uv: [uv[2], uv[1], uv[0], uv[3]] });
+      };
+      strip(paint, 0, white, 0.007);
+      if (u < (side < 0 ? split : 0.06)) continue;
+      const band = side > 0 && u > 0.31 && u < 0.7 ? (q % 2 ? red : white) : green;
+      strip(paint, 1, band, 0.005);
+      strip(paint, 2, blue, 0.005);
+      // The terrain grid is recessed under the independent road. Span
+      // that cut with a gently rolled shoulder and bury its far edge.
+      strip(verge, 4, white, -0.012, -0.085);
+      strip(verge, 5, white, -0.085, -3.4);
+      if (q % 8 === 0 && u > 0.26 && u < 0.74) {
+        const [x, h, z] = at(q, a[4] + side * 0.7, -0.05);
+        B.tube(paint, [x, h - 0.06, z], [x, h + 0.44, z], 0.065, 8, { color: white });
+        B.tube(paint, [x, h + 0.44, z], [x, h + 0.64, z], 0.065, 8, { color: red });
+        B.tube(paint, [x, h + 0.64, z], [x, h + 0.72, z], 0.065, 8, { color: white, r1: 0 });
+      }
+    }
+  }
+  B.flush(root, () => ({ cast: false }));
+}
+
 function drains() {
   const [c, g] = cnv(96, 384);
   g.fillStyle = '#a3a29e'; g.fillRect(0, 0, 96, 384);
@@ -268,12 +329,13 @@ export function buildSpielbergRoad(root, T, asp, track, sc) {
     run: apronPaint(asp),
     kerb: material({ ...paint, map: blocks(false) }),
     kerbStep: material({ ...paint, map: blocks(true) }),
-    sausage: material({ ...paint, map: TX.sausageKerb() }),
+    sausage: material({ ...paint, map: TX.sausageKerb(), roughness: 0.53 }),
     drain: material({ map: drains(), roughness: 0.66, metalness: 0.37 }),
     gravel: gravelSurface(TX.gravel(), true),
     verge: grassSurface(TX.mowedGrass(sc.grass, sc.dry), { base: sc.grass, dry: sc.dry, stripe: 0.1 }),
   };
   mats.gravel.color.setRGB(0.73, 0.76, 0.79);
+  pitEntry(root, T, asp, mats.verge);
   for (const side of [1, -1]) {
     shoulders(root, T, side, mats);
     kerbs(root, T, side, mats);

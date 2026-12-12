@@ -68,8 +68,8 @@ const outside = [
   [4046, 13, 4], [4094, 10.3, 1], [4318, 10.3, 1],
 ];
 const inside = [
-  [0, 44, 44], [182, 44, 44], [260, 17, 17], [328, 15.7, 16],
-  [410, 16, 16], [494, 16, 4], [560, 15, 1.2], [702, 18, 1.2],
+  [0, 44, 44], [182, 44, 44], [260, 20, 20], [328, 19.5, 19.5],
+  [410, 19.5, 19.5], [494, 16, 4], [560, 15, 1.2], [702, 18, 1.2],
   [766, 18, 2], [817, 32, 23, 1, 0.9], [894, 35, 26, 1, 1],
   [956, 58, 24, 1, 0.6], [1016, 22, 6, 1], [1066, 23, 2.4, 1],
   [1150, 34, 2, 1], [1200, 37, 3, 1], [1236, 24, 7, 1], [1250, 16, 2.5], [1266, 10, 2.5],
@@ -147,9 +147,55 @@ export const profiles = {
   5: { surface: 'kerbFlat', pitch: 0.6, section: [[0, 0, 0], [0.32, 0.009, 0.012], [1, 0.012, 0.017], [1.15, 0, 0]] },
   6: { surface: 'kerbExit', pitch: 0.5, section: [[0, 0, 0], [0.12, 0, 0], [0.64, 0.014, 0.024], [1.32, 0.022, 0.044], [1.5, 0, 0]] },
 };
-export const deterrent = [[1.5, 0], [1.58, 0.042], [1.73, 0.109], [1.9, 0.13], [2.04, 0.122], [2.23, 0.061], [2.34, 0]];
+export const deterrent = [
+  [1.5, 0], [1.53, 0.018], [1.59, 0.063], [1.66, 0.099], [1.76, 0.121],
+  [1.9, 0.13], [2.06, 0.122], [2.17, 0.102], [2.25, 0.063], [2.31, 0.018], [2.34, 0],
+];
 
 export const ridgeWidth = deterrent.at(-1)[0];
+const ridgeCentre = (deterrent[0][0] + ridgeWidth) / 2;
+
+// Divide each yellow kerb into whole panels along its own arc. Sample
+// both sides of a joint and the rolled ends even on a short inside arc.
+function mouldRidge(edge, start, end) {
+  const d = edge.distance, length = d[end] - d[start];
+  const panels = Math.round(length / 2.2), pitch = length / panels;
+  const cuts = [];
+  for (const x of [0.045, 0.14, 0.3, 0.55, 0.85, 1.2]) cuts.push(x, length - x);
+  for (let k = 1; k < panels; k++) cuts.push(k * pitch - 0.045, k * pitch, k * pitch + 0.045);
+  cuts.sort((a, b) => a - b);
+  let next = 0;
+  for (let i = start; i < end; i++) {
+    const a = d[i] - d[start], b = d[i + 1] - d[start];
+    const row = m => {
+      const tip = Math.min(m, length - m), t = Math.min(1, tip / 1.2);
+      const span = Math.max(0.04, Math.sqrt(1 - Math.max(0, 1 - tip / 0.55) ** 2));
+      const joint = Math.abs(m - pitch * Math.round(m / pitch));
+      const rise = t * t * (3 - 2 * t) * (1 - 0.065 * Math.max(0, 1 - joint / 0.045));
+      return { f: (m - a) / (b - a), m, pitch, span, heights: deterrent.map(([, h]) => h * rise) };
+    };
+    const rows = [row(a)];
+    while (next < cuts.length && cuts[next] < b) {
+      if (cuts[next] > a) rows.push(row(cuts[next]));
+      next++;
+    }
+    rows.push(row(b));
+    edge.ridges[i] = rows;
+  }
+}
+
+export function ridgeOffset(row, x) {
+  return ridgeCentre + (x - ridgeCentre) * row.span;
+}
+
+// Map a wheel on a narrowing cap back into the full-width cross section.
+function ridgeX(rows, f, x) {
+  let r = 1;
+  while (rows[r].f < f) r++;
+  const a = rows[r - 1], b = rows[r];
+  const span = a.span + (b.span - a.span) * (f - a.f) / (b.f - a.f);
+  return ridgeCentre + (x - ridgeCentre) / span;
+}
 
 // The renderer and contact sampler use these same world-space vertices.
 // Every mould fits inside the banked part of the shoulder.
@@ -189,13 +235,13 @@ function mould(edge, i, profile) {
   return rows;
 }
 
-// At the two ends of the Boxenstraße the next thing a car on the circuit
-// can hit is a face of the bypass wall. Intersect that polyline with each
-// road normal. Bypass cars use the independent lane path and pit limiter.
+// Match the main apron to the two edges of the independent Boxenstraße.
+// The fence needs a wider opening than the asphalt. The slanted road
+// normals meet the near and far shoulders at different stations.
 function pitDividers(T) {
   const P = T.pit, bp = P.bypass;
   const split = (P.entryEnd - P.e0) / (P.e1 - P.e0);
-  const point = {};
+  const point = {}, crossfall = new Float32Array(bp.M + 1);
   // Hold the branch on the sloping asphalt until the painted fork. Blend
   // into its own grade once clear of the island's impact barrels.
   for (let q = 0; q <= bp.M * (split + 0.12); q++) {
@@ -208,9 +254,24 @@ function pitDividers(T) {
     const { x, y, i } = P.pos(s, 0, point);
     const d = (bp.x[q] - x) * T.nx[i] + (bp.y[q] - y) * T.ny[i];
     const t = Math.max(0, (u - split) / 0.12);
-    bp.h[q] += (P.pos(s, d, point).h - bp.h[q]) * (1 - t * t * (3 - 2 * t));
+    const blend = 1 - t * t * (3 - 2 * t);
+    bp.h[q] += (P.pos(s, d, point).h - bp.h[q]) * blend;
+    // The two roads meet obliquely on a descent. Carry that slope
+    // across the width of the fork to avoid a step at either white line.
+    crossfall[q] = blend * P.side * T.grade[i] * (bp.nx[q] * T.tx[i] + bp.ny[q] * T.ty[i]);
   }
+  const sample = bp.sample;
+  bp.sample = (u, lat = 0, out) => {
+    const p = sample(u, lat, out);
+    const q = Math.max(0, Math.min(bp.M, u * bp.M)), i = Math.min(bp.M - 1, Math.floor(q));
+    p.h += lat * (crossfall[i] + (q - i) * (crossfall[i + 1] - crossfall[i]));
+    return p;
+  };
+  const station = r => Math.round((T.length + r) / T.ds);
+  P.entryNose = station(P.entryEnd - 4);
   P.entryGap.fill(0);
+  P.entryGap.fill(1, station(P.e0 + 10), P.entryNose);
+  P.entryGap.fill(1, station(P.e1 - 54), station(P.e1));
   for (let i = 0; i < T.N; i++) {
     const r = P.rel(i * T.ds);
     if (r < P.e0 - 12 || r > P.e1) continue;
@@ -225,7 +286,7 @@ function pitDividers(T) {
     let a = start ? 0.06 : 0.65, b = start ? split : 1;
     const gap = along(a);
     if (start && gap > 0) {
-      // Lead the Armco into the end of the concrete pit wall.
+      // Ease the outer edge into the fork.
       const d = Math.abs((point.x - T.x[i]) * T.nx[i] + (point.y - T.y[i]) * T.ny[i]);
       T.wallR[i] = Math.min(T.wallR[i], d + gap * 0.08);
       continue;
@@ -239,7 +300,6 @@ function pitDividers(T) {
     const d = Math.abs((point.x - T.x[i]) * T.nx[i] + (point.y - T.y[i]) * T.ny[i]);
     if (!start && d > T.wallR[i]) continue;
     T.wallR[i] = d;
-    P.entryGap[i] = 1;
   }
 }
 
@@ -257,10 +317,13 @@ export function finishRoad(T) {
     return p;
   };
   pitDividers(T);
-  // Narrow turf island between the first apex and the pit-exit lane.
+  // Keep the race-side impact face at the pit wall offset through Lauda.
+  // The outside fence and the assisted lane follow their own wider arcs.
+  P.exitRail = { start: Math.round(P.nose1 / T.ds), end: Math.round(374 / T.ds) };
+  P.wall.fill(1, P.exitRail.start, P.exitRail.end);
   P.island = T.halfWidth.map((w, i) => {
     const s = i * T.ds;
-    return Math.max(0, Math.min(1, (s - 286) / 24, (360 - s) / 24)) * (9.45 - w - ridgeWidth);
+    return Math.max(0, Math.min(1, (s - 236) / 36, (374 - s) / 24)) * (P.wallD - w - ridgeWidth);
   });
   for (const side of [1, -1]) {
     const edge = T.edges[side], wall = side > 0 ? T.wallL : T.wallR;
@@ -268,7 +331,6 @@ export function finishRoad(T) {
     const runoff = side > 0 ? T.runoffL : T.runoffR;
     edge.wall = wall;
     edge.rows = new Array(T.N);
-    const yellow = new Float32Array(T.N);
     edge.ridges = new Array(T.N);
     for (let i = 0; i < T.N; i++) {
       const j = (i + 1) % T.N, w = T.halfWidth[i], pit = P.side === side && P.zone[i];
@@ -293,13 +355,6 @@ export function finishRoad(T) {
           T.y[j] + T.ny[j] * b - T.y[i] - T.ny[i] * a);
       }
       if (type && kerb[i - 1] === type) taper[i] = kerb[i - 2] === type && kerb[j] === type ? 1 : 0.5;
-      // The long exit ridges and two short fluorescent humps on the
-      // inside of Lauda and Remus use the same transverse mould.
-      if (type === 3) yellow[i] = taper[i];
-      if (side < 0 && (type === 1 || type === 2)) {
-        const dist = Math.min(Math.abs(i * T.ds - 322), Math.abs(i * T.ds - 1268));
-        if (dist < 6) yellow[i] = 0.8 * (1 - (dist / 6) ** 2);
-      }
     }
     const bank = paved.map((v, i) => Math.min(v, T.halfWidth[i] + 2.5));
     // The renderer and tyre sampler share the subdivisions of each ribbon.
@@ -313,10 +368,15 @@ export function finishRoad(T) {
     ];
     for (let i = 0; i < T.N; i++) {
       if (kerb[i]) edge.rows[i] = mould(edge, i, profiles[kerb[i]]);
-      if (yellow[i] || yellow[i + 1]) {
-        edge.ridges[i] = [0, 1].map(f => ({
-          f, m: distance[i + f], heights: deterrent.map(([, h]) => h * yellow[i + f]),
-        }));
+      if (kerb[i] === 3 && kerb[i - 1] !== 3) {
+        let end = i + 1;
+        while (kerb[end] === 3) end++;
+        mouldRidge(edge, i, end);
+      }
+    }
+    if (side < 0) {
+      for (const [a, b] of [[314, 330], [1258, 1278]]) {
+        mouldRidge(edge, Math.round(a / T.ds), Math.round(b / T.ds));
       }
     }
   }
@@ -332,7 +392,10 @@ function surfaceAt(T, S, i, d, f = 0) {
   if (x <= 0) return S.track;
   const e = T.edges[d > 0 ? 1 : -1], type = e.kerb[i], p = profiles[type];
   if (p && x <= p.section.at(-1)[0]) return S[p.surface];
-  if (e.ridges[i] && x >= deterrent[0][0] && x <= ridgeWidth) return S.sausage;
+  if (e.ridges[i]) {
+    const u = ridgeX(e.ridges[i], f, x);
+    if (u >= deterrent[0][0] && u <= ridgeWidth) return S.sausage;
+  }
   if (d < 0 && x > ridgeWidth && x < ridgeWidth + mix(T.pit.island)) return S.grass;
   if (ad <= mix(e.paved)) return S.runoff;
   if (ad <= mix(e.strip)) return S.gravel;
@@ -395,9 +458,13 @@ function vergeHeight(T, i, f, d) {
 function contactHeight(T, i, f, d) {
   const e = T.edges[d > 0 ? 1 : -1], type = e.kerb[i];
   if (!type) return vergeHeight(T, i, f, d);
-  const x = Math.abs(d) - T.halfWidth[i] * (1 - f) - T.halfWidth[i + 1] * f;
+  let x = Math.abs(d) - T.halfWidth[i] * (1 - f) - T.halfWidth[i + 1] * f;
   if (x <= 0) return 0;
   const yellow = e.ridges[i] && x > deterrent[0][0];
+  if (yellow) {
+    x = ridgeX(e.ridges[i], f, x);
+    if (x < deterrent[0][0]) return vergeHeight(T, i, f, d);
+  }
   const section = yellow ? deterrent : profiles[type].section;
   if (x > section.at(-1)[0]) return vergeHeight(T, i, f, d);
   let k = 1;
@@ -408,7 +475,8 @@ function contactHeight(T, i, f, d) {
   while (rows[r].f < f) r++;
   const p = T.pit.pos((i + f) * T.ds, d);
   const vertex = (row, col) => {
-    const v = kerbVertex(T, i, d > 0 ? 1 : -1, section[col][0], row.f, row.heights[col]);
+    const offset = yellow ? ridgeOffset(row, section[col][0]) : section[col][0];
+    const v = kerbVertex(T, i, d > 0 ? 1 : -1, offset, row.f, row.heights[col]);
     v.x -= p.x; v.y -= p.y; v.h -= p.h;
     return v;
   };

@@ -68,15 +68,28 @@ function startZiel(root, T, mats) {
   B.flush(g, venueFlush(mats));
 }
 
-function stands(root, T, mats) {
+function stands(root, T, mats, heightAt) {
   startZiel(root, T, mats);
   // Front edge in local survey coordinates. Positive local z points
   // backwards up the terraces. Split the uphill grandstand into steps.
   let seed = 20;
   function deck(name, x, y, h, angle, len, rows, covered = false) {
+    // Fit the stepped seating to the hillside across its whole footprint.
+    // A centre-point height leaves the uphill end of a long stand buried.
+    let low = h;
+    const c = Math.cos(angle), s = Math.sin(angle), samples = Math.ceil(len / 4);
+    for (let q = 0; q <= samples; q++) {
+      const dx = len * (q / samples - 0.5);
+      for (let row = 0; row <= rows; row += 2) {
+        const z = row * 0.8;
+        const ground = heightAt(x + dx * c + z * s, y + dx * s - z * c).h;
+        low = Math.min(low, ground);
+        h = Math.max(h, ground - row * 0.44 + 0.2);
+      }
+    }
     const g = structure(root, name, x, y, h, angle);
     const st = buildStand(mats, { len, rows, covered, seats: 1, rowH: 0.44, rowD: 0.8,
-      seed: ++seed, accent: '#1c3456', accent2: '#dee2ea', foot: 10 });
+      seed: ++seed, accent: '#1c3456', accent2: '#dee2ea', foot: Math.max(3, h - low + 2) });
     g.add(st);
     // The two levels of Remus converge behind the apex. There is no room
     // to place a video screen across the road from either stand.
@@ -93,11 +106,11 @@ function stands(root, T, mats) {
   deck('T3 Nord', -823, 775, 70, -0.08 + Math.PI, 99, 24);
   deck('T4 West', 74, 652, 39, -1.20 + Math.PI, 61, 20, true);
   deck('T4 Ost', 90, 582, 36, -1.49 + Math.PI, 76, 20, true);
-  deck('Mitte', -351, 352, 23, -0.92, 117, 21, true);
-  deck('Schönberg', -146, 417, 22, 0.13 + Math.PI, 94, 15);
+  // Aim the covered infield seats at the downhill run, clear of the bull.
+  const i = station(T, 2740), p = T.pit.pos(2740, 42);
+  deck('Mitte', p.x, p.y, p.h, Math.atan2(T.ty[i], T.tx[i]) + Math.PI, 92, 18, true);
   deck('T9', 469, 299, 19, Math.PI / 2, 126, 19);
-  deck('T10', 468, 158, 7, Math.PI / 2, 138, 21);
-  deck('Rindt', 241, 223, 10, 0.53, 128, 20);
+  deck('T10', 468, 145, 7, Math.PI / 2, 106, 21);
 }
 
 // Rust-coloured open steel shell. Faceted rings describe the changing
@@ -188,6 +201,34 @@ function bridges(root, T, mats) {
   }
 }
 
+// A stepped group of spectator pavilions on the left after Remus.
+function pavilions(root, T, heightAt, mats) {
+  const B = new Batch(), title = ring(), red = lin('#c72036'), navy = lin('#172c49');
+  for (const [s, d, bays] of [[1390, 47, 4], [1460, 44, 6], [1518, 42, 3]]) {
+    const i = station(T, s), p = T.pit.pos(s, d), w = bays * 8;
+    const g = structure(root, 'Remus terrace', p.x, p.y, heightAt(p.x, p.y).h, Math.atan2(T.ty[i], T.tx[i]));
+    B.box(mats.conc, w + 2, 6, 17, 0, -2.3, 2, { color: silver });
+    B.box(mats.clad, w, 4.4, 10, 0, 2.9, 0, { color: navy });
+    B.box(mats.glass, w - 0.6, 3.45, 0.2, 0, 2.65, 5, { uv: 0.16 });
+    B.box(mats.paint, w + 1, 0.52, 14, 0, 4.85, 1.4, { color: red });
+    for (let x = -w / 2; x <= w / 2; x += 4) {
+      B.box(mats.steel, 0.15, 4, 0.15, x, 2.65, 5.16, { color: silver });
+      B.box(mats.steel, 0.1, 1.1, 0.1, x, 1.25, 10.3, { color: silver });
+    }
+    for (let x = 4 - w / 2; x < w / 2; x += 8) {
+      const v = ((x + w / 2 - 4) / 8 % 4) / 4;
+      B.quad(mats.crowd, [x - 3.5, 0.7, 9.65], [x + 3.5, 0.7, 9.65],
+        [x + 3.5, 2.32, 9.65], [x - 3.5, 2.32, 9.65], { uv: [0, v + 0.004, 0.38, v + 0.246] });
+      for (const dir of [-1, 1]) {
+        B.box(mats.sheet, 4.31, 0.18, 13.8, x + dir * 2.04, 5.66, 1.4, { rz: -dir * 0.3, color: white });
+      }
+    }
+    for (const h of [1.28, 1.76]) B.box(mats.steel, w, 0.07, 0.07, 0, h, 10.3, { color: silver });
+    B.quad(title, [-6, 4, 8.43], [6, 4, 8.43], [6, 5.5, 8.43], [-6, 5.5, 8.43]);
+    B.flush(g, venueFlush(mats));
+  }
+}
+
 function hillside(root, heightAt, mats) {
   const R = rng(408);
   // Whitewashed farmhouses and tiled guesthouses up behind Schlossgold.
@@ -213,8 +254,9 @@ function hillside(root, heightAt, mats) {
 
 export function buildSpielbergVenue(root, T, heightAt) {
   const { mats } = getVenue(root);
-  stands(root, T, mats);
+  stands(root, T, mats, heightAt);
   bridges(root, T, mats);
   bull(root, mats, heightAt);
   hillside(root, heightAt, mats);
+  pavilions(root, T, heightAt, mats);
 }

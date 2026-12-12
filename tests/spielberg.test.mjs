@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
-import { kerbVertex } from '../src/sim/spielberg_surface.js';
+import { deterrent, kerbVertex, ridgeOffset } from '../src/sim/spielberg_surface.js';
 import { SURF, SURF_WET } from '../src/sim/physics.js';
 import { Race } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
@@ -47,6 +47,59 @@ test('Spielberg road, shoulder and collision strips remain ordered through the e
   }
 });
 
+test('the full pit-entry road clears both ends of the main circuit fence', () => {
+  const { entryGap, bypass: bp, pos } = T.pit;
+  const lane = Array.from({ length: bp.M * 4 + 1 }, (_, n) => bp.sample(n / (bp.M * 4)));
+  for (let i = at(3700); i < at(4070); i++) {
+    if (entryGap[i]) continue;
+    const a = pos(i * T.ds, -T.wallR[i]), b = pos((i + 1) * T.ds, -T.wallR[i + 1]);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    for (const p of lane) {
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
+      const clearance = Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+      assert.ok(clearance > bp.halfW + 0.6, `fence in entry at ${i * T.ds} m`);
+    }
+  }
+  assert.equal(entryGap[at(3760)], 1);
+  assert.equal(entryGap[at(3800)], 0);
+  assert.equal(entryGap[at(3980)], 0);
+});
+
+test('a drive-through stays behind the divider past Turn 1 before merging', () => {
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }] });
+  const e = race.player, P = T.pit;
+  for (let i = at(P.nose1); i < at(370); i++) {
+    assert.ok(P.wall[i] && P.wallD - T.halfWidth[i] >= 4.4);
+    assert.ok(P.lat(i * T.ds) - P.wallD >= 3.4 && T.wallR[i] - P.lat(i * T.ds) > 4);
+  }
+  assert.equal(P.wall[at(P.x0)], 0);
+  race.place(e, P.e0, -P.edgeD, 35);
+  e.driveThroughDue = 1;
+  race.enterPit(e, P.e0, P.edgeD);
+  let passedApex = false;
+  for (let step = 0; e.pit && step < 3600; step++) {
+    const { r, lat } = e.pit;
+    if (r > 322 && r < 370) {
+      passedApex = true;
+      assert.ok(lat > P.wallD + 3 && lat < T.wallR[at(r)] - 3);
+    }
+    race.pitStep(e, 1 / 60);
+  }
+  assert.ok(passedApex);
+  assert.equal(e.pit, null);
+  assert.equal(e.driveThroughDue, 0);
+  assert.ok(e.idx >= at(P.x1) - 1 && e.idx <= at(P.x1) + 1);
+});
+
+test('Turn 4 has a continuous exit kerb and gravel across the former drainage gap', () => {
+  const e = T.edges[1];
+  for (let i = at(2238); i <= at(2262); i++) {
+    assert.ok(e.rows[i] && e.taper[i] === 1);
+    assert.equal(T.surfaceAt(T, SURF, i, T.halfWidth[i] + 1.7), SURF.kerbExit);
+    assert.equal(T.surfaceAt(T, SURF, i, T.halfWidth[i] + 1.9), SURF.gravel);
+  }
+});
+
 test('Spielberg 2024 limits, gravel beds and painted aprons have distinct dry and wet grip', () => {
   for (const weather of ['dry', 'wet']) {
     const race = new Race(T, { mode: 'trial', weather, grid: [{ isPlayer: true }] });
@@ -88,6 +141,33 @@ function checkContact(i, point) {
   const d = ((point.x - blend(T.x)) * nx + (point.y - blend(T.y)) * ny) / (nx * nx + ny * ny);
   close(T.pit.pos((i + f) * T.ds, d).h + T.contactHeight(T, i, f, d), point.h);
 }
+
+test('Spielberg yellow kerbs roll down and narrow at the ends, with contact at the panel joints', () => {
+  for (const [side, start, apex] of [[-1, 314, 322], [-1, 1258, 1268], [1, 336, 374], [1, 1284, 1338]]) {
+    const e = T.edges[side], i = at(start), rows = e.ridges[i];
+    const crown = deterrent.findIndex(([x]) => x === 1.9);
+    assert.ok(rows[0].span < 0.1 && rows[0].heights[crown] === 0);
+    assert.equal(T.surfaceAt(T, SURF, i, side * (T.halfWidth[i] + 1.64)), SURF.runoff);
+    assert.ok(T.contactHeight(T, at(apex), 0, side * (T.halfWidth[at(apex)] + 1.9)) > 0.12);
+    let end = i, joints = 0;
+    while (e.ridges[end]) {
+      for (const row of e.ridges[end]) {
+        if (row.m > 1 && Math.abs(row.m / row.pitch - Math.round(row.m / row.pitch)) < 1e-6
+          && row.heights[crown] > 0) {
+          joints++;
+          assert.ok(row.heights[crown] < 0.125);
+        }
+        const x = ridgeOffset(row, deterrent[crown][0]);
+        const w = T.halfWidth[end] * (1 - row.f) + T.halfWidth[end + 1] * row.f;
+        if (row.heights[crown] > 0) close(T.contactHeight(T, end, row.f, side * (w + x)), row.heights[crown], 0.0005);
+      }
+      end++;
+    }
+    assert.ok(joints >= 3);
+    const tail = e.ridges[end - 1].at(-1);
+    assert.ok(tail.span < 0.1 && tail.heights[crown] === 0);
+  }
+});
 
 test('Spielberg tyres follow both triangle diagonals, the yellow crown and recessed gravel', () => {
   const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }] });

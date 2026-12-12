@@ -76,7 +76,7 @@ const SCENERY = {
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
   sakhir: { grass: [192, 175, 152], dry: 1, terrain: [187, 175, 163], hills: 11, kinds: ['palm'], count: 64, sea: false, sandy: true, town: false, fields: 0 },
   // alpine meadows below wooded mountainsides; no town on the horizon
-  alpine: { grass: [81, 102, 58], dry: 0.22, terrain: [65, 84, 51], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 17500, treeCell: 800, sea: false, town: false, fields: 0.45 },
+  alpine: { grass: [76, 116, 63], dry: 0.12, terrain: [66, 100, 55], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 17500, treeCell: 800, sea: false, town: false, fields: 0.45 },
   // dry inland hills with umbrella pines and a low town skyline
   catalan: { grass: [104, 110, 60], dry: 0.8, terrain: [118, 112, 70], hills: 34, kinds: ['umbrella', 'oak', 'cypress', 'umbrella'], count: 3000, sea: false, fields: 0.8 },
   // lush Belgian Ardennes: towering dark spruces, pines, European beeches and deep wooded valleys
@@ -445,7 +445,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
   const ttex = sakhir || silverstone || imola ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
-  const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: 0, vertexColors: true, sandy: !!sc.sandy }));
+  const terrain = new THREE.Mesh(tg, grassSurface(ttex, { base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, stripe: spielberg ? 0.048 : 0, stripeW: spielberg ? 8 : 2.6, vertexColors: true, sandy: !!sc.sandy }));
   terrain.receiveShadow = true;
   root.add(splitForCulling(terrain, 7));
   if (grid) root.userData.terrainHeight = grid.sampler(tpos);

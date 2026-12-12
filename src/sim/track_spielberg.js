@@ -84,8 +84,8 @@ const kerbZones = [
   [L, 174, 290, 5], [R, 296, 342, 1], [L, 336, 438, 3], // Niki Lauda
   [R, 784, 914, 5], [L, 938, 1030, 1], [R, 1030, 1108, 4],
   [L, 1106, 1242, 5], [R, 1246, 1294, 2], [L, 1284, 1400, 3], // Remus
-  [L, 1918, 2040, 5], [R, 2040, 2116, 2], [L, 2112, 2240, 4],
-  [R, 2228, 2340, 1], [L, 2260, 2398, 4],
+  [L, 1918, 2040, 5], [R, 2040, 2116, 2], [L, 2112, 2398, 4],
+  [R, 2228, 2340, 1],
   [R, 2416, 2536, 5], [L, 2546, 2674, 2], [R, 2660, 2796, 4],
   [R, 2802, 2866, 5], [L, 2860, 2980, 1], [R, 2968, 3020, 4],
   [R, 3024, 3146, 1], [L, 3122, 3250, 4],
@@ -109,7 +109,7 @@ export const spielberg = {
   ],
   pitSpec: {
     side: R, e0: -588, entryEnd: -522, e1: -270, nose0: -259,
-    lim0: -205, lim1: 155, nose1: 182, exitLaneD: 12, x0: 370, x1: 460,
+    lim0: -205, lim1: 155, nose1: 182, exitLaneD: 14.5, x0: 380, x1: 460,
     boxes: Array.from({ length: 10 }, (_, i) => -128 + 27 * i),
     // Independent Boxenstraße down the inside of the final turn. Trackgen
     // snaps the end points to the lane centres and resamples by arc length.

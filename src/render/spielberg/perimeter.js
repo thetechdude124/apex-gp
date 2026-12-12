@@ -109,6 +109,24 @@ export function buildPerimeter(root, T) {
     root.add(mesh);
   };
   const B = new Batch({ uv: false }), post = lin('#858991'), orange = lin('#fe8114');
+  // The concrete timing wall hands over to a double-sided, four-beam
+  // guardrail. Both faces follow the banking all the way round Turn 1.
+  const P = T.pit, { start, end } = P.exitRail;
+  const divider = i => i >= start && i < end;
+  const faces = [];
+  for (const h of [0.035, 0.375, 0.715, 1.055]) {
+    faces.push(corrugated.map(([x, y, v]) => [x, h + y, v]),
+      corrugated.map(([x, y, v]) => [0.27 - x, h + y, v]));
+  }
+  faces.push([[0.05, 1.375, 0], [0.22, 1.375, 1]]);
+  add(profileStrip(T, { d: () => -P.wallD, side: -1, mask: divider, profiles: faces, uLen: 4, compact: true }), zinc, true);
+  for (let i = start; i <= end; i++) {
+    const p = P.pos(i * T.ds, -P.wallD - 0.135);
+    const ry = Math.atan2(T.ty[i], T.tx[i]);
+    B.box(posts, 0.15, 1.45, 0.15, p.x, p.h + 0.64, -p.y, { ry, color: post });
+    if ((end - i) % 5 === 0) B.box(posts, 0.16, 0.085, 0.21, p.x, p.h + 1.415, -p.y, { ry, color: orange });
+  }
+  B.flush(root);
   for (const side of [1, -1]) {
     const { wall, gravel, paved, paint } = T.edges[side];
     const rail = side > 0 ? T.armcoL : T.armcoR;

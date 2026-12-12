@@ -215,7 +215,17 @@ function buildPitStructures(root, T, teams) {
     : [P.bypass ? P.e1 - 16 : P.e0 - 60, P.x1 + 50];
   const [paddockStart, paddockEnd] = P.followApron ? [P.e1 - 36, P.x0 + 80]
     : [P.exitPath ? P.nose0 : P.bypass ? P.e1 + 4 : P.e0 + 20, P.exitPath ? P.nose1 - 2 : P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20];
-  if (!P.exitPath) add(strip(T, apronStart, apronEnd, () => w2 + 1.4, lim, -0.012), laneMat);
+  if (P.exitRail) {
+    // Meet the open entry at full width and taper the exit into the
+    // shoulder, leaving the kerb and grass island on the circuit side.
+    const join = r => THREE.MathUtils.smoothstep(r, P.e1, P.nose0);
+    const merge = r => THREE.MathUtils.smoothstep(r, P.x0, P.x1);
+    const inner = r => THREE.MathUtils.lerp(P.laneD - P.bypass.halfW, P.wallD, join(r))
+      + (w2 - P.wallD) * merge(r);
+    const edge = r => THREE.MathUtils.lerp(P.laneD + P.bypass.halfW, lim(r), join(r));
+    const outerEdge = r => THREE.MathUtils.lerp(edge(r), w2, merge(r));
+    add(strip(T, P.e1, P.x1, inner, outerEdge, -0.012), laneMat);
+  } else if (!P.exitPath) add(strip(T, apronStart, apronEnd, () => w2 + 1.4, lim, -0.012), laneMat);
   if (paddockEnd > paddockStart + 10) add(strip(T, paddockStart, paddockEnd, lim, (r) => Math.max(lim(r), outer(r) - 0.25), P.exitPath ? .009 : -.014, 2, 1 / 5), paddockMat);
   // peel-off apron at the bypass pit entry opening (blends smoothly from track edge into the bypass road)
   if (P.bypass && P.entryEnd != null) {
@@ -239,6 +249,8 @@ function buildPitStructures(root, T, teams) {
       // The inner line flows around the splitter and opens into a marked
       // merge. Both lines and the assist use the same centre at each metre.
       ln(P.e0 + 42, P.x1 - 60, r => Math.max(w2 + 0.35, P.lat(r) - 3.1), 0.22);
+    } else if (P.exitRail) {
+      ln(P.e1, P.x1 - 10, r => Math.max(w2 + 0.35, P.lat(r) - 3.1));
     } else ln(P.e1 - (P.bypass ? 6 : 20), P.exitLaneD != null ? P.nose1 + 10 : P.x0 + 20, P.laneD - 3.1);
     ln(P.lim0, P.lim1, P.laneD + 3.1, 0.18, yellow);
   }
@@ -248,8 +260,8 @@ function buildPitStructures(root, T, teams) {
   }
   if (!P.exitPath && P.exitLaneD != null) {
     // continuous solid white pit-exit blend line hugging Turn 1's inside + outer pit-exit edge line
-    ln(P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
-    ln(P.nose1, P.x1 - 18, (r) => P.lat(r) + 3.1, 0.18, white);
+    if (!P.exitRail) ln(P.nose1, P.x1 - 10, w2 + 1.48, 0.24, white);
+    ln(P.exitRail ? P.lim1 : P.nose1, P.x1 - 18, (r) => P.lat(r) + 3.1, 0.18, white);
   } else if (P.releaseAtLimit) {
     ln(P.x0, P.x1 - 10, r => P.lat(r) + 3.1, 0.22);
     for (let r = P.nose1 + 6; r < P.x0 + 52; r += 5) {
@@ -263,7 +275,7 @@ function buildPitStructures(root, T, teams) {
   if (P.releaseAtLimit) bar(P.lim1, P.laneD - 3.1, P.laneD + 3.1, 1.5, new THREE.Color(0x15e684));
   else if (!P.exitPath) bar(P.lim1, P.laneD - 3.1, P.laneD + 3.1, 0.5);
   // hatching on the wedge ahead of the pit wall nose
-  const hatchStart = P.exitPath ? P.e1 - 10 : P.bypass ? P.nose0 - 18 : P.nose0 - 34;
+  const hatchStart = P.exitPath ? P.e1 - 10 : P.exitRail ? P.e1 : P.bypass ? P.nose0 - 18 : P.nose0 - 34;
   for (let r = hatchStart; r < P.nose0 - 3; r += 4.5) {
     const half = 0.25 + ((r - hatchStart) / Math.max(10, P.nose0 - hatchStart)) * 1.4;
     bar(r, P.wallD - half, P.wallD + half, 0.7);
@@ -333,16 +345,18 @@ function buildPitStructures(root, T, teams) {
   }
   const barrelTex = canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
   const barrelMat = new THREE.MeshStandardMaterial({ map: barrelTex, roughness: 0.6 });
-  for (const [r, dir] of [[P.nose0, -1], [P.nose1, 1]]) {
+  const noses = [[P.nose0, -1, P.wallD], [P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]];
+  if (P.entryNose != null) noses.push([P.entryNose * T.ds, -1, wallArr[P.entryNose] + 0.25]);
+  for (const [r, dir, d] of noses) {
     for (let k = 0; k < 3; k++) {
-      P.pos(r + dir * (0.6 + k * 0.95), side * P.wallD, o);
+      P.pos(r + dir * (0.6 + k * 0.95), side * d, o);
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.4 - k * 0.05, 0.4 - k * 0.05, 1.0, 14), barrelMat);
       b.position.set(o.x, o.h + 0.52, -o.y); b.castShadow = true; root.add(b);
     }
   }
 
-  // ---------- independent pit-entry bypass road (e.g. Red Bull Ring cutting inside Turn 10)
-  if (P.bypass) {
+  // Spielberg builds its open entry and verges with the rest of its road.
+  if (P.bypass && T.id !== 'spielberg') {
     const bp = P.bypass;
     const bStrip = (u0, u1, latA, latB, y, uvScale = 1 / 7) => {
       const pos = [], uv = [], idx = [], oo = {};
