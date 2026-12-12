@@ -248,8 +248,11 @@ export function buildTrack(def) {
   T.kappa = smoothClosed(kraw, 6);
   const ksm = smoothClosed(kraw, 60); // broad curvature for walls / kerbs
 
-  // elevation & optional cross-slope camber
-  const elev = def.elev ?? [[0, 0], [0.5, 0]];
+  // Metre marks can count back from the line, so layouts of different
+  // lengths can share the same approach to the finish.
+  const lapMetres = m => m < 0 ? L + m : m;
+  const elev = def.elevMetres?.map(([m, h]) => [lapMetres(m) / L, h])
+    ?? def.elev ?? [[0, 0], [0.5, 0]];
   const h0 = new Float64Array(N);
   for (let i = 0; i < N; i++) h0[i] = periodicCatmull(elev, i / N);
   T.h = smoothClosed(h0, def.elevSmooth ?? 200);
@@ -561,13 +564,12 @@ export function buildTrack(def) {
     const end = (r.a + r.len - Math.round(100 / ds)) % N;
     return { start, end, detect: (start - Math.round(180 / ds) + N) % N };
   });
-  if (def.sectorMetres) T.sectors = [0, ...def.sectorMetres.map(m => Math.round(m / ds))];
+  const at = m => Math.round(lapMetres(m) / ds) % N;
+  if (def.sectorMetres) T.sectors = [0, ...def.sectorMetres.map(at)];
   if (def.drsMetres) {
     const list = Array.isArray(def.drsMetres) ? def.drsMetres : [def.drsMetres];
     T.drs = list.map(({ detect, start, end }) => ({
-      detect: Math.round(detect / ds) % N,
-      start: Math.round(start / ds) % N,
-      end: Math.round(end / ds) % N,
+      detect: at(detect), start: at(start), end: at(end),
     }));
   }
   T.distBoards = [];

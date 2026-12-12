@@ -319,11 +319,25 @@ function drawTrackPreview(cv, T) {
   const s = Math.min(260 / (maxx - minx), 160 / (maxy - miny));
   const ox = (300 - (maxx - minx) * s) / 2, oy = (200 - (maxy - miny) * s) / 2;
   c.lineJoin = 'round';
-  c.beginPath();
-  for (let i = 0; i <= T.N; i += 3) { const k = i % T.N; const x = ox + (T.x[k] - minx) * s, y = 200 - (oy + (T.y[k] - miny) * s); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+  const trace = (start, end) => {
+    c.beginPath();
+    if (end < start) end += T.N;
+    for (let i = start; i <= end; i += 3) {
+      const k = i % T.N, x = ox + (T.x[k] - minx) * s, y = 200 - (oy + (T.y[k] - miny) * s);
+      if (i === start) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+  };
+  trace(0, T.N);
   c.closePath();
   c.strokeStyle = '#e10600'; c.lineWidth = 9; c.globalAlpha = 0.25; c.stroke();
   c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 3.5; c.stroke();
+  if (T.def.variantMetres) {
+    // Show which part changes between layouts, with DRS in the same green as the HUD.
+    trace(...T.def.variantMetres.map(m => Math.round(m / T.ds)));
+    c.strokeStyle = '#ffb444'; c.lineWidth = 5; c.stroke();
+    c.strokeStyle = '#40e79a';
+    for (const zone of T.drs) { trace(zone.start, zone.end); c.stroke(); }
+  }
   c.fillStyle = '#e10600'; c.fillRect(ox + (T.x[0] - minx) * s - 4, 200 - (oy + (T.y[0] - miny) * s) - 4, 8, 8);
 }
 
@@ -343,7 +357,9 @@ function vehicleOptions(onlyClass) {
 
 // the rivals' skill number in words (the number itself only means something once you have raced them)
 const diffLabel = (v) => `${+v < 15 ? 'Beginner' : +v < 40 ? 'Easy' : +v < 65 ? 'Medium' : +v < 90 ? 'Hard' : 'Expert'} · ${v}`;
-let selTrack = TRACKS[0].id;
+// Select direct links before drawing the cards so Quit to Menu shows the circuit just driven.
+const AUTO = new URLSearchParams(location.search);
+let selTrack = TRACKS.find(t => t.id === AUTO.get('auto'))?.id ?? TRACKS[0].id;
 function syncGridPosition() {
   const position = $('gridPosition');
   const count = clamp(+cfg.get('opps') + 1, 1, 20);
@@ -502,7 +518,6 @@ function toMenu() {
 // ---------------------------------------------------------------- online
 // (see net/session.js for how a race is shared between machines)
 const net = new Net();
-const AUTO = new URLSearchParams(location.search);
 const netProfile = () => ({ ...driverProfile(), vehicle: vehicleId($('vehicle').value), downforce: $('downforce').value, team: +$('team').value, car: { custom: cfg.get('livery') === 'custom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 } });
 const lobby = new Lobby({
   net, tracks: TRACKS, teams: TEAMS, vehicleOptions, profile: netProfile, audio: () => audio.init(),
@@ -1598,9 +1613,8 @@ if (AUTO.get('host')) {
 } else if (AUTO.get('room')) { lobby.open(AUTO.get('room')); if (AUTO.get('autojoin')) lobby.join(AUTO.get('room')); }
 // ?auto=<trackId>[&cam=n][&mode=trial] starts a session straight away (handy for testing / shortcuts)
 {
-  const q = new URLSearchParams(location.search);
+  const q = AUTO;
   if (q.get('auto')) {
-    selTrack = TRACKS.find(t => t.id === q.get('auto'))?.id ?? TRACKS[0].id;
     const s = readSettings();
     if (q.get('mode')) s.mode = q.get('mode');
     if (q.has('vehicle')) s.vehicle = vehicleId(q.get('vehicle'));
