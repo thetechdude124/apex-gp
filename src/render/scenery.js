@@ -75,6 +75,7 @@ function footprints(groups) {
   for (const g of groups) {
     g.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), box = new THREE.Box3();
+    if (g.userData.footprint) box.copy(g.userData.footprint);
     g.traverse((m) => {
       if (!m.isMesh) return;
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
@@ -142,6 +143,13 @@ function treeLines(T, ctx, kinds) {
   return out;
 }
 
+// Four quadrants limit the added draws when Spa is seen from above.
+const foliageCell = (x, z) => (x < 0 ? 0 : 1) + (z < 0 ? 0 : 2);
+function foliageGroup(groups, key) {
+  if (!groups.has(key)) groups.set(key, []);
+  return groups.get(key);
+}
+
 function upgradeTrees(root, T, ctx) {
   const layout = root.userData.treeSpots;
   if (!layout) return;
@@ -155,15 +163,14 @@ function upgradeTrees(root, T, ctx) {
   const m = new THREE.Matrix4(), c = new THREE.Color(), pos = new THREE.Vector3();
   const q = new THREE.Quaternion(), e = new THREE.Euler(), scale = new THREE.Vector3();
   for (const kind of kinds) {
-    const cast = [], near = [], far = new Map();
+    const cast = new Map(), near = new Map(), far = new Map();
     // Partition large forests so cameras can cull whole stands of distant
     // trees. Keep the original indices for scale, colour and belt transforms.
     const group = (d, x, z) => {
-      if (d < CAST_TREES) return cast;
-      if (d < ctx.q.near) return near;
-      const key = cell ? Math.floor(x / cell) + ',' + Math.floor(z / cell) : 0;
-      if (!far.has(key)) far.set(key, []);
-      return far.get(key);
+      const groups = d < CAST_TREES ? cast : d < ctx.q.near ? near : far;
+      if (T.spa) return foliageGroup(groups, foliageCell(x, z));
+      const key = groups === far && cell ? Math.floor(x / cell) + ',' + Math.floor(z / cell) : 0;
+      return foliageGroup(groups, key);
     };
     const trees = spots[kind];
     for (let i = 0; i < trees.length; i++) {
@@ -178,6 +185,7 @@ function upgradeTrees(root, T, ctx) {
     const { map, w, h } = treeAtlas(kind);
     const mat = foliageMaterial(map, { alphaTest: 0.38 });
     const geometries = [];
+    let depth;
     const build = (list, lod, shadow = false) => {
       if (!list.length) return;
       geometries[lod] ??= treeGeometry(w, h, kind, lod);
@@ -198,13 +206,15 @@ function upgradeTrees(root, T, ctx) {
       mesh.onBeforeRender = lightHook;
       if (shadow) {
         mesh.castShadow = true;
-        mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.38 });
+        depth ??= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.38 });
+        mesh.customDepthMaterial = depth;
       }
       mesh.userData.noAO = true;
       mesh.computeBoundingSphere();
       root.add(mesh);
     };
-    build(cast, 0, true); build(near, 0);
+    for (const list of cast.values()) build(list, 0, true);
+    for (const list of near.values()) build(list, 0);
     for (const list of far.values()) build(list, 1);
   }
 }
@@ -214,7 +224,8 @@ function undergrowth(root, T, ctx) {
   const sc = T.def.scenery, sandy = sc === 'desert' || sc === 'sakhir';
   const lush = { ardennes: 1.0, forest: 0.9, alpine: 0.75, med: 0.6, catalan: 0.55, desert: 0.14, sakhir: 0.08 }[sc] ?? 0.5;
   const R = rng(9917 + T.N);
-  const N = T.N, list = [];
+  const N = T.N, looks = Array.from({ length: 4 }, () => new Map());
+  const counts = [0, 0, 0, 0];
   const noise = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
   const stepI = Math.max(1, Math.round(2.2 / T.ds));
   for (let i = 0; i < N; i += stepI) {
@@ -234,36 +245,40 @@ function undergrowth(root, T, ctx) {
         const hh = ctx.height ? ctx.height(x, -y) : null;
         const gy = hh ?? T.h[i] - 0.45;
         if (ctx.blocked(x, gy, -y, 2.5)) continue;
-        list.push([x, gy - 0.1, -y, 0.4 + Math.pow(R(), 2) * 0.75, R() * 6.283, Math.floor(R() * 4)]);
+        const scale = 0.4 + Math.pow(R(), 2) * 0.75, rotation = R() * 6.283, look = Math.floor(R() * 4);
+        // Scale and tint use the original ordinal within each atlas variant.
+        const group = foliageGroup(looks[look], T.spa ? foliageCell(x, -y) : 0);
+        group.push([x, gy - 0.1, -y, scale, rotation, counts[look]++]);
       }
     }
   }
-  if (!list.length) return;
+  if (!counts.some(Boolean)) return;
   // two upright cards and a tilted cap; the four looks sit side by side in the atlas
   const map = bushAtlas();
   const mat = foliageMaterial(map, { alphaTest: 0.4, sway: 2.2, color: sandy ? 0xb9a57c : 0xd6dccf });
   const W = 2.5, H = 2.35, V1 = 0.47;
   for (let look = 0; look < 4; look++) {
-    const mine = list.filter((b) => b[5] === look);
-    if (!mine.length) continue;
+    if (!counts[look]) continue;
     const pos = [], uv = [], nor = [], col = [], idx = [], u0 = look / 4 + 0.004, u1 = (look + 1) / 4 - 0.004;
     const quad = (pts, vs, sh) => { const o = pos.length / 3; pts.forEach((p, k) => { pos.push(...p); const l = Math.hypot(p[0], (p[1] - H * 0.2) * 1.2 + 0.6, p[2]) || 1; nor.push(p[0] / l, ((p[1] - H * 0.2) * 1.2 + 0.6) / l, p[2] / l); uv.push([u0, u1, u1, u0][k], vs[k]); col.push(sh[k], sh[k], sh[k]); }); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
     for (const a of [0.2, 1.25, 2.3]) { const cx = Math.cos(a) * W / 2, cz = Math.sin(a) * W / 2; quad([[-cx, 0, -cz], [cx, 0, cz], [cx, H, cz], [-cx, H, -cz]], [0, 0, V1, V1], [0.62, 0.62, 1, 1]); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const mesh = new THREE.InstancedMesh(g, mat, mine.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
-    mine.forEach(([x, y, z, s, rot], k) => {
-      m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, rot, 0)), new THREE.Vector3(s * (0.9 + (k % 5) * 0.08), s, s * (0.9 + (k % 3) * 0.1)));
-      mesh.setMatrixAt(k, m);
-      const v = 0.8 + ((k * 53) % 29) / 29 * 0.36;
-      mesh.setColorAt(k, c.setRGB(v, v * (0.95 + (k % 4) * 0.03), v * 0.9));
-    });
-    mesh.onBeforeRender = (renderer) => foliageLight.update(renderer);
-    mesh.userData.noAO = true;
-    mesh.computeBoundingSphere();
-    root.add(mesh);
+    for (const mine of looks[look].values()) {
+      const mesh = new THREE.InstancedMesh(g, mat, mine.length);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+      mine.forEach(([x, y, z, s, rot, k], j) => {
+        m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(0, rot, 0)), new THREE.Vector3(s * (0.9 + (k % 5) * 0.08), s, s * (0.9 + (k % 3) * 0.1)));
+        mesh.setMatrixAt(j, m);
+        const v = 0.8 + ((k * 53) % 29) / 29 * 0.36;
+        mesh.setColorAt(j, c.setRGB(v, v * (0.95 + (k % 4) * 0.03), v * 0.9));
+      });
+      mesh.onBeforeRender = (renderer) => foliageLight.update(renderer);
+      mesh.userData.noAO = true;
+      mesh.computeBoundingSphere();
+      root.add(mesh);
+    }
   }
 }
 

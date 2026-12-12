@@ -69,7 +69,7 @@ export function buildSpaRoad(root, T, asp, sc) {
       const p = point(r, c);
       pos.push(p.x, p.y, p.z);
       if (mat === stripe) uv.push(c + .5, 0);
-      else uv.push(p.x / 7, p.z / 7);
+      else if (mat !== paint) uv.push(p.x / 7, p.z / 7);
       if (mat === paint || mat === stripe) colors[color].toArray(rgb, rgb.length);
     }
     for (let r = 1; r < rows.length; r++) for (let k = 1; k < w; k++) {
@@ -78,9 +78,26 @@ export function buildSpaRoad(root, T, asp, sc) {
       else idx.push(a, b, c, a, c, d);
     }
   }
-  for (const side of [-1, 1]) {
-    const p = side < 0 ? spa.left : spa.right;
-    for (let i = 0; i < book.n; i++) {
+  function flush() {
+    for (const [mat, batch] of batches) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(batch.pos, 3));
+      if (batch.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(batch.uv, 2));
+      if (batch.rgb.length) g.setAttribute('color', new THREE.Float32BufferAttribute(batch.rgb, 3));
+      g.setIndex(batch.idx);
+      g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.receiveShadow = true;
+      root.add(mesh);
+    }
+    batches.clear();
+  }
+  // Each metre already has independent vertices. Batch both shoulders in
+  // short stretches so unseen corners can be culled and indices stay 16-bit.
+  for (let i = 0; i < book.n; i++) {
+    if (i && i % 1024 === 0) flush();
+    for (const side of [-1, 1]) {
+      const p = side < 0 ? spa.left : spa.right;
       const j = book.wrap(i + 1), next = p.runoff[i] === p.runoff[j] ? j : i;
       const pos = (f, offset, lift = 0) => {
         const d = -side * offset;
@@ -144,6 +161,7 @@ export function buildSpaRoad(root, T, asp, sc) {
       if (!asphalt) band(from, p.bar[i] + .5, to, p.bar[j] + .5, 0, verge);
     }
   }
+  flush();
   const P = T.pit, w = exit.width;
   const profile = [[0, -3], [0, 1.05], [.36, 1.05], [.36, -3]];
   const lineAt = (rows, point, offset, color = 1, width = .2) =>
@@ -223,16 +241,6 @@ export function buildSpaRoad(root, T, asp, sc) {
   } else {
     pitLine(P.x0, P.x1, r => exit.divider(r + 560) - .55 - .1 * THREE.MathUtils.smoothstep(r, opening, P.x1));
   }
-  for (const [mat, batch] of batches) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(batch.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(batch.uv, 2));
-    if (batch.rgb.length) g.setAttribute('color', new THREE.Float32BufferAttribute(batch.rgb, 3));
-    g.setIndex(batch.idx);
-    g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, mat);
-    mesh.receiveShadow = true;
-    root.add(mesh);
-  }
+  flush();
   return { run, gravel, verge, kerb: paint };
 }

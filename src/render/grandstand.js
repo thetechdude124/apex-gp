@@ -9,7 +9,7 @@ import * as DT from './detail.js';
 import { foliageLight } from './nature.js';
 
 // One set of venue materials per session (they are disposed with the world).
-export function venueMats() {
+export function venueMats(bannerMap) {
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const m = {
     conc: std({ map: VT.concreteTex(), roughness: 0.92 }),
@@ -20,14 +20,14 @@ export function venueMats() {
     glass: std({ map: VT.glazingTex(), roughness: 0.08, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), // glazing lies a few centimetres off its wall: from across the circuit the depth buffer cannot tell them apart without help
     seat: std({ map: VT.seatTex(), roughness: 0.55 }),
     crowd: std({ map: VT.crowdStrips(), roughness: 1, alphaTest: 0.5, alphaToCoverage: true }),
-    banner: std({ map: DT.banners(), roughness: 0.55 }),
+    banner: std({ map: bannerMap ?? DT.banners(), roughness: 0.55 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), // lamps, LEDs
   };
   m.flag = flagMaterial();
   return m;
 }
 export function getVenue(root) {
-  if (!root.userData.apexVenue) root.userData.apexVenue = { mats: venueMats() };
+  if (!root.userData.apexVenue) root.userData.apexVenue = { mats: venueMats(root.userData.barrierBannerMap) };
   return root.userData.apexVenue;
 }
 // Indoor surfaces (garage interiors): lit by their own strip lights, not by the sun, which would

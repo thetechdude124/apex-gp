@@ -61,9 +61,10 @@ function spaFloodHaloTex() {
   return SPA_FLOOD_HALO;
 }
 
-export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night = false } = {}) {
+export function buildSpaLandmarks(root, T, { heightAt, night = false } = {}) {
   const clearZones = []; // { x, y, r } in sim coords so trees stay clear of landmarks
   const mats = getVenue(root).mats;
+  for (const mat of [mats.steel, mats.paint, mats.glow]) mat.userData.noUV = true;
   let standSeed = 0;
   const idxAt = (m) => Math.round((((m % T.length) + T.length) % T.length) / T.ds) % T.N;
   const minTrackDist = (x, y) => {
@@ -92,7 +93,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     const out = side === 1 ? -1 : 1;
     const rowD = 0.88, rowH = 0.54, y0 = 2.0, depth = rows * rowD, L = len / 2;
     // structured stand (terraces, crowd, truss roof) on a deep footing so a slope never undercuts it
-    const st = buildStand(mats, { len, rows, rowD, rowH, y0, covered, foot: 13, accent: '#c2151f', accent2: '#e9e2c8', seats: standSeed % 2 ? 2 : 0, seed: 20 + standSeed++ });
+    const st = buildStand(mats, { len, rows, rowD, rowH, y0, covered, foot: 13, buriedFoot: true, accent: '#c2151f', accent2: '#e9e2c8', seats: standSeed % 2 ? 2 : 0, seed: 20 + standSeed++ });
     if (solar) {
       const B = new Batch(), count = Math.ceil(len / 2);
       const rise = y0 + rows * rowH + 3.4 + .085 * (depth * .5 + .75);
@@ -218,7 +219,7 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
       g.rotation.y = Math.atan2(T.ty[i], T.tx[i]) + Math.PI; // +z faces the track
       g.rotation.z = -Math.atan2(b.h - a.h, segLen);
       const B = new Batch(), F = depth / 2, W = segLen - 0.6, bays = 6, bw = W / bays, dh = 3.6;
-      B.box(mats.conc, segLen, 8, depth, 0, -4.0, 0, { color: lin('#a9adb2') });                       // foundation into the hill
+      B.box(mats.conc, segLen, 8, depth, 0, -4.0, 0, { color: lin('#a9adb2'), skip: 'b' });                       // foundation into the hill
       B.box(mats.clad, W, 5.2, depth - 5, 0, 2.6, -2.5, { color: CL, skip: 'b' });                     // solid rear half
       for (let q = 0; q <= bays; q++) B.box(mats.clad, 0.5, 5.2, 5, -W / 2 + q * bw, 2.6, F - 2.5, { color: CL, skip: 'b' });
       B.box(mats.clad, W, 5.2 - dh, 0.5, 0, (5.2 + dh) / 2, F - 0.25, { color: CL });
@@ -299,8 +300,10 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
     const g = new THREE.Group();
     g.position.copy(V(T.x[i], T.y[i], T.h[i]));
     g.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
+    // The stream is buried under both banks. Reserve its channel for
+    // scenery placement without drawing a water surface under the terrain.
+    g.userData.footprint = new THREE.Box3(new THREE.Vector3(-2.75, 0, -47.5), new THREE.Vector3(2.75, 0, 47.5));
     const stoneMat = new THREE.MeshStandardMaterial({ map: TX.concrete(), color: 0x7b7e82, roughness: 0.95 });
-    const streamMat = new THREE.MeshStandardMaterial({ color: 0x3b1f18, roughness: 0.2, metalness: 0.1 }); // iron-rich reddish Eau Rouge stream!
     // Only the left parapet is exposed. The exit road crosses the stream
     // on a grass bank with a continuous guardrail on the right.
     {
@@ -312,11 +315,6 @@ export function buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, height
       const rail = new THREE.Mesh(new THREE.BoxGeometry(16, 0.18, 0.18), darkSteel);
       rail.position.set(0, 1.9, zOff); g.add(rail);
     }
-    // iron-tinted water strip visible down in the culvert ditch on either side
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 95), streamMat);
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(0, -3.1, 0);
-    g.add(water);
     root.add(g);
   }
 

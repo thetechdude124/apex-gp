@@ -111,13 +111,16 @@ export function buildWorld(scene, renderer, T, opts) {
     const i = 0;
     gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
     gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
-    const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
-    for (const s of [-1, 1]) {
-      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
-      pil.position.set(0, 4.5, s * (w2 + 2.5)); pil.castShadow = true; gantry.add(pil);
+    // Spa's truss and uprights are supplied by dressGantry.
+    if (!T.spa) {
+      const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
+      for (const s of [-1, 1]) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
+        pil.position.set(0, 4.5, s * (w2 + 2.5)); pil.castShadow = true; gantry.add(pil);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, T.width + 6), metal);
+      beam.position.set(0, 8.4, 0); beam.castShadow = true; gantry.add(beam);
     }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, T.width + 6), metal);
-    beam.position.set(0, 8.4, 0); beam.castShadow = true; gantry.add(beam);
     const lamps = [];
     for (let k = 0; k < 5; k++) {
       const pod = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.7), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.4 }));
@@ -268,8 +271,9 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   trackGeo.deleteAttribute('color');
   const track = new THREE.Mesh(trackGeo, trackMat);
   track.receiveShadow = true;
-  // These circuits split the road after attaching their shader attributes.
-  if (!spielberg && !sakhir && !silverstone && !imola) root.add(track);
+  if (T.spa) root.add(...splitForCulling(track, 5).children);
+  // The other custom roads split the mesh after attaching their shader attributes.
+  else if (!spielberg && !sakhir && !silverstone && !imola) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = T.spa ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -484,7 +488,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const customStands = spielberg || sakhir || silverstone || imola;
+  const customStands = spielberg || sakhir || silverstone || imola || T.spa;
   const standMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
   const roofMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
   const crowdMat = customStands ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
@@ -570,7 +574,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   if (sc === waldring) {
     buildHallbergVenue(root, T, { night: activeTime.night, surfaces, grid: gridMat, finish: sf.material });
   } else if (T.id === 'spa') {
-    const lm = buildSpaLandmarks(root, T, { crowdMat, standMat, roofMat, heightAt, night: !!activeTime.night });
+    const lm = buildSpaLandmarks(root, T, { heightAt, night: !!activeTime.night });
     treeClear.push(...lm.clearZones);
   } else if (spielberg) {
     root.userData.woodland = woodland;

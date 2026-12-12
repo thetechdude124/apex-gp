@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as DT from './detail.js';
+import { splitForCulling } from './batch.js';
 import { camberY, ribbon, ribbonWall, profileStrip } from './ribbons.js';
 
 const WALL_H = 1.05;
@@ -40,8 +41,17 @@ function post(p0, p1, r) {
 
 export function buildBarriers(root, T) {
   const N = T.N, w2 = T.width / 2;
+  const compact = !!T.spa;
   // (shadows come from one cheap proxy strip per side, not from the detailed sections)
-  const add = (g, mat, o = {}) => { if (!g.index || g.index.count) root.add(Object.assign(new THREE.Mesh(g, mat), { castShadow: false, receiveShadow: true }, o)); };
+  const add = (g, mat, o = {}) => {
+    if (g.index && !g.index.count) return;
+    if (compact && !mat.map) g.deleteAttribute('uv');
+    const mesh = Object.assign(new THREE.Mesh(g, mat), { receiveShadow: true }, o);
+    // Split the long runs of detailed rails, posts and tyres without
+    // duplicating their vertex buffers. Short stretches stay in one draw.
+    if (compact && g.index?.count >= 60000) root.add(...splitForCulling(mesh, 2).children);
+    else root.add(mesh);
+  };
   const shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   const at = (i, d, y) => new THREE.Vector3(T.x[i] + T.nx[i] * d, T.h[i] + camberY(T, i, d) + y, -(T.y[i] + T.ny[i] * d));
 
@@ -57,6 +67,10 @@ export function buildBarriers(root, T) {
   const postMat = new THREE.MeshStandardMaterial({ color: 0x7d848b, metalness: 0.75, roughness: 0.45 });
   const contactMat = new THREE.MeshBasicMaterial({ map: DT.contactStrip(), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const fenceMat = new THREE.MeshStandardMaterial({ map: DT.fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false });
+  if (T.spa) {
+    root.userData.pitFenceMap = fenceMat.map;
+    root.userData.barrierBannerMap = adMat.map;
+  }
   const tyreMat = new THREE.MeshStandardMaterial({ map: DT.tyreWall(), roughness: 0.85, side: THREE.DoubleSide });
   const tyreTop = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.9 });
 
@@ -71,18 +85,19 @@ export function buildBarriers(root, T) {
     const line = (i) => side * wall[i];
 
     // ---- concrete wall (everywhere there is no guardrail or pit-entry opening)
-    add(profileStrip(T, { d: line, side, profile: CONCRETE, uLen: 8, mask: (i) => !isArmco(i) && !isGap(i) }), concreteMat);
+    add(profileStrip(T, { d: line, side, profile: CONCRETE, uLen: 8, mask: (i) => !isArmco(i) && !isGap(i), compact }), concreteMat);
 
     // ---- sponsor boards: a flat panel standing just proud of the concrete, with a capping rail
-    const board = ribbonWall(T, (i) => side * (wall[i] - 0.03), 0.09, WALL_H + 0.03, side === 1 ? 60 : -60, 1, (i) => !isArmco(i) && !isGap(i) && adZone(i));
+    const hasBoard = i => !isArmco(i) && !isGap(i) && adZone(i);
+    const board = ribbonWall(T, (i) => side * (wall[i] - 0.03), 0.09, WALL_H + 0.03, side === 1 ? 60 : -60, 1, hasBoard, compact);
     add(board, adMat);
-    add(profileStrip(T, { d: (i) => side * (wall[i] - 0.05), side, profile: [[0, WALL_H, 0], [0, WALL_H + 0.05, 0], [0.22, WALL_H + 0.05, 1], [0.22, WALL_H, 1]], uLen: 4, mask: (i) => !isArmco(i) && !isGap(i) && adZone(i) }), frameMat);
+    add(profileStrip(T, { d: (i) => side * (wall[i] - 0.05), side, profile: [[0, WALL_H, 0], [0, WALL_H + 0.05, 0], [0.22, WALL_H + 0.05, 1], [0.22, WALL_H, 1]], uv: !compact, uLen: 4, mask: hasBoard, compact }), frameMat);
 
     // ---- Armco: two W-beams on steel posts, over a low kerb
     if (hasArmco && [...Array(N).keys()].some(isArmco)) {
-      add(profileStrip(T, { d: line, side, profile: KERBING, uLen: 8, mask: isArmco }), concreteMat);
-      const rails = RAILS.map((y0) => profileStrip(T, { d: line, side, profile: WBEAM.map(([x, y], k) => [x, y0 + y, k / 4]), uLen: 4, mask: isArmco }));
-      add(mergeGeometries(rails), steelMat);
+      add(profileStrip(T, { d: line, side, profile: KERBING, uLen: 8, mask: isArmco, compact }), concreteMat);
+      const profiles = RAILS.map(y0 => WBEAM.map(([x, y], k) => [x, y0 + y, k / 4]));
+      add(profileStrip(T, { d: line, side, profiles, uv: !compact, uLen: 4, mask: isArmco, compact }), steelMat);
       for (let i = 0; i < N; i += 2) {
         if (!isArmco(i)) continue;
         const d = side * (wall[i] + 0.13);
@@ -95,13 +110,14 @@ export function buildBarriers(root, T) {
     }
 
     // ---- shadow caster for everything on this side: a plain strip down the middle of the barrier
-    root.add(Object.assign(new THREE.Mesh(ribbonWall(T, (i) => side * (wall[i] + 0.33), -0.1, WALL_H, 8, 1, (i) => !isGap(i)), shadowMat), { castShadow: true, renderOrder: -1 }));
+    add(ribbonWall(T, i => side * (wall[i] + 0.33), -0.1, WALL_H, 8, 1, i => !isGap(i), compact),
+      shadowMat, { castShadow: true, receiveShadow: false, renderOrder: -1 });
 
     // ---- soft contact shadow where the barrier meets the ground
-    root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 0.02), d1: (i) => side * (wall[i] - 1.5), y: () => 0.012, mask: (i) => !open(i) }), contactMat), { renderOrder: 1 }));
+    root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 0.02), d1: (i) => side * (wall[i] - 1.5), y: () => 0.012, mask: (i) => !open(i), compact }), contactMat), { renderOrder: 1 }));
 
     // ---- debris fence and its posts (every 8 m, following the crank at the top)
-    root.add(Object.assign(new THREE.Mesh(profileStrip(T, { d: line, side, profile: FENCE, uLen: 1, mask: (i) => !isGap(i) }), fenceMat), { renderOrder: 3, userData: { noAO: true } }));
+    root.add(Object.assign(new THREE.Mesh(profileStrip(T, { d: line, side, profile: FENCE, uLen: 1, mask: (i) => !isGap(i), compact }), fenceMat), { renderOrder: 3, userData: { noAO: true } }));
     for (let i = 0; i < N; i += 4) {
       if (isGap(i)) continue;
       const pts = FENCE.map(([x, y]) => at(i, side * (wall[i] + x + 0.04), y));
@@ -115,11 +131,11 @@ export function buildBarriers(root, T) {
     if (tyres) {
       add(tyres.face, tyreMat);
       add(tyres.top, tyreTop);
-      root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 1.02), d1: (i) => side * (wall[i] - 2.4), y: () => 0.0, mask: hasTyres }), contactMat), { renderOrder: 1 }));
+      root.add(Object.assign(new THREE.Mesh(ribbon(T, { d0: (i) => side * (wall[i] - 1.02), d1: (i) => side * (wall[i] - 2.4), y: () => 0.0, mask: hasTyres, compact }), contactMat), { renderOrder: 1 }));
     }
   }
-  if (postGeos.length) root.add(Object.assign(new THREE.Mesh(mergeGeometries(postGeos), postMat), { castShadow: false }));
-  if (armcoPosts.length) root.add(Object.assign(new THREE.Mesh(mergeGeometries(armcoPosts), postMat), { receiveShadow: true }));
+  if (postGeos.length) add(mergeGeometries(postGeos), postMat, { receiveShadow: false });
+  if (armcoPosts.length) add(mergeGeometries(armcoPosts), postMat);
 }
 
 // Stacked tyres bolted together in front of the wall: each stack is a rounded bulge, so the

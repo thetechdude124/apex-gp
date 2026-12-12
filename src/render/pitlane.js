@@ -200,13 +200,14 @@ function buildPitStructures(root, T, teams) {
   try { upgradeScenery(root, T); } catch (err) { console.error('scenery upgrade failed', err); }
 
   // ---------- surfaces: apron + lane, working area, paddock
-  const asp = root.userData.pitAsphalt ?? TX.asphalt();
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
-  const laneMat = new THREE.MeshStandardMaterial({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.28, 0.28), color: 0xd6d8dc, roughness: 0.93, ...po });
+  // Spa's road mesh already includes the lane and apron.
+  const asp = !P.exitPath || P.bypass ? (root.userData.pitAsphalt ?? TX.asphalt()) : null;
+  const laneMat = asp && new THREE.MeshStandardMaterial({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.28, 0.28), color: 0xd6d8dc, roughness: 0.93, ...po });
   const conc = TX.concrete(); conc.repeat.set(1, 1);
   const paddockMat = new THREE.MeshStandardMaterial({ map: conc, color: 0xb9bcc0, roughness: 0.95, ...po });
   const venue = getVenue(root);
-  venue.lightPavement?.(laneMat, 7);
+  if (laneMat) venue.lightPavement?.(laneMat, 7);
   venue.lightPavement?.(paddockMat, 5);
   const laneEdge = P.followApron ? P.laneD + 3.1 : P.garageD + 1.5;
   const lim = (r) => Math.max(w2 + 1.6, Math.min(outer(r) - 0.25, laneEdge));
@@ -539,6 +540,9 @@ function buildPitCrewAndGuide(root, T, teams) {
     const zs = side === 1 ? -1 : 1; // local z of the garage side (three -z is sim left)
     const WHEELS = [[FRONT_X, 0.8], [FRONT_X, -0.8], [REAR_X, 0.78], [REAR_X, -0.78]];
     P.boxes.forEach((rb, k) => {
+      // Race assigns boxes consecutively. Leave the unused garages in
+      // place, but don't build animated crews that can never be called.
+      if (T.spa && teams.length && k >= teams.length) return;
       const t = teams[k];
       const grp = new THREE.Group();
       P.pos(rb, side * P.boxD, o);
