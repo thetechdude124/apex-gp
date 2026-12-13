@@ -21,6 +21,7 @@ const BASE = new URL('../assets/radio/', import.meta.url);
 function onEvent(ev, race, p) {
   const text = ev.text; let m;
   if (/^YELLOW FLAG ·/.test(text)) return [[N('crashed', race.entries[ev.car])], 1];
+  if (ev.dmg && !/^FRONT WING/.test(text)) return null; // (only the open-wheeler lines are recorded so far: the HUD says what broke)
   if (/^FRONT WING DAMAGE/.test(text)) return [[F(race.pitRule !== 'off' && race.laps - p.lap >= 1 ? 'dmg_box' : 'dmg_stay')], 1];
   if (/^CRASHED · OUT/.test(text)) return [[F('out_me')], 2];
   if (/^SAFETY CAR DEPLOYED/.test(text)) return [[F(race.scStop(p) ? 'sc_box' : 'sc_out')], 2];

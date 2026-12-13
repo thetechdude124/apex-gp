@@ -94,3 +94,13 @@ export function rivalVehicle(index, playerCar, mixed) {
   const offset = Math.max(0, gtCars.indexOf(playerCar) + 1);
   return gtCars[(Math.floor(index / classes.length) + offset) % gtCars.length];
 }
+
+// What breaks when a car hits something nose first, in the words a team would use, by class:
+// open-wheelers lose the front wing, prototypes the nose bodywork, GT cars the splitter and the
+// front of the body. `title` for the HUD, `fix` for the pit board.
+export function damagePart(vehicle) {
+  const cls = VEHICLES[vehicleId(vehicle)]?.classId;
+  if (cls === 'f1' || cls === 'f2') return { title: 'FRONT WING DAMAGE', fix: 'pit for a new front wing', wing: true };
+  if (cls === 'lmp1' || cls === 'lmp2') return { title: 'NOSE DAMAGE', fix: 'pit for a new nose section', wing: false };
+  return { title: 'FRONT-END DAMAGE', fix: 'pit for a new splitter and bumper', wing: false };
+}

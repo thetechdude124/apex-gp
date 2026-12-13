@@ -1,6 +1,6 @@
 // DOM HUD: timing tower, lap/sector timing, delta, speed/gear/rev lights, ERS/DRS,
 // pedal bars, minimap, toasts, start lights, results.
-import { CLASSES, VEHICLES } from './sim/vehicles.js';
+import { CLASSES, VEHICLES, damagePart } from './sim/vehicles.js';
 import { bindings } from './bindings.js';
 import { BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance } from './sim/pit.js';
 import { COMPOUNDS } from './sim/physics.js';
@@ -237,10 +237,15 @@ export class HUD {
     // sectors
     for (let k = 0; k < 3; k++) {
       const el = $(`s${k + 1}`);
-      const st = player.sectorIdx > k ? player.curSectors[k] : player.lastSectors[k];
+      // purple: fastest of anyone this session; green: your own best so far (your first time through
+      // a sector is a best); yellow: slower than your best; struck out: the lap was invalid (track
+      // limits), so the sector cannot count
+      const cur = player.sectorIdx > k, st = cur ? player.curSectors[k] : player.lastSectors[k];
+      const bad = (cur ? player.curBad : player.lastBad)?.[k];
       let cls = '';
       if (st != null) {
-        if (race.bestSectors && race.bestSectors[k] != null && st <= race.bestSectors[k] + 1e-6) cls = 'purple';
+        if (bad) cls = 'invalid';
+        else if (race.bestSectors && race.bestSectors[k] != null && st <= race.bestSectors[k] + 1e-6) cls = 'purple';
         else if (player.bestSectors[k] != null && st <= player.bestSectors[k] + 1e-6) cls = 'green';
         else cls = 'yellow';
       }
@@ -424,10 +429,10 @@ export class HUD {
         $('pitnows').textContent = signal[2];
       }
     }
-    // damage: how much of the front wing is left
+    // damage: what broke (by car class) and how much downforce it costs
     {
       const d = player.dnf ? -1 : Math.round((player.dmg || 0) * 20);
-      if (d !== this.dmgWas) { this.dmgWas = d; const el = $('dmg'); el.style.display = d > 3 ? 'block' : 'none'; el.className = d > 10 ? 'bad' : ''; el.innerHTML = d > 3 ? `<b>FRONT WING DAMAGE</b><span>−${Math.round(d * 5 * 0.3)}% downforce${race.pitRule !== 'off' ? ' · pit for a new nose' : ''}</span>` : ''; }
+      if (d !== this.dmgWas) { this.dmgWas = d; const el = $('dmg'); el.style.display = d > 3 ? 'block' : 'none'; el.className = d > 10 ? 'bad' : ''; const part = damagePart(player.vehicle); el.innerHTML = d > 3 ? `<b>${part.title}</b><span>−${Math.round(d * 5 * 0.3)}% downforce${race.pitRule !== 'off' ? ` · ${part.fix}` : ''}</span>` : ''; }
     }
     // flags: what is happening and what to do about it, in one place. The safety car (why it is
     // out, who to follow, whether the assist is holding you back), a yellow ahead of you (how far),
@@ -442,7 +447,7 @@ export class HUD {
         else {
           const q = race.queueAhead(player, 2000);
           const who = !q ? '' : q.who === 'sc' ? 'the safety car' : q.who?.name || 'the car ahead';
-          const tail = !q ? why : q.gap > 120 ? `Catch up with the queue: ${who} is ${Math.round(q.gap / 50) * 50} m ahead` : `Follow ${who}. No overtaking${player.scHold ? ' · assist holding your gap' : ''}`;
+          const tail = !q ? 'Slow down: the safety car is coming out' : q.gap > 120 ? `Catch up with the queue: ${who} is ${Math.round(q.gap / 50) * 50} m ahead` : `Follow ${who}. No overtaking${player.scHold ? ' · assist holding your gap' : ''}`;
           fl = `sc|SAFETY CAR|${tail}|${why}`;
         }
       } else if (on && race.flagAt(player.idx, player) === 'yellow') {

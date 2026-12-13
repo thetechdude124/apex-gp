@@ -1,7 +1,7 @@
 // Race manager: physics substeps, track surfaces, walls, car-to-car contact,
 // slipstream/dirty air, DRS detection, laps/sectors/gaps, track limits, results.
 import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, tyreGrip, warmGrip, WARM } from './physics.js';
-import { SETUPS, VEHICLES, vehicleId, carParams } from './vehicles.js';
+import { SETUPS, VEHICLES, vehicleId, carParams, damagePart } from './vehicles.js';
 import {
   ASSIST_DECEL, ASSIST_MARGIN, BOX_LENGTH, BOX_WIDTH, JUMP_WAIT, SERVICE_TIME, SPEED_WAIT,
   boxBrake, boxError, boxOffset, brakingDistance, bypassBraking, pitProjection,
@@ -103,6 +103,20 @@ export class Race {
       if (scOpt && typeof scOpt === 'object') this.scPlan = { lap: scOpt.lap, frac: scOpt.frac ?? 0.3 };
       else if (scOpt === 'on' && this.laps >= 5 && Math.random() < 0.6) this.scPlan = { lap: 2 + Math.floor(Math.random() * (this.laps - 4)), frac: 0.1 + Math.random() * 0.8 };
     }
+    // Rivals crash on their own as well, whatever the damage level (except off): each race draws how
+    // many (on average one every ten laps, at most three) and when. Who is chosen when the moment
+    // comes, among rivals well away from the driver (300 m either way) with nobody right behind, so a
+    // rival's crash is something the driver sees the result of, not something that takes them out.
+    this.crashPlan = [];
+    if (solo && this.damageModel && opts.grid.length >= 4 && this.laps >= 2) {
+      let n = 0; const lambda = 0.1 * this.laps;
+      for (let p = Math.exp(-lambda), u = Math.random(); u > p && n < 3; n++) u *= Math.random();
+      for (let k = 0; k < n; k++) {
+        const at = 1.25 + Math.random() * (this.laps - 1.75); // (not in the first quarter of lap 2's run-up, not on the last half lap)
+        this.crashPlan.push({ lap: Math.floor(at), frac: at % 1 });
+      }
+    }
+    this.scUsed = 0;
     const boxOf = new Map();
 
     const n = opts.grid.length;
@@ -543,7 +557,7 @@ export class Race {
     if (this.isTimeTrial) {
       // Abandon the in-lap. Timing resumes on the first crossing on track.
       e.lapStart = e.lapTrace = null;
-      e.curSectors = [];
+      e.curSectors = []; e.curBad = [];
       e.sectorIdx = 0;
       e.lapValid = true;
       e.pitReq = false;
@@ -1036,13 +1050,28 @@ export class Race {
         this.scPlan = null;
       }
     }
+    // the race's own rival crashes (see crashPlan)
+    if (this.crashPlan.length && lead && this.order[0].finishedAt == null) {
+      const due = this.crashPlan.find((q) => lead.lap > q.lap || (lead.lap === q.lap && lead.s / L > q.frac));
+      if (due && (this.time - (this.crashTry || 0) > 3)) {
+        this.crashTry = this.time;
+        const pl = this.player;
+        const away = (e) => { if (!pl) return true; const d = Math.abs(e.s - pl.s); return Math.min(d, L - d) > 300; };
+        const c = this.entries.filter((e) => e.ai && !e.isPlayer && !e.pit && !e.pitReq && e.finishedAt == null && !e.dnf && e.losing == null && e.lap >= 1 && !P.zone[e.idx] && e.body.speed() > 40 && away(e) && this.clearBehind(e, 80));
+        if (c.length) {
+          const e = c[Math.floor(Math.random() * c.length)];
+          e.losing = this.time; e.loseSide = Math.sign(e.d) || 1;
+          this.crashPlan.splice(this.crashPlan.indexOf(due), 1);
+        } else if (lead.lap > due.lap + 1 || this.laps - lead.lap < 1) this.crashPlan.splice(this.crashPlan.indexOf(due), 1); // (no good moment came)
+      }
+    }
     // wrecks: a car out of the race where it stopped. Beside the road it brings the safety car out
     // (or, without one, the marshals clear it under yellows in a while)
     for (const e of this.entries) {
       if (e.losing != null && !e.dnf && this.time - e.losing > 5 && e.body.speed() < 6) this.crash(e);
       if (!e.dnf || !e.retired || e.gone) continue;
-      if (!e.scCalled && !this.sc && this.scOn && lead && this.laps - lead.lap >= 1 && Math.abs(e.d) < w2 + 9) {
-        e.scCalled = true;
+      if (!e.scCalled && !this.sc && this.scOn && lead && this.laps - lead.lap >= 1 && Math.abs(e.d) < w2 + 9 && (this.scUsed < 1 || this.laps >= 10)) {
+        e.scCalled = true; this.scUsed++;
         this.scWhy = e.name;
         this.sc = { phase: 'yellow', t: 0, vis: false, onTrack: false, lights: true, X: 0, Y: 0, h: 0, psi: 0, v: 0, s: 0, d: 0, r: P.x0, dist: 0, led: 0, rt: 0, off: 0, r0: 0, pitting: false, rel: {}, owe: {} };
       } else if (!this.scOut && this.time - e.wreckT > 22 && !e.isPlayer) e.gone = true;
@@ -1142,7 +1171,7 @@ export class Race {
     const was = e.dmg;
     e.dmg = Math.min(M.cap, e.dmg + add);
     if (e.dmg >= 1) { this.crash(e); return; }
-    if (e.isPlayer && was < 0.15 && e.dmg >= 0.15) this.events.push({ t: this.time, type: 'warn', text: 'FRONT WING DAMAGE' });
+    if (e.isPlayer && was < 0.15 && e.dmg >= 0.15) this.events.push({ t: this.time, type: 'warn', text: damagePart(e.vehicle).title, dmg: true });
   }
   crash(e) {
     if (e.dnf) return;
@@ -1350,6 +1379,7 @@ export class Race {
       for (let j = i + 1; j < es.length; j++) {
         const B = es[j];
         if (B.dsq || B.gone || B.ghost > 0 || B.pit) continue;
+        if (this.damageModel && !this.damageModel.tail && (A.isPlayer || B.isPlayer) && (A.losing != null || B.losing != null || A.dnf || B.dnf)) continue; // (forgiving: another car's crash is not yours)
         let ds = Math.abs(A.s - B.s);
         if (ds > L / 2) ds = L - ds;
         if (ds > 7) continue;
@@ -1428,12 +1458,12 @@ export class Race {
           if (this.bestLap == null || lt < this.bestLap) { this.bestLap = lt; this.bestBy = e; }
         }
         this.closeSector(e, 2);
-        e.lastSectors = e.curSectors.slice();
+        e.lastSectors = e.curSectors.slice(); e.lastBad = (e.curBad || []).slice();
       }
       e.lapStart = this.isTimeTrial && e.pit ? null : tCross;
       e.sectorStart = tCross;
       e.sectorIdx = 0;
-      e.curSectors = [];
+      e.curSectors = []; e.curBad = [];
       e.lapValid = true;
       e.lapTrace = e.lapStart == null ? null : new Float32Array(Math.ceil(N / 10));
       if (this.mode === 'race' && this.racing && e.finishedAt == null) {
@@ -1616,6 +1646,7 @@ export class Race {
     const now = k === 2 && this.tCross ? this.tCross : this.time;
     const st = now - e.sectorStart;
     e.curSectors[k] = st;
+    (e.curBad ||= [])[k] = !e.lapValid; // (a lap cut or run wide: its sectors cannot be bests)
     if (e.lapValid && (e.bestSectors[k] == null || st < e.bestSectors[k])) e.bestSectors[k] = st;
     if (e.lapValid && (this.bestSectors?.[k] == null || st < this.bestSectors[k])) {
       this.bestSectors = this.bestSectors || [null, null, null];

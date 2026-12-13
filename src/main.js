@@ -816,7 +816,7 @@ function startSession(s, inspectionPose) {
     pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)), pitLimit: race.pitLimit, box: player.box });
     buildDrsMarkers(world.root, T);
     flagFx = buildFlagPanels(world.root, T);
-    if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#0d5c4a', color2: '#d6ff3d' }));
+    if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#c9ced4', color2: '#d6ff3d' }));
     world.startWeather({ wet: weather !== 'dry', wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
     applyWorldQuality();
     lineOn = s.line;

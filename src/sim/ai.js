@@ -384,17 +384,14 @@ export class AIDriver {
     // attacking down the inside: brake that little bit later
     if (this.mode === 'lane' && this.ahead && this.aheadGap < 16 && this.corner && this.corner.dist < v * 2.2 && Math.sign(this.u) === this.corner.side) vt *= 1 + 0.02 * this.aggr * this.craft;
     if (this.blue && kap < 1 / 150) vt *= 0.94;
-    // Drivers get it wrong. Now and then one misses a braking point (arrives a bit too fast and runs
-    // wide), and rarely one loses the car altogether and goes off into the barrier on the outside:
-    // that is the end of their race. Neither happens with a car close in front (a missed braking point there is
-    // a rear-ending, which the driver in front could do nothing about), nor on the first lap, when a
-    // laptop driver in the pack has enough to deal with. At most one rival a race loses the car this
-    // way (the race may plan one more of its own: see Race.safetyCar).
+    // Drivers get it wrong: now and then one misses a braking point (arrives a bit too fast and runs
+    // wide). Never with a car close in front (a missed braking point there is a rear-ending, which
+    // the driver in front could do nothing about), nor on the first lap, when a laptop driver in the
+    // pack has enough to deal with. Rivals who lose the car altogether are planned by the race
+    // (Race.crashPlan), away from the driver.
     if (this.error > 0) { vt *= 1.12; this.error -= dt; }
     else if (R.damage && R.racing && !this.startEnd && !R.scOut && e.finishedAt == null && e.lap >= 2 && this.corner && this.corner.dist < v * 2.2 && v > 45 && !(this.ahead && this.aheadGap < 30)) {
-      const risk = (1 - this.consistency + 0.012) * dt * (R.wet ? 2 : 1), x = Math.random();
-      if (x < risk * 0.006 && !e.isPlayer && !R.lostCar && R.clearBehind?.(e, 80)) { e.losing = R.time; e.loseSide = -this.corner.side || 1; R.lostCar = true; }
-      else if (x < risk * 0.06) this.error = 0.7 + Math.random() * 0.5;
+      if (Math.random() < (1 - this.consistency + 0.012) * dt * (R.wet ? 2 : 1) * 0.06) this.error = 0.7 + Math.random() * 0.5;
     }
     if (this.mistake > 0) { vt *= 1.05; this.mistake -= dt; }
     else if (R.racing && kap > 1 / 100 && Math.random() < (1 - this.consistency) * dt * 0.3) this.mistake = 0.7;
