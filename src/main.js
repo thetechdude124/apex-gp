@@ -61,9 +61,9 @@ let composer, post = null, sunShadows = null, frameNo = 0;
 // far / farEvery: wide cascade (map size, frames between redraws). ao: resolution divisor + samples.
 // blurTaps / blurMask: motion blur quality. probe: seconds between reflection captures (0 = static sky map).
 const QUALITY = {
-  low: { rivals: RIVAL_RANGES.low, pr: 1, samples: 0, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: { div: 3, samples: 6, radius: 1.0, intensity: 0.9 }, contact: false, bloom: false, blurTaps: 4, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrorEvery: 3 },
-  med: { rivals: RIVAL_RANGES.med, pr: Math.min(1.5, devicePixelRatio), samples: 4, shadow: 2048, shadowHalf: 45, far: 2048, farEvery: 4, ao: { div: 3, samples: 6 }, contact: true, bloom: true, blurTaps: 6, blurMask: false, rainLens: true, heat: true, wetRefl: 3, probe: 1.6, mirrorEvery: 2 },
-  high: { rivals: RIVAL_RANGES.high, pr: Math.min(2, devicePixelRatio), samples: 4, shadow: 4096, shadowHalf: 45, far: 2048, farEvery: 3, ao: { div: 3, samples: 9 }, contact: true, bloom: true, blurTaps: 8, blurMask: true, rainLens: true, heat: true, wetRefl: 2, probe: 0.6, mirrorEvery: 2 },
+  low: { rivals: RIVAL_RANGES.low, pr: 1, samples: 0, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: { div: 3, samples: 6, radius: 1.0, intensity: 0.9 }, contact: false, bloom: false, blurTaps: 4, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrorEvery: 4, carFine: 0.5 },
+  med: { rivals: RIVAL_RANGES.med, pr: Math.min(1.5, devicePixelRatio), samples: 4, shadow: 2048, shadowHalf: 45, far: 2048, farEvery: 4, ao: { div: 3, samples: 6 }, contact: true, bloom: true, blurTaps: 6, blurMask: false, rainLens: true, heat: true, wetRefl: 3, probe: 1.6, mirrorEvery: 3, carFine: 0.62 },
+  high: { rivals: RIVAL_RANGES.high, pr: Math.min(2, devicePixelRatio), samples: 4, shadow: 4096, shadowHalf: 45, far: 2048, farEvery: 3, ao: { div: 3, samples: 9 }, contact: true, bloom: true, blurTaps: 8, blurMask: true, rainLens: true, heat: true, wetRefl: 2, probe: 0.6, mirrorEvery: 2, carFine: 1 },
 };
 let quality = QUALITY.high;
 const FXQ = new URLSearchParams(location.search); // rendering test hooks: ?rs= ?fxspeed= ?fx= ?bench= (see the end of this file)
@@ -73,6 +73,21 @@ const fxOff = new Set((FXQ.get('fx') || '').split(',')); // ?fx=noprobe,noao,...
 // ratio, the internal resolution steps down (and cautiously back up) instead of the game stuttering.
 // The canvas keeps its size: only the off-screen buffers shrink, and the output pass upscales
 // and sharpens. (?rs=<scale> in the URL pins the scale, for testing)
+// Graphics AUTO (the default): start on MEDIUM, or LOW on a graphics chip that will not manage
+// more (integrated Intel, phone GPUs, software rendering), and drop a preset by itself when the
+// frame rate stays low at the lowest resolution. ULTRA only when the player picks it.
+const weakGpu = (() => {
+  try {
+    const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    return /intel|mali|adreno|powervr|swiftshader|llvmpipe|software/i.test(name); // (Safari names only "Apple GPU": Medium, and AUTO steps down if it must)
+  } catch (e) { return false; }
+})();
+let autoLevel = null; // the preset AUTO is on now ('med' | 'low'), kept for the rest of the visit
+const pickQuality = (q) => {
+  if (q === 'auto' || !QUALITY[q]) { autoLevel ??= weakGpu ? 'low' : 'med'; return QUALITY[autoLevel]; }
+  return QUALITY[q];
+};
 const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, slow: 0, told: false, fixed: +FXQ.get('rs') || 0 };
 if (dyn.fixed) dyn.scale = dyn.fixed;
 function applyRenderScale() {
@@ -103,7 +118,12 @@ function adaptResolution(now) {
   }
   dyn.bad = 0;
   // Already at the lowest resolution and still slow: say so once, and leave the choice to the player.
-  if (fps < 45 && dyn.scale <= 0.6 && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
+  if (fps < 45 && dyn.scale <= 0.6 && quality !== QUALITY.low && running && !paused && cfg.get('quality') === 'auto' && ++dyn.slow >= 3) {
+    // AUTO: one preset down, and start that one at full resolution again
+    autoLevel = quality === QUALITY.high ? 'med' : 'low'; quality = QUALITY[autoLevel]; dyn.slow = 0;
+    dyn.scale = 0.85; onResize(); applyWorldQuality();
+    hud.toast(`GRAPHICS LOWERED TO ${autoLevel === 'med' ? 'MEDIUM' : 'LOW'} FOR A SMOOTHER FRAME RATE`, 'warn');
+  } else if (fps < 45 && dyn.scale <= 0.6 && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
     dyn.told = true;
     hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN THE MENU OR IN OPTIONS (ESC)`, 'warn');
   } else if (fps >= 45) dyn.slow = 0;
@@ -148,6 +168,7 @@ function applyWorldQuality() {
   probe.interval = quality.probe;
   probe.attach(world.envRT?.texture ?? scene.environment);
   mirror.every = quality.mirrorEvery;
+  mirror.cam.far = quality === QUALITY.high ? 700 : 320; mirror.cam.updateProjectionMatrix(); // (the mirror is a small strip: far scenery in it is a few pixels)
 }
 function disposeWorldFx() {
   probe.detach();
@@ -456,6 +477,7 @@ function setupMenu() {
     // (the weather choice is deliberately not remembered: every visit starts on Dry; and a
     // remembered lap count from the short-lived 10-lap default is dropped once)
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
+    if (id === 'quality' && !prefs.get('gfxAuto')) { prefs.set('gfxAuto', 1); cfg.reset(['quality']); } // Ultra was the default: everyone starts on AUTO once
     if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
     if (id !== 'weather') el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
@@ -544,7 +566,7 @@ function applyLive() {
   s.rotation = cfg.get('diffOpen'); p.body.diff = s.rotation;
   inputFilter.speed = s.steerSpeed;
   lineOn = on('line'); mirrorOn = on('mirror');
-  if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = QUALITY[s.quality] || QUALITY.high; onResize(); applyWorldQuality(); }
+  if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = pickQuality(s.quality); onResize(); applyWorldQuality(); }
 }
 
 function toMenu() {
@@ -766,7 +788,7 @@ function startSession(s, inspectionPose) {
   settings = s; fifthLightShownAt = greenShownAt = throttleEdgeAt = pauseLaunchAt = null;
   inputFilter.speed = s.steerSpeed || 1;
   inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
-  quality = QUALITY[s.quality] || QUALITY.high;
+  quality = pickQuality(s.quality);
   $('menu').classList.add('hidden');
   $('results').style.display = 'none';
   $('podium').style.display = 'none';
@@ -843,7 +865,7 @@ function startSession(s, inspectionPose) {
         const [,color,,color2] = car.options[livery];
         team = customTeam(team, {color,color2});
       }
-      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery);
+      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
       scene.add(mesh);
       const c = { e, mesh, brakeHeat: 0, sparkT: 0 };
       cars.push(c);

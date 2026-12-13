@@ -54,7 +54,7 @@ function copyRig({body, data, accent, frame}, team, number) {
   return car;
 }
 
-export function buildDesign(id, index, { low=false, onboard=false, team, number, compound='#f53039', clay=false, livery }={}) {
+export function buildDesign(id, index, { low=false, onboard=false, team, number, compound='#f53039', clay=false, livery, fine=1 }={}) {
   if (!validPick(id,index)) throw new RangeError('Unknown car design');
   const study=Object.hasOwn(STUDIES,id), car=CARS[id], {family}=car, open=family==='formula';
   const finish=studyLivery(id,index,livery);
@@ -72,7 +72,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     colors[0]=team.color;
     colors[2]=team.color2 || '#fff';
   }
-  const k=workshop(colors,low,number ?? car.number,team?.livery?.partner || 'APEX');
+  const k=workshop(colors,low,number ?? car.number,team?.livery?.partner || 'APEX',0,low ? 1 : fine);
   k.racing=!!team;
   k.clay=clay;
   k.onboard=onboard;

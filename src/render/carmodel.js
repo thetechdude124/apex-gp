@@ -958,9 +958,9 @@ export function fitShowroomDriver(group, team, display) {
 }
 
 // All race cars use the current design and the same camera-aware detail selection.
-export function buildCar(team, number, compound = '#ffd400', vehicle = 'f1', rival = false, livery) {
+export function buildCar(team, number, compound = '#ffd400', vehicle = 'f1', rival = false, livery, fine = 1) {
   const own = [];
-  const group = buildDesign(vehicle, defaultDesign[vehicle], { livery, low: rival, team, number, compound });
+  const group = buildDesign(vehicle, defaultDesign[vehicle], { livery, low: rival, team, number, compound, fine });
   const data = group.userData;
   const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(.55), roughness: .92 });
   own.push(suit);

@@ -82,7 +82,9 @@ export function finish(colors, low) {
 
 // One mesh per finish per moving assembly. All details use the game's +X nose,
 // +Y up, +/-Z flanks, with origin at ground level below the centre of gravity.
-export function workshop(colors, low, number, partner, density = 0) {
+// fine (< 1): the driver's own full car with fewer samples across each surface, for the lighter
+// graphics presets (a surface's triangles go with the square of it)
+export function workshop(colors, low, number, partner, density = 0, fine = 1) {
   const m = finish(colors, low);
   const batches = new Map(), own = new Set(Object.values(m));
   const body = new T.Group();
@@ -114,7 +116,7 @@ export function workshop(colors, low, number, partner, density = 0) {
   // Distant shells sample the same curves as the race car. The larger
   // grids include closed outlines like vents and the edges of wheel arches.
   const count = n => density ? Math.max(n >= 48 ? 8 : n >= 16 ? 3 : 1, Math.round(n*density))
-    : low && n > 2 ? Math.max(2, Math.round(n*.36)) : n;
+    : low && n > 2 ? Math.max(2, Math.round(n*.36)) : fine < 1 && n > 6 ? Math.max(6, Math.round(n*fine)) : n;
   // Skip fine metal fittings, wire grilles and fasteners before sampling
   // their surfaces. Coarse replacements can still be supplied via add().
   const omit = mat => density && (mat === m.chrome || mat === m.metal || mat === m.mesh);

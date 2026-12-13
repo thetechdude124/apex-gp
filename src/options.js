@@ -14,7 +14,7 @@ const DEFAULTS = {
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', pitAssist: 'on', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'f1', fieldType: 'single',
   // view
-  quality: 'high', mirror: 'on', map: 'full',
+  quality: 'auto', mirror: 'on', map: 'full',
   // car
   livery: 'team', color: '#1f4fff', color2: '#ffd400', number: '',
 };
@@ -72,7 +72,7 @@ const ROWS = [
   ['assists', 'gearbox', 'Gearbox', 'seg', [['auto', 'AUTOMATIC'], ['manual', 'MANUAL']]],
   ['assists', 'diffOpen', 'Differential openness', 'range', [0, 100, 1, '%'], '0% keeps the rear stable on entry. 100% allows the most rotation.'],
   ['assists', 'steerSpeed', 'Steering speed', 'range', [60, 160, 5, '%']],
-  ['view', 'quality', 'Graphics', 'seg', [['low', 'LOW'], ['med', 'MEDIUM'], ['high', 'ULTRA']]],
+  ['view', 'quality', 'Graphics', 'seg', [['auto', 'AUTO'], ['low', 'LOW'], ['med', 'MEDIUM'], ['high', 'ULTRA']], 'Auto picks Medium (Low on a weaker graphics chip) and lowers it by itself if the game runs slowly. Ultra is for a fast computer.'],
   ['view', 'mirror', 'Rear-view mirror strip', 'seg', ONOFF],
   ['view', 'map', 'Track map', 'seg', [['full', 'WHOLE CIRCUIT'], ['follow', 'FOLLOW (HEADING UP)'], ['off', 'OFF']]],
 ];
