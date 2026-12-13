@@ -739,6 +739,40 @@ function shared() {
   };
   return SHARED;
 }
+// A gloved hand holding the wheel's grip, in the wheel's frame (x away from the driver, y up, the
+// grip a vertical bar at z = side * 0.135). What the driver sees: the back of the hand on the
+// outside of the grip, four fingers curled round the front of it (the far side), the thumb lying
+// along the face of the wheel by the buttons, and the wrist reaching back to the forearm.
+const handGeo = {};
+function handGeometry(side) {
+  if (handGeo[side]) return handGeo[side];
+  const gz = side * 0.135, parts = [], deg = Math.PI / 180;
+  // fingers: arcs round the grip (radius ~0.023), index at the top, little finger at the bottom
+  [[0.031, 0.0105, 1], [0.009, 0.011, 1], [-0.013, 0.0105, 0.97], [-0.033, 0.009, 0.9]].forEach(([y, tube, k]) => {
+    const R = 0.0235 + tube * 0.95, arc = 205 * deg * k;
+    // a torus point at angle f lands at (cos f, -sin f) in (x, z): start on the outside of the grip
+    const start = side > 0 ? -95 * deg : 95 * deg - arc;
+    const g = new THREE.TorusGeometry(R, tube, 10, 22, arc).rotateZ(start).rotateX(-Math.PI / 2).translate(0, y, gz);
+    parts.push(g);
+    const end = side > 0 ? start + arc : start; // the fingertip, tucked in on the inside
+    parts.push(new THREE.SphereGeometry(tube * 0.98, 10, 8).translate(R * Math.cos(end), y, gz - R * Math.sin(end)));
+  });
+  // back of the hand: a flattened, slightly cupped pad from the knuckles back towards the wrist
+  parts.push(new THREE.SphereGeometry(1, 22, 16).scale(0.043, 0.047, 0.017).rotateY(side * 0.55).translate(-0.016, -0.001, gz + side * 0.03));
+  // knuckle row
+  parts.push(new THREE.CapsuleGeometry(0.0125, 0.062, 5, 12).translate(0.004, -0.001, gz + side * 0.031));
+  // wrist, reaching back to the forearm
+  parts.push(new THREE.CylinderGeometry(0.026, 0.029, 0.05, 18).rotateZ(Math.PI / 2).rotateY(side * 0.45).translate(-0.05, -0.008, gz + side * 0.042));
+  // thumb: from the base of the hand, over the top of the grip, lying on the wheel's face
+  const thumbBase = new THREE.CapsuleGeometry(0.0105, 0.024, 5, 12).rotateX(Math.PI / 2).rotateY(side * 0.35).translate(-0.03, 0.03, gz + side * 0.005);
+  const thumbTip = new THREE.CapsuleGeometry(0.009, 0.02, 5, 12).rotateX(Math.PI / 2).rotateY(side * -0.25).translate(-0.03, 0.031, gz - side * 0.024);
+  parts.push(thumbBase, thumbTip);
+  for (const g of parts) { g.deleteAttribute('uv'); }
+  return (handGeo[side] = mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g)));
+}
+// where the forearm meets the wrist, in the same frame
+const WRIST = (side) => [-0.072, -0.009, side * 0.186];
+
 const ARM = new THREE.CylinderGeometry(0.043, 0.05, 1, 10).translate(0, 0.5, 0), ARM_UP = new THREE.Vector3(0, 1, 0);
 const FOREARM = new THREE.CylinderGeometry(0.034, 0.047, 1, 12).translate(0, 0.5, 0); // (tapers to the wrist)
 
@@ -849,13 +883,13 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
     });
     for (const z of [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
     for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
-    gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color2 || team.color).multiplyScalar(0.5).lerp(new THREE.Color(0x202126), 0.6), roughness: 0.85, emissive: 0x050506 });
+    gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x1d1e22).lerp(new THREE.Color(team.color), 0.14), roughness: 0.78, metalness: 0, emissive: 0x050506 }); // (race gloves: dark suede with a hint of the team colour)
     own.push(gloveMat);
   }
   for (const s of [-1, 1]) {
     const grip = new THREE.Mesh(G.grip, rival ? S.wheelBody : S.wheelGrip); grip.position.set(0, -0.005, s * 0.135); if (!rival) grip.scale.set(1.15, 1.1, 1.15); swSpin.add(grip);
-    const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(...(rival ? [1.5, 1, 0.9] : [1.3, 0.95, 0.82])); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove);
-    if (!rival) { const th = new THREE.Mesh(G.thumb, gloveMat); th.scale.setScalar(0.8); th.position.set(-0.03, 0.03, s * 0.118); th.rotation.x = s * 0.9; swSpin.add(th); }
+    if (rival) { const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(1.5, 1, 0.9); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove); }
+    else swSpin.add(new THREE.Mesh(handGeometry(s), gloveMat));
   }
   const scr = new THREE.Mesh(G.display, S.screen);
   scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);
@@ -878,7 +912,7 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
         place(mesh);
       };
       upper.onBeforeRender = () => {
-        hand.set(-0.03, 0, s * 0.14).applyMatrix4(swSpin.matrixWorld).applyMatrix4(inv.copy(upper.parent.matrixWorld).invert());
+        (rival ? hand.set(-0.03, 0, s * 0.14) : hand.set(...WRIST(s))).applyMatrix4(swSpin.matrixWorld).applyMatrix4(inv.copy(upper.parent.matrixWorld).invert());
         elbow.lerpVectors(shoulder, hand, 0.54); elbow.y -= 0.085; elbow.z += s * 0.075; // elbows hang down and out
         span(upper, shoulder, elbow, 1.15); span(fore, elbow, hand, 0.9);
         joint.position.copy(elbow); joint.scale.setScalar(1.45); place(joint);
