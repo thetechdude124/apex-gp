@@ -10,7 +10,7 @@ const DEFAULTS = {
   // menu essentials
   mode: 'race', laps: 5, diff: 30, team: 3, grid: 'quali', gridPosition: 1, weather: 'dry',
   // race
-  opps: 19, pits: 'required', pitLimit: 'on', tyres: 'M', time: '', trackTimes: {}, limits: 'on', radio: 'voice', safetycar: 'on', damage: 'on',
+  opps: 19, pits: 'required', pitLimit: 'on', tyres: 'M', time: '', trackTimes: {}, limits: 'on', radio: 'voice', safetycar: 'off', damage: 'on',
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', pitAssist: 'on', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'f1', fieldType: 'single',
   // view
@@ -58,7 +58,6 @@ const ROWS = [
   ['race', 'tyres', 'Starting tyres', 'seg', [['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD']], 'Soft is fastest and wears soonest; hard is slowest and lasts longest.'],
   ['race', 'pitLimit', 'Pit speed limit', 'seg', [['on', '60 KM/H'], ['off', 'UNLIMITED']], 'For new sessions. Enter above 60 km/h and serve three seconds before tyre service. The limiter engages at the entry line and releases at pit exit. The host sets this rule online.'],
   ['race', 'damage', 'Damage', 'seg', [['on', 'FORGIVING'], ['full', 'REALISTIC'], ['off', 'OFF']], 'Forgiving: only a real hit with the nose damages the front of the car (the wing, nose or splitter: a little less grip until you pit for a new one), being hit from behind costs you nothing, and nobody is put out of the race by contact. Realistic: smaller hits count and a very hard one ends your race. Not in online races.'],
-  ['race', 'safetycar', 'Safety car', 'seg', [['on', 'ON'], ['off', 'OFF']], 'On: now and then a rival stops beside the track and the safety car comes out. The field follows it in a queue with no overtaking; your car keeps its own gap automatically. Not in online races.'],
   ['race', 'limits', 'Track limits', 'seg', [['on', 'ENFORCED'], ['off', 'OFF']], 'Enforced: laps with all four wheels off the track are flagged and repeat offences cost time.'],
   ['race', 'radio', 'Race engineer', 'seg', [['voice', 'VOICE'], ['off', 'TEXT ONLY']], 'Your engineer on the team radio: gaps, pit calls, tyres. Text only keeps the on-screen callout without the voice.'],
   ['race', 'time', 'Time of day', 'seg', [['', 'TRACK DEFAULT'], ['day', 'CLEAR'], ['sunset', 'GOLDEN HOUR'], ['overcast', 'OVERCAST'], ['night', 'NIGHT']]],
