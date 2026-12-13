@@ -21,29 +21,51 @@
   #localGame:not([hidden]) { display: inline-block; padding: 14px 22px; background: var(--red); color: white; border-radius: 6px; font-weight: 800; text-decoration: none; }
 
   /* ---------- MENU ---------- */
-  #menu { position: fixed; inset: 0; background: radial-gradient(ellipse at 30% 0%, #26080a 0%, #07080c 55%, #000 100%); display: flex; flex-direction: column; padding: 24px 48px; gap: 16px; overflow: auto; z-index: 20; }
-  #menu h1 { margin: 0; font-size: 46px; font-style: italic; font-weight: 900; letter-spacing: 1px; }
+  #menu { position: fixed; inset: 0; background: radial-gradient(ellipse at 30% 0%, #26080a 0%, #07080c 55%, #000 100%); display: flex; flex-direction: column; padding: 18px clamp(16px, 3vw, 44px) 14px; gap: 14px; overflow: auto; z-index: 20; }
+  .mhead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  #menu h1 { margin: 0; font-size: clamp(26px, 3vw, 38px); font-style: italic; font-weight: 900; letter-spacing: 1px; white-space: nowrap; }
   #menu h1 span { color: var(--red); }
-  #menu .sub { color: #9aa0aa; margin-top: -14px; font-size: 14px; letter-spacing: 2px; text-transform: uppercase; }
-  .cols { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; }
-  .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .tcard { background: #11131a; border: 2px solid #1d2029; border-radius: 10px; padding: 12px; cursor: pointer; transition: border-color .15s, transform .15s; }
-  .tcard:hover { transform: translateY(-2px); }
-  .tcard.sel { border-color: var(--red); box-shadow: 0 0 0 1px var(--red) inset, 0 10px 30px rgba(225,6,0,0.25); }
-  .tcard canvas { width: 100%; aspect-ratio: 1.5; background: #0b0d12; border-radius: 6px; }
-  .tcard h3 { margin: 10px 0 2px; font-size: 15px; font-style: italic; }
-  .tcard .meta { color: #9aa0aa; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
-  .tcard .tbadge { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: #1a1d26; border: 1px solid #2e3444; color: #e6e8ec; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; }
-  .tcard p { color: #c4c8d0; font-size: 12.5px; line-height: 1.4; margin: 8px 0 0; }
+  .mhead nav { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .mhead nav :is(button, a) { background: none; border: 1px solid #2e3340; color: #d6d9df; border-radius: 6px; padding: 9px 14px; font-weight: 800; letter-spacing: 1.2px; font-size: 12px; text-decoration: none; text-transform: uppercase; }
+  .mhead nav :is(button, a):hover { border-color: #fff; color: #fff; }
+  .mhead nav #optBtn { background: #1a1d26; color: #fff; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr); gap: 22px; align-items: start; }
+  .mleft { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 9px; }
+  .tcard { background: #11131a; border: 2px solid #1d2029; border-radius: 9px; padding: 8px 9px 9px; cursor: pointer; color: inherit; text-align: left; transition: border-color .12s, background .12s; }
+  .tcard:hover { border-color: #4a5060; background: #161922; }
+  .tcard.sel { border-color: var(--red); background: #1b1216; }
+  .tcard:focus-visible, #go:focus-visible, .mhead nav :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .tcard canvas { display: block; width: 100%; aspect-ratio: 1.6; background: #0b0d12; border-radius: 5px; }
+  .tcard h3 { margin: 7px 0 1px; font-size: 13.5px; font-style: italic; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tcard .meta, .tinfo .meta { color: #9aa0aa; font-size: 10.5px; text-transform: uppercase; letter-spacing: .8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; background: #11131a; border: 1px solid #1d2029; border-left: 4px solid var(--red); border-radius: 9px; padding: 12px 16px; }
+  .tinfo h2 { margin: 0 0 2px; font-size: 19px; font-style: italic; font-weight: 900; }
+  .tinfo p { color: #c4c8d0; font-size: 13px; line-height: 1.45; margin: 6px 0 0; max-width: 62ch; }
+  .tiside { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 190px; }
+  .settings { background: #11131a; border: 1px solid #1d2029; border-radius: 10px; padding: 14px 18px 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; align-content: start; }
+  .settings select, .settings input:not([type=checkbox]) { min-width: 0; width: 100%; }
+  .step { font-size: 11.5px; letter-spacing: 1.8px; text-transform: uppercase; color: #fff; font-weight: 800; }
+  .settings .step { grid-column: 1 / -1; margin: 6px 0 -3px; padding-top: 10px; border-top: 1px solid #1d2029; }
+  .settings .step:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  #go { grid-column: 1 / -1; margin-top: 6px; background: var(--red); color: #fff; border: 0; border-radius: 8px; padding: 15px; font-size: 21px; font-weight: 900; font-style: italic; letter-spacing: 2px; }
+  #go:hover { filter: brightness(1.15); }
+  #go small { display: block; font-size: 11.5px; font-weight: 600; font-style: normal; letter-spacing: .4px; opacity: .85; margin-top: 3px; }
+  #mpBtn { background: #14202e; border: 1px solid #2b6fb0; color: #fff; border-radius: 8px; padding: 10px; font-weight: 800; letter-spacing: 1.3px; font-size: 13px; } #mpBtn:hover { background: #1b3a5c; border-color: #6db6ff; }
+  #mpBtn small { color: #9cc4ea; font-weight: 400; letter-spacing: 0.3px; font-size: 11.5px; margin-left: 8px; }
+  .help { color: #8b919c; font-size: 12px; line-height: 1.6; }
+  .help b { color: #fff; }
+  #helpkeys { text-align: center; margin-top: auto; }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .tinfo { grid-template-columns: 1fr; } }
+  @media (max-height: 800px) and (min-width: 861px) { #helpkeys { display: none; } #menu { gap: 8px; padding-top: 10px; padding-bottom: 8px; } .settings { gap: 6px 14px; padding: 10px 16px 12px; } .settings .step { padding-top: 7px; margin-top: 2px; } .settings select, .settings input[type=number] { padding: 4px 8px; } #go { padding: 10px; margin-top: 2px; } #mpBtn { padding: 8px; } }
   .visually-hidden { position: absolute; clip-path: inset(50%); overflow: hidden; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; white-space: nowrap; }
   .seg-field { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 5px; }
   .seg-field legend { padding: 0; font-size: 11px; color: #9aa0aa; letter-spacing: 1.2px; text-transform: uppercase; }
   .seg-radios { display: flex; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
-  .settings .seg-radios label { flex: 1; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 8px 10px; min-height: 36px; background: #1a1d26; color: #c4c8d0; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; transition: background .12s, color .12s; }
+  .seg-radios label { flex: 1; white-space: nowrap; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 8px 10px; min-height: 36px; background: #1a1d26; color: #c4c8d0; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; transition: background .12s, color .12s; }
   .seg-radios label small { font-size: 10.5px; font-weight: 600; opacity: 0.8; text-transform: none; letter-spacing: 0.2px; }
   .seg-radios input:checked + label { background: var(--red); color: #fff; }
   .seg-radios input:focus-visible + label { outline: 2px solid #fff; outline-offset: -2px; }
-  .settings { background: #11131a; border: 1px solid #1d2029; border-radius: 10px; padding: 18px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-content: start; align-self: start; position: sticky; top: 0; }
   .settings label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #9aa0aa; letter-spacing: 1.2px; text-transform: uppercase; }
   .settings select, .settings input[type=number] { background: #1a1d26; color: #fff; border: 1px solid #2a2e3a; border-radius: 6px; padding: 6px 8px; font-size: 14px; }
   .settings input[type=range] { accent-color: var(--red); }
@@ -52,24 +74,8 @@
   #weatherPool label { display: inline-flex; flex-direction: row; align-items: center; text-transform: none; letter-spacing: normal; margin-right: 8px; }
   .settings .full { grid-column: 1 / -1; }
   .seg { display: flex; gap: 0; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
-  .seg button { flex: 1; background: #1a1d26; color: #c4c8d0; border: 0; padding: 6px 6px; font-size: 13px; font-weight: 700; }
+  .seg button { flex: 1; background: #1a1d26; color: #c4c8d0; border: 0; padding: 8px 6px; font-size: 13px; font-weight: 700; }
   .seg button.on { background: var(--red); color: #fff; }
-  .step { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: #c9ced8; font-weight: 800; margin-bottom: 10px; }
-  .settings .step { margin-bottom: -2px; }
-  .step b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: #fff; font-size: 12px; margin-right: 8px; }
-  #more { min-width: 0; border: 1px solid #2a2e3a; border-radius: 8px; background: #151821; }
-  #more summary { cursor: pointer; padding: 11px 14px; font-weight: 800; letter-spacing: 1.5px; font-size: 13px; text-transform: uppercase; list-style: none; position: relative; }
-  #more summary::-webkit-details-marker { display: none; }
-  #more summary::after { content: '▾'; position: absolute; right: 14px; top: 12px; color: #9aa0aa; }
-  #more[open] summary::after { content: '▴'; }
-  #more summary:hover { color: #fff; background: #1a1d26; border-radius: 8px; }
-  #more summary small { display: block; color: #8b919c; font-weight: 400; letter-spacing: 0.3px; font-size: 11.5px; margin-top: 3px; text-transform: none; }
-  .moregrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 18px; padding: 6px 14px 16px; }
-  .moregrid select, .moregrid input[type=text] { min-width: 0; width: 100%; box-sizing: border-box; }
-  #go { grid-column: 1 / -1; margin-top: 6px; background: var(--red); color: #fff; border: 0; border-radius: 8px; padding: 16px; font-size: 22px; font-weight: 900; font-style: italic; letter-spacing: 2px; }
-  #go:hover { filter: brightness(1.15); }
-  .help { color: #8b919c; font-size: 12.5px; line-height: 1.7; }
-  .help b { color: #fff; }
   #diffv { color: #fff; font-weight: 700; }
 
   /* ---------- LOADING ---------- */
@@ -249,9 +255,6 @@
   .tnav button { background: #1a1d26; color: #fff; border: 1px solid #2a2e3a; border-radius: 6px; padding: 10px 20px; font-weight: 800; letter-spacing: 1.5px; } #tnext { background: var(--red); border-color: var(--red); }
   #tdots { display: flex; gap: 6px; } #tdots i { width: 8px; height: 8px; border-radius: 50%; background: #2a2e3a; } #tdots i.on { background: var(--red); }
   .settings input[type=text] { background: #1a1d26; color: #fff; border: 1px solid #2a2e3a; border-radius: 6px; padding: 6px 8px; font-size: 14px; margin-top: 4px; }
-  #optBtn { background: #1a1d26; border: 1px solid #2a2e3a; color: #fff; border-radius: 8px; padding: 11px; font-weight: 800; letter-spacing: 1.5px; font-size: 13px; } #optBtn:hover { border-color: #fff; }
-  #mpBtn { background: #14202e; border: 1px solid #2b6fb0; color: #fff; border-radius: 8px; padding: 12px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; font-size: 15px; } #mpBtn:hover { background: #1b3a5c; border-color: #6db6ff; }
-  #mpBtn small { display: block; color: #9cc4ea; font-weight: 400; font-style: normal; letter-spacing: 0.3px; font-size: 11.5px; margin-top: 3px; }
   #lobby { position: fixed; inset: 0; background: rgba(4,5,8,0.9); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; z-index: 30; }
   .lcard { width: min(820px, 95vw); max-height: 95vh; overflow: auto; background: #11131a; border: 1px solid #262a35; border-top: 4px solid #2b8cff; border-radius: 10px; padding: 20px 26px 20px; }
   .lhead { display: flex; justify-content: space-between; align-items: center; font-size: 26px; font-style: italic; font-weight: 900; letter-spacing: 1px; margin-bottom: 14px; }
@@ -283,7 +286,6 @@
   #lStatus { margin-top: 14px; font-size: 13.5px; line-height: 1.5; color: #9cc4ea; min-height: 20px; } #lStatus.err { color: #ff8a80; }
   #pause .pnote { color: #c4c8d0; font-size: 13px; margin: -8px 0 8px; }
   @media (max-width: 700px) { .lcols { grid-template-columns: 1fr; } }
-  #optBtn small { display: block; color: #8b919c; font-weight: 400; letter-spacing: 0.3px; font-size: 11.5px; margin-top: 3px; text-transform: none; }
   /* ---------- OPTIONS ---------- */
   #options { position: fixed; inset: 0; background: rgba(4,5,8,0.86); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 45; }
   .obox { width: min(820px, 96vw); max-height: 94vh; overflow: auto; background: #11131a; border: 1px solid #262a35; border-top: 4px solid var(--red); border-radius: 10px; padding: 18px 26px 22px; }
@@ -292,6 +294,9 @@
   .otabs { display: flex; gap: 4px; margin: 14px 0 6px; border-bottom: 1px solid #262a35; }
   .otabs button { background: none; border: 0; border-bottom: 3px solid transparent; color: #9aa0aa; padding: 9px 14px; font-weight: 800; letter-spacing: 1.2px; font-size: 12.5px; } .otabs button.on { color: #fff; border-bottom-color: var(--red); } .otabs button:hover { color: #fff; }
   .obody { min-height: 380px; padding-top: 6px; }
+  .opreset { background: #161922; border-radius: 8px; padding: 10px 12px; margin-bottom: 4px; border-bottom: 0; }
+  .otext { background: #1a1d26; color: #fff; border: 1px solid #2a2e3a; border-radius: 6px; padding: 9px 10px; font-size: 15px; min-width: 0; }
+  .oset .seg button { padding: 9px 6px; }
   .oset { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
   .olab { font-size: 14px; color: #e6e8ec; font-weight: 600; } .olab small { display: block; color: #8b919c; font-weight: 400; font-size: 12px; margin-top: 2px; line-height: 1.35; }
   .orange { display: grid; grid-template-columns: 1fr 52px; gap: 10px; align-items: center; } .orange input { accent-color: var(--red); } .orange b { text-align: right; }
@@ -334,8 +339,6 @@
   #trialGarage .onote { text-align: center; color: #bbc1cd; }
   @media (max-width: 800px) { #trialGarage { margin: auto; padding: 16px; } }
   /* ---------- BIRD'S EYE ---------- */
-  .circuitStep { display: flex; align-items: center; }
-  .circuitStep .inspectBtn { margin-left: auto; padding: 7px 14px; }
   .inspectBtn { background: #1a1d26; color: #fff; border: 1px solid #3a3f4a; border-radius: 6px; padding: 10px 14px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
   .inspectBtn:hover, #birdsEye button:hover { border-color: var(--red); background: var(--red); }
   canvas.flying { cursor: grab; touch-action: none; }
@@ -365,9 +368,6 @@
   #replaybar b { font-style: italic; font-weight: 900; letter-spacing: 2px; color: var(--red); } #replaybar .rt { font-variant-numeric: tabular-nums; }
   #replaybar .rbar { width: 260px; height: 6px; background: #2a2d36; border-radius: 3px; overflow: hidden; } #replaybar .rbar i { display: block; height: 100%; background: var(--red); }
   #replaybar .rc { border-left: 4px solid; padding-left: 7px; } #replaybar small { flex-basis: 100%; text-align: center; color: #9aa0aa; font-weight: 400; } #replaybar kbd { font: 800 10px/1 inherit; background: #fff; color: #000; border-radius: 3px; padding: 2px 5px; margin: 0 1px; }
-  #howto, #engineLab, #showroom { display: inline-block; background: none; border: 1px solid #3a3f4a; color: #fff; border-radius: 6px; padding: 8px 16px; font-weight: 800; letter-spacing: 1.5px; font-size: 12px; margin-left: 18px; vertical-align: middle; }
-  #engineLab, #showroom { text-decoration: none; font-style: normal; margin-left: 8px; }
-  #howto:hover, #engineLab:hover, #showroom:hover { border-color: var(--red); background: var(--red); }
   #speedfx { position: absolute; inset: 0; pointer-events: none; }
 
   /* ---------- PAUSE / RESULTS ---------- */
@@ -414,46 +414,48 @@
 <canvas id="view"></canvas>
 
 <div id="menu">
-  <h1>APEX <span>GRAND PRIX</span><button id="howto">? HOW TO PLAY</button><a id="engineLab" href="./sound/">ENGINE LAB</a><a id="showroom" href="./showroom/">SHOWROOM</a></h1>
-  <div class="sub">Formula &amp; endurance racing</div>
+  <header class="mhead">
+    <h1>APEX <span>GRAND PRIX</span></h1>
+    <nav><button id="howto">How to play</button><a id="showroom" href="./showroom/">Showroom</a><a id="engineLab" href="./sound/">Engine lab</a><button id="optBtn">⚙ Settings</button></nav>
+  </header>
   <div class="cols">
-    <div>
-      <div class="step circuitStep"><b>1</b> Pick a circuit<button class="inspectBtn" id="inspectTrack" title="Fly over the selected circuit">Bird’s eye · Free camera</button></div>
+    <section class="mleft">
+      <div class="step">Circuit</div>
       <div class="tracks" id="tracks"></div>
-      <div style="height:18px"></div>
-      <div class="help" id="helpkeys"></div>
-    </div>
-    <div class="settings">
-      <div class="step full"><b>2</b> Set up your race</div>
-      <label class="full">Mode<div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX</button><button data-v="trial">TIME TRIAL</button></div></label>
+      <div class="tinfo">
+        <div><h2 id="tiName"></h2><div class="meta" id="tiMeta"></div><p id="tiBlurb"></p></div>
+        <div class="tiside">
+          <fieldset class="seg-field hidden" id="trackTimeField"><legend id="trackTimeLegend">Session lighting</legend><div class="seg-radios" id="trackTimeOpts"></div></fieldset>
+          <button class="inspectBtn" id="inspectTrack" title="Fly over the selected circuit with a free camera">Fly over this circuit</button>
+        </div>
+      </div>
+    </section>
+    <section class="settings">
+      <div class="step">Session</div>
+      <label class="full" aria-label="Mode"><div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX</button><button data-v="trial">TIME TRIAL</button></div></label>
       <div id="trialHint" class="full help" hidden>Start before the final turns. Drive into the pits on any lap to change downforce or compare your times.</div>
-      <fieldset class="full seg-field hidden" id="trackTimeField"><legend id="trackTimeLegend">Session lighting</legend><div class="seg-radios" id="trackTimeOpts"></div></fieldset>
+      <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
+      <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
+      <label class="hidden full" id="positionField">Starting position<select id="gridPosition"></select></label>
+      <label class="full"><span>Rival skill · <b id="diffv">Easy</b></span><input type="range" id="diff" min="0" max="110" value="30"></label>
+      <div class="step">Car</div>
       <label>Your car<select id="vehicle"></select></label>
       <label>Team<select id="team"></select></label>
-      <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
-      <label>Difficulty: <span id="diffv">Easy</span><input type="range" id="diff" min="0" max="110" value="30"></label>
-      <label>Time of day<select id="time"><option value="">Track default</option><option value="day">Clear day</option><option value="sunset">Golden hour</option><option value="overcast">Overcast</option><option value="night">Night · headlights on</option></select></label>
+      <label>Downforce<select id="downforce"></select></label>
+      <label>Rival cars<select id="fieldType"><option value="single">Same class as mine</option><option value="mixed">Multi-class</option></select></label>
+      <div class="step">Conditions</div>
       <label>Weather<select id="weather"><option value="dry" selected>Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option><option value="random">Random</option></select></label>
+      <label>Time of day<select id="time"><option value="">Track default</option><option value="day">Clear day</option><option value="sunset">Golden hour</option><option value="overcast">Overcast</option><option value="night">Night · headlights on</option></select></label>
       <fieldset class="full" id="weatherPool" hidden><legend>Include in random weather</legend>
         <label><input type="checkbox" value="dry" checked>Dry</label>
         <label><input type="checkbox" value="changing" checked>Changeable</label>
         <label><input type="checkbox" value="wet" checked>Rain all race</label>
       </fieldset>
-      <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
-      <label class="hidden" id="positionField">Starting position<select id="gridPosition"></select></label>
-      <button id="go">START ▸</button>
-      <details class="full" id="more"><summary>More race options<small>grid classes · downforce · graphics · driver name</small></summary>
-        <div class="moregrid">
-          <label>Grid classes<select id="fieldType"><option value="single">My class only</option><option value="mixed">Multi-class</option></select></label>
-          <label>Downforce<select id="downforce"></select></label>
-          <label>Graphics<select id="quality"><option value="auto">Auto · adjusts to your computer</option><option value="low">Low · smoothest on slower computers</option><option value="med">Medium</option><option value="high">Ultra · best looking</option></select></label>
-          <label>Driver name<input type="text" id="dname" maxlength="24" placeholder="Your name" autocomplete="off" spellcheck="false"></label>
-        </div>
-      </details>
-      <button id="mpBtn" class="full">PLAY WITH FRIENDS<small>online · each on your own computer, one invite link</small></button>
-      <button id="optBtn" class="full">ADVANCED SETTINGS<small>driving aids · race rules · controls · view · my car</small></button>
-    </div>
+      <button id="go">START ▸<small id="goSub"></small></button>
+      <button id="mpBtn" class="full">PLAY WITH FRIENDS<small>online, one invite link</small></button>
+    </section>
   </div>
+  <footer class="help" id="helpkeys"></footer>
 </div>
 
 <div id="loading" class="hidden"><div id="loadtxt">BUILDING CIRCUIT</div><div class="bar"><i></i></div></div>
@@ -530,7 +532,7 @@
   <button id="pRestart">RESTART SESSION</button>
   <button id="pReplay">WATCH REPLAY</button>
   <button id="pInspect" hidden>BIRD’S EYE · FREE CAM</button>
-  <button id="pOptions">OPTIONS · CONTROLS</button>
+  <button id="pOptions">SETTINGS</button>
   <button id="pHelp">HOW TO PLAY</button>
   <button id="pMenu">QUIT TO MENU</button>
 </div>

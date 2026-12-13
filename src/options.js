@@ -56,13 +56,12 @@ const ROWS = [
   ['race', 'opps', 'Opponents', 'range', [0, 19, 1]],
   ['race', 'pits', 'Grand Prix pit stop', 'seg', [['required', 'ONE STOP'], ['off', 'NONE']], 'One stop requires a tyre change during the race. Time Trial always allows optional stops.'],
   ['race', 'tyres', 'Starting tyres', 'seg', [['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD']], 'Soft is fastest and wears soonest; hard is slowest and lasts longest.'],
-  ['race', 'pitLimit', 'Pit speed limit', 'seg', [['on', '60 KM/H'], ['off', 'UNLIMITED']], 'For new sessions. Enter above 60 km/h and serve three seconds before tyre service. The limiter engages at the entry line and releases at pit exit. The host sets this rule online.'],
-  ['race', 'damage', 'Damage', 'seg', [['on', 'FORGIVING'], ['full', 'REALISTIC'], ['off', 'OFF']], 'Forgiving: only a real hit with the nose damages the front of the car (the wing, nose or splitter: a little less grip until you pit for a new one), being hit from behind costs you nothing, and nobody is put out of the race by contact. Realistic: smaller hits count and a very hard one ends your race. Not in online races.'],
+  ['race', 'pitLimit', 'Pit speed limit', 'seg', [['on', '60 KM/H'], ['off', 'UNLIMITED']], 'The limiter holds 60 km/h from the entry line to the exit. Arrive faster and you wait three seconds in the box. Applies from the next session.'],
+  ['race', 'damage', 'Damage', 'seg', [['on', 'FORGIVING'], ['full', 'REALISTIC'], ['off', 'OFF']], 'Forgiving: only a real nose-first hit costs grip until you pit, and contact never ends your race. Realistic: small hits count and a big one puts you out. Off online.'],
   ['race', 'limits', 'Track limits', 'seg', [['on', 'ENFORCED'], ['off', 'OFF']], 'Enforced: laps with all four wheels off the track are flagged and repeat offences cost time.'],
   ['race', 'radio', 'Race engineer', 'seg', [['voice', 'VOICE'], ['off', 'TEXT ONLY']], 'Your engineer on the team radio: gaps, pit calls, tyres. Text only keeps the on-screen callout without the voice.'],
-  ['race', 'time', 'Time of day', 'seg', [['', 'TRACK DEFAULT'], ['day', 'CLEAR'], ['sunset', 'GOLDEN HOUR'], ['overcast', 'OVERCAST'], ['night', 'NIGHT']]],
   ['assists', 'line', 'Racing line', 'seg', ONOFF, 'Arrows on the road: green = flat out, yellow = lift, red = brake.'],
-  ['assists', 'pitAssist', 'Pit assist', 'seg', ONOFF, 'Brakes on approach, then drives from the entry line to the exit signal. Turn off to steer into your box, brake on the mark and launch on green. A perfect manual stop is quicker.'],
+  ['assists', 'pitAssist', 'Pit assist', 'seg', ONOFF, 'Drives the pit lane for you. Off: steer into your box, stop on the mark and launch on green, which is quicker if you get it right.'],
   ['assists', 'brakeAssist', 'Brake assist', 'seg', ONOFF, 'Slows the car for corners if you miss the braking point.'],
   ['assists', 'stability', 'Stability assist', 'seg', ONOFF, 'Catches slides before they become spins.'],
   ['assists', 'tc', 'Traction control', 'seg', ONOFF],
@@ -76,7 +75,14 @@ const ROWS = [
   ['view', 'mirror', 'Rear-view mirror strip', 'seg', ONOFF],
   ['view', 'map', 'Track map', 'seg', [['full', 'WHOLE CIRCUIT'], ['follow', 'FOLLOW (HEADING UP)'], ['off', 'OFF']]],
 ];
-const TABS = [['race', 'RACE'], ['assists', 'DRIVING AIDS'], ['controls', 'CONTROLS'], ['view', 'VIEW'], ['car', 'MY CAR']];
+const TABS = [['assists', 'DRIVING AIDS'], ['race', 'RACE RULES'], ['view', 'GRAPHICS & VIEW'], ['controls', 'CONTROLS'], ['car', 'DRIVER & CAR']];
+// one click sets every driving aid; the rows underneath still change one at a time
+const AIDS = {
+  relaxed: { line: 'on', pitAssist: 'on', brakeAssist: 'on', stability: 'on', tc: 'on', abs: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto' },
+  standard: { line: 'on', pitAssist: 'on', brakeAssist: 'off', stability: 'on', tc: 'on', abs: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto' },
+  pro: { line: 'off', pitAssist: 'off', brakeAssist: 'off', stability: 'off', tc: 'off', abs: 'off', drs: 'manual', ers: 'manual', gearbox: 'manual' },
+};
+const aidsPreset = () => Object.keys(AIDS).find((id) => Object.entries(AIDS[id]).every(([k, v]) => cfg.get(k) === v)) || '';
 
 export class Options {
   constructor(onChange) {
@@ -117,12 +123,14 @@ export class Options {
     else if (act === 'bind') { this.capture = { id: t.dataset.id, slot: +t.dataset.slot }; this.render(); }
     else if (act === 'resetkeys') { bindings.reset(); this.render(); }
     else if (act === 'resetfov') { prefs.set('fov', {}); this.render(); }
+    else if (act === 'aids') { for (const [k, v] of Object.entries(AIDS[t.dataset.v])) cfg.set(k, v); this.render(); this.onChange(); }
     else if (act === 'seg') { const v = t.dataset.v; cfg.set(t.dataset.key, /^\d+$/.test(v) ? +v : v); this.render(); this.onChange(); }
   }
 
   input(ev) {
     const t = ev.target;
-    if (t.dataset.fov) { const v = view.setFov(t.dataset.fov, +t.value); t.parentElement.querySelector('b').textContent = v + '°'; }
+    if (t.dataset.pref) prefs.set(t.dataset.pref, t.value.trim());
+    else if (t.dataset.fov) { const v = view.setFov(t.dataset.fov, +t.value); t.parentElement.querySelector('b').textContent = v + '°'; }
     else if (t.dataset.key) {
       let v = t.type === 'range' ? +t.value : t.value;
       if (t.dataset.key === 'number') v = String(v).replace(/\D/g, '').slice(0, 2);
@@ -158,13 +166,20 @@ export class Options {
         <div class="okeys">${ACTIONS.map(([id, label]) => `<div class="orow"><span>${label}</span>${keyBtn(id, 0)}${keyBtn(id, 1)}</div>`).join('')}</div>
         <button class="olink" data-act="resetkeys">Reset controls to default</button>`;
     } else if (this.tab === 'car') {
-      body = `${row(['car', 'livery', 'Paint', 'seg', [['team', 'TEAM COLOURS'], ['custom', 'MY COLOURS']], 'My colours repaints your team\'s design in the two colours below.'])}
+      const name = String(prefs.get('driverName', '')).replace(/[<>&"]/g, '');
+      body = `<div class="oset"><div class="olab">Driver name<small>Shown on the timing tower and to friends online.</small></div><input type="text" class="otext" maxlength="24" value="${name}" data-pref="driverName" placeholder="Your name" autocomplete="off" spellcheck="false"></div>
+        ${row(['car', 'livery', 'Paint', 'seg', [['team', 'TEAM COLOURS'], ['custom', 'MY COLOURS']], 'My colours repaints your team\'s design in the two colours below.'])}
         <div class="oset"><div class="olab">Main colour</div><input type="color" value="${cfg.get('color')}" data-key="color"></div>
         <div class="oset"><div class="olab">Accent colour</div><input type="color" value="${cfg.get('color2')}" data-key="color2"></div>
         <div class="oset"><div class="olab">Race number<small>Leave empty to use the team's number.</small></div><input type="text" inputmode="numeric" maxlength="2" value="${cfg.get('number')}" data-key="number" placeholder="–" class="onum"></div>
         <div class="oswatch"></div>`;
     } else {
       body = ROWS.filter((r) => r[0] === this.tab).map(row).join('');
+      if (this.tab === 'assists') {
+        const cur = aidsPreset();
+        body = `<div class="oset opreset"><div class="olab">Preset<small>Relaxed brakes for you. Standard is how the game starts. Pro switches every aid off, with a manual gearbox.</small></div>
+          <div class="seg">${[['relaxed', 'RELAXED'], ['standard', 'STANDARD'], ['pro', 'PRO']].map(([v, l]) => `<button data-act="aids" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` + body;
+      }
       if (this.tab === 'view') {
         if (this.inspect) body = `<div class="oset"><div class="olab">Free camera<small>Explore the circuit while the session stays paused.</small></div>
           <button class="inspectBtn" data-act="inspect">Open Bird’s Eye</button></div>` + body;
@@ -175,7 +190,7 @@ export class Options {
     }
     this.el.innerHTML = `
       <div class="obox">
-        <div class="ohead"><h2>ADVANCED SETTINGS</h2><button data-act="close">DONE ✓</button></div>
+        <div class="ohead"><h2>SETTINGS</h2><button data-act="close">DONE ✓</button></div>
         <div class="otabs">${TABS.map(([id, l]) => `<button data-act="tab" data-tab="${id}" class="${id === this.tab ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="obody">${body}</div>
       </div>`;

@@ -125,7 +125,7 @@ function adaptResolution(now) {
     hud.toast(`GRAPHICS LOWERED TO ${autoLevel === 'med' ? 'MEDIUM' : 'LOW'} FOR A SMOOTHER FRAME RATE`, 'warn');
   } else if (fps < 45 && dyn.scale <= 0.6 && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
     dyn.told = true;
-    hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN THE MENU OR IN OPTIONS (ESC)`, 'warn');
+    hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN SETTINGS (ESC)`, 'warn');
   } else if (fps >= 45) dyn.slow = 0;
   if (fps >= 58.5 && dyn.scale < 1 && dyn.block <= 0) {
     if (++dyn.good >= 6) { dyn.scale = Math.min(1, dyn.scale / 0.93); dyn.good = 0; dyn.block = 20; dyn.upAt = now; applyRenderScale(); }
@@ -352,7 +352,6 @@ const tutorial = new Tutorial();
 const options = new Options(() => {
   syncGridPosition();
   applyLive();
-  $('quality').value = cfg.get('quality');
   if ($('time').value !== cfg.get('time')) {
     $('time').value = cfg.get('time');
     syncTrackTime();
@@ -439,18 +438,27 @@ function syncTrackTime() {
 }
 
 function setupMenu() {
-  const tracksEl = $('tracks'), previews = [];
+  const tracksEl = $('tracks'), previews = [], lengths = {};
+  const showTrack = () => {
+    const def = TRACKS.find((t) => t.id === selTrack);
+    $('tiName').textContent = def.name;
+    $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '');
+    $('tiBlurb').textContent = def.blurb;
+    for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
+    syncTrackTime(); goLabel();
+  };
   TRACKS.forEach((def) => {
-    const card = document.createElement('div');
-    card.className = 'tcard' + (def.id === selTrack ? ' sel' : '');
-    const badge = def.timeOptions ? `<div class="tbadge">${def.timeOptions.map((o) => `${o.icon || ''} ${o.label}`.trim()).join(' / ')}</div>` : '';
-    card.innerHTML = `<canvas></canvas><h3>${def.name}</h3><div class="meta">${def.country}</div>${badge}<p>${def.blurb}</p>`;
-    card.onclick = () => { selTrack = def.id; [...tracksEl.children].forEach((c) => c.classList.remove('sel')); card.classList.add('sel'); syncTrackTime(); };
+    const card = document.createElement('button');
+    card.className = 'tcard'; card.dataset.id = def.id; card.title = def.name;
+    card.innerHTML = `<canvas></canvas><h3>${def.name}</h3><div class="meta">${def.country}</div>`;
+    card.onclick = () => { selTrack = def.id; showTrack(); };
     tracksEl.appendChild(card);
     previews.push(() => {
       const T = getTrack(def.id);
       drawTrackPreview(card.querySelector('canvas'), T);
-      card.querySelector('.meta').textContent = `${def.country} · ${(T.length / 1000).toFixed(3)} km`;
+      lengths[def.id] = (T.length / 1000).toFixed(3);
+      card.querySelector('.meta').textContent = `${lengths[def.id]} km`;
+      if (def.id === selTrack) showTrack();
     });
   });
   // one circuit at a time, between frames: building all of them in one go froze the menu as it appeared
@@ -469,19 +477,20 @@ function setupMenu() {
     cfg.set('mode', v);
     syncGridPosition();
     $('trialHint').hidden = v !== 'trial';
+    goLabel();
     for (const id of ['laps', 'grid', 'fieldType', 'diff']) $(id).closest('label').style.display = v === 'trial' ? 'none' : '';
   };
   modeSeg.querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
-  for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'quality', 'time']) {
+  for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'time']) {
     const el = $(id);
     // (the weather choice is deliberately not remembered: every visit starts on Dry; and a
     // remembered lap count from the short-lived 10-lap default is dropped once)
+    if (id === 'laps' && !prefs.get('gfxAuto')) { prefs.set('gfxAuto', 1); cfg.reset(['quality']); } // Ultra was the default: everyone starts on AUTO once
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
-    if (id === 'quality' && !prefs.get('gfxAuto')) { prefs.set('gfxAuto', 1); cfg.reset(['quality']); } // Ultra was the default: everyone starts on AUTO once
     if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
     if (id !== 'weather') el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
-    el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); });
+    el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); goLabel(); });
   }
   // Keep the selected chassis when returning from the showroom.
   if (AUTO.has('vehicle') && !AUTO.has('auto')) $('vehicle').value = vehicleId(AUTO.get('vehicle'));
@@ -504,7 +513,7 @@ function setupMenu() {
     for (const box of $('weatherPool').querySelectorAll('input')) box.disabled = onlyOne && box.checked;
   };
   setMode(cfg.get('mode'));
-  syncTrackTime();
+  showTrack();
   $('go').onclick = () => { audio.init(); startSession(readSettings()); };
   $('mpBtn').onclick = () => lobby.open();
   $('pResume').onclick = () => togglePause(false);
@@ -518,17 +527,20 @@ function setupMenu() {
   $('pInspect')?.addEventListener('click', () => inspectTrack());
   $('howto').onclick = () => tutorial.open();
   $('pHelp').onclick = () => tutorial.open();
-  $('optBtn').onclick = () => options.open('assists');
+  $('optBtn').onclick = () => options.open();
   $('pOptions').onclick = () => options.open(undefined, canInspect() ? inspectTrack : null);
-  const nm = $('dname');
-  nm.value = prefs.get('driverName', '');
-  nm.oninput = () => prefs.set('driverName', nm.value.trim());
   renderHelp();
   tutorial.firstRun();
 }
 
+// what START will do, in one line under the button
+function goLabel() {
+  const def = TRACKS.find((t) => t.id === selTrack), trial = cfg.get('mode') === 'trial';
+  $('goSub').textContent = `${def.name} · ${trial ? 'Time trial' : `${clamp(+$('laps').value || 5, 1, 50)} laps`}`;
+}
+
 function driverProfile() {
-  const name = $('dname').value.trim().replace(/[<>&]/g, '').slice(0, 24);
+  const name = String(prefs.get('driverName', '')).trim().replace(/[<>&]/g, '').slice(0, 24);
   if (!name) return { name: 'You', short: 'YOU' };
   const last = name.split(/\s+/).pop().replace(/[^A-Za-zÀ-ÿ]/g, '');
   return { name, short: (last || name).slice(0, 3).toUpperCase() };
@@ -538,7 +550,7 @@ function driverProfile() {
 function renderHelp() {
   const t = (id) => `<b>${bindings.text(id)}</b>`;
   $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${bindings.text('left')} · ${bindings.text('right')}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
-    + 'New here? Press <b>? HOW TO PLAY</b>. Driving aids are on by default; keys, views and aids can be changed in Advanced settings.';
+    + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.';
 }
 function readSettings() {
   const on = (k) => cfg.get(k) === 'on';
@@ -579,7 +591,6 @@ function toMenu() {
   $('replaybar').style.display = 'none'; $('rewind').style.display = 'none';
   replay = null; rewind = null; radio.reset(null);
   $('time').value = cfg.get('time');
-  $('quality').value = cfg.get('quality'); // (it can also be changed in Options during a race)
   $('menu').classList.remove('hidden');
 }
 
@@ -589,7 +600,7 @@ const net = new Net();
 const netProfile = () => ({ ...driverProfile(), vehicle: vehicleId($('vehicle').value), downforce: $('downforce').value, team: +$('team').value, car: { custom: cfg.get('livery') === 'custom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 } });
 const lobby = new Lobby({
   net, tracks: TRACKS, teams: TEAMS, vehicleOptions, profile: netProfile, audio: () => audio.init(),
-  setName(v) { $('dname').value = v; $('dname').oninput(); },
+  setName(v) { prefs.set('driverName', String(v).trim()); },
   setTeam(i) { $('team').value = i; cfg.set('team', i); },
   setVehicle(v) { $('vehicle').value = vehicleId(v); cfg.set('vehicle', $('vehicle').value); },
   roomDefaults: () => {
