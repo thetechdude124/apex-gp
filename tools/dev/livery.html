@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio</title>
+<style>html,body{margin:0;height:100%;background:#0b0d10;overflow:hidden}canvas{display:block;width:100vw;height:100vh}#err{position:fixed;left:8px;top:8px;color:#f66;font:12px monospace;white-space:pre-wrap}</style>
+<script type="importmap">
+{ "imports": { "three": "../../vendor/three/build/three.module.js", "three/addons/": "../../vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas><div id="err"></div>
+<script type="module">
+// Fixed four-view sheet of one game car, for checking a model without driving.
+//   studio.html?car=porsche&team=0&look=studio|track&views=a,b,c,d&one=front
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+window.onerror = (m, s, l) => { document.getElementById('err').textContent += `${m} ${s}:${l}\n`; };
+window.onunhandledrejection = (e) => { document.getElementById('err').textContent += (e.reason?.stack || e.reason) + '\n'; };
+const { buildCar } = await import('../../src/render/carmodel.js');
+const { TEAMS } = await import('../../src/teams.js');
+const q = new URLSearchParams(location.search);
+const car = q.get('car') || 'porsche', look = q.get('look') || 'studio';
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
+const track = look === 'track';
+scene.background = new THREE.Color(track ? 0x9fb9d6 : 0x14171c);
+scene.environmentIntensity = track ? 0.5 : 1;
+renderer.toneMappingExposure = track ? 0.92 : 1;
+const sun = new THREE.DirectionalLight(0xffffff, track ? 4.2 : 2.2);
+sun.position.set(4, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 30 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+scene.add(sun, new THREE.HemisphereLight(0xbfd6ff, 0x3a3a38, track ? 1.5 : 0.25));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: track ? 0x3b3d40 : 0x1d2026, roughness: track ? 0.92 : 0.5 }));
+floor.receiveShadow = true; scene.add(floor);
+// Livery sheet: one tile per team, every car built as a race rival (or the player's car with rival=0).
+//   livery.html?car=f1&teams=0,1,2,3&view=side&lod=0|1|2|3&rival=1
+const views = (q.get('view') || 'side').split(',');
+const lod = +(q.get('lod') || 0), asRival = q.get('rival') !== '0';
+const ids = (q.get('teams') || '0,1,2,3,4,5,6,7,8,9').split(',').map(Number);
+const cars = ids.map((i) => { const t = TEAMS[i]; const m = buildCar(t, t.drivers[0][2], '#ffd400', car, asRival); if (m.userData.blob) m.userData.blob.visible = false; scene.add(m); return m; });
+for (const m of cars) { const r = m.userData.rival; if (r) { r.detail.visible = lod === 0; r.mid.visible = lod === 1; r.far.visible = lod === 2; r.tiny.visible = lod === 3; } }
+const VIEWS = {
+  side: [[0.2, 0.9, 7.5], [0.2, 0.5, 0], 30], other: [[0.2, 0.9, -7.5], [0.2, 0.5, 0], 30],
+  front: [[5.2, 1.7, 3.4], [0.2, 0.5, 0], 30], rear: [[-5.4, 1.9, 3.2], [-0.2, 0.5, 0], 30],
+  top: [[0.1, 9, 0.01], [0.1, 0, 0], 30], chase: [[-7.2, 2.6, 0], [1, 0.6, 0], 34],
+  high: [[4.2, 4.6, 3.4], [0, 0.4, 0], 30], far: [[-14, 3.2, 6], [0, 0.5, 0], 22],
+};
+const tiles = []; for (const m of cars) for (const v of views) tiles.push([m, v]);
+const cols = +(q.get('cols') || Math.min(tiles.length, views.length > 1 ? views.length : 3)), rows = Math.ceil(tiles.length / cols);
+const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
+renderer.setScissorTest(true);
+function draw() {
+  const W = canvas.width, H = canvas.height, w = W / cols, h = H / rows;
+  tiles.forEach(([m, name], i) => {
+    for (const c of cars) c.visible = c === m;
+    const [pos, at, fov] = VIEWS[name];
+    cam.fov = fov; cam.aspect = w / h; cam.position.set(...pos); cam.up.set(0, 1, 0); if (name === 'top') cam.up.set(1, 0, 0);
+    cam.lookAt(...at); cam.updateProjectionMatrix();
+    const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
+    renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+    renderer.render(scene, cam);
+  });
+}
+draw(); requestAnimationFrame(draw);
+document.title = 'ready';
+</script>
+</body>
+</html>

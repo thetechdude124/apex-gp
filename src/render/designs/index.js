@@ -12,13 +12,14 @@ import { grandTourer } from './gt.js';
 import { STUDIES, studyLivery } from './studies/catalog.js';
 import { buildStudy } from './studies/body.js';
 import { silhouette } from './silhouette.js';
+import { applyLivery, liveryFrame } from './teamlivery.js';
 
 export const hasRivalShells = id => Object.hasOwn(CARS,id);
 
 // Race rivals use the same unlettered geometry. Keep one unposed rig per
 // design and give each entrant its own moving parts, colours and lights.
 const rigs = new Map();
-function copyRig({body, data, accent}, team) {
+function copyRig({body, data, accent, frame}, team, number) {
   const materials = new Map();
   for (const mat of [data.paint, accent, data.rearLight.material, data.wheels[0].disc.material]) {
     materials.set(mat,mat.clone());
@@ -27,6 +28,8 @@ function copyRig({body, data, accent}, team) {
   paint.color.set(team.color);
   materials.get(accent).color.set(team.color2 || '#fff');
   const finish = shellMaterial(paint,materials.get(accent));
+  applyLivery(paint, team, number, frame);
+  applyLivery(finish, team, number, frame, {shell:true});
 
   const copies = new Map();
   function copy(node) {
@@ -58,7 +61,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   const modelKey='race/'+id+'/'+index+'/'+finish;
   // Here low selects the rival rig on every graphics preset.
   const share = low && team && !clay && !onboard;
-  if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team);
+  if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team,number);
   const {a,b}=carParams(id);
   const radius=open ? .36 : id==='lmp2' ? .333 : family==='prototype' ? .347 : .341;
   const track=open ? (id==='f2' ? .917 : .984) : id==='lmp2' ? .94 : family==='prototype' ? .947 : .976;
@@ -103,7 +106,13 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   body.userData={vehicle:id,design:index,livery:spec.livery,modelKey,mirrors,flapPivot,
     paint:m.paint,rearLight:meshes.get(m.red),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
-  if (!low) return body;
+  // Every team car wears its team's livery; a chosen study finish (the player's Porsche or Aston) keeps its own.
+  const frame = liveryFrame(body, m.paint, a, b, family);
+  const teamPaint = team && !clay && !(study && livery != null);
+  if (!low) {
+    if (teamPaint) applyLivery(m.paint, team, number ?? car.number, frame);
+    return body;
+  }
   const data = body.userData;
   if (!shells.has(modelKey)) {
     // The silhouette specifies its own small grids, already at final density.
@@ -116,13 +125,17 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     });
   }
   if (share) {
-    const rig = {body, data, accent:m.accent};
+    const rig = {body, data, accent:m.accent, frame};
     body.userData = {}; // Keep references to the rig's nodes out of Three's JSON clone.
     rigs.set(modelKey,rig);
-    return copyRig(rig,team);
+    return copyRig(rig,team,number);
   }
   data.shellMaterial = shellMaterial(m.paint,m.accent);
   k.own.add(data.shellMaterial);
+  if (teamPaint) {
+    applyLivery(m.paint, team, number ?? car.number, frame);
+    applyLivery(data.shellMaterial, team, number ?? car.number, frame, {shell:true});
+  }
   return body;
 }
 

@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { VEHICLES } from '../src/sim/vehicles.js';
+import { TEAMS } from '../src/teams.js';
+
+register('./three-loader.mjs', import.meta.url);
+// Full-detail cars paint carbon weave and lettering on canvases: a do-nothing 2D context will do.
+const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ctx), set: (o, k, v) => { o[k] = v; return true; } });
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+const { buildDesign } = await import('../src/render/designs/index.js');
+const { defaultDesign } = await import('../src/render/designs/catalog.js');
+const { STYLES } = await import('../src/render/designs/teamlivery.js');
+
+test('every team has a livery design the paint shader knows', () => {
+  for (const team of TEAMS) assert.ok(STYLES.includes(team.livery.style), team.name);
+  assert.equal(new Set(TEAMS.map((t) => t.livery.style)).size, TEAMS.length);
+});
+
+test('rivals and the player wear their team livery on the body and on every distant shell', () => {
+  for (const id of Object.keys(VEHICLES)) {
+    for (const [k, team] of TEAMS.slice(0, 3).entries()) {
+      const rig = buildDesign(id, defaultDesign[id], { low: true, team, number: 10 + k });
+      const { paint, shellMaterial } = rig.userData;
+      for (const mat of [paint, shellMaterial]) {
+        const u = mat.userData.livery;
+        assert.ok(u, id + ' ' + team.name);
+        assert.equal(u.livStyle.value, STYLES.indexOf(team.livery.style));
+        assert.ok(u.livFrame.value.y > 1.5 && u.livFrame.value.w > .3 && u.livHalf.value > .5, id + ' frame');
+        assert.equal(typeof mat.onBeforeCompile, 'function');
+      }
+      assert.equal(shellMaterial.userData.liveryShell, true);
+      rig.userData.dispose();
+    }
+    const player = buildDesign(id, defaultDesign[id], { team: TEAMS[4], number: 9 });
+    assert.ok(player.userData.paint.userData.livery, id + ' player');
+    player.userData.dispose();
+  }
+});
+
+test('a chosen study finish on the player car keeps its own paint', () => {
+  const car = buildDesign('porsche', defaultDesign.porsche, { team: TEAMS[0], number: 4, livery: 1 });
+  assert.equal(car.userData.paint.userData.livery, undefined);
+  car.userData.dispose();
+});
