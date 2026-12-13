@@ -621,24 +621,62 @@ test('safety car: a car stops, the field queues without overtaking, a flashback 
   assert.ok(r.events.some((e) => /^OVERTOOK UNDER SAFETY CAR/.test(e.text)));
 });
 
-test('damage: a hard hit breaks the front wing, a very hard one ends the race, and a wreck by the road brings out the safety car', () => {
+test('damage: forgiving by default (a real nose hit breaks the wing, contact never ends a race), realistic on request, and a wreck by the road brings out the safety car', () => {
   const grid = [{ isPlayer: true, team: 'Test', name: 'Me' }];
   for (let k = 0; k < 5; k++) grid.push({ name: `Rival ${k}`, short: `R${k}`, team: `T${k}`, skill: 0.92, aggression: 0.4, consistency: 0.99 });
-  const r = new Race(T, { mode: 'race', laps: 6, pits: 'required', grid, damage: 'on', safetyCar: 'on' });
-  r.scPlan = null; // (no incident of the race's own making in this test)
-  const p = r.player; p.launchPending = false;
-  runLights(r);
-  for (let k = 0; k < 60 * 13; k++) r.update(1 / 60, { ...idle, throttle: 0.5 });
-  r.hit(p, 3); assert.equal(p.dmg, 0);                       // a brush with the wall is nothing
-  r.hit(p, 9); assert.ok(p.dmg > 0.15 && !p.dnf);            // a proper hit: the wing
+  const make = (damage) => {
+    const r = new Race(T, { mode: 'race', laps: 6, pits: 'required', grid, damage, safetyCar: 'on' });
+    r.scPlan = null; // (no incident of the race's own making in this test)
+    r.player.launchPending = false;
+    runLights(r);
+    for (let k = 0; k < 60 * 16; k++) r.update(1 / 60, { ...idle, throttle: k < 60 * 5 ? 0.5 : 0 });
+    return r;
+  };
+  // forgiving
+  let r = make('on'), p = r.player;
+  r.hit(p, 9); assert.equal(p.dmg, 0);                                 // a scrape at an angle is nothing
+  r.hit(p, 30, false); assert.equal(p.dmg, 0);                         // tail first, or hit from behind: nothing
+  r.time += 1;
+  // one touch is one blow: many readings of the same contact count once, at its hardest
+  for (let k = 0; k < 9; k++) r.hit(p, 14);
+  const once = p.dmg; assert.ok(once > 0.2 && once < 0.35, `one blow: ${once}`);
   assert.ok(r.events.some((e) => e.text === 'FRONT WING DAMAGE'));
-  const rival = r.entries[3]; r.hit(rival, 20);
-  assert.ok(rival.dnf && rival.crashed && r.events.some((e) => /RIVAL 2 HAS CRASHED/.test(e.text)));
+  r.time += 1; r.hit(p, 60); r.time += 1; r.hit(p, 60);
+  assert.ok(!p.dnf && p.dmg <= 0.6, 'a forgiving race is never ended by a hit');
+  const rival = r.entries[3]; r.hit(rival, 60);
+  assert.ok(!rival.dnf, 'nor is a rival\'s');
+  // realistic
+  r = make('full'); p = r.player;
+  assert.ok(!p.dnf, `driving straight on at half throttle: ${p.dmg}`);
+  r.time += 1; r.hit(p, 10); assert.ok(p.dmg > 0.15 && !p.dnf);
+  const rv = r.entries[3]; r.hit(rv, 21);
+  assert.ok(rv.dnf && rv.crashed && r.events.some((e) => /RIVAL 2 HAS CRASHED/.test(e.text)));
   for (let k = 0; k < 60 * 7 && !r.scOut; k++) r.update(1 / 60, { ...idle, throttle: 0.3 });
   assert.ok(r.scOut, 'the safety car is called for the wreck');
-  assert.equal(r.order.at(-1), rival);
-  r.hit(p, 25);
+  assert.equal(r.order.at(-1), rv);
+  r.time += 1; r.hit(p, 25);
   assert.ok(p.dnf && r.events.some((e) => e.text === 'CRASHED · OUT OF THE RACE'));
   const off = new Race(T, { mode: 'race', laps: 6, grid }); runLights(off); off.time += 20; off.hit(off.player, 30);
   assert.ok(!off.player.dnf && off.player.dmg === 0, 'with damage off nothing breaks');
+});
+
+test('safety car assist: a driver holding full throttle behind the safety car neither hits the queue nor passes anyone', () => {
+  const grid = [{ isPlayer: true, team: 'Test', name: 'Me' }];
+  for (let k = 0; k < 7; k++) grid.push({ name: `Rival ${k}`, short: `R${k}`, team: `T${k >> 1}`, skill: 0.9 + 0.01 * k, aggression: 0.5, consistency: 0.98 });
+  const r = new Race(T, { mode: 'race', laps: 6, pits: 'off', grid, safetyCar: { lap: 1, frac: 0.25 }, damage: 'on' });
+  const p = r.player, bot = new AIDriver(p, r, { skill: 0.93, aggression: 0.5, consistency: 0.99 });
+  r.start();
+  let held = 0, hits = 0, n = 0;
+  while (n++ < 60 * 600 && !(r.sc && r.sc.phase === 'restart')) {
+    const a = bot.control(1 / 60);
+    const mash = r.scOut ? { ...a, throttle: 1, brake: 0 } : a; // under the safety car: foot to the floor
+    if (p.launchPending && r.racing) p.launchPending = false;
+    r.update(1 / 60, mash);
+    if (p.scHold) held++;
+    if (r.scOut && p.contact && r.time - p.contact < 1 / 60) hits++;
+  }
+  assert.ok(r.sc && r.sc.phase === 'restart', 'the safety car period ran');
+  assert.ok(held > 60, 'the assist held the car back');
+  assert.equal(hits, 0, 'no contact in the queue');
+  assert.equal(p.penalty, 0, 'no overtaking penalty');
 });

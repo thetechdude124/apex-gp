@@ -316,6 +316,14 @@ export class HUD {
         c.fillStyle = e.color; c.strokeStyle = '#000'; c.lineWidth = 1.5;
         c.beginPath(); c.arc(this.mx(e.body.X), this.my(e.body.Y), 5, 0, 6.3); c.fill(); c.stroke();
       }
+      // a crashed or stopped car: a flashing yellow warning triangle where it is
+      if (race.hazardCars?.length && Math.floor(performance.now() / 400) % 2) for (const e of race.hazardCars) {
+        if (e === player) continue;
+        const x = this.mx(e.body.X), y = this.my(e.body.Y);
+        c.fillStyle = '#ffd21a'; c.strokeStyle = '#000'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x, y - 9); c.lineTo(x + 8, y + 6); c.lineTo(x - 8, y + 6); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#000'; c.fillRect(x - 1, y - 4, 2, 5); c.fillRect(x - 1, y + 2.5, 2, 2);
+      }
       if (race.sc?.vis) { c.fillStyle = Math.floor(performance.now() / 300) % 2 ? '#ffb300' : '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(this.mx(race.sc.X), this.my(race.sc.Y), 6.5, 0, 6.3); c.fill(); c.stroke(); }
       // you: a big arrow pointing the way you are heading
       const px = this.mx(b.X), py = this.my(b.Y);
@@ -421,11 +429,33 @@ export class HUD {
       const d = player.dnf ? -1 : Math.round((player.dmg || 0) * 20);
       if (d !== this.dmgWas) { this.dmgWas = d; const el = $('dmg'); el.style.display = d > 3 ? 'block' : 'none'; el.className = d > 10 ? 'bad' : ''; el.innerHTML = d > 3 ? `<b>FRONT WING DAMAGE</b><span>−${Math.round(d * 5 * 0.3)}% downforce${race.pitRule !== 'off' ? ' · pit for a new nose' : ''}</span>` : ''; }
     }
-    // flags: the safety car, a yellow ahead of you, green when the track is clear again
+    // flags: what is happening and what to do about it, in one place. The safety car (why it is
+    // out, who to follow, whether the assist is holding you back), a yellow ahead of you (how far),
+    // the restart, green when the track is clear again.
     {
-      const c = race.sc, on = race.mode === 'race' && race.racing && player.finishedAt == null;
-      const fl = !on ? '' : race.scOut ? (c.phase === 'inlap' || c.phase === 'restart' ? 'sc|SAFETY CAR IN THIS LAP|No overtaking before the line' : 'sc|SAFETY CAR|No overtaking') : race.flagAt(player.idx) === 'yellow' ? 'yellow|YELLOW FLAG|Car stopped ahead' : race.time < race.greenUntil ? 'green|GREEN FLAG|' : '';
-      if (fl !== this.flagWas) { this.flagWas = fl; const [k, t, sub] = fl.split('|'); const el = $('flag'); el.className = k || ''; el.style.display = fl ? 'block' : 'none'; el.innerHTML = fl ? `<b>${t}</b>${sub ? `<span>${sub}</span>` : ''}` : ''; }
+      const c = race.sc, on = race.mode === 'race' && race.racing && player.finishedAt == null && !player.dnf;
+      let fl = '';
+      if (on && race.scOut) {
+        const why = race.scWhy ? `${race.scWhy} has crashed` : 'A car has stopped on the track';
+        if (c.phase === 'inlap') fl = `sc|SAFETY CAR IN THIS LAP|Stay in line. The race restarts at the start line`;
+        else if (c.phase === 'restart') fl = `sc|RESTART|Hold your place until the start line, then race`;
+        else {
+          const q = race.queueAhead(player, 2000);
+          const who = !q ? '' : q.who === 'sc' ? 'the safety car' : q.who?.name || 'the car ahead';
+          const tail = !q ? why : q.gap > 120 ? `Catch up with the queue: ${who} is ${Math.round(q.gap / 50) * 50} m ahead` : `Follow ${who}. No overtaking${player.scHold ? ' · assist holding your gap' : ''}`;
+          fl = `sc|SAFETY CAR|${tail}|${why}`;
+        }
+      } else if (on && race.flagAt(player.idx, player) === 'yellow') {
+        const a = race.hazardAhead(player);
+        fl = `yellow|YELLOW FLAG|${a != null ? `Car stopped ${Math.max(50, Math.round(a / 50) * 50)} m ahead: slow down, ` : 'Slow down, '}no overtaking${c && c.phase === 'yellow' ? '|Safety car coming out' : ''}`;
+      } else if (on && race.time < race.greenUntil) fl = 'green|GREEN FLAG|Racing again';
+      if (on && !player.pit && (player.stuckT || 0) > 2.5) fl = `yellow|STUCK?|Press ${bindings.text('reset')} to get back on the track (or wait a moment)`;
+      if (fl !== this.flagWas) {
+        this.flagWas = fl;
+        const [k, t, sub, sub2] = fl.split('|'); const el = $('flag');
+        el.className = k || ''; el.style.display = fl ? 'block' : 'none';
+        el.innerHTML = fl ? `<b>${t}</b>${sub ? `<span>${sub}</span>` : ''}${sub2 ? `<small>${sub2}</small>` : ''}` : '';
+      }
     }
     // qualifying banner
     {
