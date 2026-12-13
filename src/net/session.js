@@ -75,12 +75,16 @@ export class Net {
     code = cleanCode(code);
     const link = await joinRoom(code);
     return new Promise((ok, fail) => {
-      const timer = setTimeout(() => { link.close(); fail(new Error('timeout')); }, 10000);
-      link.onclose = () => { clearTimeout(timer); fail(new Error('blocked')); };
+      // the hello is sent until it is answered (the host ignores the copies): one lost at the very
+      // start of a connection does not cost the player the room
+      const hello = () => link.send({ t: 'hello', v: PROTO, p: cleanProfile(profile) });
+      const again = setInterval(hello, 1500);
+      const timer = setTimeout(() => { clearInterval(again); link.close(); fail(new Error('timeout')); }, 10000);
+      link.onclose = () => { clearTimeout(timer); clearInterval(again); fail(new Error('blocked')); };
       link.onmsg = (m) => {
-        if (m.t === 'deny') { clearTimeout(timer); link.onclose = null; link.close(); fail(new Error(m.why === 'version' ? 'version' : m.why === 'full' ? 'full' : 'blocked')); return; }
+        if (m.t === 'deny') { clearTimeout(timer); clearInterval(again); link.onclose = null; link.close(); fail(new Error(m.why === 'version' ? 'version' : m.why === 'full' ? 'full' : 'blocked')); return; }
         if (m.t !== 'welcome') return;
-        clearTimeout(timer);
+        clearTimeout(timer); clearInterval(again);
         this.role = 'client'; this.code = code; this.id = m.id; this.link = link;
         link.onmsg = (x) => this._fromHost(x);
         link.onfast = (buf) => this._fastIn(buf, 0);
@@ -90,7 +94,7 @@ export class Net {
         this.pingTimer = setInterval(ping, 400); ping();
         ok();
       };
-      link.send({ t: 'hello', v: PROTO, p: cleanProfile(profile) });
+      hello();
     });
   }
 

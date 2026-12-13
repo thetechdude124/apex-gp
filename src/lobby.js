@@ -2,12 +2,13 @@
 // choose the circuit and start the race for everyone.
 import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
 import { cleanCode, supported, MAX_PLAYERS } from './net/session.js';
+import { meetStatus, BUILD } from './net/link.js';
 
 const WHY = {
   noroom: (c) => `No room with the code ${c}. Check the code, and that your friend still has the room open.`,
   blocked: () => 'Could not connect. One of the two networks is blocking direct connections (some school and office networks do). Try a different network, or a phone hotspot.',
   timeout: () => 'Could not connect. One of the two networks is blocking direct connections (some school and office networks do). Try a different network, or a phone hotspot.',
-  offline: () => 'Could not reach the meeting server. Check your internet connection and try again.',
+  offline: () => 'Could not reach any of the meeting servers. Check your internet connection and try again.',
   version: () => 'That room is running a different version of the game. Refresh this page, ask your friend to do the same, and try again.',
   full: () => 'That room is full.',
 };
@@ -51,6 +52,7 @@ export class Lobby {
           <div class="lbtns"><button id="lLeave">LEAVE ROOM</button><button id="lStart" class="lbig">START RACE ▸</button></div>
         </div>
         <div id="lStatus"></div>
+        <div id="lNet" style="margin-top:8px;font-size:11.5px;letter-spacing:.04em;color:#5d6b7c"></div>
       </div>`;
     const q = (id) => this.el.querySelector('#' + id);
     this.q = q;
@@ -83,6 +85,26 @@ export class Lobby {
 
   link() { return `${location.origin}${location.pathname}?room=${this.net.code}${/[?&]net=local/.test(location.search) ? '&net=local' : ''}`; }
 
+  // which meeting servers this room is reachable through, and the build of the game that is running
+  netLine() {
+    if (!this.el || !this.isOpen) return;
+    const st = meetStatus(), up = st.filter((x) => x.up);
+    this.q('lNet').textContent = (st.length && (this.net.active || this.busy) ? `Meeting servers: ${up.length} of ${st.length} connected${up.length ? ' (' + up.map((x) => x.name).join(', ') + ')' : ''} · ` : '') + `build ${BUILD}`;
+  }
+  // Browsers keep the game's files for a while, so a page can be running an older build than the
+  // one that is out: fetch every file of the page afresh and load it again (once; never in a room).
+  async checkBuild() {
+    try {
+      const got = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(4000) })).json();
+      if (!(got.build > BUILD) || this.net.active || this.busy) return;
+      if (sessionStorage.getItem('agpUpdate') === String(got.build)) { this.status('A newer version of the game is out. Close this tab and open the game again to get it.', 'err'); return; }
+      sessionStorage.setItem('agpUpdate', String(got.build));
+      this.status('Getting the latest version of the game…');
+      const files = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && /\.(js|mjs|css)$/.test(u.split('?')[0]));
+      await Promise.allSettled([...new Set([location.href.split('#')[0], ...files])].map((u) => fetch(u, { cache: 'reload' })));
+      location.reload();
+    } catch (e) { /* offline, or no version file: carry on with what we have */ }
+  }
   status(text, kind = '') { const s = this.q('lStatus'); s.textContent = text; s.className = kind; }
 
   open(code) {
@@ -95,11 +117,13 @@ export class Lobby {
     if (!supported()) this.status('This browser cannot make the connections online play needs. Try a current version of Chrome, Edge, Firefox or Safari.', 'err');
     else if (code && !this.net.active) { this.q('lCode').value = cleanCode(code); this.status(`You have been invited to room ${cleanCode(code)}. Check your name and team, then press JOIN.`); }
     this.refresh();
+    if (!this.net.active) this.checkBuild();
+    clearInterval(this.netT); this.netT = setInterval(() => this.netLine(), 1500);
   }
 
   // shown again after a race, or when the room was lost (why: a message to show)
   show(why) { this.open(); if (why) this.status(why, 'err'); }
-  hide() { this.isOpen = false; if (this.el) this.el.style.display = 'none'; }
+  hide() { clearInterval(this.netT); this.isOpen = false; if (this.el) this.el.style.display = 'none'; }
   close() { if (this.net.active) this.net.leave(); this.status(''); this.hide(); }
 
   async create() {
@@ -142,6 +166,7 @@ export class Lobby {
   refresh() {
     if (!this.el || !this.isOpen) return;
     const net = this.net, q = this.q, inRoom = net.active;
+    this.netLine();
     q('lEntry').style.display = inRoom ? 'none' : '';
     q('lRoom').style.display = inRoom ? '' : 'none';
     q('lClose').style.display = inRoom ? 'none' : '';
