@@ -15,6 +15,7 @@ export const MAX_PLAYERS = 12;
 const REC = 36;           // bytes per car in a position packet
 const CODES = ['S', 'M', 'H', 'W'];
 const PHASES = ['in', 'stop', 'out'];
+const VIA = ['direct', 'relay', 'mesh', 'local'];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const num = (v, d = null) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
@@ -56,6 +57,9 @@ export class Net {
   get active() { return !!this.role; }
   get isHost() { return this.role === 'host'; }
   get me() { return this.players.find((p) => p.id === this.id) || null; }
+  // how this player's link to the host runs at the moment: 'direct', 'relay' (our relay server),
+  // 'mesh' (the public meeting points) or '' (none, or this is the host)
+  get via() { return this.role === 'client' ? this.link?.kind || '' : ''; }
   // the room's clock: seconds, the same on every machine
   now() { return performance.now() / 1000 + this.offset; }
 
@@ -88,6 +92,7 @@ export class Net {
         this.role = 'client'; this.code = code; this.id = m.id; this.link = link;
         link.onmsg = (x) => this._fromHost(x);
         link.onfast = (buf) => this._fastIn(buf, 0);
+        link.onkind = () => this.on.lobby?.();
         link.onclose = () => { const was = this.active; this.reset(); if (was) this.on.closed?.('The host left, or the connection was lost.'); };
         let n = 0;
         const ping = this._ping = () => { link.send({ t: 'ping', c: performance.now() }); if (++n === 8) { clearInterval(this.pingTimer); this.pingTimer = setInterval(ping, 2000); } };
@@ -129,7 +134,9 @@ export class Net {
   // ------------------------------------------------------------------ host: one connected player
   _accept(link) {
     let p = null;
-    const kick = setTimeout(() => { if (!p) link.close(); }, 8000);
+    // (a player reached through the meeting points waits a few seconds for a direct connection
+    // before saying hello)
+    const kick = setTimeout(() => { if (!p) link.close(); }, 15000);
     link.onmsg = (m) => {
       if (!m || typeof m !== 'object') return;
       if (!p) {
@@ -138,7 +145,8 @@ export class Net {
         const deny = (why) => { link.send({ t: 'deny', why }); setTimeout(() => link.close(), 500); };
         if (m.v !== PROTO) return deny('version');
         if (this.players.length >= MAX_PLAYERS) return deny('full');
-        p = { id: this.nextId, ...named(cleanProfile(m.p), this.nextId++), host: false, waiting: this.inRace, ping: 0 };
+        p = { id: this.nextId, ...named(cleanProfile(m.p), this.nextId++), host: false, waiting: this.inRace, ping: 0, via: link.kind || '' };
+        link.onkind = (k) => { p.via = k || ''; this._changed(); }; // (direct, relay or mesh: shown in the lobby)
         link.id = p.id; this.links.set(p.id, link); this.players.push(p);
         link.send({ t: 'welcome', id: p.id });
         this.on.say?.(`${p.name.toUpperCase()} JOINED`);
@@ -182,7 +190,7 @@ export class Net {
       if (this.samples.length % 4 === 0) this.link.send({ t: 'rtt', ms: best.rtt });
     } else if (m.t === 'lobby') {
       const before = this.players;
-      this.players = (Array.isArray(m.players) ? m.players : []).slice(0, MAX_PLAYERS).map((p) => ({ id: num(p.id, -1), ...cleanProfile(p), host: p.id === 0, waiting: !!p.waiting, ping: num(p.ping, 0) }));
+      this.players = (Array.isArray(m.players) ? m.players : []).slice(0, MAX_PLAYERS).map((p) => ({ id: num(p.id, -1), ...cleanProfile(p), host: p.id === 0, waiting: !!p.waiting, ping: num(p.ping, 0), via: VIA.includes(p.via) ? p.via : '' }));
       this.cfg = m.cfg && typeof m.cfg === 'object' ? m.cfg : this.cfg;
       this.hostRacing = !!m.racing;
       if (this.race) for (const p of before) if (!this.players.some((x) => x.id === p.id) && !p.waiting) {

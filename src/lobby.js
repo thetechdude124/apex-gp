@@ -2,16 +2,25 @@
 // choose the circuit and start the race for everyone.
 import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
 import { cleanCode, supported, MAX_PLAYERS } from './net/session.js';
-import { meetStatus, BUILD } from './net/link.js';
+import { meetStatus, relayStatus, relayParam, BUILD } from './net/link.js';
 
+const CHECK = 'If it keeps happening, try a phone hotspot on one side: that rules out a network that blocks games.';
 const WHY = {
-  noroom: (c) => `No room with the code ${c}. Check the code, and that your friend still has the room open.`,
-  blocked: () => 'Could not connect. One of the two networks is blocking direct connections (some school and office networks do). Try a different network, or a phone hotspot.',
-  timeout: () => 'Could not connect. One of the two networks is blocking direct connections (some school and office networks do). Try a different network, or a phone hotspot.',
-  offline: () => 'Could not reach any of the meeting servers. Check your internet connection and try again.',
+  noroom: (c) => `No room with the code ${c}. Check the code, and that your friend still has the room open (the host's tab has to stay open).`,
+  blocked: () => `Could not connect to the host by any route: a direct connection failed and the servers that pass the game on could not be reached from one of the two networks. ${CHECK}`,
+  timeout: () => `The host's room was found but the connection did not finish in time. Press TRY AGAIN. ${CHECK}`,
+  offline: () => 'Could not reach any of the game\'s servers. Check your internet connection and press TRY AGAIN.',
   version: () => 'That room is running a different version of the game. Refresh this page, ask your friend to do the same, and try again.',
   full: () => 'That room is full.',
+  taken: () => 'Could not make a new room code. Press TRY AGAIN.',
 };
+// how a player's link to the host runs (see src/net/link.js)
+const VIA = {
+  direct: { tag: 'DIRECT', text: 'Connected directly to the host.' },
+  relay: { tag: 'VIA SERVER', text: 'Connected through the game\'s relay server (a direct connection is not possible between your two networks, or is still being set up).' },
+  mesh: { tag: 'VIA PUBLIC SERVERS', text: 'Connected through public servers, because a direct connection is not possible between your two networks. Rivals\' cars update less often (15 times a second) and may look a little less smooth.' },
+};
+const timeout = (ms) => { if (AbortSignal.timeout) return AbortSignal.timeout(ms); const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // (Safari before 16)
 
 export class Lobby {
   // api: { net, tracks, teams, profile(), setName(v), setTeam(i), roomDefaults(), start(), audio() }
@@ -52,6 +61,7 @@ export class Lobby {
           <div class="lbtns"><button id="lLeave">LEAVE ROOM</button><button id="lStart" class="lbig">START RACE ▸</button></div>
         </div>
         <div id="lStatus"></div>
+        <button id="lRetry" style="display:none;margin-top:8px">TRY AGAIN</button>
         <div id="lNet" style="margin-top:8px;font-size:11.5px;letter-spacing:.04em;color:#5d6b7c"></div>
       </div>`;
     const q = (id) => this.el.querySelector('#' + id);
@@ -66,6 +76,7 @@ export class Lobby {
     q('lJoin').onclick = () => this.join(q('lCode').value);
     q('lLeave').onclick = () => { this.net.leave(); this.status(''); this.refresh(); };
     q('lCopy').onclick = () => this.copy();
+    q('lRetry').onclick = () => { const r = this.retry; this.retry = null; q('lRetry').style.display = 'none'; r?.(); };
     q('lStart').onclick = () => { if (this.net.isHost && !this.net.inRace) api.start(); };
     for (const [id, key] of [['lField', 'fieldType'], ['lTrack', 'track'], ['lTime', 'time'], ['lLaps', 'laps'], ['lWeather', 'weather'], ['lAi', 'ai'], ['lDiff', 'diff']]) {
       q(id).addEventListener('input', () => {
@@ -83,19 +94,25 @@ export class Lobby {
     for (const t of ['keydown', 'keyup']) this.el.addEventListener(t, (e) => e.stopPropagation());
   }
 
-  link() { return `${location.origin}${location.pathname}?room=${this.net.code}${/[?&]net=local/.test(location.search) ? '&net=local' : ''}`; }
+  // the invite: opening it shows this lobby with the code filled in (a test relay or the same-browser
+  // transport is passed on, so the invite reaches the same room)
+  link() {
+    const extra = (/[?&]net=local/.test(location.search) ? '&net=local' : '') + (relayParam() ? '&relay=' + encodeURIComponent(relayParam()) : '');
+    return `${location.origin}${location.pathname}?room=${this.net.code}${extra}`;
+  }
 
   // which meeting servers this room is reachable through, and the build of the game that is running
   netLine() {
     if (!this.el || !this.isOpen) return;
-    const st = meetStatus(), up = st.filter((x) => x.up);
-    this.q('lNet').textContent = (st.length && (this.net.active || this.busy) ? `Meeting servers: ${up.length} of ${st.length} connected${up.length ? ' (' + up.map((x) => x.name).join(', ') + ')' : ''} · ` : '') + `build ${BUILD}`;
+    const st = meetStatus(), up = st.filter((x) => x.up), rs = relayStatus(), live = this.net.active || this.busy;
+    const relay = rs.configured && live ? `Relay server: ${rs.up ? 'connected' : 'not connected'} · ` : '';
+    this.q('lNet').textContent = relay + (st.length && live ? `Meeting servers: ${up.length} of ${st.length} connected${up.length ? ' (' + up.map((x) => x.name).join(', ') + ')' : ''} · ` : '') + `build ${BUILD}`;
   }
   // Browsers keep the game's files for a while, so a page can be running an older build than the
   // one that is out: fetch every file of the page afresh and load it again (once; never in a room).
   async checkBuild() {
     try {
-      const got = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(4000) })).json();
+      const got = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: timeout(4000) })).json();
       if (!(got.build > BUILD) || this.net.active || this.busy) return;
       if (sessionStorage.getItem('agpUpdate') === String(got.build)) { this.status('A newer version of the game is out. Close this tab and open the game again to get it.', 'err'); return; }
       sessionStorage.setItem('agpUpdate', String(got.build));
@@ -105,7 +122,9 @@ export class Lobby {
       location.reload();
     } catch (e) { /* offline, or no version file: carry on with what we have */ }
   }
-  status(text, kind = '') { const s = this.q('lStatus'); s.textContent = text; s.className = kind; }
+  status(text, kind = '') { const s = this.q('lStatus'); s.textContent = text; s.className = kind; if (kind !== 'err') { this.retry = null; this.q('lRetry').style.display = 'none'; } }
+  // a failure the player can try again from
+  failed(text, again) { this.status(text, 'err'); this.retry = again; this.q('lRetry').style.display = again ? '' : 'none'; }
 
   open(code) {
     if (!this.el) return;
@@ -135,7 +154,7 @@ export class Lobby {
       this.net.setProfile(this.api.profile()); // picks can change while the broker connects
       this.status('');
     }
-    catch (e) { this.status((WHY[e.message] || WHY.offline)(''), 'err'); }
+    catch (e) { this.failed((WHY[e.message] || WHY.offline)(''), () => this.create()); }
     this.busy = false; this.refresh();
   }
 
@@ -146,12 +165,15 @@ export class Lobby {
     this.busy = true; this.api.audio();
     this.status(`Connecting to room ${code}…`);
     this.refresh();
+    // a direct connection can take a while to give up on: say what is happening
+    const slow = setTimeout(() => { if (this.busy) this.status(`Connecting to room ${code}… a direct connection is slow, so other routes are being tried as well.`); }, 6000);
     try {
       await this.net.join(code, this.api.profile());
       this.net.setProfile(this.api.profile());
       this.status('');
     }
-    catch (e) { this.status((WHY[e.message] || WHY.blocked)(code), 'err'); }
+    catch (e) { this.failed((WHY[e.message] || WHY.blocked)(code), () => this.join(code)); }
+    clearTimeout(slow);
     this.busy = false; this.refresh();
   }
 
@@ -199,7 +221,8 @@ export class Lobby {
       const tm = document.createElement('span');
       tm.textContent = team.name + ' · ' + VEHICLES[roomVehicle(p.vehicle, hostCar, rule)].name;
       const tag = document.createElement('em');
-      tag.textContent = [p.host ? 'HOST' : '', p.id === net.id ? 'YOU' : '', p.waiting ? 'JOINS NEXT RACE' : '', !p.host && p.ping ? `${Math.round(p.ping)} ms` : ''].filter(Boolean).join(' · ');
+      const via = !p.host ? VIA[p.id === net.id && !net.isHost ? net.via : p.via]?.tag : '';
+      tag.textContent = [p.host ? 'HOST' : '', p.id === net.id ? 'YOU' : '', p.waiting ? 'JOINS NEXT RACE' : '', via || '', !p.host && p.ping ? `${Math.round(p.ping)} ms` : ''].filter(Boolean).join(' · ');
       row.append(dot, name, tm, tag);
       list.appendChild(row);
     }
@@ -234,7 +257,7 @@ export class Lobby {
     const me = net.me;
     if (!this.q('lStatus').classList.contains('err')) {
       this.status(host ? (net.players.length < 2 ? 'Send your friends the invite link. You can start as soon as they are in (or right away, to try it alone).' : 'Everyone in? Press START RACE.')
-        : me?.waiting || net.hostRacing ? 'A race is running. You are in the next one: this screen changes when it ends.' : `Waiting for ${hostName} to start the race.`);
+        : (me?.waiting || net.hostRacing ? 'A race is running. You are in the next one: this screen changes when it ends.' : `Waiting for ${hostName} to start the race.`) + (VIA[net.via] ? ' ' + VIA[net.via].text : ''));
     }
   }
 }

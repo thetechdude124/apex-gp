@@ -1,0 +1,13 @@
+# Cloudflare Worker for the Apex GP online-room relay. Deploy from this folder: npx wrangler deploy
+name = "apex-gp-relay"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# SQLite-backed Durable Objects are the kind the Workers Free plan includes
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
