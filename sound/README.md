@@ -56,6 +56,8 @@ Round 3, option 4 uses the supplied [Le Mans Ultimate Porsche 911 GT3 R (LMGT3) 
 
 The [bank builder](tools/build-falke.py) follows 32 harmonics of the engine cycle with a 4,096-sample Hann window. It takes nine acceleration and eight lift-off passages from the cockpit section, reduces the strongest transmission tones and aligns the engine harmonics before blending. It also extracts two short gear changes. [The audio processor](../src/sound/falke-worklet.js) varies speed with RPM and mixes the two banks with throttle. Whole-cycle jumps with a short crossfade break up repetition at constant RPM. The final drive follows wheel speed independently of engine revs.
 
+The loops exclude the rumble near 53.6 seconds and the impact near 82.5 seconds. After aligning the recording to the crank, the builder reduces low-frequency sound between the engine harmonics by about 18 dB. This preserves the exhaust pulses and leaves the timing of kerb sounds to the four tyre contacts. The upshift and downshift clips bypass this filter.
+
 Upshifts in the recording cluster near 78 cycles per second. At 80 cycles per second at the limiter, the game reaches that pitch just before shifting. The lowest clean lift-off passage is 44.81 cycles per second, about 4,760 game rpm. Low revs and idle use slower playback with slight speed variation. The source has no isolated idle.
 
 The game fetches `assets/sound/falke.bin` only when this profile is used. If the bank or its processor fails to load, the previous synthesized flat-six remains available. To rebuild the derived audio from the original, untrimmed M4A, install FFmpeg, NumPy and SciPy, then run `python3 sound/tools/build-falke.py path/to/onboard.m4a`. The source recording is not required for playback.

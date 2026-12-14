@@ -1,8 +1,10 @@
 // The stereo bank is needed only for the 911 RSR onboard. Share the download
-// across the player, rivals and Engine Lab A/B comparisons.
+// across the player, rivals and Engine Lab A/B comparisons. Version the
+// recordings and their crossfade tuning together in the browser cache.
+export const onboardRevision = 2;
 let pending;
 export function loadFalkeBank() {
-  return pending ??= fetch(new URL('../../assets/sound/falke.bin', import.meta.url))
+  return pending ??= fetch(new URL('../../assets/sound/falke.bin?v=' + onboardRevision, import.meta.url))
     .then(response => {
       if (!response.ok) throw new Error('911 RSR audio HTTP ' + response.status);
       return response.arrayBuffer();

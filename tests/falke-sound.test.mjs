@@ -69,7 +69,35 @@ function rig(rate) {
   return { render, send: data => node.port.onmessage({ data }), node };
 }
 
-test('holding a note does not repeat the same road texture each loop', () => {
+test('911 RSR engine alone has no kerb-like bass surges when holding any recorded RPM', () => {
+  const { pull, lift } = decodeFalkeBank(bytes);
+  const rate = 48000;
+  for (const [load, rows] of [[1, pull], [0, lift]]) for (const { hz } of rows) {
+    const rpm = hz * car.rpmMax / voice.onboard.cyclesAtLimit;
+    const { render } = rig(rate);
+    render({ rpm, load }, 100);
+    // Cover several random read-head changes with no shifts or tyre audio.
+    // Use whole engine cycles so the exhaust pulses don't look like impacts.
+    const [left, right] = render({}, 1500);
+    const window = Math.round(3 * rate / hz);
+    const k = 1 - Math.exp(-2 * Math.PI * 6 * hz / rate);
+    const levels = [];
+    let smoothed = 0, bass = 0, power = 0;
+    for (let i = 0; i < left.length; i++) {
+      smoothed += k * ((left[i] + right[i]) * .5 - smoothed);
+      bass += k * (smoothed - bass);
+      power += bass * bass;
+      if ((i + 1) % window === 0) {
+        levels.push(10 * Math.log10(power / window));
+        power = 0;
+      }
+    }
+    const spread = Math.max(...levels) - Math.min(...levels);
+    assert.ok(spread < 2.5, `${spread.toFixed(2)} dB swing at ${Math.round(rpm)} rpm, load ${load}`);
+  }
+});
+
+test('holding a note does not repeat the same engine texture each loop', () => {
   for (const [rpm, load] of [[car.rpmIdle, 0], [7000, 0], [8263, 1]]) {
     const { render } = rig(48000);
     render({ rpm, load }, 100);

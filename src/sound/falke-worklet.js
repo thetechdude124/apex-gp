@@ -27,11 +27,16 @@ function weights(rows, hz, level) {
   while (i < rows.length - 2 && rows[i + 1].hz < hz) i++;
   const lo = rows[i], hi = rows[i + 1];
   const angle = clamp((hz - lo.hz) / (hi.hz - lo.hz)) * Math.PI / 2;
-  // Equal power with a correction for the phase-aligned engine orders.
-  const gain = level / Math.sqrt(1 + .38 * Math.sin(2 * angle));
+  // Neighbouring RPM bands share about 56% of their power after alignment.
+  const gain = level / Math.sqrt(1 + .56 * Math.sin(2 * angle));
   lo.target = hz < hi.hz ? gain * Math.cos(angle) : 0;
   hi.target = gain * Math.sin(angle);
 }
+
+// Whole-cycle offsets in one recording are more correlated than adjacent
+// RPM bands. Compensate only for the uncorrelated part of the linear fade,
+// or every random change of read position gives the bass a short boost.
+const fadeGain = t => 1 / Math.sqrt(1 - 2 * (1 - .69) * t * (1 - t));
 
 class Falke extends AudioWorkletProcessor {
   static get parameterDescriptors() {
@@ -116,7 +121,7 @@ class Falke extends AudioWorkletProcessor {
     const scale = GAIN / 32768;
     for (const row of this.bands) {
       if (!row.weight && !row.target) continue;
-      // At a sustained RPM the road texture would repeat every few tenths
+      // At a sustained RPM the engine texture would repeat every few tenths
       // of a second. Crossfade to another whole crank cycle before it can
       // recur. Both stereo channels share the same read heads and gains.
       row.untilFade -= advance;
@@ -128,8 +133,8 @@ class Falke extends AudioWorkletProcessor {
           row.skip = Math.round((.2 + .6 * this.random()) * row.frames / period) * period;
         }
         const a = row.fade, b = Math.min(1, a + n / (.079 * sampleRate));
-        const from = row.weight / Math.sqrt(1 - 1.2 * a * (1 - a));
-        const to = row.target / Math.sqrt(1 - 1.2 * b * (1 - b));
+        const from = row.weight * fadeGain(a);
+        const to = row.target * fadeGain(b);
         const next = (row.offset + row.skip) % row.frames;
         this.read(row, row.offset, from * (1-a), to * (1-b), rate, dh, left, right);
         this.read(row, next, from * a, to * b, rate, dh, left, right);
