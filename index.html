@@ -583,9 +583,13 @@
     icon.src = new URL('./assets/apex-gp.svg', link.href).href;
   } else {
     try {
-      const { finalsBreak } = await import('./src/finals-break.js');
-      await finalsBreak;
+      const { platform } = await import('./src/platform.js');
+      await platform.init();
+      platform.loading(true);
+      // (on a games site the opening-hours check is skipped: it needs the host's clock header)
+      if (!platform.active) await (await import('./src/finals-break.js')).finalsBreak;
       await import('./src/main.js');
+      platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
     } catch (error) {

@@ -16,11 +16,13 @@ export class Audio {
     if (this.ctx) return;
     const ctx = (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
     this.master = ctx.createGain(); this.master.gain.value = this.volume;
+    // everything the game plays leaves through here, so the hosting site's sound switch and advert breaks can silence it
+    this.out = ctx.createGain(); this.out.gain.value = this.siteMuted ? 0 : 1; this.out.connect(ctx.destination);
     const comp = (this.comp = ctx.createDynamicsCompressor());
     comp.threshold.value = -14; comp.ratio.value = 6;
     const makeup = ctx.createGain(); makeup.gain.value = 1.4; // the compressor holds peaks near 0.6: use the headroom
     const limit = (this.limit = ctx.createDynamicsCompressor()); limit.threshold.value = -5; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.05; // engine + radio together never clip
-    this.master.connect(comp).connect(makeup).connect(limit).connect(ctx.destination);
+    this.master.connect(comp).connect(makeup).connect(limit).connect(this.out);
     // noise buffer
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -269,6 +271,7 @@ export class Audio {
     const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
+  setSiteMuted(on) { this.siteMuted = !!on; if (this.out) this.out.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.02); }
   setMaster(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v * (this.radioOn ? 0.6 : 1), this.ctx.currentTime, 0.02); }
   // Pit radio. radio(true) opens the channel and returns the node to play the engineer's clips
   // into: a narrow telephone band with some grit, squeezed hard, the way a team radio sounds. A
@@ -293,7 +296,7 @@ export class Audio {
       const g = (this.hiss = ctx.createGain()); g.gain.value = 0;
       const wob = ctx.createOscillator(); wob.type = 'sawtooth'; wob.frequency.value = 23; const wobG = ctx.createGain(); wobG.gain.value = 0.35;
       const am = ctx.createGain(); am.gain.value = 0.65; wob.connect(wobG).connect(am.gain); wob.start();
-      src.connect(f).connect(am).connect(g).connect(ctx.destination); src.start();
+      src.connect(f).connect(am).connect(g).connect(this.out); src.start();
     }
     if (!!this.radioOn === !!on) return this.radioIn;
     this.radioOn = !!on;
@@ -303,7 +306,7 @@ export class Audio {
     this.radioOut.gain.setTargetAtTime(1.3 * v, t, 0.01);
     this.hiss.gain.setTargetAtTime(on ? 0.02 * v : 0, t, 0.02);
     // the beep that opens the channel (two rising notes) and closes it (one falling)
-    const g = ctx.createGain(); g.connect(ctx.destination);
+    const g = ctx.createGain(); g.connect(this.out);
     for (const [k, f] of (on ? [1320, 1760] : [1480, 1100]).entries()) {
       const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
       const t0 = t + k * 0.07; o.connect(g); o.start(t0); o.stop(t0 + 0.055);

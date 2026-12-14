@@ -2,6 +2,7 @@
 // choose the circuit and start the race for everyone.
 import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
 import { cleanCode, supported, MAX_PLAYERS } from './net/session.js';
+import { platform } from './platform.js';
 import { meetStatus, relayStatus, relayParam, BUILD } from './net/link.js';
 
 const CHECK = 'If it keeps happening, try a phone hotspot on one side: that rules out a network that blocks games.';
@@ -98,7 +99,7 @@ export class Lobby {
   // transport is passed on, so the invite reaches the same room)
   link() {
     const extra = (/[?&]net=local/.test(location.search) ? '&net=local' : '') + (relayParam() ? '&relay=' + encodeURIComponent(relayParam()) : '');
-    return `${location.origin}${location.pathname}?room=${this.net.code}${extra}`;
+    return platform.inviteLink(this.net.code) || `${location.origin}${location.pathname}?room=${this.net.code}${extra}`;
   }
 
   // which meeting servers this room is reachable through, and the build of the game that is running
@@ -186,6 +187,7 @@ export class Lobby {
 
   // redraw from the room's current state (called whenever it changes)
   refresh() {
+    if (this.net.active) platform.room(this.net.code, this.net.players.length < MAX_PLAYERS); else platform.leftRoom();
     if (!this.el || !this.isOpen) return;
     const net = this.net, q = this.q, inRoom = net.active;
     this.netLine();
