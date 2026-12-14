@@ -1,5 +1,5 @@
 import { length, timing } from './valles/layout.js';
-import { buildSurface, fade, frame, mix, pitDivider, pitTrackFace, pitLane, roadHeight, verge, wrap } from './valles/surface.js';
+import { buildSurface, curbAt, fade, frame, mix, pitDivider, pitTrackFace, pitLane, roadHeight, verge, wrap } from './valles/surface.js';
 import { lineFromOffsets } from './trackgen.js';
 
 // The game uses one start/finish at the grid and positive offsets to the left.
@@ -50,6 +50,11 @@ function finishRoad(T) {
     }
   };
   T.contactIncludesVerge = true;
+  // Only the ribbed and double casts have a repeating one-metre tooth.
+  T.kerbPitch = (type, i, f, d) => {
+    const shape = curbAt(station(T, i, f), -Math.sign(d))?.[5];
+    return shape === 'rib' || shape === 'double' ? 1 : 0;
+  };
   T.contactHeight = (T, i, f, d) => {
     const s = station(T, i, f), hit = T.pavement().at(s, -d);
     return hit ? Math.max(hit.kind === 'kerb' ? 0 : -.06, hit.y - roadHeight(frame(s), -d)) : 0;

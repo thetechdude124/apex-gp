@@ -9,7 +9,7 @@ import * as TX from './textures.js';
 import { buildWeather } from './weather.js';
 import { buildAtmosphere, TIMES } from './sky.js';
 import { camberY, ribbon } from './ribbons.js';
-import { stripHeight, stripWidths } from '../sim/kerbs.js';
+import { rampHeight, stripHeight, stripWidths } from '../sim/kerbs.js';
 import { antiCutGeometry } from './kerbs.js';
 import { trackSurface, runoffSurface, grassSurface, gravelSurface, stripeSurface, GRAVEL_TILE } from './surface.js';
 import { buildBarriers } from './barriers.js';
@@ -748,8 +748,8 @@ function standardEdges(root, T, sc, asp) {
     if (!hasMultiKerb) {
       // ramp kerb: rises away from the track to a rounded crest, then drops to the verge
       addKerb(ribbon(T, {
-        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + 1.4), cols: 6, vScale: 2.2, uRepeat: 1,
-        y: (i, t) => (t < 0.84 ? 0.012 + 0.07 * Math.sin((t / 0.84) * Math.PI * 0.5) : 0.082 - 0.1 * ((t - 0.84) / 0.16) ** 2),
+        d0: () => side * (w2 - 0.05), d1: () => side * (w2 + stripWidths[1]), cols: 6, vScale: 2.2, uRepeat: 1,
+        y: (i, t) => rampHeight(t),
         mask: (i) => flags[i],
       }), kerbMat, true);
     } else {

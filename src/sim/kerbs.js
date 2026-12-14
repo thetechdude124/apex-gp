@@ -38,6 +38,11 @@ export function antiCutHeight(T, i, fraction, d) {
   return 0;
 }
 
+// Vallmar's single ramp, measured across the strip from its painted edge.
+export function rampHeight(t) {
+  return t < .84 ? .012 + .07 * Math.sin((t / .84) * Math.PI * .5) : .082 - .1 * ((t - .84) / .16) ** 2;
+}
+
 // Shared cross-sections for multi-profile painted strips.
 export const stripWidths = [0, 1.4, 1.55, STRIP, 2.1, 1.12];
 export function stripHeight(type, i, t) {

@@ -6,6 +6,7 @@ import { SurfaceSynth } from '../src/sound/surface.js';
 import { SURF, SURF_WET } from '../src/sim/physics.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { hallberg } from '../src/sim/track_hallberg.js';
+import { TRACKS } from '../src/sim/tracks.js';
 import { Race } from '../src/sim/race.js';
 
 const T = buildTrack(hallberg);
@@ -71,6 +72,48 @@ function render(state) {
   }
   return l;
 }
+
+test('kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
+  // Left kerbs, in lap metres. Vallmar and Hallberg use the sound profile's spacing.
+  const passes = {
+    vallmar: [735, undefined], hallberg: [575, undefined], styria: [357, .5], valles: [792, 1],
+    santerno: [1324, .6], ardennes: [2375, 1], dunes: [1455, .5], aerodrome: [479, .55],
+  };
+  for (const def of TRACKS) {
+    const [s, pitch] = passes[def.id];
+    const track = buildTrack(def);
+    const session = new Race(track, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'falke' }] });
+    const i = Math.floor(s / track.ds);
+    const edge = track.edges?.[1].edge?.[i] ?? track.halfWidth?.[i] ?? track.width / 2;
+    function at(d) {
+      session.place(session.player, s, d, 50);
+      return tyreContacts(session, session.player, 'COCKPIT');
+    }
+    const crown = at(edge + .17);
+    assert.match(crown.wheels[0].material, /^kerb/, def.id);
+    assert.equal(crown.wheels[0].pitch, pitch, def.id);
+    const level = rms(render(crown).subarray(4800));
+    assert.ok(level > .02 && level < .25, def.id);
+    const lip = at(edge - .77);
+    assert.ok(rms(render(lip).subarray(4800)) < .8 * level, def.id);
+    if (def.id === 'valles') {
+      session.place(session.player, 490, 6.65, 50);
+      assert.equal(tyreContacts(session, session.player, 'COCKPIT').wheels[0].pitch, 0);
+    }
+  }
+});
+
+test('smooth kerbs thump on entry without repeated strikes, raised blocks hit harder', () => {
+  const smooth = frame('kerb');
+  smooth.wheels[0].pitch = 0;
+  const flat = render(smooth), ribs = render(frame('kerb')), block = render(frame('sausage'));
+  const entry = samples => rms(samples.subarray(0, 1440));
+  const rolling = samples => rms(samples.subarray(4800));
+  assert.ok(entry(flat) > 3 * rolling(flat));
+  assert.ok(rolling(ribs) > 3 * rolling(flat));
+  assert.ok(entry(block) > 1.5 * entry(flat));
+  assert.ok(rolling(block) < .6 * rolling(ribs));
+});
 
 test('distance between strikes follows car speed and the actual kerb tooth pitch', () => {
   function tone(samples, hz) {
