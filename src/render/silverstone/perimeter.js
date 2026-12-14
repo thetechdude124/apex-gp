@@ -23,7 +23,7 @@ export function sign(text, base = '#131921', ink = '#fafafa') {
 }
 
 export function silverstoneSign(root) {
-  return root.userData.silverstoneSign ??= sign('SILVERSTONE');
+  return root.userData.silverstoneSign ??= sign('THE AIRFIELD');
 }
 
 function impactTexture() {
@@ -82,7 +82,7 @@ export function buildPerimeter(root, T) {
   const blocks = mat({ map: impactTexture(), roughness: 0.64 });
   const banners = [
     [mat({ map: silverstoneSign(root) }), [[0, 160], [2230, 2350], [2620, 2720], [5670, 5891]]],
-    [mat({ map: sign('BRITISH GP', '#143861') }), [[1340, 1520], [2560, 2620], [3190, 3280], [4420, 4590]]],
+    [mat({ map: sign('GRAND PRIX', '#143861') }), [[1340, 1520], [2560, 2620], [3190, 3280], [4420, 4590]]],
   ];
   const occlusion = new THREE.MeshBasicMaterial({ map: contactStrip(), color: 0, transparent: true,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -1 });

@@ -1,20 +1,20 @@
 # APEX GRAND PRIX
 
-A browser racing game with fictional teams and a mix of original and real-world circuits. Race F1, F2, LMP1, LMP2 or a GT3 from Porsche, McLaren, Ferrari, or Aston Martin. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
+A browser racing game with fictional teams and a mix of original and real-world circuits. Race Formula A, Formula B, two prototypes or one of four GT cars. All cars, teams, drivers and sponsors are fictional. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
 
 [Play Apex Grand Prix](https://thetechdude124.github.io/apex-gp/)
 
-Open **Showroom** on the main menu to compare each car with its earlier model. Inspect the [LMP1 Hybrid](https://thetechdude124.github.io/apex-gp/showroom/?car=lmp1), [Porsche 911 RSR](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&compare=1) and [Aston Martin Vantage GT3](https://thetechdude124.github.io/apex-gp/showroom/?car=aston&view=quarter), pin feedback to the bodywork or choose a Porsche livery for races. [Showroom controls and model history](showroom/README.md)
+Open **Showroom** on the main menu to compare each car with its earlier model. Inspect the [Prototype Hybrid](https://thetechdude124.github.io/apex-gp/showroom/?car=lmp1), [Falke RS-R](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&compare=1) and [Ashford Vanguard GT](https://thetechdude124.github.io/apex-gp/showroom/?car=aston&view=quarter), pin feedback to the bodywork or choose a Porsche livery for races. [Showroom controls and model history](showroom/README.md)
 
-[Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) has four new engine sounds per car in Round 3, including a [Porsche straight-cut gearbox comparison](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=porsche&cam=1&opt=2). Press **Start engine** and switch with **1–4**. Use **A** or **B** to compare the previous picks. Choose **Use in game** to save a sound for that car in this browser. [Local setup and listening controls](sound/README.md)
+[Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) has four new engine sounds per car in Round 3, including a [Falke straight-cut gearbox comparison](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=porsche&cam=1&opt=2). Press **Start engine** and switch with **1–4**. Use **A** or **B** to compare the previous picks. Choose **Use in game** to save a sound for that car in this browser. [Local setup and listening controls](sound/README.md)
 
-In **Play with friends**, new rooms start with **Each driver chooses**. The host can switch **Car class rule** to **Lock to host’s class**. A GT3 lock still lets drivers choose different GT3 makes.
+In **Play with friends**, new rooms start with **Each driver chooses**. The host can switch **Car class rule** to **Lock to host’s class**. A GT lock still lets drivers choose different GT cars.
 
 **Difficulty** sets the pace of the field. At 50, individual rivals can range from 42 to 58. Each keeps their own braking style, preferred line and reaction time through qualifying, the race and restarts. At 110 the field is closer together, and drivers push harder on corner exits and straights.
 
 Press W, the up arrow, or the controller trigger after lights-out to launch. A new throttle press while all five red lights are on earns a drive-through. An earlier press is free, even if held through the fifth light. Release and press again after lights-out to launch from a hold. Follow the blue pit-entry arrows by the end of lap three, or by the finish on a shorter race, to avoid disqualification. The penalty clears at pit exit. A required tyre change needs its own visit.
 
-A/D or the arrow keys steer. S brakes. Space opens DRS on F1 and F2 in eligible zones. Shift deploys electric boost on F1 and LMP1. C changes camera and H opens the driving guide.
+A/D or the arrow keys steer. S brakes. Space opens DRS on Formula A and Formula B in eligible zones. Shift deploys electric boost on Formula A and the Prototype Hybrid. C changes camera and H opens the driving guide.
 
 **Graphics** controls how far away rivals and the time-trial ghost keep their detail. Each of the eight cars has three progressively lighter models. Your own car stays at full detail. In the default chase view, the switches happen at these approximate distances from the camera.
 
@@ -36,7 +36,7 @@ Click the map to jump to a corner. Move with **WASD**, descend with **Q**, climb
 
 Choose low, medium or high downforce before a session. In **Advanced settings → Driving aids**, adjust differential openness from 0% (most stable) to 100% (most rotation).
 
-**Time Trial** starts on the approach to the final turns. At Spa you start 100 m before the first Bus Stop apex. Cross the timing line to start your first flying lap.
+**Time Trial** starts on the approach to the final turns. At Ardennes you start 100 m before the first Bus Stop apex. Cross the timing line to start your first flying lap.
 
 Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. Stop in your box to open the garage. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and wait for green. The clock restarts when you finish the out lap. Your best time and ghost carry over.
 
@@ -56,28 +56,34 @@ Hold the brake while the light is red. Releasing early or pressing the throttle 
 
 ## Circuit notes
 
-Imola follows the 4.909 km Grand Prix layout. The [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/it-1953.geojson) was refit against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) and the [circuit plan](https://www.autodromoimola.it/wp-content/uploads/2025/04/mappaTracciatoAUTO.jpg). The [operator’s elevations](https://www.autodromoimola.it/downloads/Presentazione_MICE_Autodromo_2021_EN.pdf) guide the climb to Piratella and the descent into Acque Minerali. Timing and DRS follow the [2024 FIA map](https://www.fia.com/sites/default/files/decision-document/2024%20Imola%20Event%20-%20Circuit%20Map%20Imola%202024.pdf). The kerb paint and trackside details draw on [Piastri’s 2025 pole lap](https://www.formula1.com/en/latest/article/watch-ride-onboard-with-piastri-for-pole-position-at-the-emilia-romagna.7j1NXF0VV3DOa6JlLhg2Gy). Each tyre follows one of seven kerb profiles. Climbing the yellow kerbs at Piratella and Variante Gresini pushes the car back towards the track. Widths, camber, bumps, kerb dimensions and scenery are hand-modelled estimates.
+Santerno Circuit (Emilia-Romagna, Italy) is 4.909 km. The [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/it-1953.geojson) was refit against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) and the [circuit plan](https://www.autodromoimola.it/wp-content/uploads/2025/04/mappaTracciatoAUTO.jpg). The [operator’s elevations](https://www.autodromoimola.it/downloads/Presentazione_MICE_Autodromo_2021_EN.pdf) guide the climb to Piratella and the descent into Acque Minerali. Timing and DRS follow the [2024 FIA map](https://www.fia.com/sites/default/files/decision-document/2024%20Imola%20Event%20-%20Circuit%20Map%20Imola%202024.pdf). The kerb paint and trackside details draw on [Piastri’s 2025 pole lap](https://www.formula1.com/en/latest/article/watch-ride-onboard-with-piastri-for-pole-position-at-the-emilia-romagna.7j1NXF0VV3DOa6JlLhg2Gy). Each tyre follows one of seven kerb profiles. Climbing the yellow kerbs at Piratella and Variante Gresini pushes the car back towards the track. Widths, camber, bumps, kerb dimensions and scenery are hand-modelled estimates.
 
-At Imola, follow the **PIT** arrows on the right after Rivazza. The pit assist hands control back at the green line under the **PIT EXIT** lights. Stay right of the wall and follow the arrows to the merge. Run the circuit checks with `node --test tests/imola*.test.mjs`.
+At Santerno, follow the **PIT** arrows on the right after Rivazza. The pit assist hands control back at the green line under the **PIT EXIT** lights. Stay right of the wall and follow the arrows to the merge. Run the circuit checks with `node --test tests/imola*.test.mjs`.
 
-Spa-Francorchamps follows the 7.004 km 2025 Belgian Grand Prix course. Choose **Day** or **Night**. The road climbs from Eau Rouge through Raidillon, with 102 m of relief across the lap. The tyre model follows six kerb profiles and recessed gravel traps. [Spa survey and sources](src/sim/spa/README.md)
+Ardennes Circuit (Belgium) is 7.004 km. Choose **Day** or **Night**. The road climbs from Eau Rouge through Raidillon, with 102 m of relief across the lap. The tyre model follows six kerb profiles and recessed gravel traps. [Spa survey and sources](src/sim/spa/README.md)
 
-At Spa, one pit exit opens automatically for the whole grid. If every car is F1 or F2, merge just past La Source. If any other class joins, everyone continues past the downhill garages. **Take the wheel at the green PIT EXIT line.** On the longer route, drive the separate lane up through Eau Rouge and Raidillon, then merge left onto the Kemmel straight when clear.
+At Ardennes, one pit exit opens automatically for the whole grid. If every car is Formula A or Formula B, merge just past La Source. If any other class joins, everyone continues past the downhill garages. **Take the wheel at the green PIT EXIT line.** On the longer route, drive the separate lane up through Eau Rouge and Raidillon, then merge left onto the Kemmel straight when clear.
 
-Circuit de Barcelona-Catalunya replaces the earlier Montmeló layout. The 4.657 km Spanish GP circuit has 14 turns, two DRS zones and the fast final sector. The track and tyre contact use the same pavement mesh. Existing Montmeló links still work. [Barcelona survey and sources](src/sim/barcelona/README.md)
+Circuit del Vallès (Catalonia, Spain) replaces the earlier layout. The 4.657 km circuit has 14 turns, two DRS zones and the fast final sector. The track and tyre contact use the same pavement mesh. Existing Montmeló links still work. [Barcelona survey and sources](src/sim/barcelona/README.md)
 
-At Barcelona, stay right under **PIT ENTRY** and drive through the bend to the **60 km/h** boards. If enabled, pit assist takes over at the white line between the boards and releases at the white line beside the green **PIT EXIT** light. Follow the exit lane and merge left when clear.
+At Vallès, stay right under **PIT ENTRY** and drive through the bend to the **60 km/h** boards. If enabled, pit assist takes over at the white line between the boards and releases at the white line beside the green **PIT EXIT** light. Follow the exit lane and merge left when clear.
 
-Bahrain International Circuit uses a [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson) scaled to the 5.412 km Sakhir Grand Prix layout. Choose **Day** or floodlit **Night**. The road widens under braking for Turn 1 and drops away through Turn 10. Each wheel follows the raised kerbs, and grip changes across the painted runoff, artificial turf, gravel and sand. The widths, banking, roughly 18 m of elevation change, bumps and trackside structures are hand-modelled estimates.
+Desert Circuit (Sakhir, Bahrain) uses a [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson) scaled to 5.412 km. Choose **Day** or floodlit **Night**. The road widens under braking for Turn 1 and drops away through Turn 10. Each wheel follows the raised kerbs, and grip changes across the painted runoff, artificial turf, gravel and sand. The widths, banking, roughly 18 m of elevation change, bumps and trackside structures are hand-modelled estimates.
 
-The Red Bull Ring at Spielberg follows the **2024 Austrian GP** layout. The 4.318 km lap climbs 65 m to the crest after Remus. The [FIA circuit map and event notes](https://www.fia.com/news/f1-2024-austrian-grand-prix-preview) set the sector splits, three DRS zones and gravel widths. ApexGP uses a single timing line for the start and finish. The pit entrance branches off after Turn 9 and the exit rejoins beyond Turn 1.
+Styria Ring (Austria) follows a 4.318 km layout. The 4.318 km lap climbs 65 m to the crest after Remus. The [FIA circuit map and event notes](https://www.fia.com/news/f1-2024-austrian-grand-prix-preview) set the sector splits, three DRS zones and gravel widths. ApexGP uses a single timing line for the start and finish. The pit entrance branches off after Turn 9 and the exit rejoins beyond Turn 1.
 
 The [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/at-1969.geojson) was refitted using [basemap.at orthophotos](https://basemap.at/) (© basemap.at, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9). The [circuit operator’s specifications and footage](https://www.redbullring.com/en/track/red-bull-ring-f1-motogp-track/), [terrain tiles](https://registry.opendata.aws/terrain-tiles/) and [2024 pole lap onboard](https://www.formula1.com/en/video/onboard-max-verstappens-2024-pirelli-pole-position-award-lap-at-the-austrian-grand-prix.1803213321050954546) informed the reconstruction. Local slopes, cambers, bumps, kerb cross-sections and structures are estimates. Run `node --test tests/spielberg.test.mjs` to check tyre contact, boundaries, pit dividers and full dry and wet laps.
 
-Silverstone Circuit follows the [2025 British Grand Prix](https://www.formula1.com/en/racing/2025/great-britain) layout over 5.891 km. The road climbs from Club to Maggots, then drops into the Vale braking zone after Stowe. The two DRS zones run along Wellington and Hangar straights. Each tyre follows the same kerb ribs and raised blocks visible from the cockpit. [Silverstone sources and modelling notes](src/render/silverstone/README.md)
+Airfield Circuit (Northamptonshire, Great Britain) is 5.891 km. The road climbs from Club to Maggots, then drops into the Vale braking zone after Stowe. The two DRS zones run along Wellington and Hangar straights. Each tyre follows the same kerb ribs and raised blocks visible from the cockpit. [Silverstone sources and modelling notes](src/render/silverstone/README.md)
 
 On Mac, double-click **Play Apex Grand Prix.command** and leave its Terminal window open while playing. You can also run `python3 tools/dev/serve.py 8756` from the repository and open [the local game](http://127.0.0.1:8756/). Opening `index.html` directly will take you there when the server is running.
 
 Run the simulation checks with `node --test tests/*.test.mjs` using Node 22.7 or newer.
 
-Built with three.js ([MIT license](vendor/three/LICENSE)).
+## Credits
+
+Made by Aditya Dewan and Nico Dascombe. Cars, teams, drivers and sponsors are fictional; circuits are named for their regions and are not affiliated with or endorsed by any venue, series or manufacturer.
+
+- Rendering: three.js ([MIT license](vendor/three/LICENSE)).
+- Race engineer voice: synthesised with Kokoro v1.0 (Apache 2.0), voice `bm_george`.
+- Circuit centrelines: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT) and the TUMFTM racetrack database (LGPL-3.0, see `src/sim/spa/`); orthophotos © basemap.at (CC BY 4.0); terrain data from the Environment Agency (OGL v3).

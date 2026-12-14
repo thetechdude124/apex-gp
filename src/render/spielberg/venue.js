@@ -7,7 +7,7 @@ import { banner, sponsorMaps } from './perimeter.js';
 
 const silver = lin('#c7cdd0'), dark = lin('#363e48'), white = lin('#e9eae9');
 const signed = map => new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.61 });
-const ring = () => signed(banner('RED BULL RING', '#101d42', '#ffffff'));
+const ring = () => signed(banner('STYRIA RING', '#101d42', '#ffffff'));
 const station = (T, s) => Math.round(((s + T.length) % T.length) / T.ds) % T.N;
 
 function structure(root, name, x, y, h, angle) {
@@ -52,7 +52,7 @@ function startZiel(root, T, mats) {
 
   // The media lounge projects past the columns. Angled white end cheeks
   // enclose long horizontal windows, with a split in the folded fascia.
-  const fascia = signed(banner('voestalpine', '#dae0e3', '#1f4261'));
+  const fascia = signed(banner('ironbark', '#dae0e3', '#1f4261'));
   B.box(mats.glass, 89, 5.8, 24, -6, 21.3, 5, { uv: 0.105 });
   for (let x = -50; x < 40; x += 3) B.box(mats.steel, 0.14, 5.8, 0.18, x, 21.3, -7.07, { color: dark });
   B.box(mats.paint, 92, 0.8, 26.8, -6, 18.6, 4.5, { color: white });
@@ -100,7 +100,7 @@ function stands(root, T, mats, heightAt) {
   for (const [s, d, len, rows] of [[435, 49, 72, 24], [517, 42, 84, 25], [601, 39, 80, 25],
     [681, 36, 74, 22], [754, 35, 68, 20], [811, 41, 42, 17]]) {
     const i = station(T, s), p = T.pit.pos(s, d);
-    deck(s < 500 ? 'Steiermark' : 'Red Bull', p.x, p.y, p.h + 1.2, Math.atan2(T.ty[i], T.tx[i]) + Math.PI, len, rows);
+    deck(s < 500 ? 'Steiermark' : 'Nord', p.x, p.y, p.h + 1.2, Math.atan2(T.ty[i], T.tx[i]) + Math.PI, len, rows);
   }
   deck('T3', -883, 649, 61, -0.79, 145, 23);
   deck('T3 Nord', -823, 775, 70, -0.08 + Math.PI, 99, 24);
@@ -171,7 +171,7 @@ function bull(root, mats, heightAt) {
 // uprights behind the two fences, including on the wider braking side.
 function bridges(root, T, mats) {
   const sponsors = sponsorMaps(root);
-  const signs = [signed(sponsors.aws), signed(sponsors.pirelli), signed(banner('QATAR AIRWAYS', '#570e30', '#ffffff')),
+  const signs = [signed(sponsors.aws), signed(sponsors.pirelli), signed(banner('MERIDIAN AIR', '#570e30', '#ffffff')),
     signed(sponsors.rolex), signed(sponsors.heineken)];
   for (const [s, k] of [[682, 0], [1418, 3], [1720, 1], [1972, 1], [3346, 4], [3674, -1], [4076, 2]]) {
     const i = station(T, s), B = new Batch();
@@ -256,7 +256,7 @@ export function buildSpielbergVenue(root, T, heightAt) {
   const { mats } = getVenue(root);
   stands(root, T, mats, heightAt);
   bridges(root, T, mats);
-  bull(root, mats, heightAt);
+  // (the hillside sculpture is left out: the real one is an artwork that belongs to the venue's owner)
   hillside(root, heightAt, mats);
   pavilions(root, T, heightAt, mats);
 }

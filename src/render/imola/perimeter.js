@@ -8,13 +8,13 @@ import { cnv, canvasTex, rng } from '../scenery_textures.js';
 // Hoarding runs in lap order. Kept in one atlas for the entire perimeter,
 // with a plain green retaining wall in the descent through the park.
 const panels = [
-  [455, '#151c27', '#ffffff', 'aws'], [664, '#033e43', '#ffffff', 'crypto.com'],
-  [920, '#203676', '#ffffff', 'BARILLA'], [1510, '#078d89', '#ffffff', 'aramco'],
-  [1670, '#14191b', '#ffffff', 'TAG HEUER'], [2190, '#087241', '#ffffff', 'Heineken   ★   0.0'],
-  [2510, '#54132e', '#fbf6ec', 'QATAR AIRWAYS'], [2750, '#b82328', '#ffffff', 'Lenovo'],
-  [3220, '#141d32', '#f7f4e9', '✴ MSC'], [3560, '#292139', '#ffffff', 'LOUIS VUITTON'],
-  [4200, '#ffdb05', '#db1827', 'PIRELLI'], [4400, '#1769b4', '#ffffff', 'AMERICAN EXPRESS'],
-  [4550, '#54132e', '#ffffff', 'QATAR AIRWAYS'], [4910, '#151c27', '#ffffff', 'aws'],
+  [455, '#151c27', '#ffffff', 'ORBITAL'], [664, '#033e43', '#ffffff', 'quanta.io'],
+  [920, '#203676', '#ffffff', 'VAMPA'], [1510, '#078d89', '#ffffff', 'solvara'],
+  [1670, '#14191b', '#ffffff', 'AVIORA'], [2190, '#087241', '#ffffff', 'Isvind   0.0'],
+  [2510, '#54132e', '#fbf6ec', 'MERIDIAN AIR'], [2750, '#b82328', '#ffffff', 'Zentriq'],
+  [3220, '#141d32', '#f7f4e9', 'NOVERA'], [3560, '#292139', '#ffffff', 'MERAQI'],
+  [4200, '#ffdb05', '#db1827', 'TYREX'], [4400, '#1769b4', '#ffffff', 'OKTAVE EXPRESS'],
+  [4550, '#54132e', '#ffffff', 'MERIDIAN AIR'], [4910, '#151c27', '#ffffff', 'ORBITAL'],
 ];
 
 export function signage(root) {
@@ -25,15 +25,10 @@ export function signage(root) {
     g.fillStyle = bg; g.fillRect(0, 0, 1024, 128);
     g.fillStyle = fg; g.textAlign = 'center';
     const n = label.length < 8 ? 2 : 1;
-    g.font = label === 'PIRELLI' ? 'italic 1000 88px Arial' :
-      label === 'aws' ? 'bold 82px Arial' : label.length > 10 ? 'bold 73px Georgia' : 'bold 86px Arial';
+    g.font = label === 'TYREX' ? 'italic 1000 88px Arial' : label.length > 10 ? 'bold 73px Georgia' : 'bold 86px Arial';
     for (let k = 0; k < n; k++) {
       const x = (k + 0.5) * 1024 / n;
-      g.fillText(label, x, label === 'aws' ? 76 : 93, 890 / n);
-      if (label === 'aws') {
-        g.strokeStyle = '#f69a20'; g.lineWidth = 7; g.beginPath(); g.moveTo(x - 80, 83);
-        g.quadraticCurveTo(x, 126, x + 82, 80); g.lineTo(x + 68, 78); g.stroke();
-      }
+      g.fillText(label, x, 93, 890 / n);
     }
     g.fillStyle = '#0002'; g.fillRect(0, 0, 3, 128);
     g.restore();

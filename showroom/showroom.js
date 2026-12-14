@@ -113,7 +113,7 @@ function comparison() {
   $('compare').querySelector('span').textContent=comparing?'Exit compare':'Compare';
   $('pairs').hidden=!comparing;
   if(comparing) $('pairs').replaceChildren(...visibleVersions().map(i=>{
-    const detail=id==='porsche' ? (i===CURRENT?'911 RSR':'911 GT3 R') : versionDetail(id,i);
+    const detail=id==='porsche' ? (i===CURRENT?'RS-R':'GT-R') : versionDetail(id,i);
     return el('span',versions[i]+' · '+detail);
   }));
 }
@@ -147,7 +147,7 @@ function render() {
   $('back').href='../?vehicle='+id;
   $('title').textContent=name;
   $('title').parentElement.className='title'+(name.length>20?' long wide':name.length>10?' long':'');
-  $('designId').textContent=car.family==='gt'?'GT3':car.family==='formula'?'Open wheel':'Prototype';
+  $('designId').textContent=car.family==='gt'?'GT':car.family==='formula'?'Open wheel':'Prototype';
   $('name').textContent=index===CURRENT?'Current':versionDetail(id,index);
   $('paint').hidden=!paint;
   $('liveryName').textContent=liveries[livery];
@@ -189,7 +189,7 @@ $('pick').onclick=()=>{
   if(!saveLivery(livery)) return toast('Could not save this livery. Browser storage is unavailable.');
   raceLivery=livery;
   renderCards();
-  toast('Porsche livery saved for races. Custom colors take priority.');
+  toast('Livery saved for races. Custom colors take priority.');
 };
 $('compare').onclick=()=>{ comparing=!comparing; render(); };
 $('views').onclick=e=>{ if(e.target.dataset.view) camera.preset(e.target.dataset.view); };

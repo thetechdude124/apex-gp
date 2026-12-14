@@ -12,7 +12,7 @@ export function banner(title, bg, ink, italic = false) {
   g.font = (italic ? 'italic ' : '') + '900 94px Arial, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(title, 512, 71, 952);
-  if (title === 'RED BULL RING') {
+  if (title === 'STYRIA RING') {
     for (const x of [56, 934]) for (const s of [0, 18, 36]) {
       g.fillStyle = s === 18 ? '#fafafa' : '#dd1833';
       g.fillRect(x, 37 + s, 34, 18);
@@ -70,10 +70,10 @@ const cap = [[0.49, 3.61, 0], [0.49, 3.67, 1]];
 // circuit. The two Qatar signs use different background colours.
 export function sponsorMaps(root) {
   return root.userData.sponsors ??= {
-    aws: banner('aws', '#191f28', '#ffffff'),
-    rolex: banner('ROLEX', '#075635', '#f7c344'),
-    pirelli: banner('P I R E L L I', '#ffda00', '#ce1625', true),
-    heineken: banner('Heineken   0.0', '#146138', '#ffffff'),
+    aws: banner('ORBITAL', '#191f28', '#ffffff'),
+    rolex: banner('AVIORA', '#075635', '#f7c344'),
+    pirelli: banner('T Y R E X', '#ffda00', '#ce1625', true),
+    heineken: banner('Isvind   0.0', '#146138', '#ffffff'),
   };
 }
 
@@ -92,13 +92,13 @@ export function buildPerimeter(root, T) {
   root.userData.pitFenceMap = net.map;
   const sponsors = sponsorMaps(root);
   const adverts = [
-    [mat({ map: banner('QATAR AIRWAYS', '#430e28', '#ffffff') }), [[0, 238], [310, 502], [3836, 4318]]],
+    [mat({ map: banner('MERIDIAN AIR', '#430e28', '#ffffff') }), [[0, 238], [310, 502], [3836, 4318]]],
     [mat({ map: sponsors.aws }), [[536, 756]]],
     [mat({ map: sponsors.rolex }), [[1062, 1208], [1258, 1392]]],
     [mat({ map: sponsors.pirelli }), [[1784, 2020]]],
-    [mat({ map: banner('Lenovo', '#9f1926', '#ffffff') }), [[2252, 2470]]],
+    [mat({ map: banner('Zentriq', '#9f1926', '#ffffff') }), [[2252, 2470]]],
     [mat({ map: sponsors.heineken }), [[2840, 3340]]],
-    [mat({ map: banner('MSC', '#131734', '#ffffff') }), [[3552, 3622], [3730, 3812]]],
+    [mat({ map: banner('NOVERA', '#131734', '#ffffff') }), [[3552, 3622], [3730, 3812]]],
   ];
   const add = (g, material, cast = false) => {
     if (!g.index.count) return;

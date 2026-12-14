@@ -4,10 +4,10 @@ import {verge, frame, offset, pitDivider, pitTrackFace} from '../../sim/barcelon
 import {timing} from '../../sim/barcelona/layout.js';
 
 const brands=[
-  ['aramco','ocean'],['Globant ›','#151917'],['QATAR AIRWAYS','#662339'],
-  ['LOUIS VUITTON','#271e1b'],['DHL','#ffcf16','#d71725'],
-  ['MSC CRUISES','#121e39'],['TAG HEUER','#171c1b'],
-  ['Heineken    0.0','#007538'],['PIRELLI','#ffd729','#d90b1a'],
+  ['solvara','ocean'],['Voltaic ›','#151917'],['MERIDIAN AIR','#662339'],
+  ['MERAQI','#271e1b'],['VELOCE','#ffcf16','#d71725'],
+  ['NOVERA LINES','#121e39'],['AVIORA','#171c1b'],
+  ['Isvind    0.0','#007538'],['TYREX','#ffd729','#d90b1a'],
 ];
 function sponsor(s) {
   return s<211?0:s<645?1:s<1000?2:s<1350?3:s<1790?4:s<2040?5:

@@ -305,7 +305,7 @@ function paint(team, number, vehicle, car, size) {
   const font = L.font || '800 {px}px "Helvetica Neue", Arial, sans-serif';
   const numFont = '900 {px}px "Helvetica Neue", "Arial Narrow", Arial, sans-serif';
   const driver = (team.drivers || []).find((d) => d[2] === number);
-  const cls = vehicle === 'hybrid' ? 'HYBRID' : 'GT3', clsCol = vehicle === 'hybrid' ? '#d8232a' : '#ff8a00';
+  const cls = vehicle === 'hybrid' ? 'HYBRID' : 'GT', clsCol = vehicle === 'hybrid' ? '#d8232a' : '#ff8a00';
   const doorY = place.doorY ?? 0.52, wordY = place.wordY ?? 0.3;
   const panelInk = ink(D.panel);
 

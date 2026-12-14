@@ -353,7 +353,7 @@ export function sideDetails(k,spec,shell,s) {
     }
   }
   const numX=aston?-.049:mc ? .485:.228;
-  racePlate(k,(u,t)=>at(numX+s*(u-.5)*.329,.44+.32*(t-.5),.009),'GT3');
+  racePlate(k,(u,t)=>at(numX+s*(u-.5)*.329,.44+.32*(t-.5),.009),'GT');
   k.label('APEX  •  PERFORMANCE',(u,t)=>at(.14+s*(u-.5)*.729,.143+.065*(t-.5),.011),'#ffffff',8.6);
   k.label('APEX',(u,t)=>at(a+.514+(u-.5)*s*.188,.357+.068*(t-.5),.008),k.contrast,3.1);
   // The wheel housing discharges through a tapered carbon outlet, carried

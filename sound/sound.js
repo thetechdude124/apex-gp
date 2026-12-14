@@ -5,14 +5,14 @@ import { createDrive } from './drive.js';
 
 const $ = id => document.getElementById(id);
 const cars = {
-  f1: ['Formula One', '2023–25  ·  1.6 L turbo V6 hybrid'],
-  f2: ['Formula Two', '2024  ·  3.4 L Mecachrome V6  ·  Single turbo'],
-  lmp1: ['LMP1', 'Hybrid  ·  7-speed sequential'],
-  lmp2: ['LMP2', '4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
-  porsche: ['Porsche', 'GT3  ·  4.2 L flat-six  ·  Naturally aspirated'],
-  mclaren: ['McLaren', 'GT3  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
-  ferrari: ['Ferrari', 'GT3  ·  3.0 L twin-turbo V6'],
-  aston: ['Aston Martin', 'GT3  ·  4.0 L twin-turbo V8  ·  Cross-plane'],
+  f1: ['Formula A', '1.6 L turbo V6 hybrid'],
+  f2: ['Formula B', '3.4 L V6  ·  Single turbo'],
+  lmp1: ['Prototype Hybrid', 'Hybrid  ·  7-speed sequential'],
+  lmp2: ['Prototype V8', '4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
+  porsche: ['Falke RS-R', 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
+  mclaren: ['Marlow M72 GT', 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
+  ferrari: ['Volante V6 GT', 'GT  ·  3.0 L twin-turbo V6'],
+  aston: ['Ashford Vanguard GT', 'GT  ·  4.0 L twin-turbo V8  ·  Cross-plane'],
 };
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);

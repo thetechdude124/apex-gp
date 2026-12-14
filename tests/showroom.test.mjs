@@ -182,10 +182,10 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
 test('all playable cars offer only the installed version and a dated historical comparison', () => {
   assert.deepEqual(Object.keys(lineup),Object.keys(VEHICLES));
   assert.deepEqual(versions,['Current','Previous']);
-  assert.equal(lineup.lmp1.name,'LMP1 Hybrid');
+  assert.equal(lineup.lmp1.name,'Prototype Hybrid');
   assert.equal(lineup.lmp1.previousName,'Hybrid prototype');
-  assert.equal(lineup.porsche.name,'Porsche 911 RSR');
-  assert.equal(lineup.porsche.previousName,'Porsche 911 GT3 R');
+  assert.equal(lineup.porsche.name,'Falke RS-R');
+  assert.equal(lineup.porsche.previousName,'Falke GT-R');
   const dir=new URL('../showroom/previews/',import.meta.url);
   const renders=new Set(), files=[];
   for(const [id,car] of Object.entries(lineup)) {

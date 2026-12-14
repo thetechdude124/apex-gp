@@ -94,8 +94,8 @@ const kerbZones = [
 ];
 
 export const spielberg = {
-  id: 'spielberg', name: 'Red Bull Ring · Spielberg', country: 'Spielberg, Styria, Austria',
-  blurb: '4.318 km in the Styrian Alps. Climb to the blind hairpin at Remus, plunge into Turn 4 and thread the narrow exits at Rindt and the final right.',
+  id: 'spielberg', name: 'Styria Ring', country: 'Styria, Austria',
+  blurb: '4.318 km in the Styrian Alps. Climb to the blind uphill hairpin, plunge into Turn 4 and thread the narrow exits of the last two right-handers.',
   path, width: 13, lineMargin: 1.65, smooth: 200, wallCurvCap: true,
   trialRollBack: 760, // Rindt and the final right
   camber, kerbZones, shapeRoad, finishRoad,

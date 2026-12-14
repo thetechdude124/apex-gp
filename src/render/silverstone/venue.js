@@ -179,7 +179,7 @@ function nationalPits(root, m, clear) {
 function bridges(root, T, m) {
   const B = new Batch();
   const panel = map => new THREE.MeshStandardMaterial({ map, vertexColors: true });
-  const venue = panel(silverstoneSign(root)), race = panel(sign('BRITISH GP', '#103d73'));
+  const venue = panel(silverstoneSign(root)), race = panel(sign('GRAND PRIX', '#103d73'));
   for (const [s, banner, foot] of [[616, race], [1540, venue], [2660, venue],
     [3280, race], [4361, venue, true], [4700, race], [5176, venue]]) {
     const i = Math.round(s / T.ds);

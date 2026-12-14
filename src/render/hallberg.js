@@ -27,7 +27,7 @@ export const waldring = {
 const green = lin('#113f39'), cream = lin('#f0eee4'), timber = lin('#975736');
 const charcoal = lin('#283132'), concrete = lin('#c7c4b8'), red = lin('#ce3829');
 
-function bridgestoneBoard(n) {
+function brakingBoard(n) {
   const [canvas, g] = cnv(640, 400);
   g.fillStyle = '#fafaf8'; g.fillRect(0, 0, 640, 400);
   g.strokeStyle = '#151619'; g.lineWidth = 14; g.strokeRect(0, 0, 640, 400);
@@ -35,9 +35,7 @@ function bridgestoneBoard(n) {
   g.fillText(n, 320, 244, 585);
   g.fillRect(0, 268, 640, 5);
   g.font = 'italic 900 74px Arial';
-  g.fillText('BRIDGESTONE', 320, 361, 576);
-  g.fillStyle = '#df1534';
-  g.beginPath(); g.moveTo(34, 307); g.lineTo(65, 307); g.lineTo(26, 342); g.fill();
+  g.fillText('TYREX', 320, 361, 576);
   return canvasTex(canvas);
 }
 
@@ -46,7 +44,7 @@ function brakingBoards(root, T, m, night) {
   function place(s, side, n, branded = false) {
     const key = branded ? 'B' + n : n;
     if (!faces.has(key)) {
-      const map = branded ? bridgestoneBoard(n) : boardNumber(String(n));
+      const map = branded ? brakingBoard(n) : boardNumber(String(n));
       const face = new THREE.MeshStandardMaterial({ map, vertexColors: true });
       if (night) {
         face.emissiveMap = map;

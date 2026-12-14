@@ -37,7 +37,7 @@ function paddock(root, T, m) {
   // Keep the entire tower, including its stairs, on the museum forecourt
   // upstream of the exit lights. Drivers see open road through the gate.
   set(183, 33);
-  const title = sign('IMOLA', '#ffffff', '#b7192a');
+  const title = sign('SANTERNO', '#ffffff', '#b7192a');
   B.box(m.clad, 18, 25.4, 12, 0, 11.25, 0, { color: dark });
   for (let k = 0; k < 6; k++) {
     const y = 3.25 + k * 3.48;
@@ -79,7 +79,7 @@ function paddock(root, T, m) {
     B.box(m.glass, 7.9, 0.2, 26, i, 11.43, 0, { color: blue, rx: -0.085, uv: 0.39 });
     B.tube(m.steel, [i, 11.9, 11], [i, 15.6, 11], 0.055, 6, { color: white });
   }
-  const museum = sign('MUSEO  CHECCO  COSTA', '#ffffff', '#202329');
+  const museum = sign('MUSEO  DEL  CIRCUITO', '#ffffff', '#202329');
   B.quad(museum, [25, 2.8, -12.81], [-25, 2.8, -12.81], [-25, 4.1, -12.81], [25, 4.1, -12.81]);
   // Silver media centre and the white race direction block at pit entry.
   set(-54, 32);

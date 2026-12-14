@@ -552,7 +552,8 @@ function driverProfile() {
 function renderHelp() {
   const t = (id) => `<b>${bindings.text(id)}</b>`;
   $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${bindings.text('left')} · ${bindings.text('right')}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
-    + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.';
+    + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.<br>'
+    + 'Cars, teams, drivers and sponsors are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT).';
 }
 function readSettings() {
   const on = (k) => cfg.get(k) === 'on';

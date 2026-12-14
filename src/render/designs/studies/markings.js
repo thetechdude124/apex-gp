@@ -31,7 +31,7 @@ function number(k,at,rsr) {
     g.fillStyle=rsr?white:black;
     g.font='bold 557px Arial';g.fillText(k.number,w*.496,h*.548,w*.912);
     g.fillStyle=rsr?black:red;g.fillRect(0,.869*h,w,.131*h);
-    g.fillStyle=white;g.font='bold 64px Arial';g.fillText(rsr?'G T E   P R O':'G T 3   P R O',w*.5,h*.94);
+    g.fillStyle=white;g.font='bold 64px Arial';g.fillText(rsr?'G T   P R O':'G T   P R O',w*.5,h*.94);
   },at,1.076,23,23);
 }
 

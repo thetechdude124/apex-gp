@@ -18,7 +18,7 @@ function lettering(color, open) {
     const gold = open ? color : '#ffd154';
     line(449, 2, '#4a494b'); line(364, 3, '#333438');
     for (let i=0;i<2;i++) {
-      word(i ? 'P  ZERO' : 'PIRELLI',408,53,.092,gold);
+      word(i ? 'RACING' : 'TYREX',408,53,.092,gold);
       if (!i) {
         g.save(); g.rotate(.059); line(429,6,gold,.27); g.restore();
       }

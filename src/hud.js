@@ -33,7 +33,7 @@ export function pitGateStatus(race, player) {
   }
   if (race.time - player.pitOutT < 3) {
     const divided = P.wall[Math.round(P.lim1 / race.T.ds)];
-    const merge = P.exitPath?.long ? 'Follow the lane up Raidillon.'
+    const merge = P.exitPath?.long ? 'Follow the lane up the hill.'
       : divided ? 'Stay in lane until the wall ends.' : `Merge ${P.side > 0 ? 'right' : 'left'} when clear.`;
     return ['released', race.pitLimit ? 'LIMITER OFF' : 'PIT EXIT', merge];
   }

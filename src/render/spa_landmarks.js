@@ -369,8 +369,8 @@ export function buildSpaLandmarks(root, T, { heightAt, night = false } = {}) {
     root.add(g);
   };
 
-  addBridge(1345, 'SPA-FRANCORCHAMPS', 'KEMMEL STRAIGHT · ARDENNES');
-  addBridge(5834, 'APEX GRAND PRIX', 'BLANCHIMONT · BELGIUM');
+  addBridge(1345, 'ARDENNES CIRCUIT', 'FOREST STRAIGHT · ARDENNES');
+  addBridge(5834, 'APEX GRAND PRIX', 'ARDENNES · BELGIUM');
 
   // 6. 24-Hour Endurance Floodlight Towers (Pit Straight, La Source, Eau Rouge / Raidillon & key braking zones)
   // Leaves the long forest straights (Kemmel, Pouhon drop, Blanchimont) dark under moonlight & headlights.

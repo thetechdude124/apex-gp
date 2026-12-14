@@ -63,21 +63,21 @@ function tune(base, id, name, note, {
 
 export const ORIGINALS = {
   f1: [
-    tune(rb, 'rb20', 'Red Bull · Honda', 'A gravelly bark on boost, with short, broken pulses under braking.', {
+    tune(rb, 'rb20', 'Works V6 · Gravel', 'A gravelly bark on boost, with short, broken pulses under braking.', {
       pipes: [2.06, 2.49], bank: .56, peaks: [216, 620, 1390, 2770], airbox: 520,
       bite: .77, body: 1.34, rasp: 1.05, lift: .62, spread: 1.4 }),
-    tune(rb, 'amr24', 'Aston Martin · Mercedes', 'A rounder growl with a smooth rise through the upper gears and a softer lift.', {
+    tune(rb, 'amr24', 'Customer V6 · Round', 'A rounder growl with a smooth rise through the upper gears and a softer lift.', {
       pipes: [3.16, 3.42], bank: .42, peaks: [220, 520, 1020, 2190], airbox: 370,
       bite: .36, body: 1.65, rasp: .68, lift: .28, intake: .76, spread: .65, ring: .36 }),
-    tune(rb, 'rb19', 'Red Bull · Short exhaust', 'A sharp exhaust edge that opens up at high revs and snaps on each shift.', {
+    tune(rb, 'rb19', 'Works V6 · Short exhaust', 'A sharp exhaust edge that opens up at high revs and snaps on each shift.', {
       pipes: [1.61, 1.96], bank: .34, peaks: [375, 865, 1770, 3550], airbox: 605,
       bite: .97, body: .96, rasp: 1.21, lift: .82, spread: 1.45, gain: 1.12, ring: .53, intake: .4 }),
-    tune(rb, 'amr25', 'Aston Martin · Airbox', 'A hollow intake roar over a low exhaust beat, with a hint of boost on lift.', {
+    tune(rb, 'amr25', 'Customer V6 · Airbox', 'A hollow intake roar over a low exhaust beat, with a hint of boost on lift.', {
       pipes: [2.54, 3.18], bank: .76, peaks: [180, 470, 1250, 2430], airbox: 625,
       bite: .51, body: 1.54, rasp: .81, lift: .44, intake: .93, spread: 1.65, boost: 1.5 }),
   ],
   f2: [
-    tune(mecachrome, 'race24', 'Mecachrome · Race', 'A coarse midrange growl, then a short rush of air as the throttle closes.', {
+    tune(mecachrome, 'race24', 'Formula B · Race', 'A coarse midrange growl, then a short rush of air as the throttle closes.', {
       pipes: [3.21, 3.92], bank: .67, peaks: [194, 466, 1040, 2120], airbox: 410,
       bite: .48, body: 1.46, rasp: .98, lift: .58, intake: .62, spread: 1.31 }),
     tune(mecachrome, 'bark24', 'Short collector', 'Dry, close exhaust pulses with a harder crack on downshifts.', {
@@ -230,28 +230,28 @@ const [low, gallop] = firstPicks.aston;
 
 const roundTwo = {
   f1: [
-    revise(air, 'am-plenum', 'Aston Martin · Plenum', 'A deeper intake pulse as the throttle opens, with a soft puff on lift.', {
+    revise(air, 'am-plenum', 'Customer V6 · Plenum', 'A deeper intake pulse as the throttle opens, with a soft puff on lift.', {
       returnMs: 1.28, fullness: .74, response: .62, pipes: [2.31, 3.45], airbox: 563, boost: .78, rasp: .91, level: .96 }),
-    revise(air, 'am-paired', 'Aston Martin · Paired pulses', 'One bank comes forward under load. Listen for the double beat after each shift.', {
+    revise(air, 'am-paired', 'Customer V6 · Paired pulses', 'One bank comes forward under load. Listen for the double beat after each shift.', {
       returnMs: 2.78, fullness: .67, response: 1, pipes: [2.89, 3.76], bank: .82,
       peaks: [205, 535, 1130, 2250], airbox: 480, intake: .83, length: .92, lift: 1.28, boost: .66 }),
-    revise(air, 'am-flow', 'Aston Martin · Long inlet', 'The airbox builds more gradually over the softer Mercedes exhaust.', {
+    revise(air, 'am-flow', 'Customer V6 · Long inlet', 'The airbox builds more gradually over the softer exhaust.', {
       returnMs: 3.68, fullness: .92, response: .32, pipes: mercedes.ex.pipeMs, peaks: [210, 500, 1090, 2110],
       bank: .54, airbox: 414, length: 1.08, rasp: .81, lift: .73, level: .89 }),
-    revise(mercedes, 'am-torque', 'Aston Martin · Low growl', 'A rounded low growl with a clearer bark as power returns.', {
+    revise(mercedes, 'am-torque', 'Customer V6 · Low growl', 'A rounded low growl with a clearer bark as power returns.', {
       returnMs: 3.56, fullness: .58, response: .86, pipes: [2.94, 3.81], bank: .48,
       airbox: 398, body: 1.11, intake: .92, length: 1.03, mesh: .72, level: .92 }),
   ],
   f2: [
-    revise(inlet, 'meca-pulse', 'Mecachrome · Induction', 'A stronger intake beat and short, distinct flutter when you lift.', {
+    revise(inlet, 'meca-pulse', 'Formula B · Induction', 'A stronger intake beat and short, distinct flutter when you lift.', {
       returnMs: 2.26, fullness: .85, response: .71, pipes: [2.97, 3.67], airbox: 452, body: 1.08, boost: .83, level: .96 }),
-    revise(inlet, 'meca-pull', 'Mecachrome · Midrange', 'A quicker bark out of slow corners and less air noise on a long straight.', {
+    revise(inlet, 'meca-pull', 'Formula B · Midrange', 'A quicker bark out of slow corners and less air noise on a long straight.', {
       returnMs: 1.61, fullness: .66, response: 1.12, pipes: [3.19, 3.74], bank: .68,
       peaks: [214, 530, 1160, 2140], airbox: 572, boost: .57, lift: 1.38, length: .91 }),
-    revise(inlet, 'meca-long', 'Mecachrome · Long inlet', 'Inlet chatter over the longer, lower exhaust of the second pick.', {
+    revise(inlet, 'meca-long', 'Formula B · Long inlet', 'Inlet chatter over the longer, lower exhaust of the second pick.', {
       returnMs: 3.52, fullness: 1.12, response: .57, pipes: headers.ex.pipeMs, bank: .71,
       peaks: [166, 398, 865, 1740], airbox: 372, rasp: .89, body: 1.22, length: 1.08, level: .84 }),
-    revise(headers, 'meca-roll', 'Mecachrome · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
+    revise(headers, 'meca-roll', 'Formula B · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
       returnMs: 2.91, fullness: .74, response: .85, pipes: [4.34, 5.19], airbox: 344,
       bank: .69, lift: 1.18, intake: 1.18, length: .96, boost: .77 }),
   ],
@@ -366,28 +366,28 @@ function evolve(parent, id, name, note, { outlet, straight, ...changes }) {
 
 export const VOICES = {
   f1: [
-    evolve(longInlet, 'am-sweep', 'Aston Martin · Long sweep', 'A soft V6 beat that opens into a fuller roar through the upper gears.', {
+    evolve(longInlet, 'am-sweep', 'Customer V6 · Long sweep', 'A soft V6 beat that opens into a fuller roar through the upper gears.', {
       outlet: [4.27, 1670, .51, .62], pipes: [2.86, 3.34], bank: .61, airbox: 451, response: .56, boost: .72 }),
-    evolve(longInlet, 'am-swell', 'Aston Martin · Deep inlet', 'Longer intake pulses, with the low exhaust note lingering as you lift.', {
+    evolve(longInlet, 'am-swell', 'Customer V6 · Deep inlet', 'Longer intake pulses, with the low exhaust note lingering as you lift.', {
       outlet: [5.45, 1150, .65, .39], pipes: [3.45, 4.09], bank: .4, airbox: 354, returnMs: 4.15,
       body: 1.18, intake: 1.26, peaks: [172, 431, 957, 1920], level: .91 }),
-    evolve(paired, 'am-sync', 'Aston Martin · Bank pulse', 'Each pair of firings stands out as the throttle comes back in.', {
+    evolve(paired, 'am-sync', 'Customer V6 · Bank pulse', 'Each pair of firings stands out as the throttle comes back in.', {
       outlet: [3.37, 2150, .39, .94], pipes: [2.49, 3.54], bank: .74, airbox: 522, returnMs: 2.41,
       length: .96, rasp: .91, response: 1.15, lift: .88, level: .95 }),
-    evolve(paired, 'am-trail', 'Aston Martin · Lift', 'A smoother pull with an uneven, trailing burble under braking.', {
+    evolve(paired, 'am-trail', 'Customer V6 · Lift', 'A smoother pull with an uneven, trailing burble under braking.', {
       outlet: [4.88, 1430, .62, .42], pipes: [3.23, 4.08], bank: .66, airbox: 421, returnMs: 3.61,
       peaks: [184, 476, 1020, 2010], body: 1.12, lift: 1.4, length: 1.13, level: .92 }),
   ],
   f2: [
-    evolve(longMeca, 'meca-valley', 'Mecachrome · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
+    evolve(longMeca, 'meca-valley', 'Formula B · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
       outlet: [4.53, 1510, .48, .71], pipes: [3.61, 4.86], bank: .64, airbox: 418, intake: 1.18, boost: .83 }),
-    evolve(longMeca, 'meca-punch', 'Mecachrome · Pickup', 'Shorter pipes and a crisp V6 bark when you pick up the throttle.', {
+    evolve(longMeca, 'meca-punch', 'Formula B · Pickup', 'Shorter pipes and a crisp V6 bark when you pick up the throttle.', {
       outlet: [3.56, 2190, .57, 1.1], pipes: [3.12, 4.06], bank: .78, response: 1.1, returnMs: 2.61,
       peaks: [201, 516, 1140, 2200], airbox: 483, length: .9, boost: .66 }),
-    evolve(overrun, 'meca-drum', 'Mecachrome · Low drum', 'A deep rolling note that breaks up into separate pops on lift.', {
+    evolve(overrun, 'meca-drum', 'Formula B · Low drum', 'A deep rolling note that breaks up into separate pops on lift.', {
       outlet: [6.21, 1080, .64, .4], pipes: [4.62, 5.54], bank: .57, body: 1.16, intake: .8,
       returnMs: 3.8, rasp: .85, lift: 1.12, level: .91 }),
-    evolve(overrun, 'meca-blip', 'Mecachrome · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
+    evolve(overrun, 'meca-blip', 'Formula B · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
       outlet: [3.74, 1950, .52, .93], pipes: [3.61, 4.69], bank: .83, response: 1.25, airbox: 457,
       peaks: [204, 477, 1220, 2320], length: .9, lift: .78, level: 1.04 }),
   ],

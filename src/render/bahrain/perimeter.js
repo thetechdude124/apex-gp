@@ -15,13 +15,8 @@ function panel(air) {
   g.fillStyle = air ? '#e2bd7f' : '#fff9f1';
   g.textAlign = 'center';
   g.font = air ? 'bold 92px Georgia, serif' : 'italic 900 94px Arial, sans-serif';
-  g.fillText(air ? 'G U L F   A I R' : 'B A H R A I N', 556, 96, 694);
-  if (air) {
-    for (let k = 0; k < 5; k++) {
-      g.beginPath(); g.moveTo(55 + k * 17, 20 + k * 17);
-      g.lineTo(184, 36 + k * 10); g.lineTo(175, 46 + k * 10); g.fill();
-    }
-  } else {
+  g.fillText(air ? 'T U N D R A   A I R' : 'B A H R A I N', 556, 96, 694);
+  if (!air) {
     g.beginPath(); g.moveTo(96, 14);
     for (let k = 0; k < 5; k++) {
       g.lineTo(163, 14 + k * 20); g.lineTo(147, 24 + k * 20); g.lineTo(163, 34 + k * 20);

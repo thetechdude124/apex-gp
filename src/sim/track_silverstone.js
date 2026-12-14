@@ -140,8 +140,8 @@ const kerbZones = [
 ];
 
 export const silverstone = {
-  id: 'silverstone', name: 'Silverstone Circuit', country: 'Northamptonshire, Great Britain',
-  blurb: '5.891 km around the old airfield. Carry speed through Copse, thread Maggots and Becketts, then crest Stowe and brake downhill for Vale.',
+  id: 'silverstone', name: 'Airfield Circuit', country: 'Northamptonshire, Great Britain',
+  blurb: '5.891 km around the old airfield. Carry speed through the first fast right, thread the high-speed esses, then brake downhill for the slow left before the pits.',
   path, width: 14, lineMargin: 1.55, smooth: 155, wallCurvCap: true,
   trialRollBack: 780, // after Stowe, before the pit split and Vale / Club
   elev: keys(1), elevSmooth: 32, camber: keys(2), kerbZones, shapeRoad, finishRoad,

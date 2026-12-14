@@ -130,8 +130,8 @@ const kerbZones = [
 ];
 
 export const imola = {
-  id: 'imola', name: 'Imola · Autodromo Enzo e Dino Ferrari', country: 'Imola, Bologna, Italy',
-  blurb: 'Thread the trees at Tamburello, climb from Tosa to the blind Piratella crest and plunge into Acque Minerali. Watch the yellow kerbs at Gresini.',
+  id: 'imola', name: 'Santerno Circuit', country: 'Emilia-Romagna, Italy',
+  blurb: 'Thread the opening chicane between the trees, climb from the hairpin to a blind crest and plunge into the downhill double right. Watch the yellow kerbs at the top chicane.',
   path, smooth: 100, width: 14, lineMargin: 1.35, wallCurvCap: true,
   trialRollBack: 870, // braking for the two Rivazza lefts
   elev, elevSmooth: 62, camber, kerbZones, shapeRoad, finishRoad,
