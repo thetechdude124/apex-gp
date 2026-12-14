@@ -581,9 +581,15 @@ export function buildTrack(def) {
   T.distBoards = [];
 
   const lim = T.width / 2 - (def.lineMargin ?? 1.1);
-  T.rl = computeRacingLine(T, -lim, lim);
-  T.lineL = computeRacingLine(T, 1.4, lim);
-  T.lineR = computeRacingLine(T, -lim, -1.4);
+  // The three racing lines take about 230 ms a circuit to solve and the menu builds every circuit
+  // for its thumbnails, which froze it for several seconds as it opened. They are worked out the
+  // first time something asks for one (a session starting), from the same finished track.
+  const lazy = (name, lo, hi) => Object.defineProperty(T, name, {
+    configurable: true, enumerable: true,
+    get() { const v = computeRacingLine(T, lo, hi); Object.defineProperty(T, name, { value: v, writable: true, configurable: true, enumerable: true }); return v; },
+    set(v) { Object.defineProperty(T, name, { value: v, writable: true, configurable: true, enumerable: true }); },
+  });
+  lazy('rl', -lim, lim); lazy('lineL', 1.4, lim); lazy('lineR', -lim, -1.4);
   T.hash = new SpatialHash(25);
   for (let i = 0; i < N; i++) T.hash.add(x[i], y[i], i);
   return T;

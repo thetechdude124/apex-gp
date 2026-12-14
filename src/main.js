@@ -9,6 +9,8 @@ import { Race } from './sim/race.js';
 import { AIDriver } from './sim/ai.js';
 import { COMPOUNDS, tyreGrip } from './sim/physics.js';
 import { buildWorld } from './render/world.js';
+import { chunkForCulling, setChunking } from './render/chunks.js';
+import { mergeStatic, mergeCheck, setMerged } from './render/merge.js';
 import { buildPitLane, buildDrsMarkers, wheelSwap, jackLift, STAGGER } from './render/pitlane.js';
 import { buildPodium } from './render/podium.js';
 import { buildFlagPanels, buildSafetyCar } from './render/flags.js';
@@ -846,9 +848,18 @@ function startSession(s, inspectionPose) {
     const baseTime = resolveSessionTime(T.def, { time: s.time, trackTimes: s.trackTimes, weather });
     const sessionTime = baseTime === 'night' && weather !== 'dry' ? 'nightrain' : baseTime;
     world = buildWorld(scene, renderer, T, { time: sessionTime, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide() });
+    if (fxOff.has('merge')) {
+      // ?fx=merge: static scenery joined into one mesh per material, then cut into a few large pieces a
+      // camera can cull (?fx=merge,nosplit: joined only). Measured on an M2 Pro it takes a third of the
+      // draw calls away and makes under 2% difference to the frame, so it is off; it is here to try on a
+      // weak graphics chip, with ?bench=40ab for the comparison.
+      window.__merge = mergeStatic(world.root, { free: !FXQ.get('bench') });
+      if (!fxOff.has('nosplit')) window.__merge.pieces = chunkForCulling(world.root, { only: (m) => m.userData.merged, trisPerPiece: +FXQ.get('piece') || 12000, minTris: 16000, minCell: 150 }).pieces;
+    }
     pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)), pitLimit: race.pitLimit, box: player.box });
     buildDrsMarkers(world.root, T);
     flagFx = buildFlagPanels(world.root, T);
+    if (fxOff.has('chunk')) window.__chunks = chunkForCulling(world.root); // ?fx=chunk: cut site-wide meshes into pieces a camera can cull (no gain measured on an M2; meant for trying on a weak GPU)
     if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#c9ced4', color2: '#d6ff3d' }));
     world.startWeather({ wet: weather !== 'dry', wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
     applyWorldQuality();
@@ -1889,7 +1900,9 @@ if (FXQ.get('bench')) {
     // each variant is the same frame with one thing switched off; the best of four rounds is kept (other programs use the GPU too)
     const r0 = world.sun.shadow.radius;
     const variants = { frame: [() => {}, full] };
+    if (/parts|ab/.test(FXQ.get('bench'))) variants.noMerge = [(on) => { setMerged(world.root, on); }, full]; // ?bench=60ab: only this pair, many rounds
     if (FXQ.get('bench').includes('parts')) Object.assign(variants, {
+      ...(fxOff.has('chunk') ? { noChunk: [(on) => { setChunking(world.root, on); }, full] } : {}),
       noShadowDraw: [(on) => { renderer.shadowMap.autoUpdate = on; }, full],
       stockShadowFilter: [(on) => { world.sun.shadow.radius = on ? r0 : 1; }, full],
       noAO: [(on) => { if (post.ao) post.ao.enabled = on; }, full],
@@ -1900,7 +1913,7 @@ if (FXQ.get('bench')) {
       noWorld: [(on) => { world.root.visible = on; }, full],
     });
     const best = {};
-    for (let round = 0; round < 4; round++) for (const [k, [toggle, what]] of Object.entries(variants)) { toggle(false); const ms = run(what); toggle(true); best[k] = Math.min(best[k] ?? 1e9, ms); }
+    for (let round = 0; round < (FXQ.get('bench').includes('ab') ? 14 : 4); round++) for (const [k, [toggle, what]] of Object.entries(variants)) { toggle(false); const ms = run(what); toggle(true); best[k] = Math.min(best[k] ?? 1e9, ms); }
     let probeNote = '';
     if (probe.enabled && probe.ok) {
       // one full reflection capture: six cube faces and the prefilter, each step timed with the GPU drained
@@ -1917,5 +1930,5 @@ if (FXQ.get('bench')) {
     window.__benchDone = true;
   }, 200);
 }
-window.__apex = { get race() { return race; }, net, get cars() { return cars; }, renderer, scene, camera, audio, radio, cfg,
+window.__apex = { get race() { return race; }, mergeCheck: () => (world ? mergeCheck(world.root) : []), net, get cars() { return cars; }, renderer, scene, camera, audio, radio, cfg,
   autopilot() { player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); } }; // test hook
