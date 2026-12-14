@@ -2,7 +2,7 @@
 // pedal bars, minimap, toasts, start lights, results.
 import { CLASSES, VEHICLES, damagePart } from './sim/vehicles.js';
 import { bindings } from './bindings.js';
-import { BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance } from './sim/pit.js';
+import { BOX_CUE, BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance, overPitLimit } from './sim/pit.js';
 import { COMPOUNDS } from './sim/physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,8 +13,9 @@ export function pitGateStatus(race, player) {
   if (player.autopilot || player.finishedAt != null) return null;
   const distance = race.pitEntryDistance(player);
   if (distance != null) {
-    const action = race.pitAssist ? 'Assist' : race.pitLimit ? 'Limiter' : 'Pit lane';
-    const fast = race.pitLimit && player.body.speed() > P.speed;
+    const action = race.pitAssist ? 'Assist' : 'Entry line';
+    const fast = race.pitLimit && overPitLimit(P, player.body.speed());
+    if (race.pitLimit && !fast) return ['approach', 'LIMITER ON', `Entry line in ${Math.ceil(distance)} m`];
     return ['approach', fast ? 'TOO FAST' : 'PIT ENTRY', `${action} in ${Math.ceil(distance)} m`];
   }
   if (p) {
@@ -51,10 +52,10 @@ export function pitSignal(race, e) {
     const distance = race.pitEntryDistance(e);
     if (distance == null) return null;
     if (race.pitLimit) {
-      const v = e.body.speed(), fast = v > P.speed + 1e-6;
+      const v = e.body.speed(), fast = overPitLimit(P, v);
       const limit = Math.round(P.speed * 3.6), speed = Math.round(v * 3.6);
       const brake = fast && distance < brakingDistance(e, P.speed) + 8;
-      const action = brake ? (assisted ? 'ASSIST BRAKING' : 'BRAKE') : fast ? 'TOO FAST' : 'WITHIN LIMIT';
+      const action = brake ? (assisted ? 'ASSIST BRAKING' : 'BRAKE') : fast ? 'TOO FAST' : 'LIMITER ON';
       // A fraction over the limit can still earn a hold even when the dash rounds down.
       return [brake ? 'red' : fast ? 'amber' : 'green', action, `ENTRY LINE IN ${Math.ceil(distance)} M`,
         { limit, speed: fast && speed === limit ? `${speed}+` : speed }];
@@ -65,8 +66,9 @@ export function pitSignal(race, e) {
   if (p?.phase === 'stop' || p?.exitHold) {
     if (p.jump > 0) return ['red', 'EARLY RELEASE', `HOLD · ${p.jump.toFixed(1)} s`];
     if (p.wait > 0) return ['red', 'SPEEDING', `HOLD · ${p.wait.toFixed(1)} s`];
-    if (p.stopT >= p.dur) return ['red', 'HOLD', 'TRAFFIC IN PIT LANE'];
-    return ['red', p.assisted ? 'TYRE CHANGE' : 'HOLD', `${p.assisted ? 'PIT ASSIST' : 'TYRE CHANGE'} · ${(p.dur - p.stopT).toFixed(1)} s`];
+    const hold = p.assisted ? 'HOLD' : 'HOLD BRAKE';
+    if (p.stopT >= p.dur) return ['red', hold, 'TRAFFIC IN PIT LANE'];
+    return ['red', p.assisted ? 'TYRE CHANGE' : hold, `${p.assisted ? 'PIT ASSIST' : 'TYRE CHANGE'} · ${(p.dur - p.stopT).toFixed(1)} s`];
   }
   if (p?.serviced) {
     if (p.greenAt != null && (p.t - p.greenAt < 2 || p.r - p.box < 4)) {
@@ -76,7 +78,9 @@ export function pitSignal(race, e) {
     return null;
   }
   const db = P.boxes[e.box] - (p?.r ?? P.lim0) + entry;
-  const brake = db - (assisted ? boxBrakeDistance(e) : brakingDistance(e));
+  const keyboard = !assisted && p && e.input?.keySteer != null;
+  // Lead the painted bar by the time it takes to switch keys.
+  const brake = db - (assisted ? boxBrakeDistance(e) : brakingDistance(e)) - (keyboard ? .16 * p.v : 0);
   if (db > TURN_IN + 16 && brake > 22) return null;
   const toBox = (P.boxD - (p?.lat ?? e.d * P.side)) * P.side;
   const turn = toBox > 0 ? 'LEFT' : 'RIGHT';
@@ -94,7 +98,9 @@ export function pitSignal(race, e) {
   if (brake <= .5 || p?.brakeError != null && e.input?.brake > .1) {
     return ['red', 'BRAKE', `${Math.max(0, db).toFixed(1)} M · ${lateral}`];
   }
-  const action = db > TURN_IN ? `TURN IN ${Math.ceil(db - TURN_IN)} M` : Math.abs(toBox) > .9 ? `TURN ${turn}` : 'STRAIGHTEN';
+  const cue = keyboard ? BOX_CUE : TURN_IN;
+  const action = p?.align ? 'LINING UP' : db > cue ? `TURN IN ${Math.ceil(db - cue)} M`
+    : Math.abs(toBox) < .9 ? 'STRAIGHTEN' : keyboard && toBox * P.side > 0 ? `TAP ${turn}` : `TURN ${turn}`;
   return ['blue', action, `BOX ${e.box + 1} · BRAKE IN ${Math.ceil(brake)} M`];
 }
 

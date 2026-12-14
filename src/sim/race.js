@@ -4,7 +4,7 @@ import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, t
 import { SETUPS, VEHICLES, vehicleId, carParams, damagePart } from './vehicles.js';
 import {
   ASSIST_DECEL, ASSIST_MARGIN, BOX_LENGTH, BOX_WIDTH, JUMP_WAIT, SERVICE_TIME, SPEED_WAIT,
-  boxBrake, boxError, boxOffset, brakingDistance, bypassBraking, pitProjection,
+  boxBrake, boxError, boxOffset, brakingDistance, bypassBraking, manualBoxInput, overPitLimit, pitProjection,
 } from './pit.js';
 import { lineFromOffsets, project } from './trackgen.js';
 import { AIDriver, laneOf } from './ai.js';
@@ -540,8 +540,8 @@ export class Race {
     const boxSpeed = stopping ? Math.sqrt(2 * ASSIST_DECEL * toBox) : Infinity;
     const target = this.pitLimit ? Math.min(P.speed, boxSpeed) : boxSpeed;
     const v = e.body.speed();
-    if (v < target - .4 || distance > 1.15 * brakingDistance(e, target) + 2) return input;
-    return { ...input, throttle: 0, brake: v > target - .1 ? 1 : input.brake, ers: false };
+    if (v <= target || distance > 1.15 * brakingDistance(e, target) + 2) return input;
+    return { ...input, throttle: 0, brake: 1, ers: false };
   }
 
   // Latch assist per visit. Changing a preference cannot take over in the box.
@@ -589,7 +589,7 @@ export class Race {
     // against an active limiter never earns another penalty.
     if (!p.crossed) {
       p.crossed = true;
-      if (p.v > P.speed + 1e-6) {
+      if (overPitLimit(P, p.v)) {
         p.wait = SPEED_WAIT;
         if (e.isPlayer) this.events.push({ t: this.time, type: 'pen', text: 'PIT SPEEDING · 3s HOLD' });
       }
@@ -644,14 +644,21 @@ export class Race {
     const vNow = b.speed();
     if (b.warm < 1) b.warm = Math.min(1, b.warm + (vNow * dt) / (WARM.dist * (this.wet ? 1.3 : 1)));
     b.gripMul = COMPOUNDS[b.compound].mu * warmGrip(b.warm) * this.tyreFit(b.compound);
-    b.step(dt, inp, {
+    // A slow entry can use the limiter before the stripe. A fast entry
+    // still has to brake and is judged at the stripe by limitPitSpeed.
+    const limited = e.pit ? e.pit.limiter :
+      e.isPlayer && this.pitLimit && !overPitLimit(T.pit, vNow) && this.pitEntryDistance(e) != null;
+    const throttle = b.step(dt, inp, {
       front: e.surfF, rear: e.surfR,
       grade: e.grade * Math.cos(herr),
+      speedLimit: limited ? T.pit.speed : 0,
       pit: !!e.pit, verticalCurve: e.pit ? 0 : T.verticalCurve?.[e.idx],
       camber: (e.camber || 0) * Math.cos(herr),
       slip: e.slip, dirty: e.dirty + 1.7 * e.dmg, // (a broken wing: up to a third of the downforce gone)
       tc: e.assists.tc, abs: e.assists.abs, esc: !!e.assists.esc,
     });
+    // Sound, HUD and remote cars see the governed pedal.
+    if (limited) e.input = { ...inp, throttle, ers: false };
     // tyre wear: a set lasts COMPOUNDS.life x the race distance; sliding and lock-ups cost extra
     const v = b.speed();
     if (this.mode === 'race' && this.racing) b.tyreWear = Math.min(1, b.tyreWear + ((v * dt) / T.length / (COMPOUNDS[b.compound].life * this.wearLaps)) * (0.75 + 1.5 * (b.slideF + b.slideR)) * (b.compound === 'W' ? 1 + 2.5 * (1 - this.wetness) : 1));
@@ -666,6 +673,7 @@ export class Race {
   startService(e, input) {
     const p = e.pit, b = e.body;
     p.phase = 'stop';
+    p.align = false;
     p.v = b.vx = b.vy = b.r = b.stopT = 0;
     if (b.gear === -1) b.gear = 1;
     p.brakeHeld = (input.rawBrake ?? input.brake) > .1;
@@ -725,7 +733,10 @@ export class Race {
       Object.assign(p, boxBrake(e, input, db));
     // Keep the same tyre, steering, gearbox and pedal physics as the circuit.
     if (p.holdBrake && input.brake <= .1) p.holdBrake = false;
-    if (p.holdBrake) input = { ...input, hold: true };
+    input = manualBoxInput(P, e, input);
+    // Holding the brake short of the mark should not back the car away.
+    if (p.holdBrake || (p.align && db > BOX_LENGTH)) input = { ...input, hold: true };
+    e.input = input;
     this.drive(e, dt, input, b.psi - (p.psi ?? b.psi));
     const q = pitProjection(P, b, p.r);
     p.r = q.r; p.psi = q.psi;

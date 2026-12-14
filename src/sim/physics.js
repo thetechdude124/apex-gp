@@ -172,8 +172,8 @@ export class CarBody {
 
   speed() { return Math.hypot(this.vx, this.vy); }
 
-  // inp: {throttle, brake, steer (-1..1, +left), ers, drs, shiftUp, shiftDown}
-  // env: {front, rear (surface objects), grade, slip (0..1), dirty (0..1), tc, abs}
+  // inp: {throttle, brake, steer (-1..1, +left), keySteer (keyboard only), ers, drs, shiftUp, shiftDown}
+  // env: {front, rear (surface objects), grade, slip (0..1), dirty (0..1), tc, abs, speedLimit (m/s)}
   step(dt, inp, env) {
     const p = this.p;
     const m = p.mass, L = p.L, a = p.a, b = p.b;
@@ -226,8 +226,24 @@ export class CarBody {
     const drag = q * CdA;
     const bal = p.aeroBal + (drs ? 0.04 : 0);
 
-    // vertical loads
     const W = m * G;
+    // Soft surfaces drag hard at speed but ease off at a crawl.
+    const soft = (env.front.drag + env.rear.drag) * 0.5 * W * (0.22 + 0.78 * Math.min(1, vabs / 15));
+    const rollRes = (p.roll * W + soft) * Math.tanh(vx * 2);
+    const gradeF = -m * G * (env.grade || 0);
+
+    // Govern the engine before applying torque. Ease up to pit speed, then
+    // supply just enough power for the slope, rolling resistance and drag.
+    const pedal = clamp(inp.throttle, 0, 1);
+    const power = enginePower(this.rpm, p), driveSpeed = Math.max(vabs, gTop * 0.24);
+    let throttle = pedal;
+    if (env.speedLimit && this.gear >= 1) {
+      const acc = Math.min(6, (env.speedLimit - this.speed()) * 6);
+      const force = Math.max(0, m * acc + drag + rollRes - gradeF);
+      throttle = inp.brake > .1 ? 0 : Math.min(pedal, force * driveSpeed / power);
+    }
+
+    // vertical loads
     // Normal acceleration over a crest or dip. Bound the short-wave response
     // to represent suspension travel in this planar tyre model.
     const normalLoad = W + m * clamp((env.verticalCurve || 0) * vx * vx, -MAX_RIDE_ACCEL, MAX_RIDE_ACCEL);
@@ -240,7 +256,7 @@ export class CarBody {
     // None of it applies off the road: on grass and gravel the car behaves as calmly as it can.
     const dk = (this.diff ?? 0) / 100;
     const dOn = this.diff != null ? clamp((Math.min(env.front.mu, env.rear.mu) - 0.6) / 0.3, 0, 1) : 0;
-    this.thrS += (clamp(inp.throttle, 0, 1) - this.thrS) * Math.min(1, dt * 7);
+    this.thrS += (throttle - this.thrS) * Math.min(1, dt * 7);
     this.brkS += (clamp(inp.brake, 0, 1) - this.brkS) * Math.min(1, dt * 5);
     const coast = DIFF.coast * Math.max(0, dk - 0.5) * 2 * dOn * (1 - this.thrS) * (1 - 0.5 * clamp(inp.brake, 0, 1));
     const slipThr = 0.115 + (DIFF.slip0 - 0.115 + DIFF.slip1 * dk) * dOn; // rear slip the stability assist allows
@@ -260,26 +276,25 @@ export class CarBody {
     const alphaR = Math.atan2(vry, Math.max(Math.abs(vx), 2.5));
 
     // power / drive
-    let throttle = clamp(inp.throttle, 0, 1);
     if (this.shiftT > 0.04) throttle *= 0.4;
     let Pw = 0;
     this.deploying = false;
     if (this.gear !== 0) {
-      Pw = enginePower(this.rpm, p) * throttle;
-      if (inp.ers && this.ers > 0 && throttle > 0.8 && this.gear >= 1) {
+      Pw = power * throttle;
+      if (!env.speedLimit && inp.ers && this.ers > 0 && throttle > 0.8 && this.gear >= 1) {
         Pw += p.ersP; this.ers = Math.max(0, this.ers - p.ersP * dt); this.deploying = true;
       }
       if (this.gear >= 1 && vabs >= gTop * 0.998) Pw *= this.gear === p.gears.length ? 0.2 : 0; // rev limiter
     }
     let Fdrive = 0;
-    if (this.gear >= 1) Fdrive = Pw / Math.max(vabs, gTop * 0.24);
+    if (this.gear >= 1) Fdrive = Pw / driveSpeed;
     else if (this.gear === -1) {
       // Holding the brake after stopping selects reverse. In the pit lane
       // the same pedal backs up to a missed mark, throttle selects first.
       Fdrive = env.pit ? -4000 * inp.brake : -Math.min(4000 * throttle, Pw / 4);
     }
     // engine braking off-throttle
-    if (throttle < 0.05 && vx > 2 && this.gear >= 1) Fdrive -= 1400;
+    if (pedal < 0.05 && vx > 2 && this.gear >= 1) Fdrive -= 1400;
 
     // brakes
     const brake = clamp(inp.brake, 0, 1);
@@ -334,13 +349,21 @@ export class CarBody {
       if (Math.abs(FxF) > lf) FxF = Math.sign(FxF) * lf;
       if (FxR < 0 && -FxR > lr && brake > 0) FxR = -lr + Math.max(0, Fdrive);
     }
-    if (env.tc && FxR > 0) {
+    if (env.speedLimit && FxR > 0) {
+      // Leave grip for steering into the stall even on cold wets with TC off.
+      FxR = Math.min(FxR, .85 * capR * rearX);
+    } else if (env.tc && FxR > 0) {
       // an open diff setting lets a little more drive through: the rear can be steered on the power
       // (and it backs the power off again as the slip angle builds, so a power slide holds an
       // angle instead of running away)
       const hold = 1 - 0.75 * clamp((Math.abs(alphaR) - (slipThr - 0.03)) / 0.04, 0, 1) * dOn;
-      const lim = rearX * Math.max(capR * (0.92 + DIFF.power * dk * dOn) * hold, DmaxR * (0.3 - 0.18 * (1 - hold)));
+      const use = Math.min(.985, 0.92 + DIFF.power * dk * dOn);
+      const lim = rearX * Math.max(capR * use * hold, DmaxR * (0.3 - 0.18 * (1 - hold)));
       if (FxR > lim) FxR = lim;
+    } else if (inp.keySteer != null && this.gear >= 1 && FxR > 0 && Math.abs(alphaR) < DIFF.slip0) {
+      // A key can't meter launch torque. Map full pedal to usable grip on
+      // ordinary exits, leaving TC-off slides and analogue pedals alone.
+      FxR = Math.min(FxR, .965 * capR * rearX);
     }
 
     // combined slip per axle
@@ -363,10 +386,6 @@ export class CarBody {
     // body forces
     const FxBf = f.Fx * cs - f.Fy * sn;
     const FyBf = f.Fx * sn + f.Fy * cs;
-    // soft surfaces drag hard at speed but ease off at a crawl, so you can always drive out
-    const soft = (env.front.drag + env.rear.drag) * 0.5 * W * (0.22 + 0.78 * Math.min(1, vabs / 15));
-    const rollRes = (p.roll * W + soft) * Math.tanh(vx * 2);
-    const gradeF = -m * G * (env.grade || 0);
     const camberF = env.camber ? -m * G * Math.sin(env.camber) : 0;
     let Fx = FxBf + rr.Fx - drag - rollRes + gradeF;
     let Fy = FyBf + rr.Fy + camberF;
@@ -439,6 +458,11 @@ export class CarBody {
     // low-speed settling
     if (Math.abs(vx) < 1.5 && throttle < 0.05) { vy *= 1 - Math.min(1, dt * 4); r *= 1 - Math.min(1, dt * 4); }
     if (brake > 0 && Math.abs(vx) < 0.4 && this.gear !== -1) vx *= 1 - Math.min(1, dt * 10);
+    // A downhill or lateral impulse can still add speed with the engine cut.
+    if (env.speedLimit) {
+      const v = Math.hypot(vx, vy);
+      if (v > env.speedLimit) { vx *= env.speedLimit / v; vy *= env.speedLimit / v; }
+    }
 
     this.vx = vx; this.vy = vy; this.r = r;
     this.axS += (ax - this.axS) * Math.min(1, dt * 12);
@@ -453,6 +477,7 @@ export class CarBody {
     const wv = vx / p.wheelR + (this.spinR ? 30 * throttle : 0) * (this.lockF ? 0 : 1);
     this.wheelAng += wv * dt;
     this.frontWheelAng = (this.frontWheelAng || 0) + (this.lockF ? 0 : vx / p.wheelR) * dt;
+    return throttle;
   }
 
   // Scripted motion (pit lane, parking on the grid): the car is moved along a path, no forces.

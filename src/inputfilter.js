@@ -30,6 +30,7 @@ export class InputFilter {
       const rate = raw.steer === 0 || opposite ? off : on;
       this.wheel += clamp(raw.steer - this.wheel, -dt * rate, dt * rate);
     }
-    return { throttle: this.throttle, brake: this.brake, steer: steerCommand(body, this.wheel, assist) };
+    return { throttle: this.throttle, brake: this.brake, steer: steerCommand(body, this.wheel, assist),
+      keySteer: raw.analog ? null : raw.steer };
   }
 }

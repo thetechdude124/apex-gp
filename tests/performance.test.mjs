@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CarBody, COMPOUNDS, DIFF_DEFAULT, SURF, axleLimits, brakingDecel, steerCommand } from '../src/sim/physics.js';
+import { InputFilter } from '../src/inputfilter.js';
+import { CarBody, COMPOUNDS, DIFF_DEFAULT, SURF, axleLimits, brakingDecel, steerCommand, warmGrip } from '../src/sim/physics.js';
 import { SUBSTEP } from '../src/sim/race.js';
 import { VEHICLES, carParams } from '../src/sim/vehicles.js';
 
@@ -24,6 +25,34 @@ function player(id, setup = 'balanced') {
   b.diff = DIFF_DEFAULT;
   return b;
 }
+
+test('keyboard launches avoid wheelspin through second gear with an open differential and cold wets', () => {
+  for (const id of Object.keys(VEHICLES)) for (const tc of [true, false]) for (const wet of [false, true]) {
+    const b = player(id), filter = new InputFilter();
+    b.diff = 100;
+    if (wet) b.gripMul = COMPOUNDS.W.mu * warmGrip(0);
+    const env = { ...road, tc, esc: false };
+    const label = `${id} tc=${tc} wet=${wet}`;
+    for (let i = 0; i < 12 * 60 && b.gear < 3; i++) {
+      // Include a brief steering correction and a lift/reapplication.
+      const steer = i >= 60 && i < 64 ? 1 : 0;
+      const thr = i >= 90 && i < 102 ? 0 : 1;
+      const cmd = filter.update(1 / 60, { thr, brk: 0, steer }, b);
+      for (let j = 0; j < 4; j++) {
+        b.step(SUBSTEP, { ...cmd, ers: true }, env);
+        assert.ok(!b.spinR && !b.slideR, label);
+      }
+    }
+    assert.equal(b.gear, 3, label);
+  }
+});
+
+test('a driver with analogue pedals and traction control off can still overpower the tyres', () => {
+  const b = player('formA');
+  const cmd = new InputFilter().update(1 / 60, { thr: 1, brk: 0, steer: 0, analog: true }, b);
+  b.step(SUBSTEP, cmd, { ...road, tc: false });
+  assert.ok(b.spinR);
+});
 
 function run(id, setup, drs = false, boost = false) {
   const b = player(id, setup);

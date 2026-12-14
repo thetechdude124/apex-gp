@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { InputFilter } from '../src/inputfilter.js';
 import { Race, SUBSTEP } from '../src/sim/race.js';
 import { TRACKS } from '../src/sim/tracks.js';
+import { VEHICLES } from '../src/sim/vehicles.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { boxOffset, brakingDistance } from '../src/sim/pit.js';
 import { pitGateStatus, pitSignal } from '../src/hud.js';
 
 const idle = { steer: 0, throttle: 0, brake: 0 };
 const gas = { ...idle, throttle: 1 }, brake = { ...idle, brake: 1 };
-const home = buildTrack(TRACKS[0]);
+const circuits = TRACKS.map(def => buildTrack(def));
+const home = circuits[0];
 
 function session(opts = {}, track = home) {
   const race = new Race(track, { grid: [{ isPlayer: true, team: 'Test' }], laps: 5, pits: 'required', ...opts });
@@ -60,7 +63,60 @@ test('pit speed guidance starts at the turn-in and updates before braking is due
     race.place(e, P.lim0 - 2, P.side * P.laneD, speed / 3.6);
     const safe = pitSignal(race, e);
     assert.equal(safe[0], 'green');
+    assert.equal(safe[1], 'LIMITER ON');
     assert.deepEqual(safe[3], { limit: 60, speed });
+  }
+});
+
+test('manual limiter picks up below 60 before the line and regulates drive all the way to the exit', () => {
+  for (const vehicle of Object.keys(VEHICLES)) for (const tc of [true, false]) {
+    const grid = [{ isPlayer: true, vehicle, assists: { tc, abs: true }, setup: { diff: 100 } }];
+    const { race, e, b, P } = session({ grid, pitAssist: false, pits: 'off', weather: 'wet' });
+    e.pitReq = false;
+    race.place(e, P.lim0 - 22, P.side * P.laneD, 20);
+    for (let i = 0; i < 240 && b.speed() > P.speed; i++) race.substep(SUBSTEP, brake);
+    assert.ok(!e.pit && race.pitEntryDistance(e) > 10);
+    assert.equal(pitGateStatus(race, e)[1], 'LIMITER ON');
+    const boost = { ...gas, ers: true };
+    for (let i = 0; i < 30 / SUBSTEP && !e.pitExit; i++) {
+      race.substep(SUBSTEP, boost);
+      assert.ok(b.speed() <= P.speed + 1e-6 && !b.spinR && !b.slideR && !b.deploying, vehicle);
+      assert.ok(!e.pit?.wait);
+    }
+    assert.ok(e.pitExit && !e.impact, vehicle);
+    assert.ok(b.speed() > P.speed - .01 && Math.abs(b.axS) < .05, vehicle);
+    assert.ok(e.input.throttle < .1 && b.ers === b.p.ersCap, vehicle);
+    race.update(.05, boost);
+    assert.ok(b.speed() > P.speed && !e.pit, vehicle);
+  }
+});
+
+test('leaving the approach or choosing unlimited restores full power before the line', () => {
+  for (const pitLimit of [true, false]) {
+    const { race, e, P, b } = session({ pitAssist: false, pitLimit });
+    race.place(e, P.lim0 - 10, P.side * P.laneD, P.speed);
+    race.update(.05, gas);
+    assert.equal(b.speed() > P.speed + .1, !pitLimit);
+    race.place(e, P.lim0 - 8, 0, P.speed);
+    race.update(.05, gas);
+    assert.ok(e.pitReq && b.speed() > P.speed + .1 && !e.pit);
+  }
+});
+
+test('a full-throttle departure on cold wet tyres stays within grip with TC off', () => {
+  for (const vehicle of Object.keys(VEHICLES)) {
+    const grid = [{ isPlayer: true, vehicle, assists: { tc: false, abs: true } }];
+    const s = session({ grid, pitAssist: false, weather: 'wet' }), { race, e, P, b } = s;
+    const p = cross(s, 15);
+    park(s);
+    assert.equal(pitSignal(race, e)[1], 'HOLD BRAKE');
+    for (let i = 0; i < 180 && !p.serviced; i++) race.update(1 / 60, brake);
+    assert.ok(p.serviced && b.warm === 0);
+    for (let i = 0; i < 6 / SUBSTEP; i++) {
+      race.substep(SUBSTEP, { ...gas, ers: true });
+      assert.ok(!b.spinR && !b.slideR && !b.deploying && b.speed() <= P.speed + 1e-6, vehicle);
+    }
+    assert.ok(b.speed() > P.speed - .01 && !e.impact, vehicle);
   }
 });
 
@@ -174,7 +230,7 @@ test('releasing the brake or pressing throttle on red causes one lurch and one 1
 });
 
 test('unrestricted first-box braking can start before the gate without changing later sessions', () => {
-  const track = buildTrack(TRACKS.find(t => t.id === 'valles'));
+  const track = circuits.find(t => t.id === 'valles');
   const s = session({ pitAssist: false, pitLimit: false }, track);
   const p = cross(s, 40, 5, brake);
   assert.ok(p.brakeDistance > p.box - s.P.lim0);
@@ -205,11 +261,58 @@ test('assist can drive an unrestricted lane, while a late limited arrival still 
   }
 });
 
+test('a tap at the box cue and a manual brake press work on both sides, in every car', () => {
+  for (const track of circuits) for (const vehicle of Object.keys(VEHICLES)) for (const weather of ['dry', 'wet']) {
+    const grid = [{ isPlayer: true, vehicle, setup: { diff: 100 }, assists: { tc: false, abs: true, esc: true } }];
+    const { race, e, b, P } = session({ grid, weather, pitAssist: false }, track);
+    const label = [track.id, vehicle, weather].join(' ');
+    // Start in the fast lane, or just before the gate for the shortest entries.
+    const r = Math.max(P.lim0 - 1, P.boxes[e.box] - 42);
+    race.place(e, r, P.side * P.laneD, 16);
+    if (r > P.lim0) race.enterPit(e, r, P.laneD);
+    const filter = new InputFilter();
+    let tapAt, brakeAt, linedUp = false;
+    for (let i = 0; i < 6 * 60 && e.pit?.phase !== 'stop'; i++) {
+      // React to each HUD prompt after 200 ms at 60 frames per second.
+      const action = pitSignal(race, e)?.[1];
+      if (action === (P.side > 0 ? 'TAP LEFT' : 'TAP RIGHT')) tapAt ??= i + 12;
+      if (action === 'LINING UP') linedUp = true;
+      if (action === 'BRAKE') brakeAt ??= i + 12;
+      const steer = i === tapAt ? P.side : 0;
+      const brk = i >= brakeAt ? 1 : 0;
+      const cmd = filter.update(1 / 60, { steer, thr: 1 - brk, brk }, b);
+      race.update(1 / 60, { ...cmd, rawBrake: brk, rawThrottle: 1 - brk });
+      assert.ok(!b.spinR && !b.slideR && !e.impact, label);
+    }
+    const p = e.pit;
+    assert.ok(linedUp && p?.phase === 'stop' && p.brakeHeld && !p.jumped, label);
+    assert.ok(Math.abs(p.box - p.r) < 1 && Math.abs(p.lat - P.boxD) < .5, label);
+  }
+});
+
+test('box alignment needs a deliberate turn, cancels on opposite lock and never stops the car by itself', () => {
+  const s = session({ pitAssist: false }), { race, e, b, P } = s;
+  const p = cross(s, 16);
+  p.r = p.box - 30;
+  race.place(e, p.r, P.side * P.laneD, 16);
+  const drive = keySteer => race.update(1 / 60, { ...gas, keySteer, steer: keySteer * .2 });
+  drive(0);
+  assert.ok(!p.align && !e.input.steer);
+  drive(P.side);
+  drive(0);
+  assert.ok(p.align);
+  drive(-P.side);
+  assert.ok(!p.align && e.input.steer === -P.side * .2);
+  drive(P.side);
+  for (let i = 0; i < 150 && p.r < p.box + 3; i++) drive(0);
+  assert.ok(!p.align && p.phase === 'in' && b.speed() > 15);
+  assert.equal(pitSignal(race, e)[1], 'BOX PASSED');
+});
+
 // Follow the visible chevrons with steering and pedals only. The first and last
 // stalls exercise opposite ends of the apron and both exit layouts at Ardennes.
 test('manual gate-to-gate stops on every circuit in dry FA and wet GT', () => {
-  for (const def of TRACKS) {
-    const track = def === TRACKS[0] ? home : buildTrack(def);
+  for (const track of circuits) {
     for (const wet of [false, true]) {
       const s = session({ pitAssist: false, pitLimit: !wet, weather: wet ? 'wet' : 'dry',
         grid: [{ isPlayer: true, vehicle: wet ? 'falke' : 'formA' }] }, track);
@@ -229,7 +332,7 @@ test('manual gate-to-gate stops on every circuit in dry FA and wet GT', () => {
         const throttle = !braking && v < (p.serviced ? 10 : 15) ? .75 : 0;
         race.update(1 / 60, { steer, throttle, brake: braking ? 1 : 0 });
       }
-      const label = def.id + ' box ' + (e.box + 1);
+      const label = track.id + ' box ' + (e.box + 1);
       assert.equal(e.stops, 1, label);
       assert.ok(Math.abs(p.brakeError) < .5 && !p.jumped, label);
       assert.equal(e.impact, 0, label);

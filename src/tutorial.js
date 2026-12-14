@@ -98,8 +98,9 @@ const PAGES = [
     title: 'The pit stop',
     body: `${pitSvg}
       <p>Follow the <b class="b">blue arrows</b>. <b>Pit assist</b> brakes on approach and drives between the entry and exit lines.
-      The default limiter caps speed at <b>60 km/h</b>. Enter too fast and wait three seconds before service. Choose <b>Unlimited</b> to remove this rule.</p>
-      <p>With assist off, turn into your numbered box. Brake at the red bar and stop on the yellow mark for the fastest change.
+      Slow to <b>60 km/h</b> on the approach to engage the limiter. Crossing the line faster costs three seconds. Choose <b>Unlimited</b> to remove this rule.</p>
+      <p>With assist off, steer into your box. On keyboard, tap toward the box when prompted to line up, or steer away to cancel.
+      Brake on the red cue and stop on the yellow mark.
       Hold the brake on red and <b class="g">go on green</b>. An early launch costs 1.5 seconds.</p>
       <p>In <b>Time Trial</b>, press ${key('P')} for arrows. Stop to open <b>Setup</b> or <b>Leaderboard</b>.
       Select <b>Return to track</b> and finish your out lap to restart timing.</p>

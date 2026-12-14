@@ -3,6 +3,7 @@
 import { G, brakingDecel, tyreGrip } from './physics.js';
 
 export const TURN_IN = 28;
+export const BOX_CUE = TURN_IN + 6; // give the driver time to tap before the arrows bend
 export const BOX_LENGTH = 2.2; // allowable error either side of the centre, metres
 export const BOX_WIDTH = 1.35;
 export const SPEED_WAIT = 3;
@@ -11,9 +12,41 @@ export const SERVICE_TIME = 2.15;
 export const ASSIST_MARGIN = .35;
 export const ASSIST_DECEL = 11;
 
+// Use the same rounding tolerance for the dashboard, limiter and penalty.
+export function overPitLimit(P, speed) {
+  return speed > P.speed + 1e-6;
+}
+
 export function boxOffset(P, distance) {
   const u = Math.max(0, 1 - Math.abs(distance) / TURN_IN);
   return (P.boxD - P.laneD) * u * u * (3 - 2 * u);
+}
+
+// A deliberate key towards the garage follows the same curve as the blue
+// arrows. Steer away to take back the wheel. The driver still has to brake.
+export function manualBoxInput(P, e, input) {
+  const p = e.pit, b = e.body, db = p.box - p.r;
+  if (!p.stop || p.serviced || input.keySteer == null || input.keySteer === -P.side ||
+      db > BOX_CUE || db < -BOX_LENGTH || b.gear < 1 || b.vx < 0) p.align = false;
+  else if (input.keySteer === P.side && db > BOX_LENGTH) p.align = true;
+  if (!p.align) return input;
+
+  // Aim a few metres ahead, continuing straight through the yellow mark
+  // so the car finishes parallel to the garages. Only steer via the tyres.
+  const ahead = Math.max(4, Math.min(.55 * p.v, db * .65));
+  const target = P.lanePos(p.r + ahead, boxOffset(P, Math.max(0, db - ahead)));
+  const dx = target.x - b.X, dy = target.y - b.Y;
+  const curvature = 2 * (dy * Math.cos(b.psi) - dx * Math.sin(b.psi)) / (dx * dx + dy * dy);
+  const steer = Math.atan(curvature * b.p.L) / b.p.steerMax;
+
+  // Feather a well-timed press until the last half metre, allowing a
+  // little distance for engine braking. The original timing still counts.
+  let brake = input.brake;
+  if (brake > 0 && p.v > 2 && db > .5 && p.brakeError > -1 && p.brakeError < 4) {
+    const decel = p.v * p.v / (2 * (db + .5));
+    brake = Math.min(brake, decel * b.p.mass / b.p.brakeForce);
+  }
+  return { ...input, steer, brake };
 }
 
 // Estimate full braking with downforce at the mean squared speed. Allow for
