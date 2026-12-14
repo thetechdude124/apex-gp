@@ -36,12 +36,14 @@ function lens(k,at,x,y,rx,ry,brightness) {
 // individual reflectors onto the hood used to stretch and bury them.
 function rsrLamps(k,spec,{lamp},s) {
   const {m,surface,tube}=k;
+  // A low, slanted lamp unit with squared corners (the car's own face, not a round lamp).
   const at=(u,v,d=0)=>{
-    const [x,y,z]=lamp.point(u,v,d);
+    const [x,y,z]=lamp.point(u,.5*v+.16*u,d);
     return [x,y,z*s];
   };
   if(s>0) spec.lampAt=at(0,0,.042);
-  const rim=(u,r,d=0)=>at(r*cos(u*2*PI),r*sin(u*2*PI),d);
+  const sq=(c)=>Math.sign(c)*Math.abs(c)**.45;
+  const rim=(u,r,d=0)=>at(r*sq(cos(u*2*PI)),r*sq(sin(u*2*PI)),d);
   const band=(mat,from,to,a,b)=>surface(mat,80,4,(u,t)=>rim(u,mix(from,to,t),mix(a,b,t)));
   band(m.inner,1.047,1.013,-.004,.008);
   band(m.rubber,1.013,.984,.008,.012);
@@ -135,16 +137,7 @@ function radiator(k,{mouth,chin,front,opening,rsr}) {
   surface(m.black,133,16,(u,t)=>at(across(u),t,-depth));
   for(const f of [0,1]) {
     surface(m.carbon,152,8,(u,t)=>at(across(u),f,-depth*t));
-    const rim=rsr?m.carbon:m.accent;
-    tube(rim,line(144,u=>at(across(u),f,.003)),rsr?.006:.008);
-  }
-  if(!rsr) {
-    // Widen the two shoulders of the grille towards the floor.
-    for(const s of sides) {
-      const post=(u,t,d=0)=>at(s*(.766-.119*t+.046*(u-.5)),t,d);
-      surface(m.accent,7,25,(u,t)=>post(u,t,.003+.009*sin(PI*u)));
-      for(const f of [0,1]) surface(m.trim,5,28,(u,t)=>post(f,t,-.092*u+.003));
-    }
+    tube(m.carbon,line(144,u=>at(across(u),f,.003)),rsr?.006:.008);
   }
   if(!k.low) {
     k.graphic((g,w,h)=>{
@@ -262,6 +255,4 @@ export function noseDetails(k,spec,shell) {
     rod(m.metal,[x-.068,y,z],[x+.009,y,z],.009);
     tube(m.red,line(19,u=>[x+.015+.021*cos(2*PI*u*19/20),y-.024+.026*sin(2*PI*u*19/20),z]),.004,true);
   }
-  const badge=(u,t,d)=>deck(nose-(rsr?.202:.052)+.021*t,(rsr?.018+.005*t:.064+.02*t)*u,.006+d);
-  aperture(k,badge,m.chrome,rsr?m.gold:m.mesh,.166,rsr?.715:.439);
 }

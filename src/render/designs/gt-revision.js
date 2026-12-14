@@ -132,9 +132,8 @@ export function noseDetails(k,spec,shell) {
     const f=abs(u), z=u*w*(1+t*(aston?-.052:mc?-.211:p?.016:-.114));
     let y;
     if(aston) {
-      // Straight upper bridge, steep shoulders and a broad lower opening.
-      const step=clamp((f-.433)/.254);
-      const high=.49-.064*step*step*(3-2*step)-.096*f**4;
+      // A plain wide opening: flat top edge, gently rounded ends.
+      const high=.43-.05*f**4;
       y=mix(.137+.026*f*f,high,.5+.5*t);
     }
     else if(p) y=.232+.123*t+.016*u*u;
@@ -271,8 +270,6 @@ export function noseDetails(k,spec,shell) {
   const tow=grille(-.53,-.427,.022);
   rod(m.metal,tow,[tow[0]+.049,tow[1],tow[2]],.009);
   tube(m.red,Array.from({length:16},(_,i)=>[tow[0]+.051,tow[1]+.03*cos(i*PI/8),tow[2]+.03*sin(i*PI/8)]),.007,true,20);
-  const badge=(u,t,d=0)=>hood(nose-.133+.027*t,(aston?.073:.031)*u*(1+.293*t),d+.003);
-  aperture(k,badge,m.chrome,p||id==='ferrari'?m.gold:m.inner,.16,aston?.716:.532);
 
 }
 

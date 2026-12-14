@@ -176,7 +176,7 @@ export function skin({id,a,b,variant:v}) {
   const mouth=z=>{
     const u=abs(z)/opening;
     if(rsr) return bottom(nose)+(.231+.006*u*u)*(1-ease((u-.802)/.198));
-    const top=.492-.017*u*u-.07*ease((u-.373)/.254)-.079*ease((u-.546)/.443);
+    const top=.43-.04*u*u; // a plain, low opening with a flat top edge
     return .199+(top-.199)*(1-arc((u-.819)/.181));
   };
   const exit=z=>{
