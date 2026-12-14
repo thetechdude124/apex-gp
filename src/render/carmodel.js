@@ -11,8 +11,8 @@ import { fitRival } from './rivals.js';
 import { defaultDesign } from './designs/catalog.js';
 import { sportsShell } from './sportscar.js';
 import { VEHICLES } from '../sim/vehicles.js';
-import { f1 } from './cars/f1.js';
-import { f2 } from './cars/f2.js';
+import { formA } from './cars/formA.js';
+import { formB } from './cars/formB.js';
 import { closedLivery } from './cars/livery.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -79,10 +79,10 @@ function mirrored(g, shiftUV) {
 }
 
 // ------------------------------------------------------------------ shared geometry (built once)
-// The open-wheel bodies are described in cars/f1.js and cars/f2.js; this turns their part lists
+// The open-wheel bodies are described in cars/formA.js and cars/formB.js; this turns their part lists
 // into the merged, livery-mapped geometry the car needs.
 const formulaGeometry = new Map();
-const FORMULA = { f1, f2 };
+const FORMULA = { formA, formB };
 // `rival` cars (everyone but the player) are built at reduced detail.
 function buildGeometry(vehicle, rival = false) {
   const key = vehicle + (rival ? '/rival' : '');
@@ -958,7 +958,7 @@ export function fitShowroomDriver(group, team, display) {
 }
 
 // All race cars use the current design and the same camera-aware detail selection.
-export function buildCar(team, number, compound = '#ffd400', vehicle = 'f1', rival = false, livery, fine = 1) {
+export function buildCar(team, number, compound = '#ffd400', vehicle = 'formA', rival = false, livery, fine = 1) {
   const own = [];
   const group = buildDesign(vehicle, defaultDesign[vehicle], { livery, low: rival, team, number, compound, fine });
   const data = group.userData;
@@ -968,7 +968,7 @@ export function buildCar(team, number, compound = '#ffd400', vehicle = 'f1', riv
   const blob = new THREE.Mesh(wheelGeometry().blob, shared().blob);
   blob.rotation.x = -Math.PI / 2;
   blob.position.set(.16,.016,0);
-  blob.scale.set(vehicle === 'f1' ? 1 : .84, 1, 1);
+  blob.scale.set(vehicle === 'formA' ? 1 : .84, 1, 1);
   blob.renderOrder = 1;
   if (rival) {
     fitRival(group, distantDesign(data, 'mid'), distantDesign(data, 'far'), distantDesign(data, 'tiny'));
@@ -983,7 +983,7 @@ export function buildCar(team, number, compound = '#ffd400', vehicle = 'f1', riv
 
 // The safety car and the historical showroom models use the older geometry.
 export function buildClassicCar(team, number, compoundColor, vehicle, lodDistance = 0, { shell, archive=false, clay=false } = {}) {
-  const closed = !!shell || VEHICLES[vehicle].classId === 'gt3';
+  const closed = !!shell || VEHICLES[vehicle].classId === 'gtc';
   const G = wheelGeometry(), S = shared(), L = liveryOf(team);
   const group = new THREE.Group(), own = [];
   const add = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; group.add(m); return m; };
@@ -1032,7 +1032,7 @@ export function buildClassicCar(team, number, compoundColor, vehicle, lodDistanc
       suitMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(0.55), roughness: 0.92 });
       own.push(suitMat); add(bodyGeo.suit, suitMat, false);
     }
-    if (vehicle === 'f2') group.scale.set(0.87, 1.02, 0.96);
+    if (vehicle === 'formB') group.scale.set(0.87, 1.02, 0.96);
   }
   if (clay) { paint.color.set(0xaaa9a7); paint.roughness = .61; paint.metalness = .05; paint.clearcoat = .09; }
   add(bodyGeo.paint, paint);
@@ -1046,7 +1046,7 @@ export function buildClassicCar(team, number, compoundColor, vehicle, lodDistanc
     return { mesh: m, side };
   });
 
-  if (!archive && !lodDistance && VEHICLES[vehicle].classId === 'gt3') {
+  if (!archive && !lodDistance && VEHICLES[vehicle].classId === 'gtc') {
     mirrors.push(rearview(group, sport.eye, S.black, S.chrome, g => own.push(g)));
   }
 

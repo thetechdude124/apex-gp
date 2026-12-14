@@ -1,7 +1,7 @@
 // Shared builder for the open-wheel cars. Metres; +X forward, +Y up, tyres on y = 0.
 // Front axle at x = 1.98, rear at x = -1.62 (the game places the wheels itself).
 //
-// A car is described by a spec of curves (see f1.js, f2.js). Everything on the right-hand side
+// A car is described by a spec of curves (see formA.js, formB.js). Everything on the right-hand side
 // (z > 0) goes in the `...R` lists and is mirrored by carmodel.js; `...C` lists hold parts that
 // straddle the centreline. Painted parts take the team livery by side projection, and three of
 // them carry a `slot` so the livery painter can find them: 'T' the front-wing top flap, 'F' the

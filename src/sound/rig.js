@@ -135,14 +135,14 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
     if (initial && was === undefined) param.setValueAtTime(val, ctx.currentTime);
     else param.setTargetAtTime(val, ctx.currentTime, tc);
   };
-  const burst = (type, f0, f1, q, level, dur, attack = 0.004) => {
+  const burst = (type, f0, formA, q, level, dur, attack = 0.004) => {
     const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noise(ctx);
-    const f = F(type, f0, q); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const f = F(type, f0, q); if (formA) f.frequency.exponentialRampToValueAtTime(formA, t + dur);
     const g = G(0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(level, t + attack); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     s.connect(f).connect(g).connect(bus); s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
   };
-  const thud = (f0, f1, level, dur) => {
-    const t = ctx.currentTime, o = ctx.createOscillator(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const thud = (f0, formA, level, dur) => {
+    const t = ctx.currentTime, o = ctx.createOscillator(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(formA, t + dur);
     const g = G(0); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.02);
   };

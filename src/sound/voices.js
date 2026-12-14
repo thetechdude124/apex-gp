@@ -8,9 +8,9 @@ const cross = [0, 1, 0, 0, 1, 0, 1, 1];
 const layout = (angles, banks, travel) => angles.map((angle, i) =>
   [angle, banks[i % banks.length], [1.08, .91, 1.03, 1.12, .88, .98, .94, 1.06][i], travel[i]]);
 
-// A common-pin 90° V6 gives the Formula One cars their paired 90/150° cadence.
-const f1 = layout([0, 90, 240, 330, 480, 570], alternate, [.12, .21, .05, .14, .28, .03]);
-const f2 = layout(six, alternate, [.07, .24, .39, .12, .25, .49]);
+// A common-pin 90° V6 gives the Formula A cars their paired 90/150° cadence.
+const formA = layout([0, 90, 240, 330, 480, 570], alternate, [.12, .21, .05, .14, .28, .03]);
+const formB = layout(six, alternate, [.07, .24, .39, .12, .25, .49]);
 const boxer = layout(six, alternate, [.08, .46, .23, .6, .37, .1]);
 const shortV6 = layout(six, alternate, [.12, .02, .2, .17, .06, .25]);
 const flatV8 = layout(eight, alternate, [.07, .28, .19, .02, .23, .37, .09, .15]);
@@ -25,15 +25,15 @@ const single = { type: 'bov', up: 3, down: 4.6, held: 0, rush: [720, 1910], blow
 const twin = { ...single, type: 'flutter', up: 4.5, rush: [850, 2300], flutterHz: 26 };
 const mguH = { ...single, type: 'held', up: 6, down: 2.2, held: .52, rush: [1060, 2680] };
 
-const rb = { cyl: f1, teeth: formula, turbo: mguH, elec: motor, bodyHz: 205, width: .165, ms: .19 };
-const mecachrome = { cyl: f2, teeth: gt, turbo: single, bodyHz: 169, width: .2, ms: .32 };
+const rb = { cyl: formA, teeth: formula, turbo: mguH, elec: motor, bodyHz: 205, width: .165, ms: .19 };
+const fbEngine = { cyl: formB, teeth: gt, turbo: single, bodyHz: 169, width: .2, ms: .32 };
 const prototype = { cyl: flatV8, teeth: gt, bodyHz: 159, width: .165, ms: .28 };
 const hybrid = { ...prototype, cyl: crossV8, teeth: [7, 8, 10, 11, 12, 14, 15],
   elec: { order: 11, idle: 0, drive: .012, regen: .026 } };
-const r911 = { cyl: boxer, teeth: gt, bodyHz: 205, width: .16, ms: .17 };
+const frs = { cyl: boxer, teeth: gt, bodyHz: 205, width: .16, ms: .17 };
 const m720 = { cyl: flatV8, teeth: gt, turbo: twin, bodyHz: 192, width: .16, ms: .28 };
 const f296 = { cyl: shortV6, teeth: gt, turbo: twin, bodyHz: 220, width: .17, ms: .24 };
-const vantage = { cyl: crossV8, teeth: gt, turbo: twin, bodyHz: 141, width: .19, ms: .38 };
+const vanguard = { cyl: crossV8, teeth: gt, turbo: twin, bodyHz: 141, width: .19, ms: .38 };
 
 // Each tune changes the acoustic path, combustion envelope and off-throttle
 // response together. Pipe lengths are round trips in ms. Peaks are broad
@@ -62,35 +62,35 @@ function tune(base, id, name, note, {
 }
 
 export const ORIGINALS = {
-  f1: [
-    tune(rb, 'rb20', 'Works V6 · Gravel', 'A gravelly bark on boost, with short, broken pulses under braking.', {
+  formA: [
+    tune(rb, 'wk20', 'Works V6 · Gravel', 'A gravelly bark on boost, with short, broken pulses under braking.', {
       pipes: [2.06, 2.49], bank: .56, peaks: [216, 620, 1390, 2770], airbox: 520,
       bite: .77, body: 1.34, rasp: 1.05, lift: .62, spread: 1.4 }),
-    tune(rb, 'amr24', 'Customer V6 · Round', 'A rounder growl with a smooth rise through the upper gears and a softer lift.', {
+    tune(rb, 'cu24', 'Customer V6 · Round', 'A rounder growl with a smooth rise through the upper gears and a softer lift.', {
       pipes: [3.16, 3.42], bank: .42, peaks: [220, 520, 1020, 2190], airbox: 370,
       bite: .36, body: 1.65, rasp: .68, lift: .28, intake: .76, spread: .65, ring: .36 }),
-    tune(rb, 'rb19', 'Works V6 · Short exhaust', 'A sharp exhaust edge that opens up at high revs and snaps on each shift.', {
+    tune(rb, 'wk19', 'Works V6 · Short exhaust', 'A sharp exhaust edge that opens up at high revs and snaps on each shift.', {
       pipes: [1.61, 1.96], bank: .34, peaks: [375, 865, 1770, 3550], airbox: 605,
       bite: .97, body: .96, rasp: 1.21, lift: .82, spread: 1.45, gain: 1.12, ring: .53, intake: .4 }),
-    tune(rb, 'amr25', 'Customer V6 · Airbox', 'A hollow intake roar over a low exhaust beat, with a hint of boost on lift.', {
+    tune(rb, 'cu25', 'Customer V6 · Airbox', 'A hollow intake roar over a low exhaust beat, with a hint of boost on lift.', {
       pipes: [2.54, 3.18], bank: .76, peaks: [180, 470, 1250, 2430], airbox: 625,
       bite: .51, body: 1.54, rasp: .81, lift: .44, intake: .93, spread: 1.65, boost: 1.5 }),
   ],
-  f2: [
-    tune(mecachrome, 'race24', 'Formula B · Race', 'A coarse midrange growl, then a short rush of air as the throttle closes.', {
+  formB: [
+    tune(fbEngine, 'race24', 'Formula B · Race', 'A coarse midrange growl, then a short rush of air as the throttle closes.', {
       pipes: [3.21, 3.92], bank: .67, peaks: [194, 466, 1040, 2120], airbox: 410,
       bite: .48, body: 1.46, rasp: .98, lift: .58, intake: .62, spread: 1.31 }),
-    tune(mecachrome, 'bark24', 'Short collector', 'Dry, close exhaust pulses with a harder crack on downshifts.', {
+    tune(fbEngine, 'bark24', 'Short collector', 'Dry, close exhaust pulses with a harder crack on downshifts.', {
       pipes: [2.28, 2.61], bank: .41, peaks: [288, 714, 1420, 2980], airbox: 547,
       bite: .92, body: 1.08, rasp: 1.28, lift: .91, intake: .4, spread: .95, ring: .56 }),
-    tune(mecachrome, 'deep24', 'Long headers', 'A heavy low note that rolls away slowly when you lift.', {
+    tune(fbEngine, 'deep24', 'Long headers', 'A heavy low note that rolls away slowly when you lift.', {
       pipes: [4.06, 4.94], bank: .79, peaks: [142, 337, 835, 1730], airbox: 310,
       bite: .24, body: 1.87, rasp: .77, lift: .72, intake: .68, spread: 1.64, gain: .8 }),
-    tune({ ...mecachrome, turbo: { ...single, type: 'flutter' } }, 'intake24', 'Turbo inlet', 'Strong induction pulses, with compressor chatter after a full pull.', {
+    tune({ ...fbEngine, turbo: { ...single, type: 'flutter' } }, 'intake24', 'Turbo inlet', 'Strong induction pulses, with compressor chatter after a full pull.', {
       pipes: [2.75, 3.35], bank: .54, peaks: [242, 605, 1210, 2390], airbox: 495,
       bite: .64, body: 1.27, rasp: .79, lift: .21, intake: 1.04, spread: .57, boost: 1.66 }),
   ],
-  lmp1: [
+  proto1: [
     tune(hybrid, 'v8-race', '5.5 L V8 · Cross-plane', 'An uneven, naturally aspirated rumble with a hard top end.', {
       pipes: [3.68, 4.31], bank: .74, peaks: [151, 388, 978, 2230], airbox: 388,
       bite: .76, body: 1.67, rasp: 1.04, lift: .76, intake: .73 }),
@@ -104,8 +104,8 @@ export const ORIGINALS = {
       pipes: [1.9, 2.28], bank: .32, peaks: [355, 825, 1840, 3320], airbox: 670,
       bite: .99, body: 1.12, rasp: 1.18, lift: .85, intake: .93, gain: 1.19, ring: .53 }),
   ],
-  // Keep the original prototype IDs across all three rounds for saved LMP2 choices.
-  lmp2: [
+  // Keep the original prototype IDs across all three rounds for saved P2 choices.
+  proto2: [
     tune(prototype, 'v8-race', 'V8 · Race', 'A deep, naturally aspirated rumble with a hard top end.', {
       pipes: [3.68, 4.31], bank: .74, peaks: [151, 388, 978, 2230], airbox: 388,
       bite: .76, body: 1.67, rasp: 1.04, lift: .76, intake: .73 }),
@@ -119,21 +119,21 @@ export const ORIGINALS = {
       pipes: [1.9, 2.28], bank: .32, peaks: [355, 825, 1840, 3320], airbox: 670,
       bite: .99, body: 1.12, rasp: 1.18, lift: .85, intake: .93, gain: 1.19, ring: .53 }),
   ],
-  porsche: [
-    tune(r911, 'rsr', 'Boxer howl', 'A metallic flat-six that gets brighter as the throttle opens.', {
+  falke: [
+    tune(frs, 'rsr', 'Boxer howl', 'A metallic flat-six that gets brighter as the throttle opens.', {
       pipes: [1.97, 2.38], bank: .68, peaks: [230, 769, 1570, 3280], airbox: 625,
       bite: .9, body: 1.4, rasp: .98, lift: .65, intake: .84, box: 1.34, ring: .54 }),
-    tune(r911, 'trumpets', 'Intake trumpets', 'A resonant gulp on corner exit and a cleaner, sustained top end.', {
+    tune(frs, 'trumpets', 'Intake trumpets', 'A resonant gulp on corner exit and a cleaner, sustained top end.', {
       pipes: [2.44, 2.66], bank: .49, peaks: [331, 926, 1820, 3740], airbox: 763,
       bite: .74, body: 1.13, rasp: .7, lift: .27, intake: 1.21, spread: .58, gain: 1.21 }),
-    tune(r911, 'unequal', 'Unequal headers', 'A rough, offbeat bark with pronounced crackle on the overrun.', {
+    tune(frs, 'unequal', 'Unequal headers', 'A rough, offbeat bark with pronounced crackle on the overrun.', {
       pipes: [2.16, 3.59], bank: .79, peaks: [187, 553, 1220, 2690], airbox: 508,
       bite: .97, body: 1.59, rasp: 1.28, lift: 1, spread: 1.59, intake: .57 }),
-    tune(r911, 'touring', 'Endurance', 'A mellow bass pulse with the sound of the transaxle just behind it.', {
+    tune(frs, 'touring', 'Endurance', 'A mellow bass pulse with the sound of the transaxle just behind it.', {
       pipes: [3.12, 3.57], bank: .36, peaks: [164, 432, 1040, 2190], airbox: 391,
       bite: .44, body: 1.72, rasp: .81, lift: .38, intake: .68, box: 1.79, gain: 1.15, ring: .37 }),
   ],
-  mclaren: [
+  marlow: [
     tune(m720, 'gt', 'Twin-turbo V8', 'A fast, even growl with a little flutter between bursts of throttle.', {
       pipes: [2.93, 3.39], bank: .67, peaks: [258, 614, 1300, 2590], airbox: 483,
       bite: .58, body: 1.41, rasp: .93, lift: .47, spread: 1.36 }),
@@ -147,7 +147,7 @@ export const ORIGINALS = {
       pipes: [2.48, 2.95], bank: .53, peaks: [291, 518, 1140, 2280], airbox: 680,
       bite: .69, body: 1.27, rasp: .74, lift: .25, spread: .69, intake: 1.12, boost: 1.35 }),
   ],
-  ferrari: [
+  volante: [
     tune(f296, 'rosso', '120° V6', 'Quick, bright pulses with a metallic edge as the turbos spool.', {
       pipes: [2.12, 2.49], bank: .59, peaks: [327, 769, 1610, 3060], airbox: 670,
       bite: .73, body: 1.32, rasp: .92, lift: .53, intake: .8, spread: 2.37 }),
@@ -161,17 +161,17 @@ export const ORIGINALS = {
       pipes: [2.39, 2.72], bank: .49, peaks: [237, 642, 1320, 2480], airbox: 512,
       bite: .43, body: 1.43, rasp: .69, lift: .23, intake: 1.04, boost: 1.78, spread: .81 }),
   ],
-  aston: [
-    tune(vantage, 'vantage', 'Cross-plane V8', 'A pronounced gallop low down that hardens into a heavy roar.', {
+  ashford: [
+    tune(vanguard, 'vanguard', 'Cross-plane V8', 'A pronounced gallop low down that hardens into a heavy roar.', {
       pipes: [3.82, 4.46], bank: .72, peaks: [143, 345, 874, 1850], airbox: 375,
       bite: .51, body: 1.78, rasp: 1.03, lift: .74, gain: .9 }),
-    tune(vantage, 'sides', 'Side exits', 'A dry, hammering beat with an emphatic crackle on downshifts.', {
+    tune(vanguard, 'sides', 'Side exits', 'A dry, hammering beat with an emphatic crackle on downshifts.', {
       pipes: [2.57, 2.99], bank: .82, peaks: [190, 504, 1250, 2720], airbox: 451,
       bite: .92, body: 1.41, rasp: 1.27, lift: 1, spread: 1.42, ring: .54 }),
-    tune(vantage, 'linked', 'Linked banks', 'An even, tighter growl with a more audible rush from the turbos.', {
+    tune(vanguard, 'linked', 'Linked banks', 'An even, tighter growl with a more audible rush from the turbos.', {
       pipes: [3.13, 3.27], bank: .51, peaks: [258, 612, 1390, 2370], airbox: 545,
       bite: .67, body: 1.17, rasp: .79, lift: .39, spread: .55, boost: 1.48, gain: 1.25, intake: .83 }),
-    tune(vantage, 'low', 'Endurance', 'A slow rolling bass note, softened exhaust and a quiet lift.', {
+    tune(vanguard, 'low', 'Endurance', 'A slow rolling bass note, softened exhaust and a quiet lift.', {
       pipes: [4.49, 5.16], bank: .31, peaks: [119, 279, 711, 1610], airbox: 286,
       bite: .22, body: 1.98, rasp: .76, lift: .24, spread: 1.63, intake: .76, ring: .37 }),
   ],
@@ -181,12 +181,12 @@ export const ORIGINALS = {
 // sounds even when a listener subsequently changes their own rankings.
 export const RANKINGS = {
   1: {
-    f1: [4, 2], f2: [4, 3], lmp1: [2, 3], lmp2: [2, 3], porsche: [4, 2],
-    mclaren: [3], ferrari: [3], aston: [4, 1],
+    formA: [4, 2], formB: [4, 3], proto1: [2, 3], proto2: [2, 3], falke: [4, 2],
+    marlow: [3], volante: [3], ashford: [4, 1],
   },
   2: {
-    f1: [3, 2], f2: [3, 4], lmp1: [2, 3], lmp2: [2, 3], porsche: [4, 1],
-    mclaren: [1, 2], ferrari: [1, 2], aston: [2, 4],
+    formA: [3, 2], formB: [3, 4], proto1: [2, 3], proto2: [2, 3], falke: [4, 1],
+    marlow: [1, 2], volante: [1, 2], ashford: [2, 4],
   },
 };
 function references(round, profiles) {
@@ -219,43 +219,43 @@ function revise(source, id, name, note, {
   };
 }
 
-const [air, mercedes] = firstPicks.f1;
-const [inlet, headers] = firstPicks.f2;
-const [proto6, proto8] = firstPicks.lmp1;
-const [shortHeaders, raspV8] = firstPicks.lmp2;
-const [touring, trumpets] = firstPicks.porsche;
-const [primaries] = firstPicks.mclaren;
-const [split] = firstPicks.ferrari;
-const [low, gallop] = firstPicks.aston;
+const [air, mercedes] = firstPicks.formA;
+const [inlet, headers] = firstPicks.formB;
+const [proto6, proto8] = firstPicks.proto1;
+const [shortHeaders, raspV8] = firstPicks.proto2;
+const [touring, trumpets] = firstPicks.falke;
+const [primaries] = firstPicks.marlow;
+const [split] = firstPicks.volante;
+const [low, gallop] = firstPicks.ashford;
 
 const roundTwo = {
-  f1: [
-    revise(air, 'am-plenum', 'Customer V6 · Plenum', 'A deeper intake pulse as the throttle opens, with a soft puff on lift.', {
+  formA: [
+    revise(air, 'cu-plenum', 'Customer V6 · Plenum', 'A deeper intake pulse as the throttle opens, with a soft puff on lift.', {
       returnMs: 1.28, fullness: .74, response: .62, pipes: [2.31, 3.45], airbox: 563, boost: .78, rasp: .91, level: .96 }),
-    revise(air, 'am-paired', 'Customer V6 · Paired pulses', 'One bank comes forward under load. Listen for the double beat after each shift.', {
+    revise(air, 'cu-paired', 'Customer V6 · Paired pulses', 'One bank comes forward under load. Listen for the double beat after each shift.', {
       returnMs: 2.78, fullness: .67, response: 1, pipes: [2.89, 3.76], bank: .82,
       peaks: [205, 535, 1130, 2250], airbox: 480, intake: .83, length: .92, lift: 1.28, boost: .66 }),
-    revise(air, 'am-flow', 'Customer V6 · Long inlet', 'The airbox builds more gradually over the softer exhaust.', {
+    revise(air, 'cu-flow', 'Customer V6 · Long inlet', 'The airbox builds more gradually over the softer exhaust.', {
       returnMs: 3.68, fullness: .92, response: .32, pipes: mercedes.ex.pipeMs, peaks: [210, 500, 1090, 2110],
       bank: .54, airbox: 414, length: 1.08, rasp: .81, lift: .73, level: .89 }),
-    revise(mercedes, 'am-torque', 'Customer V6 · Low growl', 'A rounded low growl with a clearer bark as power returns.', {
+    revise(mercedes, 'cu-torque', 'Customer V6 · Low growl', 'A rounded low growl with a clearer bark as power returns.', {
       returnMs: 3.56, fullness: .58, response: .86, pipes: [2.94, 3.81], bank: .48,
       airbox: 398, body: 1.11, intake: .92, length: 1.03, mesh: .72, level: .92 }),
   ],
-  f2: [
-    revise(inlet, 'meca-pulse', 'Formula B · Induction', 'A stronger intake beat and short, distinct flutter when you lift.', {
+  formB: [
+    revise(inlet, 'fb-pulse', 'Formula B · Induction', 'A stronger intake beat and short, distinct flutter when you lift.', {
       returnMs: 2.26, fullness: .85, response: .71, pipes: [2.97, 3.67], airbox: 452, body: 1.08, boost: .83, level: .96 }),
-    revise(inlet, 'meca-pull', 'Formula B · Midrange', 'A quicker bark out of slow corners and less air noise on a long straight.', {
+    revise(inlet, 'fb-pull', 'Formula B · Midrange', 'A quicker bark out of slow corners and less air noise on a long straight.', {
       returnMs: 1.61, fullness: .66, response: 1.12, pipes: [3.19, 3.74], bank: .68,
       peaks: [214, 530, 1160, 2140], airbox: 572, boost: .57, lift: 1.38, length: .91 }),
-    revise(inlet, 'meca-long', 'Formula B · Long inlet', 'Inlet chatter over the longer, lower exhaust of the second pick.', {
+    revise(inlet, 'fb-long', 'Formula B · Long inlet', 'Inlet chatter over the longer, lower exhaust of the second pick.', {
       returnMs: 3.52, fullness: 1.12, response: .57, pipes: headers.ex.pipeMs, bank: .71,
       peaks: [166, 398, 865, 1740], airbox: 372, rasp: .89, body: 1.22, length: 1.08, level: .84 }),
-    revise(headers, 'meca-roll', 'Formula B · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
+    revise(headers, 'fb-roll', 'Formula B · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
       returnMs: 2.91, fullness: .74, response: .85, pipes: [4.34, 5.19], airbox: 344,
       bank: .69, lift: 1.18, intake: 1.18, length: .96, boost: .77 }),
   ],
-  lmp1: [
+  proto1: [
     revise(proto6, 'proto6-charge', 'V6 · Fast boost', 'A full intake pulse on corner exit and a short lift between gears.', {
       returnMs: 1.94, fullness: 1.08, response: 1.04, pipes: [2.28, 3.18], airbox: 496, intake: 1.21, bank: .38, boost: .86, level: .95 }),
     revise(proto6, 'proto6-distance', 'V6 · Endurance', 'Longer pipes pull the V6 down into a smoother, bassier register.', {
@@ -268,7 +268,7 @@ const roundTwo = {
       returnMs: 1.47, fullness: .75, response: 1.1, pipes: [2.34, 2.91], bank: .55,
       peaks: [280, 733, 1510, 2910], airbox: 586, intake: 1.52, level: 1.09, length: .92, lift: .82 }),
   ],
-  lmp2: [
+  proto2: [
     revise(shortHeaders, 'proto6-charge', 'V8 · Pickup', 'A full intake pulse on corner exit and a short lift between gears.', {
       returnMs: 1.94, fullness: 1.08, response: 1.04, pipes: [2.28, 3.18], airbox: 496, intake: 1.21, bank: .38, level: .95 }),
     revise(shortHeaders, 'proto6-distance', 'V8 · Endurance', 'Longer pipes pull the V8 down into a smoother, bassier register.', {
@@ -281,7 +281,7 @@ const roundTwo = {
       returnMs: 1.47, fullness: .75, response: 1.1, pipes: [2.34, 2.91], bank: .55,
       peaks: [280, 733, 1510, 2910], airbox: 586, intake: 1.52, level: 1.09, length: .92, lift: .82 }),
   ],
-  porsche: [
+  falke: [
     revise(touring, 'boxer-road', 'Endurance · Flat-six', 'A fuller boxer throb with the transaxle tucked farther behind it.', {
       returnMs: 2.89, fullness: .87, response: .59, pipes: [2.94, 3.91], airbox: 420, mesh: .58, length: 1.05, level: .93 }),
     revise(touring, 'boxer-pipes', 'Endurance · Twin exits', 'Unequal pipes emphasize the bass pulse and the bark on downshifts.', {
@@ -294,7 +294,7 @@ const roundTwo = {
       returnMs: 2.21, fullness: .8, response: .68, pipes: [2.77, 3.06], bank: .65,
       peaks: [249, 780, 1610, 3140], airbox: 626, body: 1.27, intake: .91, level: .97 }),
   ],
-  mclaren: [
+  marlow: [
     revise(primaries, 'long-pulse', 'Long primaries · Pulse', 'A denser V8 beat with a soft turbine sound and a short lift.', {
       returnMs: 2.75, fullness: .82, response: .69, pipes: [3.97, 4.18], airbox: 355, rasp: .92, lift: .74, level: .95 }),
     revise(primaries, 'long-depth', 'Long primaries · Bass', 'A longer, rolling bass note that holds through the upper gears.', {
@@ -307,7 +307,7 @@ const roundTwo = {
       returnMs: 2.32, fullness: .56, response: 1.2, pipes: [3.23, 4.52], bank: .74,
       peaks: [201, 507, 1070, 2090], airbox: 390, rasp: 1.14, length: .89, lift: 1.23 }),
   ],
-  ferrari: [
+  volante: [
     revise(split, 'split-pulse', 'Split banks · Pulse', 'The uneven exhaust texture with a more rounded edge at full load.', {
       returnMs: 2.49, fullness: .8, response: .7, pipes: [3.13, 3.46], airbox: 398, rasp: .85, length: 1.05, level: .94 }),
     revise(split, 'split-depth', 'Split banks · Low growl', 'A deeper V6 beat from longer pipes and a softer lift.', {
@@ -320,7 +320,7 @@ const roundTwo = {
       returnMs: 2.07, fullness: .64, response: 1.22, pipes: [2.47, 3.74], bank: .72,
       peaks: [208, 561, 1260, 2370], airbox: 471, length: .88, lift: 1.09, boost: .62 }),
   ],
-  aston: [
+  ashford: [
     revise(low, 'low-roll', 'Endurance · Bass', 'A slow bass roll with a stronger pulse as you pick up the throttle.', {
       returnMs: 3.73, fullness: .93, response: .72, pipes: [4.17, 5.48], airbox: 311, mesh: .69, level: .94 }),
     revise(low, 'low-cruise', 'Endurance · Long pipes', 'The quietest lift, with a deep, uneven beat under power.', {
@@ -336,14 +336,14 @@ const roundTwo = {
 };
 
 export const REFERENCES = { 1: firstPicks, 2: references(2, roundTwo) };
-const [longInlet, paired] = REFERENCES[2].f1;
-const [longMeca, overrun] = REFERENCES[2].f2;
-const [endurance6, lowBoost8] = REFERENCES[2].lmp1;
-const [enduranceV8, lowEndV8] = REFERENCES[2].lmp2;
-const [howl, boxerBass] = REFERENCES[2].porsche;
-const [pulse8, bass8] = REFERENCES[2].mclaren;
-const [pulse6, bass6] = REFERENCES[2].ferrari;
-const [longPipes, torque8] = REFERENCES[2].aston;
+const [longInlet, paired] = REFERENCES[2].formA;
+const [longFb, overrun] = REFERENCES[2].formB;
+const [endurance6, lowBoost8] = REFERENCES[2].proto1;
+const [enduranceV8, lowEndV8] = REFERENCES[2].proto2;
+const [howl, boxerBass] = REFERENCES[2].falke;
+const [pulse8, bass8] = REFERENCES[2].marlow;
+const [pulse6, bass6] = REFERENCES[2].volante;
+const [longPipes, torque8] = REFERENCES[2].ashford;
 
 // Each outlet has a return time, high frequency loss, reflection strength
 // and sensitivity to the front of a pulse when the driver gets on the gas.
@@ -356,7 +356,7 @@ function evolve(parent, id, name, note, { outlet, straight, ...changes }) {
   v.ex.collector = { ms, hz, amount, bite };
   if (straight) {
     // Approximate output gear counts and final drive for the game's six
-    // speeds. Preserve the same gear train across the four Porsche takes.
+    // speeds. Preserve the same gear train across the four Falke takes.
     const { gain, ...character } = straight;
     v.trans = { teeth: [38, 34, 30, 27, 24, 22], finalTeeth: 37, gain,
       straight: { ratio: 37 / 11, ...character } };
@@ -365,33 +365,33 @@ function evolve(parent, id, name, note, { outlet, straight, ...changes }) {
 }
 
 export const VOICES = {
-  f1: [
-    evolve(longInlet, 'am-sweep', 'Customer V6 · Long sweep', 'A soft V6 beat that opens into a fuller roar through the upper gears.', {
+  formA: [
+    evolve(longInlet, 'cu-sweep', 'Customer V6 · Long sweep', 'A soft V6 beat that opens into a fuller roar through the upper gears.', {
       outlet: [4.27, 1670, .51, .62], pipes: [2.86, 3.34], bank: .61, airbox: 451, response: .56, boost: .72 }),
-    evolve(longInlet, 'am-swell', 'Customer V6 · Deep inlet', 'Longer intake pulses, with the low exhaust note lingering as you lift.', {
+    evolve(longInlet, 'cu-swell', 'Customer V6 · Deep inlet', 'Longer intake pulses, with the low exhaust note lingering as you lift.', {
       outlet: [5.45, 1150, .65, .39], pipes: [3.45, 4.09], bank: .4, airbox: 354, returnMs: 4.15,
       body: 1.18, intake: 1.26, peaks: [172, 431, 957, 1920], level: .91 }),
-    evolve(paired, 'am-sync', 'Customer V6 · Bank pulse', 'Each pair of firings stands out as the throttle comes back in.', {
+    evolve(paired, 'cu-sync', 'Customer V6 · Bank pulse', 'Each pair of firings stands out as the throttle comes back in.', {
       outlet: [3.37, 2150, .39, .94], pipes: [2.49, 3.54], bank: .74, airbox: 522, returnMs: 2.41,
       length: .96, rasp: .91, response: 1.15, lift: .88, level: .95 }),
-    evolve(paired, 'am-trail', 'Customer V6 · Lift', 'A smoother pull with an uneven, trailing burble under braking.', {
+    evolve(paired, 'cu-trail', 'Customer V6 · Lift', 'A smoother pull with an uneven, trailing burble under braking.', {
       outlet: [4.88, 1430, .62, .42], pipes: [3.23, 4.08], bank: .66, airbox: 421, returnMs: 3.61,
       peaks: [184, 476, 1020, 2010], body: 1.12, lift: 1.4, length: 1.13, level: .92 }),
   ],
-  f2: [
-    evolve(longMeca, 'meca-valley', 'Formula B · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
+  formB: [
+    evolve(longFb, 'fb-valley', 'Formula B · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
       outlet: [4.53, 1510, .48, .71], pipes: [3.61, 4.86], bank: .64, airbox: 418, intake: 1.18, boost: .83 }),
-    evolve(longMeca, 'meca-punch', 'Formula B · Pickup', 'Shorter pipes and a crisp V6 bark when you pick up the throttle.', {
+    evolve(longFb, 'fb-punch', 'Formula B · Pickup', 'Shorter pipes and a crisp V6 bark when you pick up the throttle.', {
       outlet: [3.56, 2190, .57, 1.1], pipes: [3.12, 4.06], bank: .78, response: 1.1, returnMs: 2.61,
       peaks: [201, 516, 1140, 2200], airbox: 483, length: .9, boost: .66 }),
-    evolve(overrun, 'meca-drum', 'Formula B · Low drum', 'A deep rolling note that breaks up into separate pops on lift.', {
+    evolve(overrun, 'fb-drum', 'Formula B · Low drum', 'A deep rolling note that breaks up into separate pops on lift.', {
       outlet: [6.21, 1080, .64, .4], pipes: [4.62, 5.54], bank: .57, body: 1.16, intake: .8,
       returnMs: 3.8, rasp: .85, lift: 1.12, level: .91 }),
-    evolve(overrun, 'meca-blip', 'Formula B · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
+    evolve(overrun, 'fb-blip', 'Formula B · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
       outlet: [3.74, 1950, .52, .93], pipes: [3.61, 4.69], bank: .83, response: 1.25, airbox: 457,
       peaks: [204, 477, 1220, 2320], length: .9, lift: .78, level: 1.04 }),
   ],
-  lmp1: [
+  proto1: [
     evolve(endurance6, 'proto6-stint', 'V6 · Long stint', 'A broad low note that builds through the gears with a soft lift.', {
       outlet: [4.16, 1680, .53, .65], pipes: [3.07, 4.21], bank: .59, returnMs: 3.38, intake: 1.12, lift: .74, boost: .7 }),
     evolve(endurance6, 'proto6-exit', 'V6 · Corner exit', 'A harder pulse as the boost returns, with a higher intake note.', {
@@ -403,7 +403,7 @@ export const VOICES = {
       outlet: [5.27, 1270, .65, .46], pipes: [3.63, 4.28], bank: .55, airbox: 358, returnMs: 3.41,
       peaks: [161, 382, 853, 1830], body: 1.21, length: 1.1, boost: .68, level: .89 }),
   ],
-  lmp2: [
+  proto2: [
     evolve(enduranceV8, 'proto6-stint', 'V8 · Long stint', 'A broad low note that builds through the gears with a soft lift.', {
       outlet: [4.16, 1680, .53, .65], pipes: [3.07, 4.21], bank: .59, returnMs: 3.38, intake: 1.12, lift: .74 }),
     evolve(enduranceV8, 'proto6-exit', 'V8 · Corner exit', 'A harder pulse as the throttle opens, with a higher intake note.', {
@@ -415,7 +415,7 @@ export const VOICES = {
       outlet: [5.27, 1270, .65, .46], pipes: [3.63, 4.28], bank: .55, airbox: 358, returnMs: 3.41,
       peaks: [161, 382, 853, 1830], body: 1.21, length: 1.1, level: .89 }),
   ],
-  porsche: [
+  falke: [
     evolve(howl, 'boxer-sequential', 'Straight-cut · Six-speed', 'Long trumpets over a clear gear whine that steps down on every upshift.', {
       straight: { gain: .074, caseHz: 1960, edge: .24, coast: 1.04, final: .45 },
       outlet: [3.22, 2570, .5, .73], pipes: [2.51, 3.23], bank: .59, airbox: 656, rasp: .91, level: .97 }),
@@ -432,7 +432,7 @@ export const VOICES = {
       outlet: [3.62, 2320, .46, .88], pipes: [2.62, 3.47], bank: .45, returnMs: 2.2, airbox: 593,
       peaks: [213, 596, 1320, 2710], length: .93, intake: 1.52, level: 1.04 }),
   ],
-  mclaren: [
+  marlow: [
     evolve(pulse8, 'long-beat', 'Long primaries · Rhythm', 'A compact V8 pulse with a little more weight as power returns.', {
       outlet: [4.83, 1540, .52, .72], pipes: [3.76, 4.55], response: .92, boost: .72, bank: .69, airbox: 376 }),
     evolve(pulse8, 'long-edge', 'Long primaries · Edge', 'The same low V8 with a dry crack at the start of each gear.', {
@@ -444,7 +444,7 @@ export const VOICES = {
       outlet: [4.36, 1760, .5, .86], pipes: [3.71, 4.48], bank: .62, airbox: 411, returnMs: 2.68,
       length: .94, intake: 1.58, peaks: [165, 412, 945, 1950], level: 1.04 }),
   ],
-  ferrari: [
+  volante: [
     evolve(pulse6, 'split-beat', 'Split banks · Rhythm', 'A rounded V6 pulse with a more distinct beat from each exhaust.', {
       outlet: [3.66, 1840, .48, .77], pipes: [2.83, 3.65], bank: .79, response: .85, boost: .76, airbox: 427 }),
     evolve(pulse6, 'split-torque', 'Split banks · Pickup', 'An urgent edge above the low pulse as the twin turbos come in.', {
@@ -456,15 +456,15 @@ export const VOICES = {
       outlet: [4.19, 1770, .58, .91], pipes: [3.07, 4.48], bank: .89, length: .92, lift: 1.81,
       response: 1.24, airbox: 421, peaks: [179, 447, 1070, 2070], level: 1.06 }),
   ],
-  aston: [
-    evolve(longPipes, 'vantage-roll', 'Long pipes · Low roll', 'A slow, deep V8 roll with a gentle intake swell on power.', {
+  ashford: [
+    evolve(longPipes, 'vanguard-roll', 'Long pipes · Low roll', 'A slow, deep V8 roll with a gentle intake swell on power.', {
       outlet: [6.31, 1120, .56, .58], pipes: [4.49, 5.83], bank: .31, airbox: 298, intake: 1.24, boost: .68, response: .53 }),
-    evolve(longPipes, 'vantage-bank', 'Long pipes · Gallop', 'A stronger uneven beat that stays low as you run through the gears.', {
+    evolve(longPipes, 'vanguard-bank', 'Long pipes · Gallop', 'A stronger uneven beat that stays low as you run through the gears.', {
       outlet: [5.49, 1470, .65, .77], pipes: [4.03, 5.35], bank: .16, response: .89,
       peaks: [132, 334, 786, 1680], airbox: 327, returnMs: 3.92, length: .94, level: 1.05 }),
-    evolve(torque8, 'vantage-thump', 'Cross-plane · Punch', 'The short, heavy V8 hit just after a shift with a quieter top end.', {
+    evolve(torque8, 'vanguard-thump', 'Cross-plane · Punch', 'The short, heavy V8 hit just after a shift with a quieter top end.', {
       outlet: [4.23, 1670, .48, 1.03], pipes: [3.38, 4.26], bank: .83, airbox: 356, response: 1.24, rasp: .86, boost: .59, level: .94 }),
-    evolve(torque8, 'vantage-lift', 'Cross-plane · Overrun', 'A rolling bass note followed by a long, uneven rumble on the brakes.', {
+    evolve(torque8, 'vanguard-lift', 'Cross-plane · Overrun', 'A rolling bass note followed by a long, uneven rumble on the brakes.', {
       outlet: [5.89, 1210, .62, .54], pipes: [4.19, 5.28], bank: .63, length: 1.12, lift: 1.29,
       peaks: [127, 312, 726, 1630], airbox: 304, returnMs: 3.85, level: .89 }),
   ],
@@ -474,29 +474,33 @@ export const ROUNDS = { 1: ORIGINALS, 2: roundTwo, 3: VOICES };
 // Race selections. Use stable profile IDs so reordering the lab or
 // adding a round won't change the sound of an existing car.
 export const PICKS = {
-  f1: 'am-sweep',
-  f2: 'meca-punch',
-  lmp1: 'proto6-stint',
-  lmp2: 'v8-sprint',
-  porsche: 'boxer-crown',
-  mclaren: 'long-beat',
-  ferrari: 'split-lift',
-  aston: 'vantage-bank',
+  formA: 'cu-sweep',
+  formB: 'fb-punch',
+  proto1: 'proto6-stint',
+  proto2: 'v8-sprint',
+  falke: 'boxer-crown',
+  marlow: 'long-beat',
+  volante: 'split-lift',
+  ashford: 'vanguard-bank',
 };
 
-export const CLOSED = { lmp1: true, lmp2: true, porsche: true, mclaren: true, ferrari: true, aston: true };
+export const CLOSED = { proto1: true, proto2: true, falke: true, marlow: true, volante: true, ashford: true };
 const available = Object.fromEntries(Object.keys(VOICES).map(car =>
   [car, Object.values(ROUNDS).flatMap(set => set[car])]));
 export const PICK_KEY = 'apex-engine-picks-v2';
 export function readPicks() {
   try {
     const picks = JSON.parse(localStorage.getItem(PICK_KEY));
-    if (picks?.hybrid && !picks.lmp1) picks.lmp1 = picks.hybrid;
+    if (picks?.hybrid && !picks.proto1) picks.proto1 = picks.hybrid;
+    // picks saved under the cars' and engines' earlier ids
+    const cars = { f1: 'formA', f2: 'formB', lmp1: 'proto1', lmp2: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford' };
+    const voice = (v) => String(v).replace(/^rb(?=\d)/, 'wk').replace(/^amr(?=\d)/, 'cu').replace(/^am-/, 'cu-').replace(/^meca-/, 'fb-').replace(/^r911$/, 'frs');
+    if (picks) for (const [old, now] of Object.entries(cars)) if (picks[old] && !picks[now]) picks[now] = voice(picks[old]);
     return Object.fromEntries(Object.keys(available).filter(car => available[car].some(v => v.id === picks?.[car]))
       .map(car => [car, picks[car]]));
   } catch { return {}; }
 }
 export function voiceFor(car, picks = readPicks()) {
-  if (!Object.hasOwn(available, car)) car = 'f1';
+  if (!Object.hasOwn(available, car)) car = 'formA';
   return available[car].find(v => v.id === picks[car]) || available[car].find(v => v.id === PICKS[car]);
 }

@@ -1,11 +1,11 @@
-import { liveries, porscheLivery, readLivery } from '../src/render/designs/studies/catalog.js';
+import { liveries, falkeLivery, readLivery } from '../src/render/designs/studies/catalog.js';
 import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries } from './catalog.js';
 
 export const revision=10;
 const key='apex-showroom-review-v7';
 export const designName=(id,i)=>lineup[id].name+' · '+versions[i]+(i===PREVIOUS?' · '+versionDetail(id,i):'');
 export const paintName=i=>'Livery '+(i+1)+' · '+liveries[i];
-export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+porscheLivery(choice):'');
+export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+falkeLivery(choice):'');
 
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -56,7 +56,7 @@ export function report({notes,drafts}) {
       for(const note of d.comments) {
         const view=note.camera ? ' ('+(note.camera.view || 'custom view')+')' : '';
         const pin=note.pin ? ' [pin '+note.pin.join(', ')+']' : '';
-        const finish=paint?' · '+paintName(porscheLivery(note.livery)):'';
+        const finish=paint?' · '+paintName(falkeLivery(note.livery)):'';
         lines.push('  '+note.type+' · '+note.part+finish+view+pin+' — '+note.text);
       }
       if(d.draft) lines.push('  Draft · '+d.draft.part+' — '+d.draft.text);

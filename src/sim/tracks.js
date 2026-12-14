@@ -1,13 +1,17 @@
-import { barcelona } from './track_barcelona.js';
+import { valles } from './track_valles.js';
 // Circuits, defined as filleted polygons: [x, y, cornerRadius] in metres.
 // The racing surface is the smooth path that runs straight between vertices and arcs
 // around each vertex with the given radius. elev: [lap fraction, metres] keyframes.
-import { imola } from './track_imola.js';
-import { spa } from './track_spa.js';
-import { spielberg } from './track_spielberg.js';
-import { bahrain } from './track_bahrain.js';
-import { silverstone } from './track_silverstone.js';
+import { santerno } from './track_santerno.js';
+import { ardennes } from './track_ardennes.js';
+import { styria } from './track_styria.js';
+import { dunes } from './track_dunes.js';
+import { aerodrome } from './track_aerodrome.js';
 import { hallberg } from './track_hallberg.js';
+
+// Circuit ids before the circuits were renamed, still found in saved settings and shared links.
+export const OLD_TRACK_IDS = { 'hallberg-c': 'hallberg', spielberg: 'styria', montmelo: 'valles', imola: 'santerno', spa: 'ardennes', bahrain: 'dunes', silverstone: 'aerodrome' };
+export const trackId = (id) => OLD_TRACK_IDS[id] ?? id;
 
 export const TRACKS = [
   {
@@ -38,10 +42,10 @@ export const TRACKS = [
     time: 'day',
   },
   hallberg,
-  spielberg,
-  barcelona,
-  imola,
-  spa,
-  bahrain,
-  silverstone,
+  styria,
+  valles,
+  santerno,
+  ardennes,
+  dunes,
+  aerodrome,
 ];

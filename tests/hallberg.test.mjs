@@ -62,7 +62,7 @@ test('Hallberg keeps its overcast default and remembers night lighting through r
   const { def } = circuit;
   assert.deepEqual(def.timeOptions.map(o => o.value), ['overcast', 'night']);
   assert.equal(resolveSessionTime(def), 'overcast');
-  assert.equal(resolveSessionTime(def, { trackTimes: { spa: 'night' } }), 'overcast');
+  assert.equal(resolveSessionTime(def, { trackTimes: { ardennes: 'night' } }), 'overcast');
   const trackTimes = { hallberg: 'night' };
   for (const weather of ['dry', 'wet', 'raining', 'drying']) {
     assert.equal(resolveSessionTime(def, { trackTimes, weather }), 'night');
@@ -83,7 +83,7 @@ test('Hallberg floodlights cover the main straight and fade to dark between spec
 
 test('moulded Hallberg kerbs taper at both ends and have no invisible raised edges', () => {
   const T = circuit, w = T.width / 2;
-  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }] });
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'formA' }] });
   const [raised, wide, low] = T.def.antiCuts.map(k => k.profile);
   assert.ok(wide.width > raised.width && raised.width > low.width);
   assert.ok(raised.height > wide.height && wide.height > low.height);
@@ -141,7 +141,7 @@ test('sector three has one outside countdown for each braking approach, clear of
     previous = at;
   }
   // At each onset of braking the driver should have just passed a marker.
-  for (const vehicle of ['f1', 'porsche']) {
+  for (const vehicle of ['formA', 'falke']) {
     const grid = [{ isPlayer: true, team: 'Apex', vehicle }];
     const race = new Race(T, { mode: 'trial', grid, weather: 'dry' });
     const v = race.profileFor(1).I.v;
@@ -158,7 +158,7 @@ test('Hallberg time trials use DRS and mix fast, medium and slow turns in the la
   const T = circuit;
   const apexes = [3252, 3504, 3692, 4108];
   for (const weather of ['dry', 'wet']) {
-    const grid = [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }];
+    const grid = [{ isPlayer: true, team: 'Apex', vehicle: 'formA' }];
     const race = new Race(T, { mode: 'trial', grid, weather });
     const e = race.player;
     e.ai = new AIDriver(e, race, { skill: 0.97, consistency: 1, aggression: 0.5 });
@@ -186,7 +186,7 @@ test('Hallberg time trials use DRS and mix fast, medium and slow turns in the la
 
 test('Hallberg kerbs keep the asphalt clear, with flat fast apexes and three raised anti-cuts', () => {
   const T = circuit, w = T.width / 2;
-  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }] });
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'formA' }] });
   const S = race.surf;
   for (let i = 0; i < T.N; i++) {
     for (const side of [1, -1]) assert.equal(race.surfaceAt(i, side * w), S.track);
@@ -205,7 +205,7 @@ test('Hallberg kerbs keep the asphalt clear, with flat fast apexes and three rai
 
 const idle = { steer: 0, throttle: 0, brake: 0 };
 
-function pitRace(vehicle = 'f1', weather = 'dry') {
+function pitRace(vehicle = 'formA', weather = 'dry') {
   const race = new Race(circuit, { mode: 'race', laps: 5, pits: 'required', weather,
     grid: [{ isPlayer: true, team: 'Apex', vehicle }] });
   race.start();
@@ -297,7 +297,7 @@ test('all ten Hallberg pit boxes and drive-throughs release the player at 60 km/
 test('Hallberg AI completes the pit entry and follows the marked merge in the dry and wet', t => {
   t.mock.method(Math, 'random', () => .5);
   const T = circuit;
-  for (const vehicle of ['f1', 'f2', 'lmp1', 'lmp2', 'porsche']) for (const weather of ['dry', 'wet']) {
+  for (const vehicle of ['formA', 'formB', 'proto1', 'proto2', 'falke']) for (const weather of ['dry', 'wet']) {
     const race = pitRace(vehicle, weather), e = race.player;
     race.place(e, T.length - 1050, 0, 40);
     e.ai = new AIDriver(e, race, { skill: .98, consistency: 1, aggression: .5 });

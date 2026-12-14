@@ -56,7 +56,7 @@ export function boxBrake(e, input, remaining) {
   return brakeError < 25 ? { brakeDistance, brakeError } : null;
 }
 
-// Spa has a separate hairpin along the pit road. The previous station
+// Ardennes has a separate hairpin along the pit road. The previous station
 // keeps the search on the correct leg even where the two roads nearly touch.
 export function pitProjection(P, b, r) {
   const a = {}, f = {};

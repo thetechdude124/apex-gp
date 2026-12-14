@@ -5,19 +5,19 @@ import { createDrive } from './drive.js';
 
 const $ = id => document.getElementById(id);
 const cars = {
-  f1: ['Formula A', '1.6 L turbo V6 hybrid'],
-  f2: ['Formula B', '3.4 L V6  ·  Single turbo'],
-  lmp1: ['Prototype Hybrid', 'Hybrid  ·  7-speed sequential'],
-  lmp2: ['Prototype V8', '4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
-  porsche: ['Falke RS-R', 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
-  mclaren: ['Marlow M72 GT', 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
-  ferrari: ['Volante V6 GT', 'GT  ·  3.0 L twin-turbo V6'],
-  aston: ['Ashford Vanguard GT', 'GT  ·  4.0 L twin-turbo V8  ·  Cross-plane'],
+  formA: ['Formula A', '1.6 L turbo V6 hybrid'],
+  formB: ['Formula B', '3.4 L V6  ·  Single turbo'],
+  proto1: ['Prototype Hybrid', 'Hybrid  ·  7-speed sequential'],
+  proto2: ['Prototype V8', '4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
+  falke: ['Falke RS-R', 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
+  marlow: ['Marlow M72 GT', 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
+  volante: ['Volante V6 GT', 'GT  ·  3.0 L twin-turbo V6'],
+  ashford: ['Ashford Vanguard GT', 'GT  ·  4.0 L twin-turbo V8  ·  Cross-plane'],
 };
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);
 const requestedCar = vehicleId(query.get('car'));
-const first = Object.hasOwn(cars, requestedCar) ? requestedCar : 'f1';
+const first = Object.hasOwn(cars, requestedCar) ? requestedCar : 'formA';
 // Links shared before round two already contain a numbered option.
 const legacyLink = query.has('opt') && !query.has('round');
 const requested = Number(query.get('round'));
@@ -33,7 +33,7 @@ review.notes ||= {};
 review.round2 ||= {};
 review.round3 ||= {};
 for (const group of [review.notes, review.round2, review.round3]) {
-  if (group.hybrid && !group.lmp1) group.lmp1 = group.hybrid;
+  if (group.hybrid && !group.proto1) group.proto1 = group.hybrid;
 }
 let carId, voice, rig, drive, params, ctx, volume, analyser;
 let cam = CAMS[Number(query.get('cam'))] || CAMS[0];
@@ -64,7 +64,7 @@ function ranks(car = carId) {
   return review['round' + round][car] || [null, null];
 }
 function rankingSummary() {
-  const short = { f1: 'f1', f2: 'f2', lmp1: 'lmp1', lmp2: 'lmp2', porsche: 'por', mclaren: 'mcl', ferrari: 'fer', aston: 'am' };
+  const short = { formA: 'formA', formB: 'formB', proto1: 'proto1', proto2: 'proto2', falke: 'por', marlow: 'mcl', volante: 'fer', ashford: 'am' };
   return Object.keys(cars).map(car => {
     const keys = ranks(car).map(id => ROUNDS[round][car].findIndex(v => v.id === id) + 1 || '–');
     return short[car] + ': ' + (keys[1] && keys[1] !== '–' ? keys.join(', ') : keys[0] || '–');
@@ -100,14 +100,14 @@ function render() {
   $('cams').firstElementChild.textContent = CLOSED[carId] ? 'Roof cam' : 'T-cam';
   for (const btn of $('cams').children) btn.setAttribute('aria-pressed', CAMS[btn.dataset.cam] === cam);
   for (const btn of $('modes').children) btn.setAttribute('aria-pressed', btn.dataset.mode === mode);
-  $('gearMix').hidden = carId !== 'porsche';
+  $('gearMix').hidden = carId !== 'falke';
   for (const btn of $('gearMix').children) btn.setAttribute('aria-pressed', btn.dataset.mix === gearbox);
   $('gearHint').hidden = gearbox !== 'only' || !['manual', 'rev'].includes(mode);
   $('gearHint').textContent = mode === 'rev' ? 'Select a driving mode to engage the gears.' : 'Press W or Throttle to get moving.';
   $('dyno').hidden = mode !== 'hold';
   $('pedals').hidden = mode !== 'manual' && mode !== 'rev';
   $('brake').hidden = mode === 'rev';
-  $('spec').textContent = (carId === 'lmp1' ? voice.name + '  ·  ' : '') + cars[carId][1];
+  $('spec').textContent = (carId === 'proto1' ? voice.name + '  ·  ' : '') + cars[carId][1];
   // Preserve the active numbered profile while auditioning a reference.
   const url = new URL(location.href);
   for (const [key, val] of Object.entries({ car: carId, round, opt: selected + 1, cam: CAMS.indexOf(cam), mode })) url.searchParams.set(key, val);
@@ -140,7 +140,7 @@ function changeCar(id, option, reference) {
   carId = id;
   gearbox = 'mix';
   params = carParams(id);
-  drive = createDrive(params, { hybrid: params.ersP > 0, drs: params.drsCd > 0, seamless: id === 'f1' });
+  drive = createDrive(params, { hybrid: params.ersP > 0, drs: params.drsCd > 0, seamless: id === 'formA' });
   drive.onShift = dir => rig?.shift(dir);
   $('speed').min = params.rpmIdle;
   $('speed').max = params.rpmMax;

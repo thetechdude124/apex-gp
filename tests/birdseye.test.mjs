@@ -53,7 +53,7 @@ test('every circuit supports overhead entry and jumps in both single-player mode
   for (const def of TRACKS) {
     const t = buildTrack(def);
     for (const mode of ['trial', 'race']) {
-      const opts = { mode, grid: [{ isPlayer: true, vehicle: 'f1', team: 'Test' }] };
+      const opts = { mode, grid: [{ isPlayer: true, vehicle: 'formA', team: 'Test' }] };
       const race = new Race(t, opts);
       assert.ok(supportsBirdsEye(race, opts), def.id);
       const camera = new PerspectiveCamera();

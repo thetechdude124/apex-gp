@@ -155,7 +155,7 @@ function flanks(k,spec,s) {
 export function prototype(k,spec) {
   const {m,loft,plate,surface,tube,rod,label}=k;
   const {a,b,id,index:i}=spec;
-  const p2=id==='lmp2', high=i===2, long=i===1;
+  const p2=id==='proto2', high=i===2, long=i===1;
   const nose=a+(p2 ? .815 : .895)+[0,-.073,.012,.047][i], tail=-b-(p2 ? .872 : .939)-(long ? .139 : 0);
   Object.assign(spec,{nose,tail,p2});
   const tip=nose-(p2 ? .112 : .021)-[0,.072,.011,.034][i];

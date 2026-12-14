@@ -278,10 +278,10 @@ const DESIGNS = {
 // Where things sit on each car (x in metres). Anything not listed is worked out from the
 // axle positions and the driver's eye point that every shell reports.
 const PLACE = {
-  porsche: { bonnet: 1.72, roof: -0.2, deck: -1.75, door: 0.28, doorY: 0.54, wordY: 0.31 },
-  mclaren: { bonnet: 1.95, roof: 0.15, deck: -1.55, doorY: 0.52, wordY: 0.215, lowSize: 0.075, sill: false }, // deep door scallop: lettering sits under it
-  ferrari: { bonnet: 1.9, roof: 0.1, deck: -1.6, doorY: 0.52, wordY: 0.3 },
-  aston: { bonnet: 1.55, roof: -0.55, deck: -1.95, doorY: 0.54, wordY: 0.31 },
+  falke: { bonnet: 1.72, roof: -0.2, deck: -1.75, door: 0.28, doorY: 0.54, wordY: 0.31 },
+  marlow: { bonnet: 1.95, roof: 0.15, deck: -1.55, doorY: 0.52, wordY: 0.215, lowSize: 0.075, sill: false }, // deep door scallop: lettering sits under it
+  volante: { bonnet: 1.9, roof: 0.1, deck: -1.6, doorY: 0.52, wordY: 0.3 },
+  ashford: { bonnet: 1.55, roof: -0.55, deck: -1.95, doorY: 0.54, wordY: 0.31 },
   hybrid: { bonnet: 2.05, roof: 0.05, deck: -1.3, doorY: 0.44, wordY: 0.26, narrow: true },
 };
 

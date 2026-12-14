@@ -39,7 +39,7 @@ test('rivals and the player wear their team livery on the body and on every dist
 });
 
 test('a chosen study finish on the player car keeps its own paint', () => {
-  const car = buildDesign('porsche', defaultDesign.porsche, { team: TEAMS[0], number: 4, livery: 1 });
+  const car = buildDesign('falke', defaultDesign.falke, { team: TEAMS[0], number: 4, livery: 1 });
   assert.equal(car.userData.paint.userData.livery, undefined);
   car.userData.dispose();
 });

@@ -38,9 +38,9 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
   const { buildDesign, distantDesign } = await import('../src/render/designs/index.js');
   const { skin } = await import('../src/render/designs/studies/skin.js');
   const { showModel } = await import('../showroom/models.js');
-  assert.throws(() => showModel('f1',2,{}), RangeError);
+  assert.throws(() => showModel('formA',2,{}), RangeError);
   assert.throws(() => showModel('constructor',0,{}), RangeError);
-  assert.throws(() => buildDesign('f1',4), RangeError);
+  assert.throws(() => buildDesign('formA',4), RangeError);
 
   for(const [id,car] of Object.entries(STUDIES)) await t.test(car.name+' uses the final body and cockpit for the race default', () => {
     const {a,b}=carParams(id);
@@ -57,7 +57,7 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
           assert.equal(shell.edge(x),reference.edge(x));
         }
         assert.equal(shell.width(shell.tail),reference.width(reference.tail));
-        const shorter=id==='porsche' && variant===2;
+        const shorter=id==='falke' && variant===2;
         assert.ok(Math.abs(shell.tail-reference.tail-(shorter?.02:0))<1e-6);
         for(const x of [a,-b]) {
           assert.ok(shell.edge(x)>.703, 'fender must clear the wheel well');
@@ -80,7 +80,7 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
           assert.ok(shell.exit(z)<shell.deck(shell.tail,z)[1]);
         }
         assert.ok(Math.abs(shell.chin(shell.opening)-shell.mouth(shell.opening))<1e-8);
-        if(id==='porsche') {
+        if(id==='falke') {
           assert.ok(shell.back(.86,.65)[0]>shell.back(0,.65)[0]+.15, 'square tail');
           assert.ok(shell.exit(0)>shell.exit(.8)+.2, 'insufficient diffuser space');
           assert.ok(shell.deck(a,.72)[1]>shell.deck(a+.344,.72)[1]);
@@ -113,7 +113,7 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
           assert.ok(data.rearLight);
           assert.equal(data.mirrors.length,2);
           assert.equal(data.design,variant);
-          const eye=id==='porsche'?[.235,.999,-.283]:[-.008,.945,-.283];
+          const eye=id==='falke'?[.235,.999,-.283]:[-.008,.945,-.283];
           assert.ok(data.eye.every((v,i)=>Math.abs(v-eye[i])<1e-6));
           for (const anchor of [data.eye,data.pod,data.lampAt]) {
             assert.equal(anchor.length,3);
@@ -141,26 +141,26 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
           details.add(createHash('sha256').update(pos.array).digest('hex'));
           assert.ok(overhang>.09 && overhang<.135,'diffuser extension '+overhang);
           if(variant===3) assert.ok(Math.abs(overhang-.123)<.003);
-          if(id==='porsche') assert.ok(wing>1.04 && wing<1.13);
+          if(id==='falke') assert.ok(wing>1.04 && wing<1.13);
           else assert.ok(Math.abs(wing-.996)<.003);
         } finally { data.dispose(); }
       }
       assert.equal(details.size,4);
       assert.equal(distantDesign(approved.userData).children[0].geometry,raceShell);
       assert.equal(approved.userData.design,2);
-      assert.equal(approved.userData.livery,id==='porsche'?1:2);
-      assert.equal('#'+approved.userData.paint.color.getHexString(),id==='porsche'?'#e2e5e4':'#022b29');
+      assert.equal(approved.userData.livery,id==='falke'?1:2);
+      assert.equal('#'+approved.userData.paint.color.getHexString(),id==='falke'?'#e2e5e4':'#022b29');
     } finally { approved.userData.dispose(); }
   });
   await t.test('all four 911 finishes share Candidate 3 geometry and retain independent graphics',()=>{
     const body=new Set(), graphics=new Set(), colors=new Set();
     for(let livery=0;livery<4;livery++) {
-      const car=buildDesign('porsche',defaultDesign.porsche,{low:true,livery});
+      const car=buildDesign('falke',defaultDesign.falke,{low:true,livery});
       const data=car.userData;
       try {
         assert.equal(data.design,2);
         assert.equal(data.livery,livery);
-        assert.equal('#'+data.paint.color.getHexString(),STUDIES.porsche.options[livery][1]);
+        assert.equal('#'+data.paint.color.getHexString(),STUDIES.falke.options[livery][1]);
         colors.add(data.paint.color.getHexString());
         const paint=car.children.find(o=>o.material===data.paint);
         const [shell]=distantDesign(data).children;
@@ -172,29 +172,29 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
     assert.equal(body.size,1);
     assert.equal(graphics.size,4);
     assert.equal(colors.size,4);
-    assert.equal(studyLivery('porsche',2),1);
-    assert.equal(studyLivery('porsche',2,99),1);
-    assert.equal(studyLivery('aston',2,1),2);
-    assert.equal(studyLivery('porsche',3,1),3);
+    assert.equal(studyLivery('falke',2),1);
+    assert.equal(studyLivery('falke',2,99),1);
+    assert.equal(studyLivery('ashford',2,1),2);
+    assert.equal(studyLivery('falke',3,1),3);
   });
 });
 
 test('all playable cars offer only the installed version and a dated historical comparison', () => {
   assert.deepEqual(Object.keys(lineup),Object.keys(VEHICLES));
   assert.deepEqual(versions,['Current','Previous']);
-  assert.equal(lineup.lmp1.name,'Prototype Hybrid');
-  assert.equal(lineup.lmp1.previousName,'Hybrid prototype');
-  assert.equal(lineup.porsche.name,'Falke RS-R');
-  assert.equal(lineup.porsche.previousName,'Falke GT-R');
+  assert.equal(lineup.proto1.name,'Prototype Hybrid');
+  assert.equal(lineup.proto1.previousName,'Hybrid prototype');
+  assert.equal(lineup.falke.name,'Falke RS-R');
+  assert.equal(lineup.falke.previousName,'Falke GT-R');
   const dir=new URL('../showroom/previews/',import.meta.url);
   const renders=new Set(), files=[];
   for(const [id,car] of Object.entries(lineup)) {
-    const lmp=id==='lmp1' || id==='lmp2';
+    const lmp=id==='proto1' || id==='proto2';
     assert.equal(car.predecessor,lmp);
     assert.equal(car.previousId,lmp?'hybrid':id);
     assert.equal(car.date,'Dec 8, 2026');
     for (const i of versions.keys()) {
-      assert.equal(hasLiveries(id,i),id==='porsche' && i===CURRENT);
+      assert.equal(hasLiveries(id,i),id==='falke' && i===CURRENT);
       for (const choice of hasLiveries(id,i)?[0,1,2,3]:[undefined]) {
         const file=previewName(id,i,choice)+'.webp';
         files.push(file);
@@ -204,17 +204,17 @@ test('all playable cars offer only the installed version and a dated historical 
       }
     }
   }
-  assert.equal(previewName('porsche',CURRENT),previewName('porsche',CURRENT,1));
+  assert.equal(previewName('falke',CURRENT),previewName('falke',CURRENT,1));
   assert.equal(renders.size,files.length);
   assert.deepEqual(readdirSync(dir,{recursive:true}).filter(f=>f.endsWith('.webp')).sort(),files.sort());
 });
 
 test('links cannot select retired designs or change bodies through a livery',()=>{
   const parse=s=>parseSelection(new URLSearchParams(s),3);
-  assert.deepEqual(parse('car=aston&design=4&round=9&compare=1'),{id:'aston',index:CURRENT,comparing:false,livery:3});
-  assert.equal(parse('car=constructor&version=4').id,'porsche');
-  assert.equal(parse('car=f2&version=9').index,CURRENT);
-  assert.deepEqual(parse('car=porsche&version=previous&compare=1&livery=2'),{id:'porsche',index:PREVIOUS,comparing:true,livery:1});
+  assert.deepEqual(parse('car=ashford&design=4&round=9&compare=1'),{id:'ashford',index:CURRENT,comparing:false,livery:3});
+  assert.equal(parse('car=constructor&version=4').id,'falke');
+  assert.equal(parse('car=formB&version=9').index,CURRENT);
+  assert.deepEqual(parse('car=falke&version=previous&compare=1&livery=2'),{id:'falke',index:PREVIOUS,comparing:true,livery:1});
   for(const id of Object.keys(VEHICLES)) {
     assert.equal(parse('car='+id).id,id);
     assert.equal(parse('car='+id).index,CURRENT);
@@ -233,21 +233,21 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
     if (original) Object.defineProperty(globalThis, 'localStorage', original);
     else delete globalThis.localStorage;
   });
-  const previous={'porsche':3,'aston':3,'ferrari':1,'mclaren':2};
-  const oldPin={car:'porsche',index:3,type:'Change',part:'Rear end',text:'Revise',pin:[-2,.65,.4]};
-  data.set('apex-showroom-picks-v1','{"f1":0}');
+  const previous={'falke':3,'ashford':3,'volante':1,'marlow':2};
+  const oldPin={car:'falke',index:3,type:'Change',part:'Rear end',text:'Revise',pin:[-2,.65,.4]};
+  data.set('apex-showroom-picks-v1','{"formA":0}');
   data.set('apex-showroom-picks-v2',JSON.stringify(previous));
   data.set('apex-showroom-review-v2',JSON.stringify({notes:[oldPin],favorites:previous}));
-  const last={porsche:3,aston:0};
+  const last={falke:3,ashford:0};
   data.set('apex-showroom-picks-v3',JSON.stringify(last));
   data.set('apex-showroom-review-v3',JSON.stringify({favorites:last,notes:[{...oldPin,text:'Keep lights'}]}));
-  const fourth={porsche:3,aston:3};
+  const fourth={falke:3,ashford:3};
   data.set('apex-showroom-picks-v4',JSON.stringify(fourth));
   data.set('apex-showroom-review-v4',JSON.stringify({favorites:fourth,notes:[{...oldPin,text:'Shorter diffuser'}]}));
-  const third={porsche:2,aston:2};
+  const third={falke:2,ashford:2};
   data.set('apex-showroom-picks-v5',JSON.stringify(third));
   data.set('apex-showroom-review-v5',JSON.stringify({notes:[{...oldPin,index:2,text:'Keep all liveries'}]}));
-  const retired={porsche:0,aston:3,porscheLivery:0};
+  const retired={falke:0,ashford:3,falkeLivery:0};
   data.set('apex-showroom-picks-v6',JSON.stringify(retired));
   data.set('apex-showroom-review-v6',JSON.stringify({notes:[oldPin]}));
   const review=readReview();
@@ -269,18 +269,18 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.deepEqual(round6.picks,last);
   assert.equal(round6.notes[0].text,'Keep lights');
   assert.deepEqual(round6.previousRound.notes,[oldPin]);
-  assert.deepEqual(round6.previousRound.previousRound.picks,{f1:0});
+  assert.deepEqual(round6.previousRound.previousRound.picks,{formA:0});
   assert.deepEqual(clean.cars.map(car=>car.id),Object.keys(lineup));
   for(const car of clean.cars) {
     assert.deepEqual(car.designs.map(d=>d.inGame),[true,false]);
     assert.deepEqual(car.designs.map(d=>d.name),versions);
   }
-  const note={car:'porsche',index:CURRENT,livery:3,type:'Like',part:'Taillights',text:'Keep this lens',
+  const note={car:'falke',index:CURRENT,livery:3,type:'Like',part:'Taillights',text:'Keep this lens',
     pin:[-2,.71,.63],camera:{view:'quarter',yaw:-141,lift:10,zoom:1.24,pan:[0,0]}};
-  const old={...note,car:'f1',index:PREVIOUS,text:'Earlier nose'};
+  const old={...note,car:'formA',index:PREVIOUS,text:'Earlier nose'};
   review.notes.push(note,old);
-  review.drafts[draftId('aston',PREVIOUS)]={part:'Headlights',text:'Narrow the lens'};
-  for(const livery of [1,2]) review.drafts[draftId('porsche',CURRENT,livery)]={livery,part:'Paint and graphics',text:'Paint '+(livery+1)};
+  review.drafts[draftId('ashford',PREVIOUS)]={part:'Headlights',text:'Narrow the lens'};
+  for(const livery of [1,2]) review.drafts[draftId('falke',CURRENT,livery)]={livery,part:'Paint and graphics',text:'Paint '+(livery+1)};
   assert.equal(writeReview(review),true);
   assert.deepEqual(readReview(),review);
   assert.equal(readLivery(),1);
@@ -288,11 +288,11 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.equal(readLivery(),0);
   const {summary,json}=report(readReview());
   const find=id=>json.cars.find(car=>car.id===id).designs;
-  assert.deepEqual(find('porsche')[CURRENT].comments,[note]);
-  assert.equal(find('porsche')[CURRENT].livery,0);
-  assert.equal(find('porsche')[PREVIOUS].livery,undefined);
-  assert.deepEqual(find('f1')[PREVIOUS].comments,[old]);
-  assert.deepEqual(find('aston')[PREVIOUS].draft,review.drafts[draftId('aston',PREVIOUS)]);
+  assert.deepEqual(find('falke')[CURRENT].comments,[note]);
+  assert.equal(find('falke')[CURRENT].livery,0);
+  assert.equal(find('falke')[PREVIOUS].livery,undefined);
+  assert.deepEqual(find('formA')[PREVIOUS].comments,[old]);
+  assert.deepEqual(find('ashford')[PREVIOUS].draft,review.drafts[draftId('ashford',PREVIOUS)]);
   assert.match(summary,/Keep this lens/);
   assert.match(summary,/pin -2, 0.71, 0.63/);
   assert.match(summary,/quarter/);
@@ -301,10 +301,10 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.match(summary,/Livery 2 .*Paint 2/);
   assert.match(summary,/Livery 3 .*Paint 3/);
   assert.deepEqual(JSON.parse(data.get('apex-showroom-picks-v6')),retired);
-  data.delete('apex-porsche-livery-v1');
-  data.set('apex-showroom-picks-v6','{"porsche":2,"porscheLivery":3}');
+  data.delete('apex-falke-livery-v1');
+  data.set('apex-showroom-picks-v6','{"falke":2,"falkeLivery":3}');
   assert.equal(readLivery(),3);
-  data.set('apex-showroom-picks-v6','{"porsche":2,"porscheLivery":99}');
+  data.set('apex-showroom-picks-v6','{"falke":2,"falkeLivery":99}');
   assert.equal(readLivery(),1);
   data.set('apex-showroom-picks-v6','{');
   assert.equal(readLivery(),1);

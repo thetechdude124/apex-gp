@@ -9,7 +9,7 @@ import { hallberg } from '../src/sim/track_hallberg.js';
 import { Race } from '../src/sim/race.js';
 
 const T = buildTrack(hallberg);
-const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }] });
+const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'formA' }] });
 const car = race.entries[0];
 const rms = a => Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length);
 const frame = (material, speed = 48) => ({

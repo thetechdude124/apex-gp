@@ -63,8 +63,8 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   const share = low && team && !clay && !onboard;
   if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team,number);
   const {a,b}=carParams(id);
-  const radius=open ? .36 : id==='lmp2' ? .333 : family==='prototype' ? .347 : .341;
-  const track=open ? (id==='f2' ? .917 : .984) : id==='lmp2' ? .94 : family==='prototype' ? .947 : .976;
+  const radius=open ? .36 : id==='proto2' ? .333 : family==='prototype' ? .347 : .341;
+  const track=open ? (id==='formB' ? .917 : .984) : id==='proto2' ? .94 : family==='prototype' ? .947 : .976;
   const spec={ id, study, index:study ? index : car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
   spec.livery=finish;
   const colors=car.options[spec.livery].slice(1,4);
@@ -106,7 +106,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   body.userData={vehicle:id,design:index,livery:spec.livery,modelKey,mirrors,flapPivot,
     paint:m.paint,rearLight:meshes.get(m.red),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
-  // Every team car wears its team's livery; a chosen study finish (the player's Porsche or Aston) keeps its own.
+  // Every team car wears its team's livery; a chosen study finish (the player's Falke or Ashford) keeps its own.
   const frame = liveryFrame(body, m.paint, a, b, family);
   const teamPaint = team && !clay && !(study && livery != null);
   if (!low) {

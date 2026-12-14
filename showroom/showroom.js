@@ -1,5 +1,5 @@
 import { carParams } from '../src/sim/vehicles.js';
-import { STUDIES, baseLivery, liveries, porscheLivery, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
+import { STUDIES, baseLivery, liveries, falkeLivery, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
 import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries, previewName, parseSelection } from './catalog.js';
 import { controls } from './controls.js';
 import { icon } from './icons.js';
@@ -113,14 +113,14 @@ function comparison() {
   $('compare').querySelector('span').textContent=comparing?'Exit compare':'Compare';
   $('pairs').hidden=!comparing;
   if(comparing) $('pairs').replaceChildren(...visibleVersions().map(i=>{
-    const detail=id==='porsche' ? (i===CURRENT?'RS-R':'GT-R') : versionDetail(id,i);
+    const detail=id==='falke' ? (i===CURRENT?'RS-R':'GT-R') : versionDetail(id,i);
     return el('span',versions[i]+' · '+detail);
   }));
 }
 
 const swatches=liveries.map((_,i)=>{
   const btn=el('button','');
-  const [,paint,trim,accent]=STUDIES.porsche.options[i];
+  const [,paint,trim,accent]=STUDIES.falke.options[i];
   btn.style.setProperty('--paint',paint);
   btn.style.setProperty('--trim',trim);
   btn.style.setProperty('--accent',accent);
@@ -163,7 +163,7 @@ function render() {
   const view=url.searchParams.get('view');
   url.search='?car='+id;
   if(index===PREVIOUS) url.searchParams.set('version','previous');
-  if(id==='porsche' && (paint || comparing)) url.searchParams.set('livery',livery+1);
+  if(id==='falke' && (paint || comparing)) url.searchParams.set('livery',livery+1);
   if(comparing) url.searchParams.set('compare','1');
   if(view) url.searchParams.set('view',view);
   history.replaceState(null,'',url);
@@ -312,7 +312,7 @@ function renderNotes() {
   for(const n of list) {
     const row=el('article',''); row.dataset.type=n.type;
     if(all) row.append(el('small',designName(n.car,n.index)+' · '),el('br',''));
-    const paint=hasLiveries(n.car,n.index)?porscheLivery(n.livery):null;
+    const paint=hasLiveries(n.car,n.index)?falkeLivery(n.livery):null;
     if(paint!=null) row.append(el('small',paintName(paint)),el('br',''));
     row.append(el('b',n.type+'  ·  '+n.part),el('p',n.text));
     const visit=el('button',''), edit=el('button','Edit'), remove=el('button','Delete');

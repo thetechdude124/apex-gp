@@ -9,7 +9,7 @@ import { carParams } from '../src/sim/vehicles.js';
 
 const circuits = TRACKS.map(def => buildTrack(def));
 const idle = { throttle: 0, brake: 0, steer: 0 };
-const grid = [{ isPlayer: true, vehicle: 'f1', compound: 'S', setup: { downforce: 'balanced', diff: 35 } }];
+const grid = [{ isPlayer: true, vehicle: 'formA', compound: 'S', setup: { downforce: 'balanced', diff: 35 } }];
 
 function advance(race, done) {
   for (let i = 0; !done() && i < 60 * 55; i++) race.update(1 / 60, idle);
@@ -19,12 +19,12 @@ function advance(race, done) {
 test('short rolling approaches lead into the last turns and a flying start on every circuit', t => {
   t.mock.method(Math, 'random', () => 0.5);
   // Approximate distance from the first apex of the final sequence to the line.
-  const apex = { vallmar: 740, hallberg: 532, spielberg: 652, montmelo: 704, imola: 764, spa: 368, bahrain: 640, silverstone: 486 };
+  const apex = { vallmar: 740, hallberg: 532, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486 };
   for (const track of circuits) for (const weather of ['dry', 'wet']) {
     const race = new Race(track, { mode: 'trial', grid, weather });
     const { player: e, T } = race;
     const run = T.length - e.s - apex[T.id];
-    assert.ok(run >= 95 && run <= (T.id === 'silverstone' ? 300 : 125), T.id);
+    assert.ok(run >= 95 && run <= (T.id === 'aerodrome' ? 300 : 125), T.id);
     assert.ok(T.pit.rel(e.s) < T.pit.e0, T.id);
     assert.ok(Math.abs(T.kappa[e.idx]) < 1 / 500 && Math.abs(e.d - T.rl.alpha[e.idx]) < 0.3, T.id);
     assert.ok(e.body.speed() > 30 && !e.launchPending && e.lapStart == null);
@@ -33,7 +33,7 @@ test('short rolling approaches lead into the last turns and a flying start on ev
     advance(race, () => e.lap === 1);
     assert.ok(!e.impact && !race.recoveries && !e.pit && e.lapStart > 0 && e.lastLap == null, T.id);
     assert.deepEqual(race.trialLaps, []);
-    if (T.id === 'spa') assert.ok(e.body.drsOpen, 'Spa starts after DRS detection');
+    if (T.id === 'ardennes') assert.ok(e.body.drsOpen, 'Ardennes starts after DRS detection');
   }
 });
 
@@ -67,7 +67,7 @@ test('driving into any pit lane holds the box until release, regardless of Grand
     assert.equal(e.stops, 0);
     assert.ok(race.leaveGarage('high'));
     assert.equal(race.leaveGarage('low'), false);
-    assert.deepEqual(e.body.p, carParams('f1', 'high', true));
+    assert.deepEqual(e.body.p, carParams('formA', 'high', true));
     assert.equal(e.body.diff, 35);
     assert.notEqual(race.humanProfile(), oldLine);
     advance(race, () => !e.pit);

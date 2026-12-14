@@ -18,7 +18,7 @@ export function rearWing(k,spec, tail, height, span, base, mount) {
   const high = i===2, low = i===1;
   const chord = (open ? .33 : .305) * [1,.81,1.12,.97][i] * (spec.chordScale ?? 1);
   const rise = open ? (low ? .09 : high ? .186 : .154) : (high ? .105 : low ? .048 : .077);
-  const junior = spec.id==='f2';
+  const junior = spec.id==='formB';
   const spoon = (junior ? .151 : open ? .092 : .045)*[1,.31,1.19,.72][i];
   const sweep=t=>junior ? .126*t**4 : .03*t*t;
   const dip=t=>spoon*((junior?t**4 : t**2)-1);

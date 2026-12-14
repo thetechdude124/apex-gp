@@ -142,7 +142,7 @@ function tail911(k,spec,shell) {
   tube(m.red,line(23,u=>[tow[0]-.046+.034*cos(PI*2*u*23/24),tow[1]-.017,.032*sin(PI*2*u*23/24)]),.0045,true);
 }
 
-function vantageTail(k,spec,{back,deck,tail,width,exit,bridge}) {
+function vanguardTail(k,spec,{back,deck,tail,width,exit,bridge}) {
   const {m,surface,tube,rod}=k, half=width(tail);
   // The ledge continues directly from the deck's last station and
   // curls over the light guide. Its overhang falls to zero at the edge.
@@ -193,7 +193,7 @@ function vantageTail(k,spec,{back,deck,tail,width,exit,bridge}) {
 
 export function tailDetails(k,spec,shell) {
   if(shell.rsr) tail911(k,spec,shell);
-  else vantageTail(k,spec,shell);
+  else vanguardTail(k,spec,shell);
   diffuser(k,spec,shell);
   wing(k,spec,shell);
 }

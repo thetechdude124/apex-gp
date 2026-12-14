@@ -5,17 +5,17 @@ import { SUBSTEP } from '../src/sim/race.js';
 import { VEHICLES, carParams } from '../src/sim/vehicles.js';
 
 // Standing start, warm mediums, level road, no tow. Targets are approximate
-// race trims, including the game's balanced GT3 field.
+// race trims, including the game's balanced GT field.
 //                    0–100 s   0–200 s   sustained km/h   200–0 m
 const targets = {
-  f1:      [2.6, 4.9, 322,  70],
-  f2:      [2.9, 6.6, 285,  87],
-  lmp1:    [2.5, 4.7, 311,  69],
-  lmp2:    [3.1, 6.8, 304,  89],
-  porsche: [3.3, 9.1, 277, 101],
-  mclaren: [3.5, 9.1, 281, 102],
-  ferrari: [3.4, 9.0, 279, 100],
-  aston:   [3.5, 9.2, 281, 102],
+  formA:      [2.6, 4.9, 322,  70],
+  formB:      [2.9, 6.6, 285,  87],
+  proto1:    [2.5, 4.7, 311,  69],
+  proto2:    [3.1, 6.8, 304,  89],
+  falke: [3.3, 9.1, 277, 101],
+  marlow: [3.5, 9.1, 281, 102],
+  volante: [3.4, 9.0, 279, 100],
+  ashford:   [3.5, 9.2, 281, 102],
 };
 const road = { front: SURF.track, rear: SURF.track, abs: true, tc: true, esc: true };
 
@@ -74,7 +74,7 @@ for (const id of Object.keys(VEHICLES)) {
     const stop = brake(id, 200);
     near(stop, distance, 4, '200–0 m');
     assert.ok(brake(id, 200, 0, 'W') > stop * 1.15);
-    if (id === 'f1') {
+    if (id === 'formA') {
       near(dry.t300, 10.5, .7, '0–300 s');
       near(brake(id, 300, 100), 100, 6, '300–100 m');
     }
@@ -82,13 +82,13 @@ for (const id of Object.keys(VEHICLES)) {
 }
 
 test('DRS and temporary electric boost retain their straight-line advantage', () => {
-  near(run('f2', 'low', true).top, 335, 3, 'low-downforce F2 with DRS');
-  const f1 = run('f1', 'balanced', true, true);
-  near(f1.top, 354, 4, 'F1 with DRS after deployment');
-  near(f1.peak, 363, 3, 'F1 with DRS and boost');
-  const lmp1 = run('lmp1', 'balanced', false, true);
-  near(lmp1.peak, 345, 3, 'LMP1 with boost');
-  near(lmp1.top, 311, 4, 'LMP1 after deployment');
+  near(run('formB', 'low', true).top, 335, 3, 'low-downforce FB with DRS');
+  const formA = run('formA', 'balanced', true, true);
+  near(formA.top, 354, 4, 'FA with DRS after deployment');
+  near(formA.peak, 363, 3, 'FA with DRS and boost');
+  const proto1 = run('proto1', 'balanced', false, true);
+  near(proto1.peak, 345, 3, 'P1 with boost');
+  near(proto1.top, 311, 4, 'P1 after deployment');
 });
 
 test('straight-line tuning leaves the steering command and load estimate independent of wheel power', () => {

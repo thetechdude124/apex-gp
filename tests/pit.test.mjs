@@ -174,7 +174,7 @@ test('releasing the brake or pressing throttle on red causes one lurch and one 1
 });
 
 test('unrestricted first-box braking can start before the gate without changing later sessions', () => {
-  const track = buildTrack(TRACKS.find(t => t.id === 'montmelo'));
+  const track = buildTrack(TRACKS.find(t => t.id === 'valles'));
   const s = session({ pitAssist: false, pitLimit: false }, track);
   const p = cross(s, 40, 5, brake);
   assert.ok(p.brakeDistance > p.box - s.P.lim0);
@@ -206,13 +206,13 @@ test('assist can drive an unrestricted lane, while a late limited arrival still 
 });
 
 // Follow the visible chevrons with steering and pedals only. The first and last
-// stalls exercise opposite ends of the apron and both exit layouts at Spa.
-test('manual gate-to-gate stops on every circuit in dry F1 and wet GT3', () => {
+// stalls exercise opposite ends of the apron and both exit layouts at Ardennes.
+test('manual gate-to-gate stops on every circuit in dry FA and wet GT', () => {
   for (const def of TRACKS) {
     const track = def === TRACKS[0] ? home : buildTrack(def);
     for (const wet of [false, true]) {
       const s = session({ pitAssist: false, pitLimit: !wet, weather: wet ? 'wet' : 'dry',
-        grid: [{ isPlayer: true, vehicle: wet ? 'porsche' : 'f1' }] }, track);
+        grid: [{ isPlayer: true, vehicle: wet ? 'falke' : 'formA' }] }, track);
       const { race, e, b, P } = s;
       e.box = wet ? P.boxes.length - 1 : 0;
       const p = cross(s, 15);

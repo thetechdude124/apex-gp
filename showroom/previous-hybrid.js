@@ -1,5 +1,5 @@
-// Showroom-only predecessor for LMP1 and LMP2 from 22e19f4.
-// Closed-cockpit Le Mans hybrid prototype in the shape of the Cadillac V-Series.R.
+// Showroom-only predecessor for P1 and P2 from 22e19f4.
+// Closed-cockpit endurance hybrid prototype in the shape of the prototype V-Series.R.
 // Real car: about 5.1 m long, 2.0 m wide, 1.06 m high.
 //
 // Two lofts and loose parts:

@@ -6,7 +6,7 @@ import { runningGear, underbody, noseWing, tailWing } from './formula-revision.j
 function frontWing(k,spec,tip) {
   const {m,plate,label,rod,tube} = k;
   const {a,id,index:i} = spec;
-  const junior = id==='f2', half=junior ? .94 : .996, span=half-.013;
+  const junior = id==='formB', half=junior ? .94 : .996, span=half-.013;
   const x=a+(junior ? .982 : 1.149);
   const sweep=[.19,.251,.106,.16][i], rise=[.064,.036,.088,.057][i];
   const width=[.95,.86,1,.94][i];
@@ -57,7 +57,7 @@ function frontWing(k,spec,tip) {
 function sidepods(k, spec) {
   const {m, surface, label, tube, rod, low} = k;
   const {index:i, b, id} = spec;
-  const junior = id==='f2', inlet=(junior ? .709 : .94) + [0,-.134,.072,.006][i];
+  const junior = id==='formB', inlet=(junior ? .709 : .94) + [0,-.134,.072,.006][i];
   const top=(junior ? .551 : .627)+[0,.018,.073,-.007][i];
   const edge=(junior ? .714 : .826)+[0,-.157,.067,.031][i];
   const cut = [ .156,.079,.157,.207 ][i]*(junior ? .57 : 1);
@@ -102,7 +102,7 @@ function sidepods(k, spec) {
       surface(m.trim,64,6,(u,v)=>hull(mix(end+.196,inlet-.002,u),.709+v*.35+.492*(1-u)**2,.004));
     }
     if (junior || i===2) {
-      // Extended lower intake shelf on F2, upper radiator lip on the wide body.
+      // Extended lower intake shelf on FB, upper radiator lip on the wide body.
       const edge=(t,v)=>{
         const [x,y,z]=lip((junior ? .25 : .75)+t*.5,0);
         const extension=(junior ? .091 : .139)*sin(PI*t);
@@ -128,7 +128,7 @@ function sidepods(k, spec) {
 export function formula(k,spec) {
   const {m,loft,plate,tube,rod,oval,surface,label} = k;
   const {a,b,index:i,id} = spec;
-  const jr=id==='f2', v=spec.variant;
+  const jr=id==='formB', v=spec.variant;
   const wing=-b-(jr ? [.778,.793,.811,.78][v] : .933);
   const tip=a+(jr ? [.749,.791,.816,.788][v] : [1.061,1.061,1.031,1.089][v]);
   const nose=[.099,.07,.131,.164][i]*(jr?.763 : 1), h=jr ? [.222,.236,.249,.21][v] : [.231,.329,.202,.27][i]+(jr ? .043 : 0);

@@ -49,13 +49,13 @@ function treadMap() {
 }
 
 export function tireHalfWidth({open,id}, front) {
-  if (!open) return front ? (id==='lmp2' ? .136 : .15) : .163;
-  return front ? .153 : id==='f1' ? .201 : .185;
+  if (!open) return front ? (id==='proto2' ? .136 : .15) : .163;
+  return front ? .153 : id==='formA' ? .201 : .185;
 }
 
 function alloyColor({id,index,study,livery}) {
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
-  return id==='ferrari' ? 0x696e79 : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
+  return id==='volante' ? 0x696e79 : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
 }
 
 // Fixed wheels for the middle distances. Keep the axle positions and
@@ -63,8 +63,8 @@ function alloyColor({id,index,study,livery}) {
 export function fixedWheels(k, spec, wheels, far) {
   const {add,m} = k, n = far ? 12 : 16;
   // The single shell material reflects less of the dark surroundings than
-  // polished metal. Match the rim's apparent brightness and the F1 cover.
-  const alloy = new T.MeshStandardMaterial({color:spec.id==='f1' ? 0x292c32 : alloyColor(spec)});
+  // polished metal. Match the rim's apparent brightness and the FA cover.
+  const alloy = new T.MeshStandardMaterial({color:spec.id==='formA' ? 0x292c32 : alloyColor(spec)});
   alloy.color.multiplyScalar(.57);
   const spokes = far ? 6 : 8;
   for (const w of wheels) {
@@ -76,7 +76,7 @@ export function fixedWheels(k, spec, wheels, far) {
     add(m.rubber,tyre.rotateX(PI/2).translate(x,r,z));
     const disk = (mat,radius,d) => add(mat,new T.CircleGeometry(radius,n).translate(x,r,face+Math.sign(z)*d));
     disk(alloy,.224,.002);
-    if (spec.id !== 'f1') {
+    if (spec.id !== 'formA') {
       disk(m.inner,.201,.004);
       for(let i=0;i<spokes;i++) add(alloy,new T.PlaneGeometry(.194,.024)
         .translate(.113,0,0).rotateZ(arc(i,spokes)).translate(x,r,face+Math.sign(z)*.006));
@@ -114,7 +114,7 @@ function studyRim(k,alloy,half,index,band) {
 export function wheels(k, spec, color) {
   const {m, body, low, add, surface, rod, plate, flush, own, count} = k;
   const {open, id, index, a, b, radius:r, track} = spec;
-  const f1 = id==='f1';
+  const formA = id==='formA';
   const rubber = new T.MeshStandardMaterial({color:0x18181a,roughness:.76,metalness:.04,side:T.DoubleSide});
   const tread = low ? rubber : new T.MeshStandardMaterial({map:treadMap(),roughness:.78,side:T.DoubleSide});
   const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
@@ -167,7 +167,7 @@ export function wheels(k, spec, color) {
         }
       }
     }
-    if (f1) {
+    if (formA) {
       // Shallow dished wheel cover with a machined vent ring and a deep
       // centre-lock recess. All radial measurements share the tyre axis.
       lathe(m.mesh,[[.048,half-.034],[.051,half-.024],[.067,half-.011],
@@ -193,18 +193,18 @@ export function wheels(k, spec, color) {
     } else if(spec.study && !low) {
       studyRim(k,alloy,half,index,band);
     } else {
-      const num=id==='ferrari' ? 10 : [10,7,6,8][index];
+      const num=id==='volante' ? 10 : [10,7,6,8][index];
       for (let i=0;i<num;i++) {
         const t=arc(i,num);
         const shape = (pts)=>plate(alloy,pts.map(([x,y])=>[x*cos(t)-y*sin(t),x*sin(t)+y*cos(t)]),half-.032,.027,.002);
-        if(index===2 || index===0 || id==='ferrari') {
+        if(index===2 || index===0 || id==='volante') {
           for (const s of sides) shape([[.044,0],[.081,0],[.218,s*.033],[.218,s*.05],[.111,s*.02],[.044,s*.016]]);
         } else shape([[.04,-.015],[.095,-.014],[.22,.004],[.22,.037],[.18,.022],[.04,.015]]);
       }
     }
     disk(alloy,.059,half-.037,.041,24);
     disk(m.inner,.046,half-.015,.021,24);
-    disk(f1 ? m.gold : open ? m.metal : m.gold,.035,half-.003,.027,12);
+    disk(formA ? m.gold : open ? m.metal : m.gold,.035,half-.003,.027,12);
     disk(m.black,.019,half+.012,.007,20);
     if (!low) {
       band(m.metal,.019,.002,half+.015);

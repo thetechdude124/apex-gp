@@ -157,7 +157,7 @@ export class Race {
         : rolling ? 0 : (k % 2 === 0 ? 1 : -1) * 2.7 * this.poleSide();
       e.gridS = T.length - back; e.gridD = side;
       this.place(e, e.gridS, side, rolling ? (opts.rollV ?? (runUp && this.wet ? 34 : 40)) : 0);
-      // Some approaches (Spa, Imola) start just past the DRS detection line.
+      // Some approaches (Ardennes, Santerno) start just past the DRS detection line.
       if (runUp && body.p.drsCd) {
         const zone = T.drs.find(z => z.detect <= e.idx && e.idx < z.start);
         if (zone) { e.drsAvail = true; e.drsArmedFor = zone.start; }
@@ -410,7 +410,7 @@ export class Race {
       const lane = T.pit;
       if (e.s < (lane.bendEnd ?? 0) || e.s >= (lane.guideEnd ?? lane.x1 + 80) || (e.s < lane.x0 && lane.side * e.d <= lim - 2.5)) e.exitLane = false;
       else if (lane.exitPath && e.s < lane.x0) {
-        // Spa's downhill paddock has its own road and divider.
+        // Ardennes's downhill paddock has its own road and divider.
         if (e.s < lane.lim1) Object.assign(pr, lane.bounds(e.s));
         e.camber = 0;
       }
@@ -797,7 +797,7 @@ export class Race {
       vmax = Math.sqrt(p.exitSpeed ** 2 + 2 * ASSIST_DECEL * (P.lim1 - p.r));
     }
     const posAt = (r, out) => P.lanePos(r, this.pitLat(p, r) - P.lat(r), out);
-    // on curved pit entries/exits (e.g. Red Bull Ring bypass & inside T1 exit), cap speed to realistic cornering grip
+    // on curved pit entries/exits (e.g. Styria Ring bypass & inside T1 exit), cap speed to realistic cornering grip
     const onExit = P.exitLine && p.r >= P.lim1;
     if (onExit) {
       vmax = this.exitSpeed(e, p.r + p.v * dt);
@@ -1203,7 +1203,7 @@ export class Race {
         const p = e.pit;
         if (!p) this.updateTrackPos(e);
         else {
-          // Both the bypasses and Spa's hairpin have their own stationing.
+          // Both the bypasses and Ardennes's hairpin have their own stationing.
           e.s = (p.r + T.length) % T.length;
           e.idx = Math.floor(e.s / T.ds); e.frac = e.s / T.ds - e.idx;
           e.d = p.lat * P.side;

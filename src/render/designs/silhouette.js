@@ -21,7 +21,7 @@ function wing(k, x, y, half, chord, base, mount, open = false) {
 
 function formula(k, spec) {
   const {m,loft,box,add} = k, {a,b,driverEye,lampAt,flapAt} = spec;
-  const junior = spec.id === 'f2', [tip,h] = lampAt, [tail,top] = flapAt;
+  const junior = spec.id === 'formB', [tip,h] = lampAt, [tail,top] = flapAt;
   const span = junior ? .93 : .99, pod = junior ? .67 : .82;
   loft(m.paint,[[tail+.17,.18,.41,.15],[-b,.1,.53,.19],[-.4,.08,.67,.31],
     [.52,.09,.63,.32],[a,.23,.46,.15],[tip,h-.05,h+.05,.085]],1,10,8);
@@ -136,13 +136,13 @@ function gt(k, spec, shell) {
   } else {
     fascia(nose,m.inner,-.72,.72,.1,.31,.016);
     fascia(tail,m.inner,-.73,.73,.071,.249,-.016);
-    fascia(tail,m.inner,-.94,.94,.39,id==='mclaren' ? .61 : .644,-.016);
+    fascia(tail,m.inner,-.94,.94,.39,id==='marlow' ? .61 : .644,-.016);
   }
-  const {span,chord,height,pitch} = study ? wingPlan(id==='porsche',variant)
+  const {span,chord,height,pitch} = study ? wingPlan(id==='falke',variant)
     : {span:1.02,chord:.37,height:shell.wing,pitch:0};
   wing(k,tail-(study?.23:.16),height+pitch/2,span,chord,.63,.49);
   // Follow the rounded rear corners so the lamps stay outside the paint.
-  const bar = id==='aston', lightY = id==='porsche' ? .687 : bar ? .71 : id==='ferrari' ? .59 : .55;
+  const bar = id==='ashford', lightY = id==='falke' ? .687 : bar ? .71 : id==='volante' ? .59 : .55;
   for(const s of sides) {
     fascia(tail,m.red,s*(bar?0:.43),s*.91,lightY,lightY+.032,-.032);
     surface(m.lens,1,1,(u,v)=>{

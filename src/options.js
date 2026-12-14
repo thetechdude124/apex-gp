@@ -12,7 +12,7 @@ const DEFAULTS = {
   // race
   opps: 19, pits: 'required', pitLimit: 'on', tyres: 'M', time: '', trackTimes: {}, limits: 'on', radio: 'voice', safetycar: 'off', damage: 'on',
   // assists
-  tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', pitAssist: 'on', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'f1', fieldType: 'single',
+  tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', pitAssist: 'on', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'formA', fieldType: 'single',
   // view
   quality: 'auto', mirror: 'on', map: 'full',
   // car
@@ -31,7 +31,7 @@ export const cfg = {
   reset(keys) { const c = { ...prefs.get('cfg', {}) }; for (const k of keys) delete c[k]; prefs.set('cfg', c); },
 };
 
-// Effective time-of-day for a session: explicit override > per-circuit option (e.g. Bahrain Night/Day) > track default.
+// Effective time-of-day for a session: explicit override > per-circuit option (e.g. Dunes Night/Day) > track default.
 // Wet or changeable weather clouds over daytime skies, while preserving night sessions under the lights.
 export function resolveSessionTime(trackDef, { time = '', trackTimes = null, weather = 'dry' } = {}) {
   const opts = trackDef?.timeOptions;

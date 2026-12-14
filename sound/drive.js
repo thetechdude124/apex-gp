@@ -1,7 +1,7 @@
 // A car in a straight line, enough to exercise an engine: it accelerates through its real gears
 // (the game's ratios, power, mass and drag), shifts by itself, brakes and blips on the way down.
 //
-//   const d = createDrive(carParams('porsche'), { hybrid, drs });
+//   const d = createDrive(carParams('falke'), { hybrid, drs });
 //   const s = d.step(dt, { throttle, brake });   // or d.auto(dt) for the scripted lap
 //   s: { rpm, throttle, gear, speed, drive, cut, regen, drs, brake }   and   d.onShift = (dir) => ...
 export function createDrive(p, { hybrid = false, drs = false, seamless = false } = {}) {

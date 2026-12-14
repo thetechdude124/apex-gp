@@ -5,7 +5,7 @@ import { hasLiveries } from './catalog.js';
 import { circuit, instruments } from './circuit.js';
 import { fitShowroomDriver } from '../src/render/carmodel.js';
 import { CARS } from '../src/render/designs/catalog.js';
-import { porscheLivery } from '../src/render/designs/studies/catalog.js';
+import { falkeLivery } from '../src/render/designs/studies/catalog.js';
 
 const radians=Math.PI/180;
 // Close-ups orbit a point on the car. Store the minimum field width and
@@ -24,7 +24,7 @@ const details={
 // These occupy the lighting and splitter slots in the close-up menu.
 function detailFor(mesh,key) {
   const {vehicle,wheels,lampAt,flapPivot}=mesh.userData;
-  if(vehicle==='f1' || vehicle==='f2') {
+  if(vehicle==='formA' || vehicle==='formB') {
     const front=wheels[0].steer.position.x*mesh.scale.x;
     const rear=flapPivot.position.x*mesh.scale.x;
     const targets={
@@ -35,7 +35,7 @@ function detailFor(mesh,key) {
     return {target:targets[key],size:key==='headlamp'?[1.66,.955]:details[key].size};
   }
   const {target,size}=details[key];
-  if(vehicle==='aston' && target[0]>1) return {target:[target[0]-.124,target[1],target[2]],size};
+  if(vehicle==='ashford' && target[0]>1) return {target:[target[0]-.124,target[1],target[2]],size};
   if(CARS[vehicle].family==='prototype') {
     const [x,y,z]=target;
     const offset=Math.abs(x)>1.9 ? Math.sign(x)*.27 : 0;
@@ -206,7 +206,7 @@ export class Studio {
   }
   load(id,versions,clay=false,choice) {
     const next=versions.map(i=>{
-      const livery=hasLiveries(id,i)?porscheLivery(choice):undefined;
+      const livery=hasLiveries(id,i)?falkeLivery(choice):undefined;
       return this.models.find(c=>c.id===id && c.i===i && c.clay===clay && c.livery===livery) ||
         {id,i,clay,livery,mesh:showModel(id,i,{clay,livery,onboard:this.onboard}),onboard:this.onboard};
     });

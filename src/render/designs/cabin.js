@@ -15,7 +15,7 @@ export function cabin(k,spec,roof,deck) {
     height-.043*(2*u-1)**2-crown*t*t+off,
     t*(cap+.021*sin(PI*u)),
   ];
-  const mid=id==='mclaren'||id==='ferrari', p=id==='porsche';
+  const mid=id==='marlow'||id==='volante', p=id==='falke';
   const foot=deck ? deck(baseRear,width)[1]-.006 : belt+.058;
   const side=(s,u,v)=>{
     const xt=top(u,s);
@@ -194,7 +194,7 @@ export function cabin(k,spec,roof,deck) {
   const aerial=top(.46,0);
   rod(m.black,aerial,[aerial[0]-.032,height+.17,.003],.005,.002);
   oval(m.carbon,aerial,[.049,.026,.044]);
-  spec.eye=proto ? [front-.122,id==='lmp1' ? .838:.852,-.121] : [front+.006,height-.236,-.283];
+  spec.eye=proto ? [front-.122,id==='proto1' ? .838:.852,-.121] : [front+.006,height-.236,-.283];
   spec.roofHeight=height;
   spec.pod=proto ? [front+.031,height+.151,0] : [front+.156,height+.149,0];
   const [x,y,z]=spec.eye;

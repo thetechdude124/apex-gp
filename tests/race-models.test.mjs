@@ -43,12 +43,12 @@ test('the racing models load with the game import map', {
       } finally { data.dispose(); }
     }
   });
-  await t.test('F2 candidate 2 uses the full fourth front wing at the same nose mounts', async () => {
+  await t.test('FB candidate 2 uses the full fourth front wing at the same nose mounts', async () => {
     const { noseWing } = await import('../src/render/designs/formula-revision.js');
     const { workshop } = await import('../src/render/designs/surfaces.js');
     const wing = variant => {
-      const k=workshop(CARS.f2.options[variant].slice(1,4),true,8,'APEX');
-      noseWing(k,{id:'f2',variant,a:carParams('f2').a},2.34,.28);
+      const k=workshop(CARS.formB.options[variant].slice(1,4),true,8,'APEX');
+      noseWing(k,{id:'formB',variant,a:carParams('formB').a},2.34,.28);
       const parts=Array.from(k.flush().values(),mesh=>mesh.geometry.attributes.position.array);
       k.dispose();
       return parts;
@@ -58,10 +58,10 @@ test('the racing models load with the game import map', {
     assert.notDeepEqual(selected,wing(0));
   });
   await t.test('the 911 hood falls to the lamps and the body tapers behind the rear axle', async () => {
-    const { porscheShell }=await import('../src/render/designs/gt-911.js');
-    const {a,b}=carParams('porsche');
-    for(const variant of CARS.porsche.options.keys()) {
-      const shell=porscheShell({a,b,variant});
+    const { falkeShell }=await import('../src/render/designs/gt-falke.js');
+    const {a,b}=carParams('falke');
+    for(const variant of CARS.falke.options.keys()) {
+      const shell=falkeShell({a,b,variant});
       for(const z of [.59,.71,.824]) {
         let height=shell.hood(a,z)[1];
         for(let step=1;step<=80;step++) {
@@ -79,11 +79,11 @@ test('the racing models load with the game import map', {
   await t.test('prototype fins and their trim clear the leading edge of the rear wing', async () => {
     const { prototype }=await import('../src/render/designs/prototype.js');
     const { workshop }=await import('../src/render/designs/surfaces.js');
-    for(const id of ['lmp1','lmp2']) for(const variant of CARS[id].options.keys()) {
+    for(const id of ['proto1','proto2']) for(const variant of CARS[id].options.keys()) {
       const {family,source,tab,number,options}=CARS[id], {a,b}=carParams(id);
       const k=workshop(options[variant].slice(1,4),true,number,'APEX');
       try {
-        prototype(k,{a,b,id,tab,family,variant,index:source,radius:id==='lmp1'?.347:.333});
+        prototype(k,{a,b,id,tab,family,variant,index:source,radius:id==='proto1'?.347:.333});
         const meshes=k.flush();
         // Use the actual vertices at the center of the car, above the deck.
         const center=material=>{
@@ -129,31 +129,31 @@ test('the racing models load with the game import map', {
 });
 
 test('the approved race models use the final GT bodies', () => {
-  assert.deepEqual(defaultDesign,{f1:2,f2:1,lmp1:2,lmp2:1,porsche:2,mclaren:2,ferrari:1,aston:2});
+  assert.deepEqual(defaultDesign,{formA:2,formB:1,proto1:2,proto2:1,falke:2,marlow:2,volante:1,ashford:2});
   assert.deepEqual(Object.values(CARS).map(car=>car.source ?? car.preferred),[0,3,3,2,2,3,3,2]);
   assert.deepEqual(new Set(Object.keys(VEHICLES)), new Set(Object.keys(CARS)));
   assert.deepEqual(new Set(Object.keys(CLASSES)), new Set(Object.values(VEHICLES).map(v=>v.classId)));
 });
 
-test('LMP1 and LMP2 race in separate classes and both appear on mixed grids', () => {
-  const field = new Set(Array.from({ length: 12 }, (_, i) => rivalVehicle(i, 'f1', true)));
+test('P1 and P2 race in separate classes and both appear on mixed grids', () => {
+  const field = new Set(Array.from({ length: 12 }, (_, i) => rivalVehicle(i, 'formA', true)));
   assert.ok(!Object.hasOwn(CLASSES, 'hybrid') && !Object.hasOwn(VEHICLES, 'hybrid'));
   assert.ok(!field.has('hybrid'));
-  assert.equal(vehicleId('hybrid'), 'lmp1');
-  assert.equal(roomVehicle('hybrid', 'f1', 'mixed'), 'lmp1');
-  for (const id of ['lmp1', 'lmp2']) {
+  assert.equal(vehicleId('hybrid'), 'proto1');
+  assert.equal(roomVehicle('hybrid', 'formA', 'mixed'), 'proto1');
+  for (const id of ['proto1', 'proto2']) {
     assert.ok(field.has(id));
     assert.equal(vehicleId(id), id);
     assert.equal(rivalVehicle(0, id, false), id);
   }
-  assert.equal(roomVehicle('lmp2', 'lmp1', 'single'), 'lmp1');
-  assert.equal(roomVehicle('lmp2', 'lmp1', 'mixed'), 'lmp2');
-  const p1 = carParams('lmp1'), p2 = carParams('lmp2');
+  assert.equal(roomVehicle('proto2', 'proto1', 'single'), 'proto1');
+  assert.equal(roomVehicle('proto2', 'proto1', 'mixed'), 'proto2');
+  const p1 = carParams('proto1'), p2 = carParams('proto2');
   assert.equal(p1.ersP, 205e3);
   assert.equal(p1.ersCap, 5.5e6);
   assert.equal(p1.gears.length, 7);
-  assert.equal(voiceFor('lmp1', {}).id, 'proto6-stint');
+  assert.equal(voiceFor('proto1', {}).id, 'proto6-stint');
   assert.equal(p2.ersP, 0);
   assert.equal(p2.gears.length, 6);
-  assert.equal(voiceFor('lmp2', {}).id, 'v8-sprint');
+  assert.equal(voiceFor('proto2', {}).id, 'v8-sprint');
 });

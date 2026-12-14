@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { makeFigure } from './figures.js';
-import { markSilverstoneLane } from './silverstone/pit.js';
-import { markImolaLane } from './imola/pits.js';
+import { markAerodromeLane } from './aerodrome/pit.js';
+import { markSanternoLane } from './santerno/pits.js';
 import { camberY } from './ribbons.js';
 import { fenceFine } from './detail.js';
 import { upgradeScenery } from './scenery.js';
@@ -30,10 +30,10 @@ function canvasTex(w, h, draw, repeat = false) {
   return t;
 }
 
-// Imola's exit continues into the first banked section. Match the height
+// Santerno's exit continues into the first banked section. Match the height
 // of the shoulder ribbons so the markings stay visible through the merge.
 function pitHeight(T, p, d, r) {
-  if (T.id !== 'imola') return p.h;
+  if (T.id !== 'santerno') return p.h;
   const f = ((r + T.length) % T.length) / T.ds - p.i;
   return p.h + (1 - f) * camberY(T, p.i, d) + f * camberY(T, (p.i + 1) % T.N, d);
 }
@@ -133,11 +133,11 @@ function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
   board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + y));
   board.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2;
-  if (T.id === 'silverstone') board.translateZ(.06); // Keep the posts behind the face.
+  if (T.id === 'aerodrome') board.translateZ(.06); // Keep the posts behind the face.
   board.castShadow = true;
   const legMat = new THREE.MeshStandardMaterial({ color: 0x70767c, metalness: 0.6, roughness: 0.45 });
   for (const s of [-1, 1]) {
-    const foot = T.id === 'silverstone' ? .6 : 0;
+    const foot = T.id === 'aerodrome' ? .6 : 0;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, y + foot, 6), legMat);
     const dd = d + s * w * 0.36;
     leg.position.copy(V(T.x[i] + T.nx[i] * dd, T.y[i] + T.ny[i] * dd, T.h[i] + (y - foot) / 2));
@@ -200,8 +200,8 @@ export function wheelSwap(f) {
 
 export function buildPitLane(root, T, opts = {}) {
   const teams = opts.teams || [], limited = opts.pitLimit !== false;
-  // Barcelona builds the pit signals and signs with its own venue.
-  if (T.id !== 'montmelo') {
+  // Valles builds the pit signals and signs with its own venue.
+  if (T.id !== 'valles') {
     buildPitStructures(root, T, teams, limited);
     buildPitGantries(root, T, limited);
   }
@@ -211,11 +211,11 @@ export function buildPitLane(root, T, opts = {}) {
 
 function pitApron(root, T, add, venue, outer) {
   // These circuits already include the fast lane and apron in their road meshes.
-  if (T.id === 'imola' || T.id === 'silverstone') return null;
+  if (T.id === 'santerno' || T.id === 'aerodrome') return null;
   const P = T.pit, w2 = T.width / 2;
   // ---------- surfaces: apron + lane, working area, paddock
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
-  // Spa's road mesh already includes the lane and apron.
+  // Ardennes's road mesh already includes the lane and apron.
   const asp = !P.exitPath || P.bypass ? (root.userData.pitAsphalt ?? TX.asphalt()) : null;
   const laneMat = asp && new THREE.MeshStandardMaterial({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.28, 0.28), color: 0xd6d8dc, roughness: 0.93, ...po });
   const conc = TX.concrete(); conc.repeat.set(1, 1);
@@ -232,7 +232,7 @@ function pitApron(root, T, add, venue, outer) {
     const start = P.exitPath ? P.nose0 : P.bypass ? P.e1 + 4 : P.e0 + 20;
     const end = P.exitPath ? P.nose1 - 2 : P.exitLaneD != null ? P.nose1 + 25 : P.x1 - 20;
     if (P.exitRail) {
-      // The banked shoulder carries the asphalt through Spielberg's merge.
+      // The banked shoulder carries the asphalt through Styria's merge.
       const join = r => THREE.MathUtils.smoothstep(r, P.e1, P.nose0);
       const inner = r => THREE.MathUtils.lerp(P.laneD - P.bypass.halfW, P.wallD, join(r));
       const edge = r => THREE.MathUtils.lerp(P.laneD + P.bypass.halfW, lim(r), join(r));
@@ -248,8 +248,8 @@ function pitApron(root, T, add, venue, outer) {
 }
 
 function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
-  if (T.id === 'silverstone') return markSilverstoneLane(T, ln, bar, yellow);
-  if (T.id === 'imola') return markImolaLane(T, ln, bar, yellow);
+  if (T.id === 'aerodrome') return markAerodromeLane(T, ln, bar, yellow);
+  if (T.id === 'santerno') return markSanternoLane(T, ln, bar, yellow);
   const P = T.pit, w2 = T.width / 2, exit = P.exitPath, apron = P.apron;
   if (exit) {
     pitLegend(root, P, true);
@@ -285,7 +285,7 @@ function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
     const half = 0.25 + ((r - hatchStart) / Math.max(10, P.nose0 - hatchStart)) * 1.4;
     bar(r, P.wallD - half, P.wallD + half, 0.7);
   }
-  if (T.spa) {
+  if (T.ardennes) {
     // A marked refuge beside each end of the garages, outside the fast lane.
     for (const [a, b] of [[-219, -191], [115, 143]]) {
       ln(a, b, 18.6, .16);
@@ -301,7 +301,7 @@ function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
 }
 
 function buildPitStructures(root, T, teams, limited) {
-  const silverstone = T.id === 'silverstone';
+  const aerodrome = T.id === 'aerodrome';
   const P = T.pit, N = T.N, w2 = T.width / 2, side = P.side, L = T.length;
   const wallArr = side === 1 ? T.wallL : T.wallR;
   const outer = (r) => { const fi = (((r % L) + L) % L) / T.ds, i = Math.floor(fi) % N, j = (i + 1) % N, f = fi - Math.floor(fi); return wallArr[i] + (wallArr[j] - wallArr[i]) * f; };
@@ -377,9 +377,9 @@ function buildPitStructures(root, T, teams, limited) {
     }
     add(mergeGeometries(posts), steel, false);
   }
-  const barrelTex = !silverstone && canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
+  const barrelTex = !aerodrome && canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
   const barrelMat = barrelTex && new THREE.MeshStandardMaterial({ map: barrelTex, roughness: 0.6 });
-  const noses = silverstone ? [] : [[P.nose0, -1, P.wallD], [P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]];
+  const noses = aerodrome ? [] : [[P.nose0, -1, P.wallD], [P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]];
   if (P.entryNose != null) noses.push([P.entryNose * T.ds, -1, wallArr[P.entryNose] + 0.25]);
   for (const [r, dir, d] of noses) {
     for (let k = 0; k < 3; k++) {
@@ -390,8 +390,8 @@ function buildPitStructures(root, T, teams, limited) {
     }
   }
 
-  // Spielberg and Silverstone build their entry with the rest of the road.
-  if (P.bypass && T.id !== 'spielberg' && !silverstone) {
+  // Styria and Aerodrome build their entry with the rest of the road.
+  if (P.bypass && T.id !== 'styria' && !aerodrome) {
     const bp = P.bypass;
     const bStrip = (u0, u1, latA, latB, y, uvScale = 1 / 7) => {
       const pos = [], uv = [], idx = [], oo = {};
@@ -472,7 +472,7 @@ function buildPitStructures(root, T, teams, limited) {
     const first = idxAt(P.e0 - (P.releaseAtLimit ? 200 : 220));
     addSign(root, T, first, dOut(first), signTexture(['PIT', '200 m'], '#0a3d91', '#ffffff', arrow));
     addSign(root, T, idxAt(P.e0 - 90), dOut(idxAt(P.e0 - 90)), signTexture(['PIT', 'ENTRY'], '#0a3d91', '#ffffff', arrow));
-    if (silverstone) {
+    if (aerodrome) {
       const fork = idxAt(P.e0 + 32);
       addSign(root, T, fork, -(T.wallR[fork] + 2.5), signTexture(['PIT IN'], '#104791', '#fff', 1), 3, 1.5, 1.65);
       pitLegend(root, P, false, P.entryEnd + 24);
@@ -489,7 +489,7 @@ function buildPitStructures(root, T, teams, limited) {
     pole.position.copy(s.position); pole.position.y -= 1.3;
     root.add(s, pole);
   }
-  // The paired signals on the Spa and Imola gantries mark the handoff.
+  // The paired signals on the Ardennes and Santerno gantries mark the handoff.
   if (!P.exitLine) {
     const iX = idxAt(P.releaseAtLimit ? P.nose1 - 1 : P.lim1 + 6);
     const dx = side * (P.releaseAtLimit ? P.wallD : P.laneD - 3.8);
@@ -514,7 +514,7 @@ function buildPitGantries(root, T, limited) {
     const branch = outbound && exit;
     const anchored = P.wallHalf && P.wall[Math.round((r + T.length) % T.length / T.ds)];
     const cantilever = !branch && !anchored;
-    const dA = T.id === 'silverstone' ? P.wallD + .35 : anchored ? P.wallD : P.laneD - 4.1;
+    const dA = T.id === 'aerodrome' ? P.wallD + .35 : anchored ? P.wallD : P.laneD - 4.1;
     const dB = anchored ? P.boxD + 2.6 : P.laneD + 6;
     const mid = branch ? P.lat(r) : (dA + dB) / 2;
     const half = branch ? (exit.long ? exit.enduranceWidth : exit.width) : (dB - dA) / 2;
@@ -667,7 +667,7 @@ function buildPitCrewAndGuide(root, T, teams) {
     P.boxes.forEach((rb, k) => {
       // Race assigns boxes consecutively. Leave the unused garages in
       // place, but don't build animated crews that can never be called.
-      if (T.spa && teams.length && k >= teams.length) return;
+      if (T.ardennes && teams.length && k >= teams.length) return;
       const t = teams[k];
       const grp = new THREE.Group();
       P.pos(rb, side * P.boxD, o);
@@ -739,7 +739,7 @@ function buildPitCrewAndGuide(root, T, teams) {
 // DRS: boards at the detection and activation points, a line across the road at detection
 // and big letters painted on the asphalt where the zone starts.
 export function buildDrsMarkers(root, T) {
-  if (T.id === 'montmelo') return;
+  if (T.id === 'valles') return;
   const N = T.N, w2 = T.width / 2, P = T.pit;
   if (T.edges) {
     // Keep the escape roads clear. The physical DRS boards are at the

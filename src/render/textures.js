@@ -382,7 +382,7 @@ export function sausageKerb() {
   return t;
 }
 
-// Dark-emerald green painted verge / synthetic astroturf strip behind Spa exit kerbs
+// Dark-emerald green painted verge / synthetic astroturf strip behind Ardennes exit kerbs
 export function astroturf() {
   const S = 256;
   const n = makeNoise(S, 4, 61);
@@ -408,8 +408,8 @@ export function astroturf() {
   return tex(c);
 }
 
-// Painted high-friction tarmac runoff stripes (Spa red/yellow default; Austrian red/white for Spielberg)
-export function spaRunoff(c1 = '#a81e24', c2 = '#c9a21b') {
+// Painted high-friction tarmac runoff stripes (Ardennes red/yellow default; Austrian red/white for Styria)
+export function ardennesRunoff(c1 = '#a81e24', c2 = '#c9a21b') {
   const S = 512;
   const n = makeNoise(S, 5, 97);
   const [c, g] = canvas(S, S);

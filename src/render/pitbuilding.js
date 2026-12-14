@@ -5,11 +5,11 @@
 // Building frame: x along the track, y up, +z toward the pit lane (the front).
 import * as THREE from 'three';
 import { Batch, lin } from './batch.js';
-import { buildWing } from './silverstone/wing.js';
+import { buildWing } from './aerodrome/wing.js';
 import { venueFlush, flagMesh, indoorMaterial } from './grandstand.js';
 import { addPerson } from './figures.js';
 import { canvasTex, cnv } from './scenery_textures.js';
-import { spielbergPits } from './spielberg/pits.js';
+import { styriaPits } from './styria/pits.js';
 
 const lum = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
 
@@ -40,7 +40,7 @@ const SUITS = ['#3a6ea5', '#d9d9d6', '#2f3338', '#b0413e', '#e0b82e', '#4a7c59',
 
 export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   const P = T.pit, side = P.side;
-  const wing = T.id === 'silverstone';
+  const wing = T.id === 'aerodrome';
   const nB = P.boxes.length, bay = P.boxes[1] - P.boxes[0];
   const r0 = P.boxes[0] - bay / 2, r1 = P.boxes[nB - 1] + bay / 2, len = r1 - r0, depth = 15, F = depth / 2;
   const ic = idxAt((r0 + r1) / 2), off = side * (P.garageD + depth / 2);
@@ -61,13 +61,13 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     fascia.emissive.setHex(0xb8b8b8);
   }
   const inner = indoorMaterial(); // garage interiors: lit by their own strip lights
-  if (wing || T.id === 'imola' || T.spa) inner.userData.noUV = true;
+  if (wing || T.id === 'santerno' || T.ardennes) inner.userData.noUV = true;
   const B = new Batch();
   const XL = len / 2 + 12, gh = 5.4, doorH = 3.95, gd = 10; // half length incl. end blocks, ground-floor height, door height, garage depth
   const flags = [];
 
-  if (T.spa) {
-    // Fit the entire facade to the surveyed apron. At Spa the two ends
+  if (T.ardennes) {
+    // Fit the entire facade to the surveyed apron. At Ardennes the two ends
     // are almost five metres apart vertically. Carry the sill below grade.
     const mid = (r0 + r1) / 2, a = P.pos(mid - XL, off), b = P.pos(mid + XL, off);
     g.position.set((a.x + b.x) / 2, (a.h + b.h) / 2 + .035, -(a.y + b.y) / 2);
@@ -167,8 +167,8 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   B.box(mats.paint, XL * 2 + 4, 0.5, 0.25, 0, 9.85, F + 3.5, { color: WHITE }); B.box(mats.paint, XL * 2 + 4, 0.5, 0.25, 0, 9.85, -F - 0.9, { color: WHITE });
   for (const sx of [-1, 1]) B.box(mats.paint, 0.25, 0.5, depth + 4.6, sx * (XL + 1.9), 9.85, 1.3, { color: WHITE });
   if (!wing) B.box(mats.paint, XL * 2, 0.06, 1.2, 0, 9.7, -F + 0.4, { color: lin('#7d838a') });
-  if (T.id === 'spielberg') {
-    spielbergPits(B, mats, XL);
+  if (T.id === 'styria') {
+    styriaPits(B, mats, XL);
   } else {
     for (let k = 0; k < nB; k++) {
       const x0 = (P.boxes[k] - (r0 + r1) / 2) * zf;
@@ -178,13 +178,13 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
       }
     }
   }
-  // Silverstone's Wing includes race control and follows the sloping garage apron.
+  // Aerodrome's Wing includes race control and follows the sloping garage apron.
   if (wing) {
     g.rotation.z = side * Math.atan(T.grade[ic]);
     buildWing(B, mats);
-  } else if (T.id !== 'spielberg' && T.id !== 'imola') {
+  } else if (T.id !== 'styria' && T.id !== 'santerno') {
     const tx = -(len / 2 + 20) * zf;
-    if (T.spa) {
+    if (T.ardennes) {
       // Keep the control tower vertical and sink its foot into its own pad.
       const floor = P.pos((r0 + r1) / 2 - tx, off).h;
       B.setFrame(new THREE.Matrix4().makeRotationZ(-g.rotation.z)
@@ -235,8 +235,8 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
 export function buildPitWallStands(root, T, teams, mats) {
   const P = T.pit, side = P.side, B = new Batch(), o = {}, m = new THREE.Matrix4();
   P.boxes.forEach((rb, k) => {
-    // Leave the start gantry footing clear on Hamilton Straight.
-    const desk = T.id === 'silverstone' && Math.abs(rb + 4) < 3 ? rb + 9 : rb + 4;
+    // Leave the start gantry footing clear on Pit Straight.
+    const desk = T.id === 'aerodrome' && Math.abs(rb + 4) < 3 ? rb + 9 : rb + 4;
     P.pos(desk, side * (P.wallD + 1.2), o);
     const th = Math.atan2(T.ty[o.i], T.tx[o.i]) + (side === 1 ? 0 : Math.PI); // +z faces the track
     m.makeRotationY(th).setPosition(o.x, o.h, -o.y);

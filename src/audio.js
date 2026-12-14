@@ -104,7 +104,7 @@ export class Audio {
     return e.rig;
   }
   // x (optional): { gear, speed, brake, drs, hybrid, dist } for the modelled voice
-  setEngine(e, rpm, throttle, gain, panv = 0, doppler = 1, vehicle = 'f1', x = null) {
+  setEngine(e, rpm, throttle, gain, panv = 0, doppler = 1, vehicle = 'formA', x = null) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const can = !!this.ctx.audioWorklet && !this.noRigs;
@@ -226,7 +226,7 @@ export class Audio {
   upshift(level = 0.12) {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    this.cutUntil = t + ((this.player.rigCar || this.player.fallbackCar) === 'f1' ? .03 : .07);
+    this.cutUntil = t + ((this.player.rigCar || this.player.fallbackCar) === 'formA' ? .03 : .07);
     if (!this.noRigs && this.player.rig) { this.player.rig.shift(1); return; }
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.7;

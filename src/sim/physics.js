@@ -570,7 +570,7 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
   const bankAt = (i) => (T.camber ? -G * Math.sin(T.camber[i]) * Math.sign(rl.kappa[i]) : 0);
   let ease = null;
   if (usage < 0.999) {
-    const key = `_ideal:${p.profileKey ?? "f1/balanced"}:${gripMul}`;
+    const key = `_ideal:${p.profileKey ?? "formA/balanced"}:${gripMul}`;
     const ideal = rl[key] || (rl[key] = computeProfile(T, rl, p, 1, gripMul, 1));
     ease = new Float64Array(N);
     for (let i = 0; i < N; i++) {

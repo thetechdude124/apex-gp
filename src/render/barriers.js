@@ -41,7 +41,7 @@ function post(p0, p1, r) {
 
 export function buildBarriers(root, T) {
   const N = T.N, w2 = T.width / 2;
-  const compact = !!T.spa;
+  const compact = !!T.ardennes;
   // (shadows come from one cheap proxy strip per side, not from the detailed sections)
   const add = (g, mat, o = {}) => {
     if (g.index && !g.index.count) return;
@@ -67,7 +67,7 @@ export function buildBarriers(root, T) {
   const postMat = new THREE.MeshStandardMaterial({ color: 0x7d848b, metalness: 0.75, roughness: 0.45 });
   const contactMat = new THREE.MeshBasicMaterial({ map: DT.contactStrip(), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const fenceMat = new THREE.MeshStandardMaterial({ map: DT.fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false });
-  if (T.spa) {
+  if (T.ardennes) {
     root.userData.pitFenceMap = fenceMat.map;
     root.userData.barrierBannerMap = adMat.map;
   }

@@ -38,8 +38,8 @@ function dressGantry(root, T, mats) {
   if (!g) return;
   for (const m of g.children) if (m.isMesh && m.geometry.type === 'BoxGeometry' && (m.geometry.parameters.height === 9 || m.geometry.parameters.height === 1.6)) m.visible = false;
   const B = new Batch(), zt = T.width / 2 + 2.6;
-  const [left, right] = T.id === 'silverstone' ? [-T.wallL[0] - 1.4, T.pit.wallD + .7]
-    : T.id === 'imola' ? [-T.wallL[0] - 1.4, T.pit.wallD] : [-zt, zt];
+  const [left, right] = T.id === 'aerodrome' ? [-T.wallL[0] - 1.4, T.pit.wallD + .7]
+    : T.id === 'santerno' ? [-T.wallL[0] - 1.4, T.pit.wallD] : [-zt, zt];
   for (const z of [left, right]) {
     lattice(B, mats.steel, 0, z, 1.2, 0, 9.5, STEEL);
     B.box(mats.conc, 1.9, 0.5, 1.9, 0, 0.25, z, { color: CONC, skip: 'b' });
@@ -220,7 +220,7 @@ export function buildFurniture(root, T, ctx) {
 
   // ---- floodlight masts along the pit straight (outside the circuit, clear of the stands;
   // skip circuits with dedicated lighting)
-  if (P && !T.edges && T.id !== 'spa' && !root.userData.lightPosts) for (let k = 0; k < 6; k++) {
+  if (P && !T.edges && T.id !== 'ardennes' && !root.userData.lightPosts) for (let k = 0; k < 6; k++) {
     const i = idxAt(P.e0 + 40 + k * ((P.x1 - P.e0 - 80) / 5)), side = P.side;
     const B = place(i, side, wallAt(i, side) + 3.5);
     if (!B) continue;

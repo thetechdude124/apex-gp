@@ -12,7 +12,7 @@
 <canvas id="gl"></canvas><div id="err"></div>
 <script type="module">
 // Fixed four-view sheet of one game car, for checking a model without driving.
-//   studio.html?car=porsche&team=0&look=studio|track&views=a,b,c,d&one=front
+//   studio.html?car=falke&team=0&look=studio|track&views=a,b,c,d&one=front
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 window.onerror = (m, s, l) => { document.getElementById('err').textContent += `${m} ${s}:${l}\n`; };
@@ -20,7 +20,7 @@ window.onunhandledrejection = (e) => { document.getElementById('err').textConten
 const { buildCar } = await import('../../src/render/carmodel.js');
 const { TEAMS } = await import('../../src/teams.js');
 const q = new URLSearchParams(location.search);
-const car = q.get('car') || 'porsche', look = q.get('look') || 'studio';
+const car = q.get('car') || 'falke', look = q.get('look') || 'studio';
 const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -42,7 +42,7 @@ scene.add(sun, new THREE.HemisphereLight(0xbfd6ff, 0x3a3a38, track ? 1.5 : 0.25)
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: track ? 0x3b3d40 : 0x1d2026, roughness: track ? 0.92 : 0.5 }));
 floor.receiveShadow = true; scene.add(floor);
 // Livery sheet: one tile per team, every car built as a race rival (or the player's car with rival=0).
-//   livery.html?car=f1&teams=0,1,2,3&view=side&lod=0|1|2|3&rival=1
+//   livery.html?car=formA&teams=0,1,2,3&view=side&lod=0|1|2|3&rival=1
 const views = (q.get('view') || 'side').split(',');
 const lod = +(q.get('lod') || 0), asRival = q.get('rival') !== '0';
 const ids = (q.get('teams') || '0,1,2,3,4,5,6,7,8,9').split(',').map(Number);

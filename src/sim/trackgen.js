@@ -385,7 +385,7 @@ export function buildTrack(def) {
   //   lim0     speed-limit line (60 km/h) .. lim1 limit ends
   //   nose0..nose1  the pit wall that separates the lane from the track
   //   x0..x1   exit road, rejoining at the track edge
-  // A circuit can also supply `def.pitSpec` for custom entry/exit geometry (such as Red Bull Ring's
+  // A circuit can also supply `def.pitSpec` for custom entry/exit geometry (such as Styria Ring's
   // pit entry cutting inside Turn 10 and pit exit hugging the inside of Turn 1).
   {
     let turn = 0;
@@ -434,7 +434,7 @@ export function buildTrack(def) {
       out.h = T.h[i] + (T.h[j] - T.h[i]) * f; out.i = i;
       return out;
     };
-    // optional independent bypass road for pit entry (e.g. Red Bull Ring cutting inside Turn 10)
+    // optional independent bypass road for pit entry (e.g. Styria Ring cutting inside Turn 10)
     if (sp?.bypassPts && sp.bypassPts.length >= 3) {
       const p0 = P.pos(P.e0, side * P.edgeD, {});
       const p1 = P.pos(P.e1, side * P.laneD, {});
@@ -652,7 +652,7 @@ function computeRacingLine(T, lo, hi) {
   return lineFromOffsets(T, al);
 }
 
-// At Spielberg and Silverstone the approach leaves the main circuit.
+// At Styria and Aerodrome the approach leaves the main circuit.
 // Follow the nearest segment of the actual bypass, retaining the equivalent
 // lap distance for timing. Open approaches supply their own verge limits.
 function projectBypass(T, x, y, road, hint) {

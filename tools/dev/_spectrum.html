@@ -1,11 +1,11 @@
 <!doctype html><meta charset="utf-8">
 <script type="module">
 // Renders one second of an engine voice off-line and logs where its energy sits.
-//   _spectrum.html?car=f2
+//   _spectrum.html?car=formB
 const Offline = window.OfflineAudioContext;
 window.AudioContext = function () { return new Offline(1, 44100 * 1.5, 44100); };
 const { Audio } = await import('../../src/audio.js');
-const car = new URLSearchParams(location.search).get('car') || 'f2';
+const car = new URLSearchParams(location.search).get('car') || 'formB';
 for (const [rpm, thr] of [[4500, 0.2], [6500, 1], [8600, 1], [8600, 0]]) {
   const a = new Audio(); a.init();
   a.setEngine(a.player, rpm, thr, 0.85, 0, 1, car);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { setupSunShadows } from './render/shadows.js'; // (must load before anything compiles a shader: it patches three's shadow chunks)
 import { createPipeline } from './render/post.js';
 import { EnvProbe } from './render/probe.js';
-import { TRACKS } from './sim/tracks.js';
+import { TRACKS, OLD_TRACK_IDS, trackId } from './sim/tracks.js';
 import { VEHICLES, vehicleId, rivalVehicle, roomVehicle, CLASSES, SETUPS } from './sim/vehicles.js';
 import { buildTrack } from './sim/trackgen.js';
 import { Race } from './sim/race.js';
@@ -397,7 +397,11 @@ const diffLabel = (v) => `${+v < 15 ? 'Beginner' : +v < 40 ? 'Easy' : +v < 65 ? 
 const AUTO = new URLSearchParams(location.search);
 // Bookmarks shared during the circuit test still point at the selected layout.
 for (const key of ['auto', 'track']) {
-  if (AUTO.get(key) === 'hallberg-c') AUTO.set(key, 'hallberg');
+  if (AUTO.has(key)) AUTO.set(key, trackId(AUTO.get(key)));
+}
+{ // saved per-circuit lighting choices, under the circuits' old ids
+  const times = cfg.get('trackTimes') || {}, old = Object.keys(times).filter((k) => OLD_TRACK_IDS[k]);
+  if (old.length) { for (const k of old) { times[OLD_TRACK_IDS[k]] ??= times[k]; delete times[k]; } cfg.set('trackTimes', times); }
 }
 let selTrack = TRACKS.find(t => t.id === AUTO.get('auto'))?.id ?? TRACKS[0].id;
 function syncGridPosition() {
@@ -1856,7 +1860,7 @@ if (AUTO.get('host')) {
     }
     if (q.has('vehicle')) s.vehicle = vehicleId(q.get('vehicle'));
     if (q.has('field')) s.mixed = q.get('field') === 'mixed';
-    // The actual grid determines Spa's exit. Older mixed views omitted
+    // The actual grid determines Ardennes's exit. Older mixed views omitted
     // the count, so include enough rivals to reach a non-Formula class.
     if (pose != null && s.mode === 'race' && q.get('field') === 'mixed') {
       s.opps = q.has('opps') ? clamp(parseInt(q.get('opps'), 10) || 0, 0, 19) : Math.max(2, s.opps);

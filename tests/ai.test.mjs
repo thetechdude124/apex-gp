@@ -21,7 +21,7 @@ function field(diff, mixed = false) {
     ...aiParams(diff, 1 + (k >> 1), k % 2),
     compound: ['S', 'M', 'M', 'H'][Math.floor(Math.random() * 4)],
   })).sort((a, b) => b.level - a.level)
-    .map((g, i) => ({ ...g, vehicle: rivalVehicle(i, 'f1', mixed) }));
+    .map((g, i) => ({ ...g, vehicle: rivalVehicle(i, 'formA', mixed) }));
 }
 
 function start(T, grid, weather = 'dry') {
@@ -69,9 +69,9 @@ test('a mixed grid waits for individual reactions and launches straight from bot
 
 test('a full field clears the first braking zone without a pileup', t => {
   for (const [id, weather, diff, mixed, exit] of [
-    ['spa', 'wet', 50, true, 350],
-    ['bahrain', 'dry', 110, false, 640],
-    ['montmelo', 'dry', 110, true, 850],
+    ['ardennes', 'wet', 50, true, 350],
+    ['dunes', 'dry', 110, false, 640],
+    ['valles', 'dry', 110, true, 850],
   ]) {
     t.mock.method(Math, 'random', seeded(23));
     const T = track(id), race = start(T, field(diff, mixed), weather);
@@ -99,7 +99,7 @@ test('a missed player launch leaves room for the cars behind to get by', t => {
 
 test('a faster car can leave its column to pass once the other side clears', t => {
   t.mock.method(Math, 'random', () => 0.5);
-  const grid = ['porsche', 'f1', 'f1'].map(vehicle => ({ vehicle, ...aiParams(110) }));
+  const grid = ['falke', 'formA', 'formA'].map(vehicle => ({ vehicle, ...aiParams(110) }));
   const race = start(straight, grid);
   const [gt, , chaser] = race.entries;
   for (let i = 0; i < 10 * 30; i++) race.update(1 / 30, idle);
@@ -137,8 +137,8 @@ test('the host uses the profile assigned to each seat when friends disconnect', 
 
 test('the qualifying run-up can start in a wet corner without a trip to the wall', t => {
   t.mock.method(Math, 'random', () => 0.5);
-  const grid = [{ vehicle: 'porsche', ...aiParams(110) }];
-  const race = new Race(track('silverstone'), { mode: 'trial', weather: 'wet', rollBack: 280, rollV: 55, grid });
+  const grid = [{ vehicle: 'falke', ...aiParams(110) }];
+  const race = new Race(track('aerodrome'), { mode: 'trial', weather: 'wet', rollBack: 280, rollV: 55, grid });
   const e = race.entries[0];
   for (let i = 0; i < 15 * 30 && !e.lap; i++) race.update(1 / 30, idle);
   assert.ok(e.lap === 1 && !e.impact && !race.recoveries);

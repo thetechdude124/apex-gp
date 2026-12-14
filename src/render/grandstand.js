@@ -161,7 +161,7 @@ export function buildStand(mats, spec) {
       B.beam(mats.steel, [x, yb - 2.5, D + 0.6], [x, yf - 0.35, zf + 0.4], 0.15, { color: STEEL });
       const P = 6;
       for (let i = 1; i < P; i++) {
-        const f = i / P, t = top(f), b = bot(f), f2 = (i + 1) / P, t2 = top(Math.min(1, f2));
+        const f = i / P, t = top(f), b = bot(f), formB = (i + 1) / P, t2 = top(Math.min(1, formB));
         B.beam(mats.steel, [x, t[1], t[0]], [x, b[1], b[0]], 0.09, { color: STEEL });
         if (i < P - 1) B.beam(mats.steel, [x, b[1], b[0]], [x, t2[1], t2[0]], 0.08, { color: STEEL });
       }

@@ -143,7 +143,7 @@ function treeLines(T, ctx, kinds) {
   return out;
 }
 
-// Four quadrants limit the added draws when Spa is seen from above.
+// Four quadrants limit the added draws when Ardennes is seen from above.
 const foliageCell = (x, z) => (x < 0 ? 0 : 1) + (z < 0 ? 0 : 2);
 function foliageGroup(groups, key) {
   if (!groups.has(key)) groups.set(key, []);
@@ -159,7 +159,7 @@ function upgradeTrees(root, T, ctx) {
   if (!kinds.length) return;
   foliageLight.bind(ctx.scene, tint);
   const lightHook = renderer => foliageLight.update(renderer);
-  const extra = T.id === 'silverstone' ? {} : treeLines(T, ctx, kinds);
+  const extra = T.id === 'aerodrome' ? {} : treeLines(T, ctx, kinds);
   const m = new THREE.Matrix4(), c = new THREE.Color(), pos = new THREE.Vector3();
   const q = new THREE.Quaternion(), e = new THREE.Euler(), scale = new THREE.Vector3();
   for (const kind of kinds) {
@@ -168,7 +168,7 @@ function upgradeTrees(root, T, ctx) {
     // trees. Keep the original indices for scale, colour and belt transforms.
     const group = (d, x, z) => {
       const groups = d < CAST_TREES ? cast : d < ctx.q.near ? near : far;
-      if (T.spa) return foliageGroup(groups, foliageCell(x, z));
+      if (T.ardennes) return foliageGroup(groups, foliageCell(x, z));
       const key = groups === far && cell ? Math.floor(x / cell) + ',' + Math.floor(z / cell) : 0;
       return foliageGroup(groups, key);
     };
@@ -247,7 +247,7 @@ function undergrowth(root, T, ctx) {
         if (ctx.blocked(x, gy, -y, 2.5)) continue;
         const scale = 0.4 + Math.pow(R(), 2) * 0.75, rotation = R() * 6.283, look = Math.floor(R() * 4);
         // Scale and tint use the original ordinal within each atlas variant.
-        const group = foliageGroup(looks[look], T.spa ? foliageCell(x, -y) : 0);
+        const group = foliageGroup(looks[look], T.ardennes ? foliageCell(x, -y) : 0);
         group.push([x, gy - 0.1, -y, scale, rotation, counts[look]++]);
       }
     }
@@ -306,7 +306,7 @@ export function upgradeScenery(root, T) {
     return false;
   };
   upgradeTrees(root, T, ctx);
-  if (T.id !== 'silverstone') undergrowth(root, T, ctx);
+  if (T.id !== 'aerodrome') undergrowth(root, T, ctx);
   buildFurniture(root, T, ctx);
 }
 

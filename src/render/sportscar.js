@@ -7,10 +7,10 @@ import { SHELLS } from './cars/index.js';
 
 // Roof stations are [windscreen foot, front header, rear header, tail glass foot].
 const SHAPES = {
-  porsche: { nose: 2.35, tail: -2.14, hood: 0.60, height: 1.28, roof: [1.06, 0.31, -0.37, -1.59], cab: 0.74, waist: 0.94, wing: 1.14 },
-  mclaren: { nose: 2.40, tail: -2.27, hood: 0.49, height: 1.17, roof: [1.19, 0.43, -0.14, -1.29], cab: 0.68, waist: 0.85, wing: 1.02 },
-  ferrari: { nose: 2.31, tail: -2.29, hood: 0.51, height: 1.20, roof: [1.10, 0.51, -0.28, -1.16], cab: 0.71, waist: 0.89, wing: 1.01 },
-  aston: { nose: 2.46, tail: -2.10, hood: 0.61, height: 1.27, roof: [0.71, 0.12, -0.58, -1.56], cab: 0.76, waist: 0.96, wing: 1.14 },
+  falke: { nose: 2.35, tail: -2.14, hood: 0.60, height: 1.28, roof: [1.06, 0.31, -0.37, -1.59], cab: 0.74, waist: 0.94, wing: 1.14 },
+  marlow: { nose: 2.40, tail: -2.27, hood: 0.49, height: 1.17, roof: [1.19, 0.43, -0.14, -1.29], cab: 0.68, waist: 0.85, wing: 1.02 },
+  volante: { nose: 2.31, tail: -2.29, hood: 0.51, height: 1.20, roof: [1.10, 0.51, -0.28, -1.16], cab: 0.71, waist: 0.89, wing: 1.01 },
+  ashford: { nose: 2.46, tail: -2.10, hood: 0.61, height: 1.27, roof: [0.71, 0.12, -0.58, -1.56], cab: 0.76, waist: 0.96, wing: 1.14 },
 };
 
 function shell(rings) {
@@ -144,24 +144,24 @@ export function sportsGeometry(vehicle, design = {}) {
     for (let j = 0; j < 4; j++) carbon.push(box(a - 0.07 - j * 0.055, 0.809 - j * 0.013, side * 0.84, 0.025, 0.012, 0.15, 0.11));
     paint.push(lens(roof[0] - 0.06, scuttle + 0.16, side * 0.95, 0.105, 0.057, 0.105));
     carbon.push(link([roof[0] - 0.04, scuttle, z * 0.96], [roof[0] - 0.06, scuttle + 0.14, side * 0.94], 0.023));
-    const headX = nose - (vehicle === 'porsche' ? 0.35 : 0.31);
+    const headX = nose - (vehicle === 'falke' ? 0.35 : 0.31);
     const pos = [skinX(headX, 0.746), Math.max(crown(headX), 0.50) + 0.028, side * 0.746];
-    const round = vehicle === 'porsche';
-    const pitch = round ? -0.72 : -0.26, sweep = side * (vehicle === 'mclaren' ? 0.55 : 0.24);
+    const round = vehicle === 'falke';
+    const pitch = round ? -0.72 : -0.26, sweep = side * (vehicle === 'marlow' ? 0.55 : 0.24);
     // Lamps sit on the leading faces of the raised fenders, with a dark reflector recess.
     pos[1] = Math.max(pos[1], 0.49);
     glass.push(lens(...pos, round ? 0.171 : 0.205, round ? 0.073 : 0.048, 0.14, pitch, sweep));
     if (round) {
       for (const h of [-1, 1]) for (const w of [-1, 1]) lamps.push(lens(pos[0] + 0.080 - h * 0.042, pos[1] + 0.059 + h * 0.037, pos[2] + w * 0.057, 0.041, 0.018, 0.03, pitch));
     } else {
-      const strips = vehicle === 'ferrari' ? 2 : 1;
+      const strips = vehicle === 'volante' ? 2 : 1;
       for (let j = 0; j < strips; j++) lamps.push(lens(pos[0] + 0.072 - j * 0.050, pos[1] + 0.029 + j * 0.014, pos[2], 0.033, 0.018, 0.122, pitch, sweep));
-      if (vehicle === 'mclaren') lamps.push(lens(pos[0] + 0.02, pos[1] + 0.058, pos[2] + side * 0.105, 0.132, 0.013, 0.021, pitch, sweep));
+      if (vehicle === 'marlow') lamps.push(lens(pos[0] + 0.02, pos[1] + 0.058, pos[2] + side * 0.105, 0.132, 0.013, 0.021, pitch, sweep));
     }
     rear.push(lens(tail - 0.012, crown(tail) - 0.068, side * 0.64, 0.03, 0.027, 0.24));
   }
-  // Front cooling opening and internal vanes, with a wider scalloped mouth on the Vantage.
-  const grilleW = vehicle === 'aston' ? 0.65 : 0.47;
+  // Front cooling opening and internal vanes, with a wider scalloped mouth on the Vanguard.
+  const grilleW = vehicle === 'ashford' ? 0.65 : 0.47;
   // Follow the curved bumper with a recessed black opening and thin horizontal slats.
   function intake(z0, halfW, low, high) {
     const rings = [];

@@ -50,7 +50,7 @@ test('the first post-lights press launches a stationary car and records its reac
 });
 
 test('a stationary pole sitter keeps the lead until a rival actually passes', () => {
-  const r = raceWith({ grid: [{ isPlayer: true }, { vehicle: 'f1', startDelay: 0, skill: 1 }] });
+  const r = raceWith({ grid: [{ isPlayer: true }, { vehicle: 'formA', startDelay: 0, skill: 1 }] });
   runLights(r);
   r.update(1 / 30, idle);
   const rival = r.entries[1];
@@ -185,7 +185,7 @@ test('old differential levels migrate once and the new zero is a real player set
 
 test('increasing differential openness progressively reduces coast yaw damping', () => {
   const yaw = (diff) => {
-    const b = new CarBody(carParams('f1', 'balanced', true));
+    const b = new CarBody(carParams('formA', 'balanced', true));
     b.diff = diff; b.vx = 35; b.r = 0.2;
     b.step(1 / 240, idle, { front: SURF.track, rear: SURF.track });
     return b.r;
@@ -201,12 +201,12 @@ function straight(vehicle, setup, drs) {
   assert.equal(b.gear, b.p.gears.length);
   return b.speed() * 3.6;
 }
-test('F1 DRS raises terminal speed with matched power and clean air across all three setups', () => {
+test('FA DRS raises terminal speed with matched power and clean air across all three setups', () => {
   for (const setup of ['low', 'balanced', 'high']) {
-    assert.ok(straight('f1', setup, true) > straight('f1', setup, false) + 15);
+    assert.ok(straight('formA', setup, true) > straight('formA', setup, false) + 15);
   }
-  assert.ok(straight('f1', 'low', false) > straight('f1', 'high', false));
-  assert.ok(carParams('f1', 'high').ClA > carParams('f1', 'low').ClA);
+  assert.ok(straight('formA', 'low', false) > straight('formA', 'high', false));
+  assert.ok(carParams('formA', 'high').ClA > carParams('formA', 'low').ClA);
 });
 
 test('mixed and single-class grids, AI profiles and online vehicle selection', () => {
@@ -221,18 +221,18 @@ test('mixed and single-class grids, AI profiles and online vehicle selection', (
     e.setPose(0, 0, 0, 95);
     assert.equal(e.gear, p.gears.length);
   }
-  const r = raceWith({grid:[{vehicle:'porsche',isPlayer:true}, {vehicle:'f2',skill:0.98}, {vehicle:'aston',remote:true}]});
+  const r = raceWith({grid:[{vehicle:'falke',isPlayer:true}, {vehicle:'formB',skill:0.98}, {vehicle:'ashford',remote:true}]});
   r.updatePositions();
   assert.deepEqual(r.entries.map(e=>e.classPos),[1,1,2]);
   assert.equal(r.player.body.p.ersCap, 0);
   assert.equal(r.player.body.p.drsCd, 0);
   assert.notEqual(r.profileFor(1,1,1,r.entries[1].body.p), r.profileFor(1,1,1,r.player.body.p));
-  assert.ok(r.profileFor(1,1,1,carParams('porsche')) !== r.profileFor(1,1,1,r.player.body.p));
-  assert.ok(computeProfile(T, T.rl, carParams('f1')).lap < computeProfile(T, T.rl, carParams('porsche')).lap);
+  assert.ok(r.profileFor(1,1,1,carParams('falke')) !== r.profileFor(1,1,1,r.player.body.p));
+  assert.ok(computeProfile(T, T.rl, carParams('formA')).lap < computeProfile(T, T.rl, carParams('falke')).lap);
 });
 
 test('DRS still needs the zone and eligibility, and braking closes the flap', () => {
-  for (const vehicle of ['f1', 'f2', 'lmp1', 'lmp2', 'porsche']) {
+  for (const vehicle of ['formA', 'formB', 'proto1', 'proto2', 'falke']) {
     const r = raceWith({mode:'trial', grid:[{isPlayer:true, vehicle}]}), e = r.player;
     const z = T.drs[0], idx = (z.start + 4) % T.N;
     r.place(e, idx * T.ds, 0, 60);
@@ -240,14 +240,14 @@ test('DRS still needs the zone and eligibility, and braking closes the flap', ()
     assert.equal(e.body.drsOpen, false);
     e.drsAvail = true;
     r.update(1 / 60, {...gas, drs:true});
-    assert.equal(e.body.drsOpen, vehicle === 'f1' || vehicle === 'f2');
+    assert.equal(e.body.drsOpen, vehicle === 'formA' || vehicle === 'formB');
     r.update(1 / 60, {...idle, brake:0.8});
     assert.equal(e.body.drsOpen, false);
   }
 });
 
-test('Imola preserves lap length, corner elevations and the main-straight DRS zone', () => {
-  const track = buildTrack(TRACKS.find(t => t.id === 'imola'));
+test('Santerno preserves lap length, corner elevations and the main-straight DRS zone', () => {
+  const track = buildTrack(TRACKS.find(t => t.id === 'santerno'));
   assert.ok(Math.abs(track.length - 4909) < 0.5);
   const height = metres => track.h[Math.round(metres / track.ds)];
   assert.ok(Math.abs(height(2325) - height(2740) - 21.09) < 0.6);
@@ -258,59 +258,59 @@ test('Imola preserves lap length, corner elevations and the main-straight DRS zo
   assert.ok(track.drs[0].start > track.drs[0].end);
 });
 
-test('Spa-Francorchamps preserves 7.004 km scale, 102 m elevation, multi-type kerbs, banking, dual DRS, clean pit lane, and Day/Night lighting options', () => {
-  const def = TRACKS.find(t => t.id === 'spa');
-  assert.ok(def, 'spa track should be registered');
+test('Ardennes preserves 7.004 km scale, 102 m elevation, multi-type kerbs, banking, dual DRS, clean pit lane, and Day/Night lighting options', () => {
+  const def = TRACKS.find(t => t.id === 'ardennes');
+  assert.ok(def, 'ardennes track should be registered');
   assert.equal(def.time, 'day');
   assert.deepEqual(def.timeOptions.map(o => o.value), ['day', 'night']);
   assert.equal(resolveSessionTime(def, { weather: 'dry' }), 'day');
   assert.equal(resolveSessionTime(def, { weather: 'wet' }), 'overcast');
-  assert.equal(resolveSessionTime(def, { trackTimes: { spa: 'night' }, weather: 'dry' }), 'night');
-  assert.equal(resolveSessionTime(def, { trackTimes: { spa: 'night' }, weather: 'wet' }), 'night');
-  assert.equal(resolveSessionTime(def, { time: 'sunset', trackTimes: { spa: 'night' }, weather: 'dry' }), 'sunset');
+  assert.equal(resolveSessionTime(def, { trackTimes: { ardennes: 'night' }, weather: 'dry' }), 'night');
+  assert.equal(resolveSessionTime(def, { trackTimes: { ardennes: 'night' }, weather: 'wet' }), 'night');
+  assert.equal(resolveSessionTime(def, { time: 'sunset', trackTimes: { ardennes: 'night' }, weather: 'dry' }), 'sunset');
 
-  const spa = buildTrack(def);
-  assert.ok(Math.abs(spa.length - 7004) < 0.5);
-  const height = metres => spa.h[Math.round(metres / spa.ds) % spa.N];
-  const elevSpan = Math.max(...spa.h) - Math.min(...spa.h);
+  const ardennes = buildTrack(def);
+  assert.ok(Math.abs(ardennes.length - 7004) < 0.5);
+  const height = metres => ardennes.h[Math.round(metres / ardennes.ds) % ardennes.N];
+  const elevSpan = Math.max(...ardennes.h) - Math.min(...ardennes.h);
   assert.ok(elevSpan > 100 && elevSpan < 104, `expected ~102 m elevation span, got ${elevSpan.toFixed(2)}`);
   assert.ok(height(1800 - 560) - height(1495 - 560) > 25, 'Raidillon climbs sharply out of Eau Rouge');
   assert.ok(height(2535) > height(4985) + 99, 'Malmedy sits ~102 m above Stavelot');
-  assert.ok(Math.max(...spa.grade) > 0.14 && Math.max(...spa.grade) < 0.16, 'Raidillon peaks near 15% on the 2025 survey');
+  assert.ok(Math.max(...ardennes.grade) > 0.14 && Math.max(...ardennes.grade) < 0.16, 'Raidillon peaks near 15% on the 2025 survey');
   // inside walls stay strictly inside the local curvature center (no ribbon folding at La Source / Bus Stop)
-  for (let i = 0; i < spa.N; i++) {
-    if (spa.kappa[i] > 0.01) assert.ok(spa.wallL[i] < 1 / spa.kappa[i] - 0.5);
-    if (spa.kappa[i] < -0.01) assert.ok(spa.wallR[i] < 1 / -spa.kappa[i] - 0.5);
+  for (let i = 0; i < ardennes.N; i++) {
+    if (ardennes.kappa[i] > 0.01) assert.ok(ardennes.wallL[i] < 1 / ardennes.kappa[i] - 0.5);
+    if (ardennes.kappa[i] < -0.01) assert.ok(ardennes.wallR[i] < 1 / -ardennes.kappa[i] - 0.5);
   }
   // dual FIA DRS zones (Kemmel Straight and wrap-around pit straight) and official sector splits
-  assert.equal(spa.drs.length, 2);
-  assert.ok(spa.drs[0].start < spa.drs[0].end);
-  assert.ok(spa.drs[1].start > spa.drs[1].end);
-  assert.ok(Math.abs(spa.sectors[1] * spa.ds - 2127) < 4);
-  assert.ok(Math.abs(spa.sectors[2] * spa.ds - 4933) < 4);
+  assert.equal(ardennes.drs.length, 2);
+  assert.ok(ardennes.drs[0].start < ardennes.drs[0].end);
+  assert.ok(ardennes.drs[1].start > ardennes.drs[1].end);
+  assert.ok(Math.abs(ardennes.sectors[1] * ardennes.ds - 2127) < 4);
+  assert.ok(Math.abs(ardennes.sectors[2] * ardennes.ds - 4933) < 4);
   // The 2025 road survey separates six cast profiles and the gravel beds.
-  const types = new Set([...spa.kerbL, ...spa.kerbR]);
+  const types = new Set([...ardennes.kerbL, ...ardennes.kerbR]);
   for (const t of [1, 2, 3, 4, 5, 6]) assert.ok(types.has(t), `missing kerb type ${t}`);
-  const r = new Race(spa, { mode: 'trial', laps: 1, pits: 'off', grid: [{ isPlayer: true, vehicle: 'f1' }] });
-  const at = s => Math.round(((s - 560 + 7004) % 7004) / spa.ds);
+  const r = new Race(ardennes, { mode: 'trial', laps: 1, pits: 'off', grid: [{ isPlayer: true, vehicle: 'formA' }] });
+  const at = s => Math.round(((s - 560 + 7004) % 7004) / ardennes.ds);
   const bus = at(190), raidillon = at(1600), pouhon = at(4300);
-  assert.equal(r.surfaceAt(bus, -spa.halfWidth[bus] - .9), SURF.kerbHigh);
-  assert.equal(r.surfaceAt(raidillon, -spa.halfWidth[raidillon] - .9), SURF.kerb);
+  assert.equal(r.surfaceAt(bus, -ardennes.halfWidth[bus] - .9), SURF.kerbHigh);
+  assert.equal(r.surfaceAt(raidillon, -ardennes.halfWidth[raidillon] - .9), SURF.kerb);
   assert.equal(r.surfaceAt(pouhon, -10), SURF.runoff);
   assert.equal(r.surfaceAt(pouhon, -26), SURF.gravel);
-  assert.ok(spa.camber[at(4235)] < -0.04);
-  assert.ok(spa.camber[raidillon] > 0.04);
-  assert.equal(spa.pit.e0, 192 - 560);
-  assert.equal(spa.pit.x1, 1020 - 560);
+  assert.ok(ardennes.camber[at(4235)] < -0.04);
+  assert.ok(ardennes.camber[raidillon] > 0.04);
+  assert.equal(ardennes.pit.e0, 192 - 560);
+  assert.equal(ardennes.pit.x1, 1020 - 560);
 });
 
-test('Red Bull Ring Spielberg preserves 4.318 km scale, ~65 m Styrian elevation, multi-type kerbs, 2024 gravel strips, 3 DRS zones, and authentic T10-bypass / T1-exit pit lane', () => {
-  const rbr = buildTrack(TRACKS.find(t => t.id === 'spielberg'));
+test('Styria Ring Styria preserves 4.318 km scale, ~65 m Styrian elevation, multi-type kerbs, 2024 gravel strips, 3 DRS zones, and authentic T10-bypass / T1-exit pit lane', () => {
+  const rbr = buildTrack(TRACKS.find(t => t.id === 'styria'));
   assert.ok(Math.abs(rbr.length - 4318) < 0.5, `expected 4318 m, got ${rbr.length}`);
   const height = metres => rbr.h[Math.round(metres / rbr.ds) % rbr.N];
   const elevSpan = Math.max(...rbr.h) - Math.min(...rbr.h);
   assert.ok(elevSpan > 62 && elevSpan < 68, `expected ~65 m elevation span, got ${elevSpan.toFixed(2)}`);
-  assert.ok(height(1278) > height(0) + 62, 'Turn 3 Remus sits ~65 m above Start/Finish');
+  assert.ok(height(1278) > height(0) + 62, 'Turn 3 Turn 3 sits ~65 m above Start/Finish');
   assert.ok(height(1278) > height(2075) + 24, 'Schönberg straight drops steeply from T3 into T4');
   assert.ok(Math.max(...rbr.grade) > 0.10 && Math.max(...rbr.grade) < 0.145, `expected ~11-12% max climb, got ${(Math.max(...rbr.grade) * 100).toFixed(2)}%`);
   assert.ok(Math.min(...rbr.grade) < -0.075 && Math.min(...rbr.grade) > -0.115, `expected ~8-10% max descent, got ${(Math.min(...rbr.grade) * 100).toFixed(2)}%`);
@@ -328,13 +328,13 @@ test('Red Bull Ring Spielberg preserves 4.318 km scale, ~65 m Styrian elevation,
   // all six kerb types + 2024 gravel-strip runoff present and physically active
   const kTypes = new Set([...rbr.kerbL, ...rbr.kerbR]);
   for (const t of [1, 2, 3, 4, 5, 6]) assert.ok(kTypes.has(t), `missing kerb type ${t}`);
-  const r = new Race(rbr, { mode: 'race', laps: 5, pits: 'on', grid: [{ isPlayer: true, vehicle: 'f1', team: 'Apex' }] });
+  const r = new Race(rbr, { mode: 'race', laps: 5, pits: 'on', grid: [{ isPlayer: true, vehicle: 'formA', team: 'Apex' }] });
   const w2 = rbr.width / 2;
   assert.equal(r.surfaceAt(Math.round(375 / rbr.ds), w2 + 1.8), SURF.sausage); // T1 exit yellow baguette
   assert.equal(r.surfaceAt(Math.round(2590 / rbr.ds), w2 + 0.9), SURF.kerbHigh); // T6 tall stepped apex
   assert.equal(r.surfaceAt(Math.round(3720 / rbr.ds), w2 + 2.5), SURF.gravel); // T9 exit 2024 FIA gravel strip
   assert.equal(r.surfaceAt(Math.round(3940 / rbr.ds), w2 + 2.5), SURF.gravel); // T10 exit 2024 FIA gravel strip
-  // authentic Red Bull Ring pit lane: right-side entry after T9 bypassing T10, 360 m speed limit, exit after T1
+  // authentic Styria Ring pit lane: right-side entry after T9 bypassing T10, 360 m speed limit, exit after T1
   const P = rbr.pit;
   assert.equal(P.side, -1);
   assert.ok(P.bypass && P.bypass.len > 220);
@@ -366,9 +366,9 @@ test('Red Bull Ring Spielberg preserves 4.318 km scale, ~65 m Styrian elevation,
   assert.ok(e.exitLane && Math.abs(e.s - P.lim1) < .5, 'controls return before the T1 exit road');
 });
 
-test('Bahrain International Circuit preserves 5.412 km scale, desert elevation, off-camber T10, 3 DRS zones, multi-type kerbs, clean pit lane, and Night/Day lighting options', () => {
-  const def = TRACKS.find(t => t.id === 'bahrain');
-  assert.ok(def, 'bahrain track should be registered');
+test('Dunes International Circuit preserves 5.412 km scale, desert elevation, off-camber T10, 3 DRS zones, multi-type kerbs, clean pit lane, and Night/Day lighting options', () => {
+  const def = TRACKS.find(t => t.id === 'dunes');
+  assert.ok(def, 'dunes track should be registered');
   assert.equal(def.floodlit, true);
   assert.equal(def.time, 'night');
   assert.deepEqual(def.timeOptions.map(o => o.value), ['night', 'day']);
@@ -376,9 +376,9 @@ test('Bahrain International Circuit preserves 5.412 km scale, desert elevation, 
   // Night / Day session lighting resolution & wet-weather interaction
   assert.equal(resolveSessionTime(def, { weather: 'dry' }), 'night');
   assert.equal(resolveSessionTime(def, { weather: 'wet' }), 'night');
-  assert.equal(resolveSessionTime(def, { trackTimes: { bahrain: 'day' }, weather: 'dry' }), 'day');
-  assert.equal(resolveSessionTime(def, { trackTimes: { bahrain: 'day' }, weather: 'wet' }), 'overcast');
-  assert.equal(resolveSessionTime(def, { time: 'sunset', trackTimes: { bahrain: 'night' }, weather: 'dry' }), 'sunset');
+  assert.equal(resolveSessionTime(def, { trackTimes: { dunes: 'day' }, weather: 'dry' }), 'day');
+  assert.equal(resolveSessionTime(def, { trackTimes: { dunes: 'day' }, weather: 'wet' }), 'overcast');
+  assert.equal(resolveSessionTime(def, { time: 'sunset', trackTimes: { dunes: 'night' }, weather: 'dry' }), 'sunset');
 
   const bah = buildTrack(def);
   assert.ok(Math.abs(bah.length - 5412) < 0.5, `expected 5412 m, got ${bah.length}`);
@@ -410,7 +410,7 @@ test('Bahrain International Circuit preserves 5.412 km scale, desert elevation, 
   // all 5 kerb types present and physically active
   const kTypes = new Set([...bah.kerbL, ...bah.kerbR]);
   for (const t of [1, 2, 3, 4, 5]) assert.ok(kTypes.has(t), `missing kerb type ${t}`);
-  const r = new Race(bah, { mode: 'race', laps: 5, pits: 'on', grid: [{ isPlayer: true, vehicle: 'f1', team: 'Apex' }] });
+  const r = new Race(bah, { mode: 'race', laps: 5, pits: 'on', grid: [{ isPlayer: true, vehicle: 'formA', team: 'Apex' }] });
   const w2 = bah.width / 2;
   assert.equal(r.surfaceAt(Math.round(1440 / bah.ds), w2 + 1.8), SURF.sausage); // T4 exit yellow sausage
   assert.equal(r.surfaceAt(Math.round(3330 / bah.ds), w2 + 0.9), SURF.kerbHigh); // T11 tall stepped apex
@@ -428,7 +428,7 @@ test('Bahrain International Circuit preserves 5.412 km scale, desert elevation, 
   assert.equal(e.pit, null);
   r.place(e, P.lim0 - .1, P.side * P.laneD, P.speed - 1);
   r.update(1 / 60, idle);
-  assert.ok(e.pit && e.pit.stop, 'car enters Bahrain pit lane cleanly');
+  assert.ok(e.pit && e.pit.stop, 'car enters Dunes pit lane cleanly');
   for (let q = 0; e.pit && q < 4000; q++) r.update(1 / 60, idle);
   assert.equal(e.pit, null);
   assert.equal(e.stops, 1);
@@ -436,7 +436,7 @@ test('Bahrain International Circuit preserves 5.412 km scale, desert elevation, 
 });
 
 test('Sakhir shoulders follow the varying track width, stay inside the barriers and use the correct dry and wet grip', () => {
-  const T = buildTrack(TRACKS.find(t => t.id === 'bahrain'));
+  const T = buildTrack(TRACKS.find(t => t.id === 'dunes'));
   const at = m => Math.round(m / T.ds);
   assert.ok(T.halfWidth[at(520)] > 8.5 && T.halfWidth[at(2500)] === 7);
   for (const side of [1, -1]) {
@@ -474,7 +474,7 @@ test('Sakhir shoulders follow the varying track width, stay inside the barriers 
 });
 
 test('Sakhir relief loads the car through dips and resolves each wheel over the raised kerb teeth', () => {
-  const T = buildTrack(TRACKS.find(t => t.id === 'bahrain'));
+  const T = buildTrack(TRACKS.find(t => t.id === 'dunes'));
   const at = m => Math.round(m / T.ds);
   assert.ok(T.verticalCurve[at(2482)] < 0 && T.verticalCurve[at(2576)] > 0);
   const load = curve => {

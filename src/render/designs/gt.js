@@ -2,14 +2,14 @@ import { mix, PI, sin, cos, abs, sections, sides, clamp } from './surfaces.js';
 import { mirrors } from './aero.js';
 import { cabin, scoop } from './cabin.js';
 import { noseDetails, sideDetails } from './gt-revision.js';
-import { porscheShell } from './gt-911.js';
+import { falkeShell } from './gt-falke.js';
 import { tailDetails } from './gt-tail.js';
 
 // Station data is [longitudinal position, hood/deck center, shoulder, half beam].
 // The center line stays close to the shoulder through both axles. The roof
 // terminates in the deck itself rather than at the bottom of a recessed trough.
 const profiles = {
-  mclaren:{
+  marlow:{
     glass:[.933,.314,-.309,-1.218,.716,1.18,.752,.521],
     stations:[
       [-2.232,.66,.669,.881],[-2.106,.714,.739,.96],[-1.77,.753,.787,.987],
@@ -19,7 +19,7 @@ const profiles = {
       [2.457,.334,.346,.883]],
     wing:1.158, rear:.554, corner:.295,
   },
-  ferrari:{
+  volante:{
     glass:[.859,.228,-.386,-1.149,.733,1.169,.762,.542],
     stations:[
       [-2.232,.733,.741,.901],[-2.14,.763,.793,.963],[-1.774,.77,.802,.99],
@@ -29,7 +29,7 @@ const profiles = {
       [2.477,.382,.388,.898]],
     wing:1.164, rear:.563, corner:.296,
   },
-  aston:{
+  ashford:{
     glass:[.713,.019,-.533,-1.405,.779,1.212,.773,.55],
     stations:[
       [-2.286,.716,.678,.86],[-2.163,.79,.756,.958],[-1.869,.795,.82,1.001],
@@ -43,7 +43,7 @@ const profiles = {
 
 function standardShell({id,a,b,variant:v}) {
   const data=profiles[id], wide=v===2, long=v===3;
-  const aston=id==='aston', mc=id==='mclaren';
+  const ashford=id==='ashford', mc=id==='marlow';
   const glass=data.glass.slice();
   if(!v) { glass[2]+=.055; glass[6]-=.019; glass[5]+=.009; }
   if(wide) { glass[5]+=.016; glass[6]+=.014; glass[7]+=.018; }
@@ -55,7 +55,7 @@ function standardShell({id,a,b,variant:v}) {
     return [x+over*(long ? .026:wide?-.038:!v?-.052:0)-rear*(long ? .046:wide?-.03:!v?-.054:0),
       y+lift+rear*(wide ? .015:long ? .022:0), c+lift+shoulder*(wide ? .021:0),
       w+shoulder*(wide ? .024:long?-.009:0)+
-        (mc?.071:aston?.043:.057)*Math.exp(-((x/1.013)**4))];
+        (mc?.071:ashford?.043:.057)*Math.exp(-((x/1.013)**4))];
   });
   const nose=rows.at(-1)[0], tail=rows[0][0], profile=sections(rows);
   // Keep the longitudinal stations ordered through the corners. Rounding
@@ -65,7 +65,7 @@ function standardShell({id,a,b,variant:v}) {
   const plan=(x,z)=>{
     const front=clamp((x-a-.273)/(nose-a-.273));
     const rear=clamp((-x-b-.296)/(-tail-b-.296));
-    const sweep=(mc?.297:aston?.212:.236)*z*z+.064*z**8;
+    const sweep=(mc?.297:ashford?.212:.236)*z*z+.064*z**8;
     const corner=data.corner*(.71*z*z+.39*z**8);
     return x-smooth(front)*sweep+smooth(rear)*corner;
   };
@@ -80,13 +80,13 @@ function standardShell({id,a,b,variant:v}) {
     const bevel=(.116-.071*arch)*(1-q)**2;
     const lift=clamp((x-glass[0])/(nose-glass[0]));
     const taper=sin(lift*PI)**2;
-    const bulge=(aston ? .012:.025)+(wide ? .019:long?-.006:0);
+    const bulge=(ashford ? .012:.025)+(wide ? .019:long?-.006:0);
     const crown=bulge*(1-u*u)**2*taper;
     // The hood shut lines sit in a shallow crease beneath the shoulders.
     const gauss=(a,b)=>Math.exp(-((a/b)**2));
-    const fender=(aston?.012:.027)*gauss(x-a,.57)*gauss(f-.828,.133);
-    const crease=gauss(f-(aston?.544:mc?.512:.468)-.114*(1-lift),.06);
-    const channel=(aston?.009:mc?.021:.014)*crease*taper;
+    const fender=(ashford?.012:.027)*gauss(x-a,.57)*gauss(f-.828,.133);
+    const crease=gauss(f-(ashford?.544:mc?.512:.468)-.114*(1-lift),.06);
+    const channel=(ashford?.009:mc?.021:.014)*crease*taper;
     const haunch=.019*gauss(x+b,.561)*gauss(f-.77,.182);
     const s=y+fender+haunch+(c-y)*u**3*(10-15*u+6*u*u)+crown-bevel-channel;
     const cockpit=clamp((glass[0]+.128*(1-t*t)-x)/.124)*clamp((x-glass[2]+.187)/.121)*
@@ -98,11 +98,11 @@ function standardShell({id,a,b,variant:v}) {
     const [px,h,w]=top(x,1);
     const t=clamp((y-.089)/(h-.089));
     const arch=clamp((Math.min(abs(x-a),abs(x+b))-.373)/.38);
-    const waist=(mc ? .046:id==='ferrari'?.033:.022)*arch*sin(t*PI)**2;
+    const waist=(mc ? .046:id==='volante'?.033:.022)*arch*sin(t*PI)**2;
     const rear=clamp((-x-b-.397)/(-tail-b-.397));
     const tuck=rear**2*(1-t)**1.68;
     const scallop=rear*.028*sin(PI*t)**2;
-    return [px+(aston ? .117:.083)*tuck,y,s*(w-waist-.021*(1-t)**3-.044*tuck-scallop+d)];
+    return [px+(ashford ? .117:.083)*tuck,y,s*(w-waist-.021*(1-t)**3-.044*tuck-scallop+d)];
   };
   const face=(front,z,y,d=0)=>{
     const x=front?nose:tail, w=profile(x)[2];
@@ -110,12 +110,12 @@ function standardShell({id,a,b,variant:v}) {
     const t=clamp((y-.089)/(cap-.089));
     const f=abs(z)/w;
     const mid=Math.exp(-(((t-.487)/.199)**2));
-    const waist=front ? (aston?.036:mc?.05:.031) : (mc?.104:.081);
+    const waist=front ? (ashford?.036:mc?.05:.031) : (mc?.104:.081);
     const recess=waist*mid*(1-.547*f**5);
-    const chin=front ? (aston?.034:mc?.05:.045) : .057;
+    const chin=front ? (ashford?.034:mc?.05:.045) : .057;
     const curve=chin*sin(PI*t)-.024*(1-t)**3-recess;
     const tuck=front?0:(1-t)**1.68;
-    return [plan(x,z)+(front?1:-1)*(curve+d)+(aston ? .117:.083)*tuck,
+    return [plan(x,z)+(front?1:-1)*(curve+d)+(ashford ? .117:.083)*tuck,
       y,z*(1-(.021*(1-t)**3+.044*tuck)/w)];
   };
   return {nose,tail,top,hood,flank,face,glass,wing:data.wing,rear:data.rear,
@@ -127,8 +127,8 @@ function standardShell({id,a,b,variant:v}) {
 function bodywork(k,spec) {
   const {surface,m,rod,tube}=k;
   const {id,a,b,variant:v,radius}=spec, wide=v===2;
-  const p=id==='porsche', aston=id==='aston', mc=id==='mclaren';
-  const shell=p ? porscheShell(spec) : standardShell(spec);
+  const p=id==='falke', ashford=id==='ashford', mc=id==='marlow';
+  const shell=p ? falkeShell(spec) : standardShell(spec);
   const {nose,tail,top,flank,face,lower}=shell;
   const arch=radius+.027;
   surface(m.paint,216,104,(u,t)=>top(mix(tail,nose,.5-.5*cos(PI*u)),sin((t-.5)*PI)));
@@ -175,8 +175,8 @@ function bodywork(k,spec) {
   // back beside the wheel openings and turn its outer tips upwards.
   const splitter=(t,u,h=0)=>{
     const f=abs(t), z=t*((wide?1.053:1.025)-.023*u);
-    const reach=(p?.209:mc?.153:aston?.139:.176)+[-.021,0,.046,.017][v];
-    const bow=(p?.161:aston?.135:mc?.22:.191)*f*f+.288*f**10;
+    const reach=(p?.209:mc?.153:ashford?.139:.176)+[-.021,0,.046,.017][v];
+    const bow=(p?.161:ashford?.135:mc?.22:.191)*f*f+.288*f**10;
     const scallop=(mc?.053:p?.022:.043)*sin(PI*f)**2;
     const tip=nose+reach-bow-scallop;
     const sweep=u**2;
@@ -202,14 +202,14 @@ function bodywork(k,spec) {
   for(const s of sides) {
     const end=(u,t)=>{
       const [x,y,z]=splitter(s*(.747+.25*u),0,thickness);
-      const height=(mc?.096:aston?.073:.062)*u*u;
+      const height=(mc?.096:ashford?.073:.062)*u*u;
       return [x-.132*t*u,y+height*t,s*.008*t+z];
     };
     surface(m.carbon,32,5,end);
     tube(m.mesh,Array.from({length:33},(_,i)=>end(i/32,1)),.005);
     surface(m.carbon,32,5,(u,t)=>{
       const [x,y,z]=end(u,1);
-      return [x+.058*t*u,y-t*(mc?.096:aston?.073:.062)*u*u,z-.028*s*t];
+      return [x+.058*t*u,y-t*(mc?.096:ashford?.073:.062)*u*u,z-.028*s*t];
     });
     if(!k.low) for(let j=0;j<7;j++) {
       const point=d=>splitter(s*(.076+.112*j),.165,d);
@@ -226,7 +226,7 @@ export function grandTourer(k,spec) {
   const {id}=spec;
   const [x,,,,belt,h]=shell.glass;
   cabin(k,spec,shell.glass,shell.hood);
-  if(id==='mclaren' || id==='ferrari') scoop(k,.026,h,.902,id==='ferrari' ? .104:.102);
+  if(id==='marlow' || id==='volante') scoop(k,.026,h,.902,id==='volante' ? .104:.102);
   mirrors(k,spec,[x-.144,belt+.022,.724],[x-.059,belt+.139,1.043]);
   noseDetails(k,spec,shell);
   for (const s of sides) sideDetails(k,spec,shell,s);

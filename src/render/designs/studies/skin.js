@@ -47,7 +47,7 @@ function lampSeat(v) {
 // crown of the wheel house, end of the shoulder roll, half beam, and
 // lateral location of the crown. All dimensions in the game's axle frame.
 export function skin({id,a,b,variant:v}) {
-  const rsr=id==='porsche';
+  const rsr=id==='falke';
   // Bring the entire 911 tail assembly forward by 20 mm. The taper stops
   // before the wheel arch, leaving the wheelbase and rear screen alone.
   const trim=rsr && v===2?.02:0;

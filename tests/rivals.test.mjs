@@ -61,7 +61,7 @@ test('every race car has three progressively lighter shells with working rear li
 });
 
 test('the new GTs share all three shells while retaining each driver’s colours and braking', () => {
-  for (const id of ['porsche','aston']) {
+  for (const id of ['falke','ashford']) {
     const a = buildDesign(id,defaultDesign[id],{low:true,team}).userData;
     const b = buildDesign(id,defaultDesign[id],{low:true,team:{color:'#128bcd',color2:'#aabbcc'}}).userData;
     try {
@@ -83,8 +83,8 @@ test('the new GTs share all three shells while retaining each driver’s colours
 });
 
 test('two drivers share geometry but keep their colours, lights and moving parts separate', () => {
-  const a = buildDesign('f1',defaultDesign.f1,{low:true,team}).userData;
-  const b = buildDesign('f1',defaultDesign.f1,{low:true,team:{color:'#128bcd',color2:'#aabbcc'}}).userData;
+  const a = buildDesign('formA',defaultDesign.formA,{low:true,team}).userData;
+  const b = buildDesign('formA',defaultDesign.formA,{low:true,team:{color:'#128bcd',color2:'#aabbcc'}}).userData;
   const first = distantDesign(a), second = distantDesign(b);
   assert.equal(first.children[0].geometry,second.children[0].geometry);
   assert.equal(a.wheels[0].disc.geometry,b.wheels[0].disc.geometry);

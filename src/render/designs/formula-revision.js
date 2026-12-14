@@ -5,7 +5,7 @@ import { tireHalfWidth } from './wheels.js';
 export function runningGear(k,spec,mono) {
   const {m,rod,oval}=k;
   const {a,b,radius:r,track}=spec;
-  const senior=spec.id==='f1';
+  const senior=spec.id==='formA';
   // The inner face is shared with the wheel builder. Uprights overlap the
   // backing plate, and every arm starts inside the sampled chassis surface.
   for(const front of [true,false]) for(const s of sides) {
@@ -80,7 +80,7 @@ export function underbody(k,spec,tail) {
     // Sweep the outboard inlet around the tyre. Use the same station
     // for both skins, end caps, flow fences and raised floor edge.
     const blend=clamp((station-end+.774)/.774);
-    const sweep=id==='f1' ? .096*f*f+.222*f**6 : 0;
+    const sweep=id==='formA' ? .096*f*f+.222*f**6 : 0;
     const x=station-sweep*blend*blend*(3-2*blend);
     const rear=clamp((-b+.409-x)/(-b+.409-start));
     const entry=clamp((station-end+.457)/.457);
@@ -88,8 +88,8 @@ export function underbody(k,spec,tail) {
     const pinch=arch(x,-b);
     const width=x < -b
       ? mix(.497, [.537,.556,.591,.512][v],clamp((-x-b-.28)/.49)**2)
-      : mix(.497,(id==='f2' ? .791:.867)+[.009,.005,.022,-.021][v],pinch*pinch*(3-2*pinch));
-    const lip=(x < -b ? 0 : 1)*(id==='f2' ? .017:.025)*pinch*f**14;
+      : mix(.497,(id==='formB' ? .791:.867)+[.009,.005,.022,-.021][v],pinch*pinch*(3-2*pinch));
+    const lip=(x < -b ? 0 : 1)*(id==='formB' ? .017:.025)*pinch*f**14;
     const ramp=exit*rear**2*(.64+.36*lane)+.09*entry**2*lane;
     return [x,.037+ramp+lip+top*(.019+.007*f**3),t*width];
   };
@@ -106,7 +106,7 @@ export function underbody(k,spec,tail) {
     };
     tube(m.carbon,Array.from({length:40},(_,i)=>edge(i/39,1)),.011);
     surface(m.accent,40,3,(u,t)=>edge(u,t));
-    if(id==='f1') {
+    if(id==='formA') {
       const deck=(x,f,d=0)=>{
         const [px,y,z]=floor(unit(x),s*f,1);
         return [px,y+d,z];
@@ -167,7 +167,7 @@ export function underbody(k,spec,tail) {
       return [x,mix(.052,y,t),z-.095*t*s];
     });
   }
-  if(id==='f1') {
+  if(id==='formA') {
     // The skid plank sits in the flat central strip between the tunnels.
     const x0=-b+.43, plank=m.inner.clone();
     plank.color.set(0x79593e); plank.metalness=.08; plank.roughness=.81;
@@ -194,13 +194,13 @@ export function underbody(k,spec,tail) {
 export function noseWing(k,spec,tip,noseHeight) {
   const {m,tube,plate,label,rod}=k;
   const {id}=spec;
-  // F2 candidate 2 keeps its monocoque and uses the complete fourth
+  // FB candidate 2 keeps its monocoque and uses the complete fourth
   // wing package, including the pylons and the swept endplates.
-  const v=id==='f2' && spec.variant===1 ? 3 : spec.variant;
-  const junior=id==='f2', span=junior ? .908:.978;
+  const v=id==='formB' && spec.variant===1 ? 3 : spec.variant;
+  const junior=id==='formB', span=junior ? .908:.978;
   const count=junior?3:4, x=tip+(junior ? .117:.081);
   // Leave room for the swept tyre, including the bevel on the endplate.
-  // Pack the elements into the available chord on the shorter F2 nose.
+  // Pack the elements into the available chord on the shorter FB nose.
   const sweep=[.111,.127,.092,.165][v]*(junior?.395:.89);
   const length=Math.min(junior?.429:.611,x-sweep-spec.a-.426);
   const main=junior ? .427*length:.223, step=(length-main-.014)/(count-1);
@@ -254,7 +254,7 @@ export function noseWing(k,spec,tip,noseHeight) {
 export function tailWing(k,spec,tail) {
   const {m,tube,plate,rod}=k;
   const {variant:v,id}=spec;
-  const jr=id==='f2', span=jr ? .558:.616, drop=[.042,.017,.032,.006][v];
+  const jr=id==='formB', span=jr ? .558:.616, drop=[.042,.017,.032,.006][v];
   const h=(jr ? .916:.944)+[.014,0,.037,-.017][v], chord=[.334,.347,.379,.315][v];
   const rise=[.116,.077,.094,.058][v], x=tail+chord;
   const arc=t=>drop*(t*t-1);

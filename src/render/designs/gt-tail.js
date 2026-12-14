@@ -2,7 +2,7 @@ import { PI, clamp, cos, sin, mix, sides } from './surfaces.js';
 import { foil } from './aero.js';
 import { aperture } from './cabin.js';
 import { intake } from './gt-duct.js';
-import { porscheTail } from './gt-911.js';
+import { falkeTail } from './gt-falke.js';
 import { lampCase } from './optics.js';
 
 const path=(fn,n=46)=>Array.from({length:n+1},(_,i)=>fn(i/n));
@@ -25,8 +25,8 @@ function outlet(k,back,z,y,r) {
 
 function bumper(k,{id},{back,tail,hood,flank}) {
   const {m,surface,tube,rod}=k;
-  const mc=id==='mclaren', aston=id==='aston';
-  if(aston) {
+  const mc=id==='marlow', ashford=id==='ashford';
+  if(ashford) {
     // Wide, cut-away rear panel. Exhausts exit ahead of the rear wheels.
     const vent=(u,t,d=0)=>back(u*(.777+.062*t),.375+.108*t+.039*u**4,d);
     intake(k,vent,.374,m.carbon,6.71,.067);
@@ -80,12 +80,12 @@ function bumper(k,{id},{back,tail,hood,flank}) {
   for(const s of sides) {
     // Quarter-panel evacuation slots and deck grilles follow their own
     // panels, including on the wide and extended-tail variants.
-    if(aston) {
+    if(ashford) {
       const slot=(u,t,d=0)=>flank(tail+.254+.112*u+.027*t,.336+.071*t-.022*u,s,.007+d);
       aperture(k,slot,m.trim,m.inner,.124,.412);
       for(let j=0;j<3;j++) surface(m.mesh,14,3,(u,t)=>slot(1.592*u-.796,.436*j-.499+.102*t,.009+.01*t));
     }
-    if(!aston) {
+    if(!ashford) {
       const vent=(u,t,d=0)=>hood(tail+.531+.227*t,s*(.233+u*.177),.006+d);
       aperture(k,vent,m.carbon,m.black,.099,.374);
       const count=7;
@@ -100,13 +100,13 @@ function bumper(k,{id},{back,tail,hood,flank}) {
       rod(m.metal,latch(-.524,0,.011),latch(.332,0,.011),.003);
     }
   }
-  const h=mc?.375:aston?.423:.534;
-  const light=(u,t,d=0)=>back(.066*u,h+.026*t,d+(mc||aston?.044:.072));
+  const h=mc?.375:ashford?.423:.534;
+  const light=(u,t,d=0)=>back(.066*u,h+.026*t,d+(mc||ashford?.044:.072));
   aperture(k,light,m.mesh,m.inner,.104,.312);
   if(!k.low) for(let i=0;i<8;i++) for(const j of sides) {
     surface(m.red,2,2,(u,v)=>light(-.802+.207*i+.155*u,.301*j+.398*(v-.5),.008));
   } else surface(m.red,4,2,(u,t)=>light(1.622*u-.811,1.016*t-.508,.008));
-  const mount=back(aston?.421:mc?.059:-.365,mc?.454:aston?.329:.455,.026);
+  const mount=back(ashford?.421:mc?.059:-.365,mc?.454:ashford?.329:.455,.026);
   const [x,y,z]=mount;
   rod(m.metal,mount,[x-.043,y,z],.008);
   tube(m.red,path(t=>[x-.046,y+.025*cos(2*PI*t),z+.026*sin(2*PI*t)],22),.005);
@@ -153,7 +153,7 @@ function lightBar(k,{back,flank,tail,rear}) {
 function lightPods(k,{id,variant:v},{back}) {
   const {m,tube,surface}=k;
   for(const s of sides) {
-    if(id==='mclaren') {
+    if(id==='marlow') {
       // The upper blade rolls around the outside of the exhaust mesh.
       const lamp=(u,t,d=0)=>back(s*(.339+.497*u),
         .532+.073*u**3-.023*u+t*(.029+.039*u*u),.052+d);
@@ -191,12 +191,12 @@ function lightPods(k,{id,variant:v},{back}) {
 
 function undertray(k,{id,variant:v},{tail,back}) {
   const {m,tube,surface}=k;
-  const aston=id==='aston', mc=id==='mclaren';
-  const span=aston?.87:.848;
-  const fins=aston?[.19,.419,.739,.964]:mc?[.152,.557,.911]:[.123,.492,.803,.988];
+  const ashford=id==='ashford', mc=id==='marlow';
+  const span=ashford?.87:.848;
+  const fins=ashford?[.19,.419,.739,.964]:mc?[.152,.557,.911]:[.123,.492,.803,.988];
   for(const s of sides) {
     const ramp=(u,f)=>{
-      const height=(aston?.167:mc?.143:.137)+.053*f**4;
+      const height=(ashford?.167:mc?.143:.137)+.053*f**4;
       return [tail-(mc?.063:.075)-(v===2?.04:0)+.79*u+.176*f**4,
         .044+height*(1-u)**2,s*span*f];
     };
@@ -204,7 +204,7 @@ function undertray(k,{id,variant:v},{tail,back}) {
     // Close the void from the exit up to the bumper. The rising edge
     // follows each car's duct layout and flows into both wheel outlets.
     const lip=(f,t)=>{
-      const a=ramp(0,f), b=back(s*f*span,.221+(aston?.079:.055)*f**4,.016);
+      const a=ramp(0,f), b=back(s*f*span,.221+(ashford?.079:.055)*f**4,.016);
       return a.map((x,i)=>mix(x,b[i],t)+(i===1?.009*sin(t*PI):0));
     };
     surface(m.inner,49,5,lip);
@@ -234,18 +234,18 @@ function undertray(k,{id,variant:v},{tail,back}) {
   }
 }
 
-function deckLip({m,surface,tube},hood,tail,back,aston,mc) {
+function deckLip({m,surface,tube},hood,tail,back,ashford,mc) {
   // A subtle trailing kick on the deck. The ends sink into the shoulders.
   const lip=(u,t)=>{
     const f=2*u-1,z=f*.834;
     const [x,y]=hood(tail+mix(.197,.034,t),z);
-    const lift=aston?.061:mc?.016:.027;
+    const lift=ashford?.061:mc?.016:.027;
     return [x-.046*t*t*(1-f**6),y+(lift*t*t-.004)*(1-f**4),z];
   };
   surface(m.paint,76,11,lip);
   surface(m.paint,76,6,(u,t)=>{
     const [x,y,z]=lip(u,1);
-    const pt=back(z,y-(aston?.102:.069),-.018);
+    const pt=back(z,y-(ashford?.102:.069),-.018);
     return [mix(x,pt[0],t),mix(y,pt[1],t),z];
   });
   tube(m.carbon,path(t=>lip(t,1),79),.004);
@@ -253,16 +253,16 @@ function deckLip({m,surface,tube},hood,tail,back,aston,mc) {
 
 function spoiler(k,{id,variant:v},{hood,tail,back,wing}) {
   const {m,tube,surface,plate,rod}=k;
-  const p=id==='porsche', mc=id==='mclaren', aston=id==='aston';
+  const p=id==='falke', mc=id==='marlow', ashford=id==='ashford';
   const wide=v===2, slim=v===3;
-  if(!p) deckLip(k,hood,tail,back,aston,mc);
-  const mount=p?.46:mc?.493:aston?.467:.442;
+  if(!p) deckLip(k,hood,tail,back,ashford,mc);
+  const mount=p?.46:mc?.493:ashford?.467:.442;
   const baseX=tail+(p?.399:.344), baseY=hood(baseX,mount)[1]-.049;
   const x=tail-(p?.316:wide?.176:slim?.143:.151);
   const h=wing+(wide?.049:slim?-.008:!v?-.026:0);
-  const span=(p?1.088:aston?1.021:1.009)+(wide?.021:slim?-.009:0);
-  const chord=(p?.483:aston?.349:mc?.362:.369)*(wide?1.045:!v?.94:1);
-  const rise=(p?.145:mc?.078:aston?.093:.082)+(wide?.012:slim?-.008:0);
+  const span=(p?1.088:ashford?1.021:1.009)+(wide?.021:slim?-.009:0);
+  const chord=(p?.483:ashford?.349:mc?.362:.369)*(wide?1.045:!v?.94:1);
+  const rise=(p?.145:mc?.078:ashford?.093:.082)+(wide?.012:slim?-.008:0);
   const blade=foil(k,m.carbon,span,t=>[x+chord+.016*t*t,h-rise-.011*(1-t*t),chord,rise,.054]);
   const kick=(u,t)=>{
     const [x,y,z]=blade(u*2-1,.998);
@@ -284,8 +284,8 @@ function spoiler(k,{id,variant:v},{hood,tail,back,wing}) {
     }
     const [a,b]=blade(s*mount/span,0),[u,y]=blade(s*mount/span,.568);
     // Anchor the swan neck at the measured leading edge and pitch of the
-    // foil. Porsche's feet sit further forward on the engine cover.
-    const neck=p || aston || (!mc && !slim);
+    // foil. Falke's feet sit further forward on the engine cover.
+    const neck=p || ashford || (!mc && !slim);
     const support=neck?[
       [baseX+.068,baseY],[baseX-.069,baseY],[a+.027,b-.038],
       [a+.023,b+.022],[a+.012,b+.036],[u+.036,y+.022],
@@ -359,10 +359,10 @@ function spoiler(k,{id,variant:v},{hood,tail,back,wing}) {
 
 export function tailDetails(k,spec,shell) {
   const panel={...shell,back:(z,y,d=0)=>shell.face(false,z,y,.007+d)};
-  if(spec.id==='porsche') porscheTail(k,spec,panel,outlet);
+  if(spec.id==='falke') falkeTail(k,spec,panel,outlet);
   else {
     bumper(k,spec,panel);
-    if(spec.id==='aston') lightBar(k,panel);
+    if(spec.id==='ashford') lightBar(k,panel);
     else lightPods(k,spec,panel);
     undertray(k,spec,panel);
   }

@@ -2,11 +2,11 @@
 <script type="module">
 // Builds every car at each detail level and logs triangle counts per batch, or the error.
 import { SHELLS } from '../../src/render/cars/index.js';
-import { f1 } from '../../src/render/cars/f1.js';
-import { f2 } from '../../src/render/cars/f2.js';
+import { formA } from '../../src/render/cars/formA.js';
+import { formB } from '../../src/render/cars/formB.js';
 const only = new URLSearchParams(location.search).get('car');
 for (const q of [1, 0.6, 0.55, 0.35, 0.3]) {
-  for (const [car, build] of Object.entries({ ...SHELLS, f1: (v, k) => ({ geometry: f1(k) }), f2: (v, k) => ({ geometry: f2(k) }) })) {
+  for (const [car, build] of Object.entries({ ...SHELLS, formA: (v, k) => ({ geometry: formA(k) }), formB: (v, k) => ({ geometry: formB(k) }) })) {
     if (only && car !== only) continue;
     try {
       const g = build(car, q).geometry; let total = 0; const parts = [];

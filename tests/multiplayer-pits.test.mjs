@@ -10,7 +10,7 @@ const drive = { ...idle, steer: -.2, throttle: .8 };
 const hallberg = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
 
 function online(T, remote = false) {
-  const grid = [{ isPlayer: true, team: 'Apex', vehicle: 'f1' }];
+  const grid = [{ isPlayer: true, team: 'Apex', vehicle: 'formA' }];
   if (remote) grid.push({ remote: true, friend: true, team: 'Other' });
   const race = new Race(T, { grid, mode: 'race', laps: 5, pits: 'required',
     clock: remote ? null : () => race.time });

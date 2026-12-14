@@ -1,6 +1,6 @@
-import { buildSpaRoad, valleySample } from './spa/road.js';
-import { buildBarcelona } from './barcelona/index.js';
-import { barcelonaNight } from './barcelona/lighting.js';
+import { buildArdennesRoad, valleySample } from './ardennes/road.js';
+import { buildValles } from './valles/index.js';
+import { vallesNight } from './valles/lighting.js';
 // Builds the 3D world for a track: surfaces, barriers, terrain, scenery, sky + lighting.
 // Sim (x, y, h) maps to three (x, h, -y).
 import * as THREE from 'three';
@@ -16,16 +16,16 @@ import { buildBarriers } from './barriers.js';
 import { tintTerrain } from './terraintint.js';
 import { splitForCulling } from './batch.js';
 import { crowdTexture } from './nature.js';
-import { buildSpaLandmarks } from './spa_landmarks.js';
-import { buildSpielbergRoad } from './spielberg/road.js';
-import { buildSpielbergVenue } from './spielberg/venue.js';
-import { hills, cutTerrain, woodland, afternoon } from './spielberg/landscape.js';
-import { buildRoadside } from './bahrain/road.js';
-import { buildVenue } from './bahrain/venue.js';
-import { buildSilverstoneRoad } from './silverstone/road.js';
-import { buildSilverstoneVenue, silverstoneScenery, summerLight } from './silverstone/venue.js';
-import { buildImolaRoad } from './imola/road.js';
-import { buildImolaVenue, imolaLandscape } from './imola/venue.js';
+import { buildArdennesLandmarks } from './ardennes_landmarks.js';
+import { buildStyriaRoad } from './styria/road.js';
+import { buildStyriaVenue } from './styria/venue.js';
+import { hills, cutTerrain, woodland, afternoon } from './styria/landscape.js';
+import { buildRoadside } from './dunes/road.js';
+import { buildVenue } from './dunes/venue.js';
+import { buildAerodromeRoad } from './aerodrome/road.js';
+import { buildAerodromeVenue, aerodromeScenery, summerLight } from './aerodrome/venue.js';
+import { buildSanternoRoad } from './santerno/road.js';
+import { buildSanternoVenue, santernoLandscape } from './santerno/venue.js';
 import { buildHallbergVenue, waldring } from './hallberg.js';
 import * as DT from './detail.js';
 
@@ -70,8 +70,8 @@ function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s 
 
 const SCENERY = {
   waldring,
-  silverstone: silverstoneScenery,
-  imola: imolaLandscape,
+  aerodrome: aerodromeScenery,
+  santerno: santernoLandscape,
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
@@ -89,23 +89,23 @@ export { TIMES };
 
 export function buildWorld(scene, renderer, T, opts) {
   const sc = SCENERY[T.def.scenery] || SCENERY.med;
-  const spielberg = T.id === 'spielberg';
+  const styria = T.id === 'styria';
   const preset = TIMES[opts.time || T.def.time] || TIMES.day;
-  const silverstone = T.id === 'silverstone';
-  const time = silverstone && preset === TIMES.day ? { ...preset, ...summerLight } : spielberg && preset === TIMES.day ? afternoon(preset) : preset;
+  const aerodrome = T.id === 'aerodrome';
+  const time = aerodrome && preset === TIMES.day ? { ...preset, ...summerLight } : styria && preset === TIMES.day ? afternoon(preset) : preset;
   const root = new THREE.Group();
   scene.add(root);
   const w2 = T.width / 2, N = T.N;
   // ---------- sky, sun, environment (sky.js)
-  const light = T.id === 'montmelo' && time.night ? barcelonaNight(time)
+  const light = T.id === 'valles' && time.night ? vallesNight(time)
     : time === TIMES.day && sc.day ? { ...time, ...sc.day } : time;
   const atmo = buildAtmosphere(scene, renderer, { time: light, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
   const activeTime = atmo.time || time;
   const { sun, hemi, sky, envRT } = atmo;
 
   const prof = opts.profile;
-  const surfaces = T.id === 'montmelo' ? buildBarcelona(root, T, opts.pitLimit, activeTime.night)
-    : buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silverstone);
+  const surfaces = T.id === 'valles' ? buildValles(root, T, opts.pitLimit, activeTime.night)
+    : buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodrome);
 
   // start gantry with lights
   const gantry = new THREE.Group();
@@ -113,8 +113,8 @@ export function buildWorld(scene, renderer, T, opts) {
     const i = 0;
     gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
     gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
-    // Spa's truss and uprights are supplied by dressGantry.
-    if (!T.spa) {
+    // Ardennes's truss and uprights are supplied by dressGantry.
+    if (!T.ardennes) {
       const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
       for (const s of [-1, 1]) {
         const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
@@ -231,11 +231,11 @@ export function buildWorld(scene, renderer, T, opts) {
   };
 }
 
-function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silverstone) {
+function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodrome) {
   const w2 = T.width / 2, N = T.N;
   const nearest = nearestFn(T);
-  const sakhir = T.id === 'bahrain';
-  const imola = T.id === 'imola';
+  const sakhir = T.id === 'dunes';
+  const santerno = T.id === 'santerno';
   const edge = i => T.halfWidth?.[i] ?? w2;
   const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
 
@@ -265,7 +265,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       const marb = clamp01((off - 2.7) / 1.8) * (0.12 + 0.88 * cornerK[i]) * (Math.abs(d) < edge(i) - 0.3 ? 1 : 0.5);
       const tone = clamp01(0.5 + (fbm(i * 0.006 + 3, 0.7) - 0.5) * 1.5 + (fbm(i * 0.021 + 3, d * 0.09) - 0.5) * 0.5);
       const s = (i * T.ds + 560) % T.length;
-      const repaired = T.spa && ((s > 755 && s < 905) || (s > 1482 && s < 1958) || (s > 5695 && s < 5808));
+      const repaired = T.ardennes && ((s > 755 && s < 905) || (s > 1482 && s < 1958) || (s > 5695 && s < 5808));
       return [Math.min(1, rub), marb, repaired ? tone * .38 : tone];
     },
   });
@@ -273,23 +273,23 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   trackGeo.deleteAttribute('color');
   const track = new THREE.Mesh(trackGeo, trackMat);
   track.receiveShadow = true;
-  if (T.spa) root.add(...splitForCulling(track, 5).children);
+  if (T.ardennes) root.add(...splitForCulling(track, 5).children);
   // The other custom roads split the mesh after attaching their shader attributes.
-  else if (!spielberg && !sakhir && !silverstone && !imola) root.add(track);
+  else if (!styria && !sakhir && !aerodrome && !santerno) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
-  const lineMat = T.spa ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
+  const lineMat = T.ardennes ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
   if (T.edges) lineMat.polygonOffsetUnits = -2;
   for (const side of [1, -1]) {
     const mask = T.pit?.mergeStart && side === T.pit.side ? i => i * T.ds < T.pit.mergeStart || i * T.ds > T.pit.x1 : null;
-    const g = ribbon(T, { mask, d0: i => side * (edge(i) - (T.spa ? .6 : T.edges ? .2 : .3)), d1: i => side * (edge(i) + (T.spa ? .4 : T.edges ? 0 : -.08)), y: () => 0.01, vScale: 12 });
+    const g = ribbon(T, { mask, d0: i => side * (edge(i) - (T.ardennes ? .6 : T.edges ? .2 : .3)), d1: i => side * (edge(i) + (T.ardennes ? .4 : T.edges ? 0 : -.08)), y: () => 0.01, vScale: 12 });
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
-  const edges = T.spa ? buildSpaRoad(root, T, asp, sc)
-    : spielberg ? buildSpielbergRoad(root, T, asp, track, sc)
-    : silverstone ? buildSilverstoneRoad(root, T, asp, track, sc)
-    : imola ? buildImolaRoad(root, T, asp, track, sc)
+  const edges = T.ardennes ? buildArdennesRoad(root, T, asp, sc)
+    : styria ? buildStyriaRoad(root, T, asp, track, sc)
+    : aerodrome ? buildAerodromeRoad(root, T, asp, track, sc)
+    : santerno ? buildSanternoRoad(root, T, asp, track, sc)
     : sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
@@ -322,7 +322,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   root.add(Object.assign(new THREE.Mesh(mergeGeometries(gridGeos), gridMat), { receiveShadow: true }));
 
   // ---------- barriers, catch fences and tyre walls (barriers.js)
-  if (!T.edges || T.spa) buildBarriers(root, T);
+  if (!T.edges || T.ardennes) buildBarriers(root, T);
 
   // ---------- terrain
   let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, havg = 0;
@@ -336,7 +336,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const nyv = grid ? grid.y.length - 1 : Math.ceil((Y1 - Y0) / spacing);
   const tpos = new Float32Array((nxv + 1) * (nyv + 1) * 3), tuv = new Float32Array((nxv + 1) * (nyv + 1) * 2), tcol = new Float32Array((nxv + 1) * (nyv + 1) * 3);
   const tout = new Float32Array((nxv + 1) * (nyv + 1)); // metres outside the barrier, per vertex
-  const underPaving = sakhir || imola ? new Uint8Array(tout.length) : null;
+  const underPaving = sakhir || santerno ? new Uint8Array(tout.length) : null;
   const midY = (miny + maxy) / 2;
   const seaY = miny - 120; // sea to the "south"
   // the sea surface must sit below the lowest point of the circuit (and its sunk verges),
@@ -346,8 +346,8 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const seaLevel = minH - 7;
   const far = (x, y) => {
     const noise = fbm(x * 0.0025, y * 0.0025);
-    let h = spielberg ? hills(x, y, noise) : havg + (noise - 0.45) * sc.hills * 2;
-    if (T.spa) {
+    let h = styria ? hills(x, y, noise) : havg + (noise - 0.45) * sc.hills * 2;
+    if (T.ardennes) {
       const blend = THREE.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(y)), 1130, 1650);
       h = (valleySample(x, -y) + (noise - .5) * 4) * (1 - blend) + h * blend;
     }
@@ -377,8 +377,8 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       : T.edges
       ? T.h[i] + camberY(T, i, lat) - 1.6 + 1.21 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 7, wallHere + 1)
       : T.h[i] - 3.0 + 2.55 * THREE.MathUtils.smoothstep(nr.dist, wallHere - 1.0, wallHere + 2.5);
-    const t = T.spa ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 3, wallHere + 54)
-      : spielberg ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
+    const t = T.ardennes ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 3, wallHere + 54)
+      : styria ? THREE.MathUtils.smoothstep(nr.dist, wallHere + 4, wallHere + 65)
       : THREE.MathUtils.smoothstep(nr.dist, wl + 4, wl + 180);
     let h = near * (1 - t) + far(x, y) * t;
     if (sc.ground && nr.dist > wallHere + 5) h = sc.ground(T, x, y, h, nr.dist - wallHere);
@@ -417,7 +417,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       const edge = T.edges[r.lat > 0 ? 1 : -1];
       underPaving[p] = r.dist + spacing < edge.paved[r.i]
         && Math.abs(T.kappa[r.i]) < 1 / 500 && Math.abs(T.grade[r.i]) < 0.005;
-    } else if (imola) {
+    } else if (santerno) {
       // Only trim beneath the continuous pit apron. Keep two cells at
       // the outer wall and all the backing beneath the hillside turns.
       underPaving[p] = T.pit.wall[r.i] && r.lat * T.pit.side > 0
@@ -426,7 +426,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     tout[p] = r.dist - r.wl;
     p++;
   }
-  const buried = spielberg && cutTerrain(T, tpos, nxv + 1, spacing);
+  const buried = styria && cutTerrain(T, tpos, nxv + 1, spacing);
   const tidx = [];
   for (let yv = 0; yv < nyv; yv++) for (let xv = 0; xv < nxv; xv++) {
     const a = yv * (nxv + 1) + xv, b = a + 1, c = a + nxv + 1, d = c + 1;
@@ -451,10 +451,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
     // Vertex tints for fields, woodland floor, steep ground and beaches.
     tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
-  const ttex = sakhir || silverstone || imola ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
+  const ttex = sakhir || aerodrome || santerno ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, {
     base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, vertexColors: true, sandy: !!sc.sandy,
-    stripe: spielberg ? 0.048 : silverstone ? .05 : 0, stripeW: spielberg ? 8 : silverstone ? 6 : 2.6,
+    stripe: styria ? 0.048 : aerodrome ? .05 : 0, stripeW: styria ? 8 : aerodrome ? 6 : 2.6,
   }));
   sc.paintTerrain?.(terrain.material);
   terrain.receiveShadow = true;
@@ -499,7 +499,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const customStands = spielberg || sakhir || silverstone || imola || T.spa;
+  const customStands = styria || sakhir || aerodrome || santerno || T.ardennes;
   const standMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
   const roofMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
   const crowdMat = customStands ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
@@ -584,16 +584,16 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   const surfaces = { track: trackMat, line: lineMat, ...edges };
   if (sc === waldring) {
     buildHallbergVenue(root, T, { night: activeTime.night, surfaces, grid: gridMat, finish: sf.material });
-  } else if (T.id === 'spa') {
-    const lm = buildSpaLandmarks(root, T, { heightAt, night: !!activeTime.night });
+  } else if (T.id === 'ardennes') {
+    const lm = buildArdennesLandmarks(root, T, { heightAt, night: !!activeTime.night });
     treeClear.push(...lm.clearZones);
-  } else if (spielberg) {
+  } else if (styria) {
     root.userData.woodland = woodland;
-    buildSpielbergVenue(root, T, heightAt);
-  } else if (silverstone) {
-    treeClear.push(...buildSilverstoneVenue(root, T, heightAt));
-  } else if (imola) {
-    treeClear.push(...buildImolaVenue(root, T, heightAt));
+    buildStyriaVenue(root, T, heightAt);
+  } else if (aerodrome) {
+    treeClear.push(...buildAerodromeVenue(root, T, heightAt));
+  } else if (santerno) {
+    treeClear.push(...buildSanternoVenue(root, T, heightAt));
   } else if (sakhir) {
     treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night }));
   }
@@ -623,8 +623,8 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
       if (r.dist < r.wl + edgePad) continue;
       if (!dense && r.dist > 500 && rnd() < 0.85) continue;
       if (sc.sea && r.h < seaLevel + 3) continue;
-      if (spielberg ? !woodland(x, y) : fbm(x * 0.006 + 7, y * 0.006) < clumpMin) continue; // clumps and clearings
-      if (T.spa && Math.max(Math.abs(x), Math.abs(y)) < 1130 && rnd() > .1 + valleySample(x, -y, true)) continue;
+      if (styria ? !woodland(x, y) : fbm(x * 0.006 + 7, y * 0.006) < clumpMin) continue; // clumps and clearings
+      if (T.ardennes && Math.max(Math.abs(x), Math.abs(y)) < 1130 && rnd() > .1 + valleySample(x, -y, true)) continue;
       if (treeClear.length && clearBlocked(x, y)) continue;
       const kind = sc.kinds[Math.floor(rnd() * sc.kinds.length)];
       const scale = 0.7 + rnd() * 0.75, rotation = rnd() * Math.PI;
@@ -648,7 +648,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   }
 
   // sponsor bridge over the second DRS straight (or mid-lap); skip circuits with their own bridges
-  if (T.id !== 'spa' && T.id !== 'spielberg' && sc !== waldring && !T.edges) {
+  if (T.id !== 'ardennes' && T.id !== 'styria' && sc !== waldring && !T.edges) {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();
@@ -722,7 +722,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, spielberg, silv
   }
 
   // ---------- distant ridges for depth (clouds are part of the sky dome)
-  if (!silverstone) atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
+  if (!aerodrome) atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
 
   return surfaces;
 }
@@ -782,7 +782,7 @@ function standardEdges(root, T, sc, asp) {
   const runMat = runoffSurface(asp);
   const hasStriped = T.runoffL.some((v) => v >= 2) || T.runoffR.some((v) => v >= 2);
   const [rc1, rc2] = T.def.runoffColors || ['#a81e24', '#c9a21b'];
-  const stripedMat = hasStriped ? new THREE.MeshStandardMaterial({ map: TX.spaRunoff(rc1, rc2), roughness: 0.88 }) : null;
+  const stripedMat = hasStriped ? new THREE.MeshStandardMaterial({ map: TX.ardennesRunoff(rc1, rc2), roughness: 0.88 }) : null;
   const gv = TX.gravel();
   const gravelMat = gravelSurface(gv);
   const mg = sc.sandy ? TX.sand() : TX.mowedGrass(sc.grass, sc.dry);

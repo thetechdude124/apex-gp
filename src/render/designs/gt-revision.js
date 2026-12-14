@@ -32,19 +32,19 @@ function lampProjector(hood,nose,s,layout,low) {
 function frontLights(k,spec,{nose,hood},s) {
   const {m,tube,surface}=k, {id,variant:v}=spec;
   const wide=v===2, slim=v===3;
-  const p=id==='porsche', mc=id==='mclaren', aston=id==='aston';
+  const p=id==='falke', mc=id==='marlow', ashford=id==='ashford';
   const layout=(u,t)=>{
     u*=wide?1.024:slim?.977:1;
     if(p) return [.696+.138*u+.008*t,.607+.125*t-.007*u];
     if(mc) return [.684+.187*u*(1+.249*t)+.041*t,.503+.113*t+.039*u+.009*u*u];
-    if(aston) return [.697+.143*u*(1-.115*t)+.017*t,.621+.086*t+.037*u+.009*u*u];
+    if(ashford) return [.697+.143*u*(1-.115*t)+.017*t,.621+.086*t+.037*u+.009*u*u];
     // 296 lamps taper to a narrow bright inner tip. The outer optical
     // bay is higher, following the line of the front wheel arch.
     return [.714+.192*u+.026*t,.546+(.069+.021*u)*t+.046*u+.012*u*u];
   };
   const point=lampProjector(hood,nose,s,layout,k.low);
   if(s>0) spec.lampAt=point(0,0,.038);
-  const shape=p?.996:mc?.763:aston?.705:.393;
+  const shape=p?.996:mc?.763:ashford?.705:.393;
   const ring=lampCase(k,point,shape);
   const arc=(start,end,r,mat,thickness,d=.019)=>{
     tube(mat,Array.from({length:43},(_,j)=>ring(mix(start,end,j/42),r,d)),thickness);
@@ -91,7 +91,7 @@ function frontLights(k,spec,{nose,hood},s) {
     }
     arc(.512,.935,.861,m.carbon,.006);
     arc(-.061,.142,.787,m.light,.004);
-  } else if(aston) {
+  } else if(ashford) {
     arc(.037,.404,.86,m.metal,.003);
     arc(.55,.923,.866,m.chrome,.0024);
     projector(k,point,-.351,-.132,.262,.428);
@@ -123,15 +123,15 @@ export function noseDetails(k,spec,shell) {
   const {surface,m,tube,rod}=k;
   const {id,variant:v,a}=spec;
   const {nose,face,hood,flank,glass}=shell;
-  const p=id==='porsche', mc=id==='mclaren', aston=id==='aston';
+  const p=id==='falke', mc=id==='marlow', ashford=id==='ashford';
   const wide=v===2, slim=v===3;
-  // Different air paths at the four noses. The Vantage mouth spans
+  // Different air paths at the four noses. The Vanguard mouth spans
   // the clamshell, the other noses have dedicated outboard brake ducts.
-  const w=(aston?.679:p?.44:mc?.452:.539)*(wide?1.021:slim?.98:1);
+  const w=(ashford?.679:p?.44:mc?.452:.539)*(wide?1.021:slim?.98:1);
   const grille=(u,t,h=0)=>{
-    const f=abs(u), z=u*w*(1+t*(aston?-.052:mc?-.211:p?.016:-.114));
+    const f=abs(u), z=u*w*(1+t*(ashford?-.052:mc?-.211:p?.016:-.114));
     let y;
-    if(aston) {
+    if(ashford) {
       // A plain wide opening: flat top edge, gently rounded ends.
       const high=.43-.05*f**4;
       y=mix(.137+.026*f*f,high,.5+.5*t);
@@ -141,7 +141,7 @@ export function noseDetails(k,spec,shell) {
     else y=.219+.111*t+.025*f**3+.009*cos(PI*u);
     return face(true,z,y,h+.005);
   };
-  const outline=intake(k,grille,aston?.268:p?.315:mc?.453:.367,m.carbon,aston?4.01:5.5,aston?.044:.083);
+  const outline=intake(k,grille,ashford?.268:p?.315:mc?.453:.367,m.carbon,ashford?4.01:5.5,ashford?.044:.083);
   // The valance is continuous from the lower bumper all the way down
   // to the tray. Both endpoints come from the body and splitter surfaces.
   surface(m.carbon,90,6,(u,t)=>{
@@ -150,7 +150,7 @@ export function noseDetails(k,spec,shell) {
     const lower=shell.splitter(pz/1.0145,.47,.036);
     return [mix(x,lower[0],t),mix(y,lower[1],t),pz];
   });
-  if(aston) {
+  if(ashford) {
     const edge=slim?m.mesh:m.accent;
     const rail=Array.from({length:168},(_,j)=>outline(j/168,.979,.039));
     tube(edge,rail,.0055,true,172);
@@ -187,7 +187,7 @@ export function noseDetails(k,spec,shell) {
   }
   for(const s of sides) {
     frontLights(k,spec,shell,s);
-    if(!aston) {
+    if(!ashford) {
       const w=mc ? .173:p ? .181:.14;
       const duct=(u,t,h=0)=>{
         const z=(mc?.695:p?.679:.733)+u*w+(p?.009:mc?-.017:.014)*t;
@@ -218,7 +218,7 @@ export function noseDetails(k,spec,shell) {
     }
     if(!k.low) {
       // Short stays terminate on the splitter and inside the opening lip.
-      const z=s*(aston?.733:p?.475:mc?.482:.568);
+      const z=s*(ashford?.733:p?.475:mc?.482:.568);
       const base=shell.splitter(z/1.02,.209,.04);
       const root=face(true,z,.183,.013);
       rod(m.metal,base,root,.005);
@@ -226,7 +226,7 @@ export function noseDetails(k,spec,shell) {
       k.oval(m.mesh,root,[.016,.015,.014]);
     }
     // A pair of sculpted shut lines and functional extraction slots leave the
-    // center of the hood intact. The Porsche has one transverse radiator exit.
+    // center of the hood intact. The Falke has one transverse radiator exit.
     const cut=Array.from({length:32},(_,n)=>{
       const t=n/31;
       return hood(mix(nose-.116,glass[0]+.069,t),s*(.451+.123*t+.06*t*t),.003);
@@ -243,11 +243,11 @@ export function noseDetails(k,spec,shell) {
     }
     if(!p) {
       const vent=(u,t,d=0)=>{
-        const x=nose-(aston?1.053:mc ? .777:.81)+(wide ? .193:slim ? .11:.155)*t;
-        const z=s*((aston ? .441:.35)+u*(wide ? .119:.093)-(mc ? .073:.033)*t);
+        const x=nose-(ashford?1.053:mc ? .777:.81)+(wide ? .193:slim ? .11:.155)*t;
+        const z=s*((ashford ? .441:.35)+u*(wide ? .119:.093)-(mc ? .073:.033)*t);
         return hood(x,z,d+.004);
       };
-      aperture(k,vent,m.carbon,m.black,.103,aston ? .271:.492);
+      aperture(k,vent,m.carbon,m.black,.103,ashford ? .271:.492);
       for(let j=0;j<(slim?2:4);j++) {
         surface(m.mesh,13,4,(u,t)=>vent((u-.5)*1.738,(slim?-.417+j*.738:-.687+j*.397)+.173*t,.009+.014*t));
       }
@@ -278,7 +278,7 @@ export function sideDetails(k,spec,shell,s) {
   const {m,surface,tube}=k;
   const {id,variant:v,a,b}=spec;
   const {flank,glass}=shell;
-  const mc=id==='mclaren', p=id==='porsche', aston=id==='aston';
+  const mc=id==='marlow', p=id==='falke', ashford=id==='ashford';
   const wide=v===2, slim=v===3;
   const at=(x,y,d=.006)=>flank(x,y,s,d);
   const x0=-b+.409, x1=a-.411;
@@ -296,7 +296,7 @@ export function sideDetails(k,spec,shell,s) {
   surface(m.trim,58,12,(u,t)=>waist(u,t));
   surface(m.accent,58,2,(u,t)=>waist(u,.98+.071*t,.002));
   const front=glass[0]-.043;
-  const end=x0+(mc ? .436:aston ? .049:.312);
+  const end=x0+(mc ? .436:ashford ? .049:.312);
   const seam=[[end+.038,glass[4]],[end,.603],[end+.079,.262],[end+.184,.215],
     [front-.053,.209],[front+.066,.413],[front,glass[4]]];
   tube(m.inner,seam.map(([x,y])=>at(x,Math.min(y,shell.top(x,1)[1]-.004))),.0035,false,41);
@@ -314,10 +314,10 @@ export function sideDetails(k,spec,shell,s) {
     aperture(k,slot,m.carbon,m.inner,.135,.427);
     for(let j=0;j<4;j++) surface(m.trim,12,3,(u,t)=>slot(u*1.52-.76,.667-.395*j-.13*t,.011+.019*t));
   } else {
-    const center=aston?x1-.139:mc?x0+.181:x0+.137;
-    const width=(mc ? .231:aston ? .119:.154)*(wide?1.093:slim ? .9:1);
-    const vent=(u,t,d=0)=>at(center+width*u*(1+.154*t)+(aston ? .029:mc?-.109:.047)*t,
-      (aston?.449:mc?.436:.542)+(mc?.212:aston?.173:.125)*t+(mc?-.067:aston?0:.031)*u,d+.011);
+    const center=ashford?x1-.139:mc?x0+.181:x0+.137;
+    const width=(mc ? .231:ashford ? .119:.154)*(wide?1.093:slim ? .9:1);
+    const vent=(u,t,d=0)=>at(center+width*u*(1+.154*t)+(ashford ? .029:mc?-.109:.047)*t,
+      (ashford?.449:mc?.436:.542)+(mc?.212:ashford?.173:.125)*t+(mc?-.067:ashford?0:.031)*u,d+.011);
     aperture(k,vent,m.carbon,m.black,.116,mc ? .664:.423);
     for(let j=0;j<3;j++) {
       const t=-.654+.289*j;
@@ -333,7 +333,7 @@ export function sideDetails(k,spec,shell,s) {
       };
       surface(m.paint,48,12,scoop);
       tube(m.accent,Array.from({length:41},(_,j)=>scoop(j/40,0)),.004);
-    } else if(aston) {
+    } else if(ashford) {
       const port=(u,t,d=0)=>at(x0+.347+.133*u,.162+.044*t,.053+d);
       aperture(k,port,m.carbon,m.inner,.103,.419);
       for(const dir of sides) {
@@ -349,7 +349,7 @@ export function sideDetails(k,spec,shell,s) {
       surface(m.paint,21,4,inlet);
     }
   }
-  const numX=aston?-.049:mc ? .485:.228;
+  const numX=ashford?-.049:mc ? .485:.228;
   racePlate(k,(u,t)=>at(numX+s*(u-.5)*.329,.44+.32*(t-.5),.009),'GT');
   k.label('APEX  •  PERFORMANCE',(u,t)=>at(.14+s*(u-.5)*.729,.143+.065*(t-.5),.011),'#ffffff',8.6);
   k.label('APEX',(u,t)=>at(a+.514+(u-.5)*s*.188,.357+.068*(t-.5),.008),k.contrast,3.1);
@@ -377,5 +377,5 @@ export function sideDetails(k,spec,shell,s) {
     }
   }
   if(wide && !p) for(let j=0;j<3;j++) surface(m.carbon,9,18,(u,t)=>
-    at((aston?x0+.018:x1-.194)+.049*j+.038*u+.04*t,.276+.32*t,.015+.021*(1-u)*sin(t*PI)));
+    at((ashford?x0+.018:x1-.194)+.049*j+.038*u+.04*t,.276+.32*t,.015+.021*(1-u)*sin(t*PI)));
 }

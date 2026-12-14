@@ -16,14 +16,14 @@ await import('../src/sound/engine-worklet.js');
 
 test('each round builds on the correct pair of ranked references', () => {
   const expected = [{
-    f1: ['amr25', 'amr24'], f2: ['intake24', 'deep24'],
-    lmp1: ['v6-boost', 'v8-boost'], lmp2: ['v6-boost', 'v8-boost'],
-    porsche: ['touring', 'trumpets'], mclaren: ['bass'], ferrari: ['bank'], aston: ['low', 'vantage'],
+    formA: ['cu25', 'cu24'], formB: ['intake24', 'deep24'],
+    proto1: ['v6-boost', 'v8-boost'], proto2: ['v6-boost', 'v8-boost'],
+    falke: ['touring', 'trumpets'], marlow: ['bass'], volante: ['bank'], ashford: ['low', 'vanguard'],
   }, {
-    f1: ['am-flow', 'am-paired'], f2: ['meca-long', 'meca-roll'],
-    lmp1: ['proto6-distance', 'proto8-pull'], lmp2: ['proto6-distance', 'proto8-pull'],
-    porsche: ['boxer-resonance', 'boxer-road'], mclaren: ['long-pulse', 'long-depth'],
-    ferrari: ['split-pulse', 'split-depth'], aston: ['low-cruise', 'low-bark'],
+    formA: ['cu-flow', 'cu-paired'], formB: ['fb-long', 'fb-roll'],
+    proto1: ['proto6-distance', 'proto8-pull'], proto2: ['proto6-distance', 'proto8-pull'],
+    falke: ['boxer-resonance', 'boxer-road'], marlow: ['long-pulse', 'long-depth'],
+    volante: ['split-pulse', 'split-depth'], ashford: ['low-cruise', 'low-bark'],
   }];
   for (const [i, picks] of expected.entries()) {
     for (const [car, ids] of Object.entries(picks)) {
@@ -40,7 +40,7 @@ test('each round builds on the correct pair of ranked references', () => {
 });
 
 test('races use the selected profiles unless the player saved another sound', () => {
-  const selected = { f1: [3, 1], f2: [3, 2], lmp1: [3, 1], lmp2: [1, 4], porsche: [3, 4], mclaren: [3, 1], ferrari: [3, 4], aston: [3, 2] };
+  const selected = { formA: [3, 1], formB: [3, 2], proto1: [3, 1], proto2: [1, 4], falke: [3, 4], marlow: [3, 1], volante: [3, 4], ashford: [3, 2] };
   for (const [car, [round, number]] of Object.entries(selected)) {
     const choice = ROUNDS[round][car][number - 1];
     assert.equal(voiceFor(car, {}), choice);
@@ -61,21 +61,21 @@ test('four profiles per round per vehicle, with distinct save IDs and the same r
       assert.equal(voiceFor(car, { [car]: v.id }), v);
       assert.equal(v.trans.teeth.length, carParams(car).gears.length);
       assert.equal(v.rpmScale, 1);
-      if (car === 'f1' || car === 'f2') {
+      if (car === 'formA' || car === 'formB') {
         assert.equal(v.cyl.length, 6);
         assert.ok(v.turbo);
-        assert.equal(!!v.elec, car === 'f1');
-      } else if (car === 'lmp1') {
+        assert.equal(!!v.elec, car === 'formA');
+      } else if (car === 'proto1') {
         assert.ok(v.elec);
         assert.equal(v.trans.teeth.length, 7);
-      } else if (car === 'lmp2') {
+      } else if (car === 'proto2') {
         assert.equal(v.cyl.length, 8);
         assert.equal(v.trans.teeth.length, 6);
         assert.ok(!v.turbo && !v.elec);
       }
     }
   }
-  assert.equal(carParams('f2').rpmMax, 8750);
+  assert.equal(carParams('formB').rpmMax, 8750);
 });
 
 function render(car, voice, rate) {
@@ -123,7 +123,7 @@ function render(car, voice, rate) {
 for (const rate of [44100, 48000]) {
   test('911 gear mesh follows wheel speed, shifts and torque at ' + rate + ' Hz', () => {
     globalThis.sampleRate = rate;
-    const { rpmMax, rpmIdle } = carParams('porsche');
+    const { rpmMax, rpmIdle } = carParams('falke');
     const wheel = 20; // wheel rotations per second at about 154 km/h
     const rms = samples => Math.sqrt(samples.reduce((s, y) => s + y*y, 0) / samples.length);
     const amplitude = (samples, hz) => {
@@ -135,7 +135,7 @@ for (const rate of [44100, 48000]) {
       }
       return 2 * Math.hypot(re, im) / samples.length;
     };
-    for (const voice of VOICES.porsche) {
+    for (const voice of VOICES.falke) {
       const tr = voice.trans;
       const engine = new Engine({ processorOptions: { voice: { ...voice, rpmMax, rpmIdle }, seed: 721 } });
       const channels = Array.from({ length: 5 }, () => new Float32Array(128));
@@ -188,7 +188,7 @@ for (const rate of [44100, 48000]) {
 test('each auto lap starts with idle, upshifts and blips, and restart reproduces the launch', () => {
   for (const id of Object.keys(VEHICLES)) {
     const p = carParams(id);
-    const d = createDrive(p, { hybrid: p.ersP > 0, drs: p.drsCd > 0, seamless: id === 'f1' });
+    const d = createDrive(p, { hybrid: p.ersP > 0, drs: p.drsCd > 0, seamless: id === 'formA' });
     const shifts = new Set();
     d.onShift = dir => shifts.add(dir);
     const start = Array.from({ length: 120 }, () => d.auto(1/60));

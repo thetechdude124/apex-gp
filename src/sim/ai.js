@@ -289,7 +289,7 @@ export class AIDriver {
     const v = body.speed();
     // Commit to the chosen side at La Source. A full lane change at the
     // apex runs the outside car off the road as the hairpin opens up.
-    const hairpin = T.spa && e.s > 220 && e.s < 314;
+    const hairpin = T.ardennes && e.s > 220 && e.s < 314;
     const loaded = clamp(Math.abs(body.ayS) / 20, 0, 1);
     const du = (hairpin ? .19 : (0.55 + 0.35 * this.aggr) * (1 - 0.6 * loaded)) * dt;
     this.u += clamp(this.uTarget - this.u, -du, du);
@@ -341,9 +341,9 @@ export class AIDriver {
     // ----- speed target from the blended profile, with braking look-ahead
     const p = body.p;
     const push = this.push * (R.wet ? 0.4 : 1) * (this.boxed ? 0.5 : 1);
-    // GT3s need to start shedding speed sooner to keep the rear stable.
+    // GTs need to start shedding speed sooner to keep the rear stable.
     // Interpolate between samples to avoid pulsing the pedals every two metres.
-    const preview = e.classId === 'gt3' ? 0.21 : 0.16 - 0.03 * push;
+    const preview = e.classId === 'gtc' ? 0.21 : 0.16 - 0.03 * push;
     const lookF = e.frac + (v * preview + 3) / T.ds;
     const look = Math.floor(lookF), blend = lookF - look;
     const drsGain = body.drsOpen ? Math.cbrt(p.CdA / (p.CdA - p.drsCd)) : 1;

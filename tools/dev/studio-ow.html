@@ -12,7 +12,7 @@
 <canvas id="gl"></canvas><div id="err"></div>
 <script type="module">
 // Fixed four-view sheet of one game car, for checking a model without driving.
-//   studio.html?car=porsche&team=0&look=studio|track&views=a,b,c,d&one=front
+//   studio.html?car=falke&team=0&look=studio|track&views=a,b,c,d&one=front
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 window.onerror = (m, s, l) => { document.getElementById('err').textContent += `${m} ${s}:${l}\n`; };
@@ -20,7 +20,7 @@ window.onunhandledrejection = (e) => { document.getElementById('err').textConten
 const { buildCar } = await import('../../src/render/carmodel.js');
 const { TEAMS } = await import('../../src/teams.js');
 const q = new URLSearchParams(location.search);
-const car = q.get('car') || 'porsche', look = q.get('look') || 'studio';
+const car = q.get('car') || 'falke', look = q.get('look') || 'studio';
 const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);

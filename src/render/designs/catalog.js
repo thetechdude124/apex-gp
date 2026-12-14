@@ -9,20 +9,20 @@ function series(tab,name,family,number,source,preferred,colors) {
 }
 
 export const CARS = {
-  f1: series('FA','Formula A','formula',16,0,2,
+  formA: series('FA','Formula A','formula',16,0,2,
     ['#e41926','#14151b','#ffebeb','#ba1020','#fd3942']),
-  f2: series('FB','Formula B','formula',8,3,1,
+  formB: series('FB','Formula B','formula',8,3,1,
     ['#692adf','#25113b','#fe86c7','#4b28ad','#8350f7']),
-  lmp1: series('P1','Prototype Hybrid','prototype',7,3,2,
+  proto1: series('P1','Prototype Hybrid','prototype',7,3,2,
     ['#47485b','#121217','#f75921','#323642','#6d7084']),
-  lmp2: series('P2','Prototype V8','prototype',37,2,1,
+  proto2: series('P2','Prototype V8','prototype',37,2,1,
     ['#fd5613','#20242d','#fec929','#e7490b','#ff7528']),
-  porsche: STUDIES.porsche,
-  mclaren: series('Marlow','Marlow M72 GT','gt',59,3,2,
+  falke: STUDIES.falke,
+  marlow: series('Marlow','Marlow M72 GT','gt',59,3,2,
     ['#414651','#121418','#ccff29','#272f3b','#616874']),
-  ferrari: series('Volante','Volante V6 GT','gt',51,3,1,
+  volante: series('Volante','Volante V6 GT','gt',51,3,1,
     ['#901334','#19161d','#ece6dd','#b6152d','#711631']),
-  aston: STUDIES.aston,
+  ashford: STUDIES.ashford,
 };
 
 export const defaultDesign = Object.fromEntries(Object.entries(CARS).map(([id,car])=>[id,car.preferred]));

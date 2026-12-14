@@ -6,7 +6,7 @@ import { splitter } from './floor.js';
 import { join,line } from './skin.js';
 
 // Curved projection glass and an aluminium reflector, seen through a
-// common smoke lens. The two Vantage optics are staggered diagonally.
+// common smoke lens. The two Vanguard optics are staggered diagonally.
 function lens(k,at,x,y,rx,ry,brightness) {
   const {m,surface}=k;
   const point=(u,r,d)=>at(x+rx*r*cos(2*PI*u),y+ry*r*sin(2*PI*u),d);
