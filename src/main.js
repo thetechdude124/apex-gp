@@ -75,9 +75,10 @@ const fxOff = new Set((FXQ.get('fx') || '').split(',')); // ?fx=noprobe,noao,...
 // ratio, the internal resolution steps down (and cautiously back up) instead of the game stuttering.
 // The canvas keeps its size: only the off-screen buffers shrink, and the output pass upscales
 // and sharpens. (?rs=<scale> in the URL pins the scale, for testing)
-// Graphics AUTO (the default): start on MEDIUM, or LOW on a graphics chip that will not manage
-// more (integrated Intel, phone GPUs, software rendering), and drop a preset by itself when the
-// frame rate stays low at the lowest resolution. ULTRA only when the player picks it.
+// Graphics AUTO (the default): start on ULTRA, the full picture, or LOW on a graphics chip that
+// will not manage more (integrated Intel, phone GPUs, software rendering), and drop a preset by
+// itself only when the frame rate stays low at the lowest resolution and lowering it helps.
+// (It started on MEDIUM for a day: cars looked soft on machines that ran ULTRA without trouble.)
 const weakGpu = (() => {
   try {
     const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -87,7 +88,7 @@ const weakGpu = (() => {
 })();
 let autoLevel = null; // the preset AUTO is on now ('med' | 'low'), kept for the rest of the visit
 const pickQuality = (q) => {
-  if (q === 'auto' || !QUALITY[q]) { autoLevel ??= weakGpu ? 'low' : 'med'; return QUALITY[autoLevel]; }
+  if (q === 'auto' || !QUALITY[q]) { autoLevel ??= weakGpu ? 'low' : 'high'; return QUALITY[autoLevel]; }
   return QUALITY[q];
 };
 const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, slow: 0, told: false, fixed: +FXQ.get('rs') || 0 };
@@ -108,10 +109,25 @@ function adaptResolution(now) {
   const fps = (dyn.n * 1000) / dyn.acc;
   dyn.acc = dyn.n = 0;
   dyn.block = Math.max(0, dyn.block - 1.5);
+  // Did going all the way down buy anything? At the lowest resolution the graphics chip draws
+  // about a third of the pixels: if the frame rate is where it started, resolution is not what holds
+  // it back (the browser is capping frames: battery saver, Low Power Mode, a 30 Hz display; or the
+  // slow part is not the graphics chip). The blur would cost sharpness for nothing, so the full
+  // picture comes back and the scaler, and AUTO's preset drop, stand down for this visit.
+  if (dyn.probe && dyn.scale <= 0.6) {
+    const before = dyn.probe; dyn.probe = 0;
+    if (fps < before * 1.12) {
+      dyn.scale = 1; dyn.capped = true; dyn.bad = dyn.good = dyn.slow = 0;
+      applyRenderScale(); window.__renderScale = dyn.scale;
+      return;
+    }
+  }
+  if (dyn.capped) return;
   if (fps < 54 && dyn.scale > 0.6) {
     dyn.good = 0;
     if (++dyn.bad < 2) return; // one slow window can be a shader compile or a loading hitch
     dyn.scale = Math.max(0.6, dyn.scale * (fps < 40 ? 0.8 : 0.9));
+    if (dyn.scale >= 0.999 || !dyn.probe) dyn.probe = fps; // the frame rate the descent started from
     // a step up that had to be taken straight back is not retried for a long while
     dyn.bad = 0; dyn.block = now - (dyn.upAt || -1e9) < 20000 ? 400 : 45;
     applyRenderScale();
@@ -130,7 +146,7 @@ function adaptResolution(now) {
     hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN SETTINGS (ESC)`, 'warn');
   } else if (fps >= 45) dyn.slow = 0;
   if (fps >= 58.5 && dyn.scale < 1 && dyn.block <= 0) {
-    if (++dyn.good >= 6) { dyn.scale = Math.min(1, dyn.scale / 0.93); dyn.good = 0; dyn.block = 20; dyn.upAt = now; applyRenderScale(); }
+    if (++dyn.good >= 6) { dyn.scale = Math.min(1, dyn.scale / 0.93); dyn.good = 0; if (dyn.scale >= 1) dyn.probe = 0; dyn.block = 20; dyn.upAt = now; applyRenderScale(); }
   } else dyn.good = 0;
   window.__renderScale = dyn.scale;
 }
@@ -372,8 +388,8 @@ function drawTrackPreview(cv, T) {
   c.beginPath();
   for (let i = 0; i <= T.N; i += 3) { const k = i % T.N; const x = ox + (T.x[k] - minx) * s, y = 200 - (oy + (T.y[k] - miny) * s); i ? c.lineTo(x, y) : c.moveTo(x, y); }
   c.closePath();
-  c.strokeStyle = '#e10600'; c.lineWidth = 9; c.globalAlpha = 0.25; c.stroke();
-  c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 3.5; c.stroke();
+  c.strokeStyle = '#e10600'; c.lineWidth = 9; c.globalAlpha = 0.3; c.lineWidth = 24; c.stroke();
+  c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 10; c.stroke();
   c.fillStyle = '#e10600'; c.fillRect(ox + (T.x[0] - minx) * s - 4, 200 - (oy + (T.y[0] - miny) * s) - 4, 8, 8);
 }
 
@@ -451,16 +467,31 @@ function setupMenu() {
     $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '');
     $('tiBlurb').textContent = def.blurb;
     for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
-    syncTrackTime(); goLabel();
+    syncTrackTime(); goLabel(); showHero(def.id);
+  };
+  // the circuit's picture behind the menu: two layers, the new one fades in over the old once it has loaded
+  let heroOn = 0, heroId = '';
+  const showHero = (id) => {
+    if (id === heroId) return;
+    heroId = id;
+    const url = `./assets/menu/${id}.webp`, img = new Image();
+    img.onload = () => {
+      if (heroId !== id) return;
+      const next = $(heroOn ? 'heroA' : 'heroB'), prev = $(heroOn ? 'heroB' : 'heroA');
+      next.style.backgroundImage = `url("${url}")`; next.classList.add('on'); prev.classList.remove('on');
+      heroOn = 1 - heroOn;
+    };
+    img.src = url;
   };
   TRACKS.forEach((def) => {
     const card = document.createElement('button');
     card.className = 'tcard'; card.dataset.id = def.id; card.title = def.name;
-    card.innerHTML = `<canvas></canvas><h3>${def.name}</h3><div class="meta">${def.country}</div>`;
+    card.innerHTML = `<canvas width="92" height="68"></canvas><h3>${def.name}</h3><div class="meta">&nbsp;</div>`;
     card.onclick = () => { selTrack = def.id; showTrack(); };
+    card.onpointerenter = () => { new Image().src = `./assets/menu/${def.id}.webp`; }; // (fetched ahead, so the click changes the picture at once)
     tracksEl.appendChild(card);
     previews.push(() => {
-      const T = getTrack(def.id);
+      const T = trackCache.get(def.id) || buildTrack(def, { lines: false }); // (outline only: not kept, a session builds the full track)
       drawTrackPreview(card.querySelector('canvas'), T);
       lengths[def.id] = (T.length / 1000).toFixed(3);
       card.querySelector('.meta').textContent = `${lengths[def.id]} km`;
@@ -510,6 +541,29 @@ function setupMenu() {
     linkToCar();
   }
   $('diffv').textContent = diffLabel($('diff').value);
+  // the car on show, with arrows that step through the same list as the setup's own car box
+  const showCar = () => {
+    const id = vehicleId($('vehicle').value), v = VEHICLES[id];
+    $('carPic').src = `./sound/cars/${id}.webp`;
+    $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
+  };
+  const stepCar = (by) => {
+    const el = $('vehicle'), n = el.options.length;
+    el.selectedIndex = (el.selectedIndex + by + n) % n;
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  $('carPrev').onclick = () => stepCar(-1); $('carNext').onclick = () => stepCar(1);
+  $('vehicle').addEventListener('input', showCar);
+  showCar();
+  // what the folded-away setup currently says, so nobody has to open it to know
+  const setupSum = () => {
+    const trial = cfg.get('mode') === 'trial', wx = $('weather').selectedOptions[0]?.textContent.replace(/ \(.*/, '') || '';
+    $('setupSum').textContent = (trial ? [] : [`${clamp(+$('laps').value || 5, 1, 50)} laps`, `${String(diffLabel($('diff').value)).split(' · ')[0]} rivals`]).concat(wx).join(' · ');
+  };
+  $('setup').addEventListener('input', setupSum); $('mode').addEventListener('click', () => setTimeout(setupSum));
+  $('setup').addEventListener('toggle', () => prefs.set('setupOpen', $('setup').open ? 1 : 0));
+  $('setup').open = !!prefs.get('setupOpen') && innerHeight > 860;
+  setTimeout(setupSum);
   $('time').addEventListener('input', syncTrackTime);
   $('grid').addEventListener('change', syncGridPosition);
   $('gridPosition').onchange = () => cfg.set('gridPosition', +$('gridPosition').value);

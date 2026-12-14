@@ -21,43 +21,65 @@
   #localGame:not([hidden]) { display: inline-block; padding: 14px 22px; background: var(--red); color: white; border-radius: 6px; font-weight: 800; text-decoration: none; }
 
   /* ---------- MENU ---------- */
-  #menu { position: fixed; inset: 0; background: radial-gradient(ellipse at 30% 0%, #26080a 0%, #07080c 55%, #000 100%); display: flex; flex-direction: column; padding: 18px clamp(16px, 3vw, 44px) 14px; gap: 14px; overflow: auto; z-index: 20; }
+  #menu { position: fixed; inset: 0; background: #05060a; display: flex; flex-direction: column; padding: 18px clamp(16px, 3vw, 44px) 12px; gap: 12px; overflow: auto; z-index: 20; isolation: isolate; }
+  /* the selected circuit, full screen behind everything: a frame of the game itself */
+  .hero { position: fixed; inset: -2%; z-index: -2; background: center / cover no-repeat; opacity: 0; transition: opacity .7s ease; animation: heroDrift 38s ease-in-out infinite alternate; will-change: transform; }
+  .hero.on { opacity: 1; }
+  @keyframes heroDrift { from { transform: scale(1) translate3d(-.8%, 0, 0); } to { transform: scale(1.04) translate3d(.8%, -.6%, 0); } }
+  @media (prefers-reduced-motion: reduce) { .hero { animation: none; } #go { animation: none !important; } }
+  .heroShade { position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+    linear-gradient(90deg, rgba(4,5,9,.74) 0%, rgba(4,5,9,.34) 34%, rgba(4,5,9,0) 60%, rgba(4,5,9,.4) 100%),
+    linear-gradient(0deg, rgba(4,5,9,.94) 0%, rgba(4,5,9,.5) 22%, rgba(4,5,9,0) 46%, rgba(4,5,9,0) 80%, rgba(4,5,9,.4) 100%); }
   .mhead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-  #menu h1 { margin: 0; font-size: clamp(26px, 3vw, 38px); font-style: italic; font-weight: 900; letter-spacing: 1px; white-space: nowrap; }
+  #menu h1 { margin: 0; font-size: clamp(22px, 2.4vw, 32px); font-style: italic; font-weight: 900; letter-spacing: 1px; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,.6); }
   #menu h1 span { color: var(--red); }
-  .mhead nav { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
-  .mhead nav :is(button, a) { background: none; border: 1px solid #2e3340; color: #d6d9df; border-radius: 6px; padding: 9px 14px; font-weight: 800; letter-spacing: 1.2px; font-size: 12px; text-decoration: none; text-transform: uppercase; }
-  .mhead nav :is(button, a):hover { border-color: #fff; color: #fff; }
-  .mhead nav #optBtn { background: #1a1d26; color: #fff; }
-  .cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr); gap: 22px; align-items: start; }
-  .mleft { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 9px; }
-  .tcard { background: #11131a; border: 2px solid #1d2029; border-radius: 9px; padding: 8px 9px 9px; cursor: pointer; color: inherit; text-align: left; transition: border-color .12s, background .12s; }
-  .tcard:hover { border-color: #4a5060; background: #161922; }
-  .tcard.sel { border-color: var(--red); background: #1b1216; }
-  .tcard:focus-visible, #go:focus-visible, .mhead nav :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  .tcard canvas { display: block; width: 100%; aspect-ratio: 1.6; background: #0b0d12; border-radius: 5px; }
-  .tcard h3 { margin: 7px 0 1px; font-size: 13.5px; font-style: italic; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .tcard .meta, .tinfo .meta { color: #9aa0aa; font-size: 10.5px; text-transform: uppercase; letter-spacing: .8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tinfo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; background: #11131a; border: 1px solid #1d2029; border-left: 4px solid var(--red); border-radius: 9px; padding: 12px 16px; }
-  .tinfo h2 { margin: 0 0 2px; font-size: 19px; font-style: italic; font-weight: 900; }
-  .tinfo p { color: #c4c8d0; font-size: 13px; line-height: 1.45; margin: 6px 0 0; max-width: 62ch; }
-  .tiside { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 190px; }
-  .settings { background: #11131a; border: 1px solid #1d2029; border-radius: 10px; padding: 14px 18px 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; align-content: start; }
+  .mhead nav { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+  .mhead nav :is(button, a) { background: rgba(8,10,15,.55); border: 1px solid rgba(255,255,255,.16); color: #e3e6ea; border-radius: 6px; padding: 8px 13px; font-weight: 800; letter-spacing: 1.2px; font-size: 11.5px; text-decoration: none; text-transform: uppercase; }
+  .mhead nav :is(button, a):hover { border-color: #fff; color: #fff; background: rgba(8,10,15,.85); }
+  .cols { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 22px; align-items: end; }
+  .mleft { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-bottom: 4px; }
+  .tinfo { max-width: 640px; text-shadow: 0 2px 16px rgba(0,0,0,.75); }
+  .tinfo .meta { color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 2.4px; text-transform: uppercase; }
+  .tinfo .meta::before { content: ''; display: inline-block; width: 26px; height: 3px; background: var(--red); margin-right: 10px; vertical-align: middle; }
+  .tinfo h2 { margin: 6px 0 8px; font-size: clamp(34px, 5.2vw, 72px); line-height: .96; font-style: italic; font-weight: 900; letter-spacing: -.5px; text-wrap: balance; }
+  .tinfo p { color: #e1e4e9; font-size: 15px; line-height: 1.5; margin: 0 0 14px; max-width: 54ch; }
+  .tiside { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; text-shadow: none; }
+  .tracks { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: thin; scrollbar-color: #3a3f4a transparent; }
+  .tcard { flex: 1 1 0; min-width: 128px; max-width: 220px; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 0 9px; align-items: center; background: rgba(12,14,20,.78); border: 2px solid rgba(255,255,255,.1); border-radius: 9px; padding: 7px 9px; cursor: pointer; color: inherit; text-align: left; transition: border-color .12s, background .12s, transform .12s; }
+  .tcard:hover { border-color: rgba(255,255,255,.55); transform: translateY(-2px); }
+  .tcard.sel { border-color: var(--red); background: rgba(40,10,12,.9); }
+  .tcard:focus-visible, #go:focus-visible, .mhead nav :focus-visible, .carpick button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .tcard canvas { grid-row: 1 / 3; display: block; width: 46px; height: 34px; }
+  .tcard h3 { margin: 0; font-size: 12.5px; font-style: italic; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tcard .meta { color: #9aa0aa; font-size: 10px; text-transform: uppercase; letter-spacing: .8px; white-space: nowrap; }
+  .settings { background: rgba(9,11,16,.86); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 14px 16px 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; align-content: start; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
   .settings select, .settings input:not([type=checkbox]) { min-width: 0; width: 100%; }
-  .step { font-size: 11.5px; letter-spacing: 1.8px; text-transform: uppercase; color: #fff; font-weight: 800; }
-  .settings .step { grid-column: 1 / -1; margin: 6px 0 -3px; padding-top: 10px; border-top: 1px solid #1d2029; }
-  .settings .step:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-  #go { grid-column: 1 / -1; margin-top: 6px; background: var(--red); color: #fff; border: 0; border-radius: 8px; padding: 15px; font-size: 21px; font-weight: 900; font-style: italic; letter-spacing: 2px; }
-  #go:hover { filter: brightness(1.15); }
-  #go small { display: block; font-size: 11.5px; font-weight: 600; font-style: normal; letter-spacing: .4px; opacity: .85; margin-top: 3px; }
-  #mpBtn { background: #14202e; border: 1px solid #2b6fb0; color: #fff; border-radius: 8px; padding: 10px; font-weight: 800; letter-spacing: 1.3px; font-size: 13px; } #mpBtn:hover { background: #1b3a5c; border-color: #6db6ff; }
+  .carpick { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: center; background: radial-gradient(ellipse at 50% 70%, #262a36 0%, #12141b 70%); border-radius: 9px; padding: 6px 4px 8px; overflow: hidden; }
+  .carpick img { grid-column: 1 / -1; grid-row: 1; width: 100%; aspect-ratio: 1440 / 536; object-fit: contain; pointer-events: none; filter: drop-shadow(0 10px 12px rgba(0,0,0,.55)); }
+  .carpick button { grid-row: 2; background: none; border: 1px solid #3a3f4a; color: #fff; border-radius: 6px; height: 34px; font-size: 20px; font-weight: 900; line-height: 1; }
+  .carpick button:hover { background: var(--red); border-color: var(--red); }
+  .carname { grid-row: 2; text-align: center; min-width: 0; }
+  .carname b { display: block; font-size: 17px; font-style: italic; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .carname small { color: #9aa0aa; font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase; }
+  #go { grid-column: 1 / -1; background: var(--red); color: #fff; border: 0; border-radius: 9px; padding: 16px; font-size: 26px; font-weight: 900; font-style: italic; letter-spacing: 3px; animation: goPulse 2.4s ease-in-out infinite; transition: transform .1s; }
+  @keyframes goPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(225,6,0,.55); } 50% { box-shadow: 0 0 26px 4px rgba(225,6,0,.5); } }
+  #go:hover { filter: brightness(1.15); transform: scale(1.015); }
+  #go:active { transform: scale(.985); }
+  #go small { display: block; font-size: 11.5px; font-weight: 600; font-style: normal; letter-spacing: .4px; opacity: .9; margin-top: 3px; }
+  #mpBtn { background: rgba(20,32,46,.9); border: 1px solid #2b6fb0; color: #fff; border-radius: 8px; padding: 10px; font-weight: 800; letter-spacing: 1.3px; font-size: 13px; } #mpBtn:hover { background: #1b3a5c; border-color: #6db6ff; }
   #mpBtn small { color: #9cc4ea; font-weight: 400; letter-spacing: 0.3px; font-size: 11.5px; margin-left: 8px; }
+  #setup { border-top: 1px solid rgba(255,255,255,.1); padding-top: 9px; }
+  #setup summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #fff; }
+  #setup summary::-webkit-details-marker { display: none; }
+  #setup summary::before { content: '▸'; color: var(--red); } #setup[open] summary::before { content: '▾'; }
+  #setup summary span { margin-left: auto; color: #9aa0aa; font-weight: 600; letter-spacing: .3px; text-transform: none; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #setup summary:hover span { color: #fff; }
+  .setgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px 12px; margin-top: 11px; }
   .help { color: #8b919c; font-size: 12px; line-height: 1.6; }
   .help b { color: #fff; }
-  #helpkeys { text-align: center; margin-top: auto; }
-  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .tinfo { grid-template-columns: 1fr; } }
-  @media (max-height: 800px) and (min-width: 861px) { #helpkeys { display: none; } #menu { gap: 8px; padding-top: 10px; padding-bottom: 8px; } .settings { gap: 6px 14px; padding: 10px 16px 12px; } .settings .step { padding-top: 7px; margin-top: 2px; } .settings select, .settings input[type=number] { padding: 4px 8px; } #go { padding: 10px; margin-top: 2px; } #mpBtn { padding: 8px; } }
+  #helpkeys { text-align: center; font-size: 11px; line-height: 1.5; color: #7d838d; }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; align-items: start; } .heroShade { background: rgba(4,5,9,.72); } }
+  @media (max-height: 800px) and (min-width: 861px) { #helpkeys { display: none; } #menu { gap: 8px; padding-top: 10px; padding-bottom: 8px; } .settings { gap: 7px 12px; padding: 10px 14px 10px; } .settings select, .settings input[type=number] { padding: 4px 8px; } #go { padding: 11px; font-size: 22px; } #mpBtn { padding: 8px; } .tinfo p { margin-bottom: 8px; font-size: 14px; } .tinfo h2 { font-size: clamp(30px, 4.4vw, 54px); } }
   .visually-hidden { position: absolute; clip-path: inset(50%); overflow: hidden; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; white-space: nowrap; }
   .seg-field { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 5px; }
   .seg-field legend { padding: 0; font-size: 11px; color: #9aa0aa; letter-spacing: 1.2px; text-transform: uppercase; }
@@ -414,47 +436,57 @@
 <canvas id="view"></canvas>
 
 <div id="menu">
+  <div class="hero" id="heroA"></div><div class="hero" id="heroB"></div><div class="heroShade"></div>
   <header class="mhead">
     <h1>APEX <span>GRAND PRIX</span></h1>
     <nav><button id="howto">How to play</button><a id="showroom" href="./showroom/">Showroom</a><a id="engineLab" href="./sound/">Engine lab</a><button id="optBtn">⚙ Settings</button></nav>
   </header>
   <div class="cols">
     <section class="mleft">
-      <div class="step">Circuit</div>
-      <div class="tracks" id="tracks"></div>
       <div class="tinfo">
-        <div><h2 id="tiName"></h2><div class="meta" id="tiMeta"></div><p id="tiBlurb"></p></div>
+        <div class="meta" id="tiMeta"></div>
+        <h2 id="tiName"></h2>
+        <p id="tiBlurb"></p>
         <div class="tiside">
-          <fieldset class="seg-field hidden" id="trackTimeField"><legend id="trackTimeLegend">Session lighting</legend><div class="seg-radios" id="trackTimeOpts"></div></fieldset>
           <button class="inspectBtn" id="inspectTrack" title="Fly over the selected circuit with a free camera">Fly over this circuit</button>
+          <fieldset class="seg-field hidden" id="trackTimeField"><legend id="trackTimeLegend">Session lighting</legend><div class="seg-radios" id="trackTimeOpts"></div></fieldset>
         </div>
       </div>
     </section>
     <section class="settings">
-      <div class="step">Session</div>
+      <div class="carpick full">
+        <img id="carPic" alt="" decoding="async">
+        <button id="carPrev" aria-label="Previous car">‹</button>
+        <div class="carname"><b id="carName"></b><small id="carClass"></small></div>
+        <button id="carNext" aria-label="Next car">›</button>
+      </div>
       <label class="full" aria-label="Mode"><div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX</button><button data-v="trial">TIME TRIAL</button></div></label>
       <div id="trialHint" class="full help" hidden>Start before the final turns. Drive into the pits on any lap to change downforce or compare your times.</div>
-      <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
-      <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
-      <label class="hidden full" id="positionField">Starting position<select id="gridPosition"></select></label>
-      <label class="full"><span>Rival skill · <b id="diffv">Easy</b></span><input type="range" id="diff" min="0" max="110" value="30"></label>
-      <div class="step">Car</div>
-      <label>Your car<select id="vehicle"></select></label>
-      <label>Team<select id="team"></select></label>
-      <label>Downforce<select id="downforce"></select></label>
-      <label>Rival cars<select id="fieldType"><option value="single">Same class as mine</option><option value="mixed">Multi-class</option></select></label>
-      <div class="step">Conditions</div>
-      <label>Weather<select id="weather"><option value="dry" selected>Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option><option value="random">Random</option></select></label>
-      <label>Time of day<select id="time"><option value="">Track default</option><option value="day">Clear day</option><option value="sunset">Golden hour</option><option value="overcast">Overcast</option><option value="night">Night · headlights on</option></select></label>
-      <fieldset class="full" id="weatherPool" hidden><legend>Include in random weather</legend>
-        <label><input type="checkbox" value="dry" checked>Dry</label>
-        <label><input type="checkbox" value="changing" checked>Changeable</label>
-        <label><input type="checkbox" value="wet" checked>Rain all race</label>
-      </fieldset>
-      <button id="go">START ▸<small id="goSub"></small></button>
+      <button id="go">RACE ▸<small id="goSub"></small></button>
       <button id="mpBtn" class="full">PLAY WITH FRIENDS<small>online, one invite link</small></button>
+      <details class="full" id="setup">
+        <summary>Race setup<span id="setupSum"></span></summary>
+        <div class="setgrid">
+          <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
+          <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
+          <label class="hidden full" id="positionField">Starting position<select id="gridPosition"></select></label>
+          <label class="full"><span>Rival skill · <b id="diffv">Easy</b></span><input type="range" id="diff" min="0" max="110" value="30"></label>
+          <label>Your car<select id="vehicle"></select></label>
+          <label>Team<select id="team"></select></label>
+          <label>Downforce<select id="downforce"></select></label>
+          <label>Rival cars<select id="fieldType"><option value="single">Same class as mine</option><option value="mixed">Multi-class</option></select></label>
+          <label>Weather<select id="weather"><option value="dry" selected>Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option><option value="random">Random</option></select></label>
+          <label>Time of day<select id="time"><option value="">Track default</option><option value="day">Clear day</option><option value="sunset">Golden hour</option><option value="overcast">Overcast</option><option value="night">Night · headlights on</option></select></label>
+          <fieldset class="full" id="weatherPool" hidden><legend>Include in random weather</legend>
+            <label><input type="checkbox" value="dry" checked>Dry</label>
+            <label><input type="checkbox" value="changing" checked>Changeable</label>
+            <label><input type="checkbox" value="wet" checked>Rain all race</label>
+          </fieldset>
+        </div>
+      </details>
     </section>
   </div>
+  <div class="tracks" id="tracks"></div>
   <footer class="help" id="helpkeys"></footer>
 </div>
 

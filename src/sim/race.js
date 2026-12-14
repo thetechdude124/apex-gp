@@ -34,6 +34,7 @@ function laneSurface(surf, pr, d) {
   return d > pr.pavedL || -d > pr.pavedR ? surf.grass : surf.runoff;
 }
 
+const HELD_LAUNCH = 0.35; // seconds after lights out before a held throttle launches the car
 export class Race {
   constructor(T, opts) {
     if (T.forGrid) {
@@ -885,6 +886,14 @@ export class Race {
       e.launchPending = false;
       e.reaction = Math.max(0, input.reaction ?? (this.time + this.acc - this.raceStart));
       this.events.push({ t: this.time, type: 'go', text: `REACTION ${Math.round(e.reaction * 1000)} ms` });
+    }
+    // A throttle held from before the lights also gets the car away (most players sit on the grid
+    // with the pedal down and saw a car that never moved): it leaves HELD_LAUNCH after lights out,
+    // so a press timed on the lights is still the quicker start.
+    if (e.launchPending && this.racing && down && this.time + this.acc - this.raceStart >= HELD_LAUNCH) {
+      e.launchPending = false;
+      e.reaction = HELD_LAUNCH;
+      this.events.push({ t: this.time, type: 'go', text: 'GO' });
     }
     e.launchHeld = down;
   }
