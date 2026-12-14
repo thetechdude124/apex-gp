@@ -2,7 +2,7 @@
 // and vinyl layout can change independently of the body and aero.
 const study=(tab,name,number,options)=>({ tab,name,number,family:'gt',preferred:2,options });
 export const STUDIES={
-  falke:study('Falke','Falke RS-R',92,[
+  falke:study('Porsche','Porsche 911 RSR',92,[
     ['Gold and charcoal','#ffb814','#151921','#333840'],
     ['Pearl and turquoise','#e2e5e4','#152a45','#13b9ab'],
     ['Midnight blue and tangerine','#112946','#090f1e','#ff7831'],

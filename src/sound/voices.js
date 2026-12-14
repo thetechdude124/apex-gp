@@ -356,7 +356,7 @@ function evolve(parent, id, name, note, { outlet, straight, ...changes }) {
   v.ex.collector = { ms, hz, amount, bite };
   if (straight) {
     // Approximate output gear counts and final drive for the game's six
-    // speeds. Preserve the same gear train across the four Falke takes.
+    // speeds. Preserve the same gear train across the four Porsche takes.
     const { gain, ...character } = straight;
     v.trans = { teeth: [38, 34, 30, 27, 24, 22], finalTeeth: 37, gain,
       straight: { ratio: 37 / 11, ...character } };
@@ -427,10 +427,10 @@ export const VOICES = {
       straight: { gain: .065, caseHz: 1720, edge: .21, coast: 1.8, final: .6 },
       outlet: [4.49, 2070, .56, .79], pipes: [3.21, 4.16], bank: .28, response: 1.04,
       lift: 1.24, airbox: 476, intake: 1.34, returnMs: 2.49 }),
-    evolve(boxerBass, 'boxer-crown', 'Straight-cut · Final drive', 'A lower whine keeps rising with road speed underneath the gear changes.', {
+    { onboard: { cyclesAtLimit: 80 }, ...evolve(boxerBass, 'boxer-crown', 'RSR · Spa onboard', 'Stereo flat-six under power and on lift, with a rising final drive and short ignition cuts.', {
       straight: { gain: .062, caseHz: 1570, edge: .19, coast: 1.18, final: 1.17 },
       outlet: [3.62, 2320, .46, .88], pipes: [2.62, 3.47], bank: .45, returnMs: 2.2, airbox: 593,
-      peaks: [213, 596, 1320, 2710], length: .93, intake: 1.52, level: 1.04 }),
+      peaks: [213, 596, 1320, 2710], length: .93, intake: 1.52, level: 1.04 }) },
   ],
   marlow: [
     evolve(pulse8, 'long-beat', 'Long primaries · Rhythm', 'A compact V8 pulse with a little more weight as power returns.', {

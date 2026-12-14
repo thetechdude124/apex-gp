@@ -36,57 +36,52 @@ function lens(k,at,x,y,rx,ry,brightness) {
 // individual reflectors onto the hood used to stretch and bury them.
 function rsrLamps(k,spec,{lamp},s) {
   const {m,surface,tube}=k;
-  // A low, slanted lamp unit with squared corners (the car's own face, not a round lamp).
   const at=(u,v,d=0)=>{
-    const [x,y,z]=lamp.point(u,.5*v+.16*u,d);
+    const [x,y,z]=lamp.point(u,v,d);
     return [x,y,z*s];
   };
   if(s>0) spec.lampAt=at(0,0,.042);
-  const sq=(c)=>Math.sign(c)*Math.abs(c)**.45;
-  const rim=(u,r,d=0)=>at(r*sq(cos(u*2*PI)),r*sq(sin(u*2*PI)),d);
-  const band=(mat,from,to,a,b)=>surface(mat,80,4,(u,t)=>rim(u,mix(from,to,t),mix(a,b,t)));
-  band(m.inner,1.047,1.013,-.004,.008);
-  band(m.rubber,1.013,.984,.008,.012);
-  band(m.mesh,.984,.949,.012,.013);
-  band(m.chrome,.949,.925,.013,.012);
-  band(m.black,.925,.883,.012,.003);
-  band(m.lens,.883,0,.003,.007);
-  for(const side of sides) {
-    // Brushed fins, black shields and a bifocal centre column.
-    surface(m.mesh,7,20,(u,t)=>at(side*(.194+.176*u),1.496*t-.748,.009+.005*sin(PI*u)));
-    for(let i=0;i<5;i++) {
-      const v=(i-2)*.091;
-      surface(i===2?m.metal:m.mesh,10,2,(u,t)=>at(side*(.287+.565*u),v+.021*t,.011+.003*t));
+  const rim=(u,r,d=0)=>at(r*cos(u*2*PI),r*sin(u*2*PI),d);
+  const band=(mat,from,to,a,b)=>surface(mat,88,4,(u,t)=>rim(u,mix(from,to,t),mix(a,b,t)));
+  // The outer seal uses the same ellipse as the moulded fender seat.
+  band(m.inner,1.044,1.018,-.003,.004);
+  band(m.rubber,1.018,.992,.004,.008);
+  band(m.carbon,.992,.946,.008,.009);
+  band(m.chrome,.946,.929,.009,.008);
+  band(m.black,.929,.869,.008,-.005);
+  band(m.lens,.869,0,-.005,-.012);
+  if(!k.low) {
+    for(const side of sides) {
+      surface(m.mesh,9,20,(u,t)=>at(side*(.145+.186*u),1.55*t-.775,.002+.004*sin(PI*u)));
+      for(let i=-3;i<=3;i++) {
+        surface(m.metal,12,2,(u,t)=>at(side*(.329+.501*u),i*.061+.013*t,.004+.002*t));
+      }
     }
+    lens(k,at,0,.166,.308,.239,false);
+    lens(k,at,0,-.316,.228,.149,false);
   }
-  lens(k,at,0,.134,.317,.268,false);
-  lens(k,at,0,-.305,.235,.171,false);
-  const spacing=spec.variant===1?.511:.47;
+  // Four separate projectors inside the common polycarbonate cover.
+  // The light guides stay bright even on the simplified race model.
   for(const a of sides) for(const b of sides) {
-    const x=a*spacing,y=b*.396;
-    lens(k,at,x,y,.167,.149,true);
-    if(!k.low) {
-      for(let j=-2;j<=2;j++) surface(m.chrome,2,3,(u,t)=>
-        at(x+.034*(j+.45*u),b*(.139+.062*t),.018));
-      // Bright crescent at the bevel outside the projector glass.
-      surface(m.chrome,24,3,(u,t)=>{
-        const theta=PI*(.117+.773*u);
-        return at(x+(.116+.009*t)*cos(theta),y+(.103+.009*t)*sin(theta),.028);
-      });
-    }
-  }
-  const arc=(mat,a,b,r,width)=>tube(mat,line(38,u=>rim(mix(a,b,u),r,.018)),width);
-  arc(m.chrome,.039,.452,.868,.0027);
-  arc(spec.variant===2?m.light:m.metal,.571,.929,.865,.0031);
-  if(spec.variant===1 || spec.variant===3) {
-    arc(m.light,.602,.698,.851,.0034);
-    arc(m.light,.802,.898,.851,.0034);
+    const x=a*.471,y=b*.41;
+    const optic=(u,v,d)=>at(u,v,d-.003);
+    lens(k,optic,x,y,.196,.181,true);
+    surface(m.light,12,5,(u,t)=>at(x+.199*(u-.5),y+.091*(t-.5),.029));
+    if(k.low) continue;
+    for(let j=-2;j<=2;j++) surface(m.chrome,2,3,(u,t)=>
+      at(x+.032*(j+.45*u),b*(.127+.069*t),.014));
+    surface(m.chrome,24,3,(u,t)=>{
+      const theta=PI*(.117+.773*u);
+      return at(x+(.141+.011*t)*cos(theta),y+(.12+.011*t)*sin(theta),.025);
+    });
   }
   if(!k.low) {
-    surface(m.cover,80,21,(u,t)=>rim(u,.95*t,.014+.041*(1-t*t)));
-    for(let j=0;j<14;j++) {
-      const a=.704+j*.0065;
-      surface(m.metal,2,4,(u,t)=>rim(a+.003*u,.731+.085*t,.016));
+    for(const [a,b] of [[.056,.439],[.573,.934]])
+      tube(m.chrome,line(38,u=>rim(mix(a,b,u),.875,.01)),.0019);
+    surface(m.cover,88,20,(u,t)=>rim(u,.957*t,.01+.039*(1-t*t)));
+    for(let j=0;j<16;j++) {
+      const a=.701+j*.0065;
+      surface(m.metal,2,4,(u,t)=>rim(a+.003*u,.773+.066*t,.012));
     }
   }
 }
@@ -157,20 +152,37 @@ function radiator(k,{mouth,chin,front,opening,rsr}) {
   // The shell turns inwards at the chin. The side cooling feeds flank
   // a tri-part radiator, with visible rolled edges on the carbon spars.
   for(const s of sides) {
-    const bridge=(u,t,d=0)=>at(s*(.534+.073*u+.042*t),t,d+.002);
-    surface(m.carbon,9,27,(u,t)=>bridge(u,t,.009*sin(PI*u)));
+    const bridge=(u,t,d=0)=>at(s*(.514+.076*u+.067*t),t,d+.002);
+    surface(m.paint,9,27,(u,t)=>bridge(u,t,.013*sin(PI*u)));
+    surface(m.accent,4,24,(u,t)=>bridge(.102+.22*u,t,.003+.013*sin(PI*(.102+.22*u))));
     for(const f of [0,1]) surface(m.inner,4,18,(u,t)=>bridge(f,t,-depth*u));
     const cheek=(u,t,d=0)=>at(s*(.922-.036*t+.074*u),t,d);
     surface(m.carbon,8,21,(u,t)=>cheek(u,t,.004*sin(PI*u)));
     surface(m.carbon,9,19,(u,t)=>cheek(0,t,-u*depth));
-    for(const edge of [.229,.463,.852]) {
+    for(const edge of [.216,.436,.852]) {
       const post=(u,t)=>at(s*(edge+.023*t+.027*(u-.5)),t,-.017+.005*sin(u*PI));
       surface(m.carbon,7,17,post);
       tube(m.mesh,line(21,t=>post(1,t)),.004);
     }
     const duct=(u,t,d=0)=>at(s*(.739+.104*u),.475+.372*t,-.032+d);
     aperture(k,duct,m.carbon,m.inner,.13,.474);
-    aperture(k,(u,t,d)=>duct(.44*u,.403*t,.007+d),m.mesh,m.black,.11,.981);
+    aperture(k,(u,t,d)=>duct(.63*u,.642*t,.007+d),m.mesh,m.black,.11,.981);
+    // Polished bellmouth on the recessed circular brake feed.
+    surface(m.carbon,36,7,(u,t)=>{
+      const r=.586+.071*sin(PI*t);
+      return duct(r*cos(2*PI*u),r*sin(2*PI*u),.012+.023*t);
+    });
+    tube(m.metal,line(34,u=>duct(.586*cos(2*PI*u),.586*sin(2*PI*u),.033)),.002);
+    tube(m.inner,line(59,u=>front(s*.999*u,.351-.042*u*u,.002)),.00155);
+    // Corner lamp behind a smoked cover, in the curved bumper return.
+    const slit=(u,t,d=0)=>front(s*(.843+.108*u-.005*t),.272+.024*t-.006*u,.005+d);
+    aperture(k,slit,m.carbon,m.black,.118,.45);
+    surface(m.lens,28,6,(u,t)=>slit(1.64*u-.82,t-.5,.01));
+    surface(m.light,29,3,(u,t)=>slit(1.491*u-.759,.216*t+.137,.014));
+    if(!k.low) {
+      for(let j=0;j<9;j++) surface(m.chrome,3,3,(u,t)=>slit(-.717+.166*j+.087*u,-.411+.369*t,.015));
+      surface(m.cover,24,6,(u,t)=>slit(1.64*u-.82,1.26*t-.63,.017));
+    }
   }
 }
 
@@ -189,25 +201,53 @@ function hood(k,spec,{rsr,nose,roof,deck},s) {
     s*((rsr?.374:.425)+.054*u-.006*t),d+.004);
   aperture(k,latch,m.mesh,m.inner,.082,.681);
   rod(m.metal,latch(-.542,0,.007),latch(.542,0,.007),.0028);
-  rod(m.red,latch(-.514,0,.009),latch(0,0,.009),.003);
+  rod(rsr?m.enamel:m.red,latch(-.514,0,.009),latch(0,0,.009),.003);
 
+  if(rsr) {
+    // Two deep radiator exits with radiused leading corners and three
+    // overlapping vanes. The throat remains visible between the vanes.
+    const vent=(u,t,d=.003)=>deck(1.834-.102*u*u-.66*t,s*(.148+.349*u),d);
+    const at=(u,t,d)=>vent(.5+.492*u,.535+.443*t,d+.004);
+    aperture(k,at,m.carbon,m.black,.044,.316);
+    surface(m.paint,36,12,(u,t)=>vent(.046+.908*u,.108+.278*t,.011));
+    for(let j=0;j<3;j++) {
+      const blade=(u,t)=>{
+        const a=.055+.89*u, b=.383+j*.183+.143*t;
+        const height=.016+(.054-.01*j)*t*sin(PI*u)**.6;
+        return vent(a,b,height);
+      };
+      surface(m.carbon,34,7,blade);
+      tube(m.mesh,line(32,u=>blade(u,1)),.004);
+      for(const f of sides) join(k,m.inner,8,t=>blade(.5+.5*f,t),
+        t=>vent(.5+.445*f,.383+j*.183+.143*t,.004));
+    }
+    // Wheelhouse pressure relief. The long ends follow the arch crown.
+    const gill=(u,t,d=.004)=>{
+      const z=.778+.167*u-.024*t, x=spec.a+.193-.439*t-.069*u;
+      return deck(x,s*z,d);
+    };
+    aperture(k,(u,t,d)=>gill(.5+.5*u,.5+.5*t,d+.003),m.paint,m.inner,.069,.379);
+    for(let j=0;j<6;j++) {
+      const slat=(u,t)=>gill(.064+.872*u,.081+.14*j+.112*t,.008+.021*t*sin(PI*u)**.6);
+      surface(m.carbon,19,4,slat);
+      if(!k.low) tube(m.mesh,line(18,u=>slat(u,1)),.0019);
+    }
+    return;
+  }
   const duct=(u,t,d=0)=>{
-    const w=rsr?.324:.277;
-    const z=(rsr?.107:.279)+w*u+(rsr?.029:-.078)*t;
-    const x=rsr?1.719-.583*t-.105*u*u+.042:1.608-.643*t+.073*u-.062*u*u;
+    const w=.277;
+    const z=.279+w*u-.078*t;
+    const x=1.608-.643*t+.073*u-.062*u*u;
     return deck(x,z*s,.004+d);
   };
   aperture(k,(u,t,d)=>duct(.5+.489*u,.5+.486*t,d),m.trim,m.black,.046,.347);
-  const scoop=(u,t)=>duct(.024+.944*u,.054+.364*t,.012+(rsr?.032:.023)*(1-t)*sin(PI*u)**.541);
+  const scoop=(u,t)=>duct(.024+.944*u,.054+.364*t,.012+.023*(1-t)*sin(PI*u)**.541);
   surface(m.paint,28,9,scoop);
   join(k,m.carbon,28,u=>scoop(u,0),u=>duct(.024+.944*u,.054));
-  const n=rsr?2:1;
-  for(let j=0;j<n;j++) {
-    const vane=(u,t)=>duct(.071+.851*u,.456+.449*(j+.55*t)/n,.007+.029*t);
-    surface(m.carbon,28,7,vane);
-    tube(m.mesh,line(23,u=>vane(u,1)),.003);
-  }
-  if(!rsr) for(let j=0;j<6;j++) {
+  const vane=(u,t)=>duct(.071+.851*u,.456+.449*.55*t,.007+.029*t);
+  surface(m.carbon,28,7,vane);
+  tube(m.mesh,line(23,u=>vane(u,1)),.003);
+  for(let j=0;j<6;j++) {
     const slot=(u,t,d)=>deck(spec.a-.271+.064*j+.046*t,s*(.858+(u-.5)*.123),.004+d);
     const rim=u=>slot(u,0,.022*sin(PI*u)**.53);
     surface(m.black,18,4,(u,t)=>slot(u,t,0));
@@ -233,7 +273,7 @@ export function noseDetails(k,spec,shell) {
       const lock=(u,t,d)=>flank(nose-.241+.021*u-.023*t,.307+.047*t,s,.005+d);
       aperture(k,lock,m.metal,m.black,.119,.543);
       rod(m.mesh,lock(0,-.563,.009),lock(0,.518,.009),.005);
-      tube(m.inner,line(38,u=>flank(mix(spec.a+.348,nose,u),.379-.085*u**1.38,s,.002)),.00165);
+      tube(m.inner,line(38,u=>flank(mix(spec.a+.359,nose,u),.368-.059*u**1.38,s,.002)),.00165);
     }
   }
   if(rsr) {
@@ -253,6 +293,6 @@ export function noseDetails(k,spec,shell) {
     aperture(k,slot,m.mesh,m.inner,.113,.331);
     const [x,y,z]=slot(0,0,.017);
     rod(m.metal,[x-.068,y,z],[x+.009,y,z],.009);
-    tube(m.red,line(19,u=>[x+.015+.021*cos(2*PI*u*19/20),y-.024+.026*sin(2*PI*u*19/20),z]),.004,true);
+    tube(m.enamel,line(19,u=>[x+.015+.021*cos(2*PI*u*19/20),y-.024+.026*sin(2*PI*u*19/20),z]),.004,true);
   }
 }

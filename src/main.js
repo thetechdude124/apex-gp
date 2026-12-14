@@ -3,7 +3,7 @@ import { setupSunShadows } from './render/shadows.js'; // (must load before anyt
 import { createPipeline } from './render/post.js';
 import { EnvProbe } from './render/probe.js';
 import { TRACKS, OLD_TRACK_IDS, trackId } from './sim/tracks.js';
-import { VEHICLES, vehicleId, rivalVehicle, roomVehicle, CLASSES, SETUPS } from './sim/vehicles.js';
+import { VEHICLES, vehicleId, vehicleSlug, rivalVehicle, roomVehicle, CLASSES, SETUPS } from './sim/vehicles.js';
 import { buildTrack } from './sim/trackgen.js';
 import { Race } from './sim/race.js';
 import { AIDriver } from './sim/ai.js';
@@ -504,7 +504,7 @@ function setupMenu() {
   if (showroomLink) {
     const linkToCar = () => {
       const id = vehicleId($('vehicle').value);
-      showroomLink.href = './showroom/?car=' + id;
+      showroomLink.href = './showroom/?car=' + vehicleSlug(id);
     };
     $('vehicle').addEventListener('change', linkToCar);
     linkToCar();

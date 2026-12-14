@@ -1,5 +1,5 @@
 import { mix, sin, cos, PI, sides, clamp } from './surfaces.js';
-import { stripes } from './studies/markings.js';
+import { porscheMark, stripes } from './studies/markings.js';
 
 const frontEdge=v=>.975-.037*(2*v-1)**6;
 
@@ -9,20 +9,20 @@ export function cabin(k,spec,roof,deck) {
   const {surface, tube, rod, oval, loft, m, label}=k;
   const {id,study}=spec, proto=spec.family==='prototype';
   const [baseFront,front,back,baseRear,belt,height,width,cap]=roof;
+  const mid=id==='marlow'||id==='volante', p=id==='falke', rsr=p && study;
   const crown=proto ? .085 : .056, arch=proto ? .078 : .055;
   const top=(u,t,off=0)=>[
     mix(back-.114*(1-t*t),front+.087*(1-t*t),u),
-    height-.043*(2*u-1)**2-crown*t*t+off,
+    height-(rsr?.036:.043)*(2*u-1)**2-crown*t*t+off,
     t*(cap+.021*sin(PI*u)),
   ];
-  const mid=id==='marlow'||id==='volante', p=id==='falke';
   const foot=deck ? deck(baseRear,width)[1]-.006 : belt+.058;
   const side=(s,u,v)=>{
     const xt=top(u,s);
     const bulge=sin(v*PI);
     return [
       mix(mix(baseRear,baseFront,u),xt[0],v)+.049*bulge*(2*u-1),
-      mix(belt+(foot-belt)*(1-u)**2,xt[1],v)+(p?.021+.023*u:arch)*bulge,
+      mix(belt+(foot-belt)*(1-u)**2,xt[1],v)+(rsr?.028+.037*u:p?.021+.023*u:arch)*bulge,
       s*mix(width+.026*sin(u*PI),Math.abs(xt[2]),v)+s*.038*bulge,
     ];
   };
@@ -98,10 +98,11 @@ export function cabin(k,spec,roof,deck) {
     }
   }
   for(const s of sides) {
-    const aft=v=>(study ? (p?.194:.215):proto ? .394 : p ? .185 : mid ? .262 : .24)+
-      (proto?.036:.07)*v+.06*(2*v-1)**4;
+    const aft=v=>rsr
+      ? .187+.075*v+.037*(2*v-1)**4+.105*(1-v)**12
+      : (study ? .215 : proto ? .394 : p ? .185 : mid ? .262 : .24)+(proto?.036:.07)*v+.06*(2*v-1)**4;
     const sidePane=pane((u,v)=>side(s,u,v),aft,frontEdge,
-      proto?.178:.038,proto?.868:.926,s<0,proto?.014:.012);
+      proto?.178:rsr?.061:.038,proto?.868:rsr?.917:.926,s<0,proto?.014:.012);
     for(const x of [0,1]) {
       tube(m.paint,Array.from({length:23},(_,j)=>side(s,x,j/22)),x ? (proto?.019:.015) : (p?.009:.019));
     }
@@ -114,7 +115,7 @@ export function cabin(k,spec,roof,deck) {
       // The narrow division between door and quarter glass is a flush
       // rubber seal, bounded at both ends by the actual window opening.
       surface(m.inner,3,28,(u,v)=>{
-        const [x,y,z]=sidePane(.239-.067*v+.016*u,v);
+        const [x,y,z]=sidePane(rsr?.344-.21*v+.029*u:.239-.067*v+.016*u,v);
         return [x,y,z+.003*s];
       });
     } else {
@@ -127,7 +128,7 @@ export function cabin(k,spec,roof,deck) {
     }
     if(study && !k.low) {
       const glazing=(u,v,d=.007)=>{
-        const [x,y,z]=sidePane(u,v);
+        const [x,y,z]=sidePane(rsr?.078+.922*u:u,v);
         return [x,y,z+d*s];
       };
       // Sliding vent window and the flush fasteners on the quarter light.
@@ -161,6 +162,20 @@ export function cabin(k,spec,roof,deck) {
       tube(m.carbon,Array.from({length:41},(_,i)=>lining(i/40,0)),.015);
     } else if(!k.distant) doorTrim(k,s,side,window,top);
   }
+  if(rsr && !k.low) {
+    // Welded main hoop and rear X brace. Keep the front leg tucked up
+    // behind the A pillar, clear of the driver's sightline.
+    for(const s of sides) {
+      const shoulder=[-.217,1.066,.551*s], foot=[-.335,.34,.674*s];
+      const crown=[-.206,1.145,.471*s];
+      tube(m.paint,[foot,shoulder,crown,[-.205,1.169,0]],.022);
+      rod(m.paint,shoulder,[-.315,.363,-s*.588],.021);
+      rod(m.paint,shoulder,[-1.157,.648,s*.5],.021);
+      tube(m.inner,[crown,[.179,1.129,s*.531],[.41,1.058,s*.59],[.836,.787,s*.695]],.021);
+      rod(m.paint,foot,[.842,.635,s*.652],.021);
+      rod(m.paint,[-.23,.77,s*.609],[.765,.443,s*.657],.021);
+    }
+  }
   if(!proto && !k.distant) {
     surface(m.inner,42,24,(u,t)=>top(u,t*2-1,-.011));
     // Continue the headliner into the screen header instead of ending
@@ -169,7 +184,8 @@ export function cabin(k,spec,roof,deck) {
   }
   surface(m.trim,52,8,(u,v)=>window(1,u*2-1,1-(proto?.092:.184+.047*(2*u-1)**6)*(1-v),.004));
   const logo=proto ? 'A P E X   •   '+spec.tab : 'A P E X    R A C I N G';
-  label(logo,(u,v)=>window(1,(.5-u)*(proto?1.061:1.65),1-(proto?.08:.168)*(1-v)+.002,.01),'#fff',proto?6 : 8.5,.91);
+  if(rsr) porscheMark(k,(u,t)=>window(1,(.5-u)*1.621,.82+.174*t,.011));
+  else label(logo,(u,v)=>window(1,(.5-u)*(proto?1.061:1.65),1-(proto?.08:.168)*(1-v)+.002,.01),'#fff',proto?6 : 8.5,.91);
   for(const f of [0,1]) {
     const path=Array.from({length:25},(_,j)=>window(f,j/12-1,0));
     if (f) tube(m.inner,path,proto?.014:.008);
@@ -279,7 +295,7 @@ export function cabin(k,spec,roof,deck) {
       for (let j=0;j<5;j++) for(let l=0;l<2;l++) {
         const z=z0+.038*(j-2), y=upper-.116-l*.044;
         rod(m.inner,[xf-.048,y,z],[xf-.029,y,z],.016,.017,16);
-        rod(l?m.mesh:j===0?m.red:j===4?m.accent:m.metal,[xf-.056,y,z],[xf-.047,y,z],.009,.011,16);
+        rod(l?m.mesh:j===0?(m.enamel ?? m.red):j===4?m.accent:m.metal,[xf-.056,y,z],[xf-.047,y,z],.009,.011,16);
       }
       tube(m.mesh,Array.from({length:23},(_,i)=>window(1,i/11-1,0,-.007)),.006);
     }

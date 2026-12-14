@@ -1,6 +1,7 @@
 import { ExtrudeGeometry, Path, Shape } from 'three';
 import { mix, PI, sides, sin } from '../surfaces.js';
 import { foil } from '../aero.js';
+import { porscheMark } from './markings.js';
 import { join, line } from './skin.js';
 
 // Keep the trailing edge near the same station as the fourth Round 7
@@ -99,6 +100,10 @@ export function wing(k,{variant:v},{deck,tail,rsr}) {
     });
   }
   if(rsr) {
+    porscheMark(k,(u,t)=>{
+      const [x,y,z]=blade((u-.5)*1.538,.838-.473*t);
+      return [x,y+.002,z];
+    });
     // Thin anti-chafe strip and fasteners along the upturned trailing lip.
     surface(m.mesh,74,3,(u,t)=>{
       const [x,y,z]=blade(2*u-1,.939+.015*t);

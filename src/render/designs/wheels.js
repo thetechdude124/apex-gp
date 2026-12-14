@@ -54,6 +54,7 @@ export function tireHalfWidth({open,id}, front) {
 }
 
 function alloyColor({id,index,study,livery}) {
+  if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
   return id==='volante' ? 0x696e79 : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
 }
@@ -90,8 +91,8 @@ export function fixedWheels(k, spec, wheels, far) {
 
 // The review cars have a dished, forged wheel. Each spoke has a rounded
 // section, forks above the hub and lands inside the lip of the barrel.
-function studyRim(k,alloy,half,index,band) {
-  const {surface,m,rod}=k, count=[7,6,9,8][index];
+function studyRim(k,alloy,half,index,band,rsr) {
+  const {surface,m,rod}=k, count=rsr?10:[7,6,9,8][index];
   band(alloy,.216,.006,half-.014);
   band(m.metal,.223,.002,half-.003);
   for(let i=0;i<count;i++) {
@@ -99,8 +100,8 @@ function studyRim(k,alloy,half,index,band) {
     for(const s of sides) {
       surface(alloy,15,10,(u,t)=>{
         const distance=.046+.176*u;
-        const fork=s*[.041,.059,.032,.043][index]*u**1.46;
-        const w=(.012-.006*sin(PI*u)+.002*u)*cos(2*PI*t);
+        const fork=s*(rsr?.027*u**1.81:[.041,.059,.032,.043][index]*u**1.46);
+        const w=(rsr?.011-.005*sin(PI*u):.012-.006*sin(PI*u)+.002*u)*cos(2*PI*t);
         const depth=.013*sin(2*PI*t);
         return [distance*cos(a)-(fork+w)*sin(a),distance*sin(a)+(fork+w)*cos(a),
           half-.036+.027*sin(PI*.806*u)-.009*u**4+depth];
@@ -191,7 +192,7 @@ export function wheels(k, spec, color) {
         }
       }
     } else if(spec.study && !low) {
-      studyRim(k,alloy,half,index,band);
+      studyRim(k,alloy,half,index,band,id==='falke');
     } else {
       const num=id==='volante' ? 10 : [10,7,6,8][index];
       for (let i=0;i<num;i++) {

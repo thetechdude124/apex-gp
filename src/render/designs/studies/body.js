@@ -8,8 +8,9 @@ import { tailDetails } from './rear.js';
 
 function mirrors(k,spec,{rsr,roof,deck}) {
   const {m,loft,surface}=k;
-  const x=roof[0]-.096, y=rsr?.925:.948, z=1.018;
-  spec.mirror=[x-.052,y,z];
+  const x=roof[0]-(rsr?.137:.096), y=rsr?.919:.948, z=rsr?1.054:1.018;
+  spec.mirror=[x-(rsr?.059:.052),y,z];
+  spec.curvedMirrors=rsr;
   for(const s of sides) {
     const root=deck(x,s*.833);
     // Sweep an elliptical stay into the underside of the mirror housing.
@@ -25,6 +26,30 @@ function mirrors(k,spec,{rsr,roof,deck}) {
     };
     aperture(k,(u,t,d)=>deck(x+.052*u,s*(.833+.027*t),d+.002),m.trim,m.carbon,.17,.635);
     surface(m.carbon,25,16,stay);
+    if(rsr) {
+      // A taper in both plan and elevation, with a separate rolled rim
+      // around the live rear-view glass and a painted upper shell.
+      const housing=loft(m.carbon,[
+        [x-.056,y-.049,y+.049,.109,z,.44],
+        [x-.029,y-.057,y+.055,.118,z,.56],
+        [x+.034,y-.052,y+.048,.11,z-.009,.67],
+        [x+.089,y-.028,y+.023,.077,z-.026,.81],
+        [x+.108,y-.009,y+.007,.039,z-.037,.97],
+      ],s,32,36);
+      const cap=(u,t)=>{
+        const [a,b,c]=housing(x-.046+.149*u,(t-.5)*(2.53+.43*u));
+        return [a,b+.003,c+.001*s*(t-.5)];
+      };
+      surface(m.accent,26,17,cap);
+      k.tube(m.inner,line(35,t=>housing(x-.05,2*PI*t)),.003);
+      k.tube(m.trim,line(38,t=>housing(x-.056,2*PI*t)),.004);
+      if(!k.low) {
+        for(const f of [0,1]) k.tube(m.mesh,line(25,u=>cap(u,f)),.0016);
+        const [x0,y0,z0]=root;
+        k.rod(m.mesh,[x0,y0,z0],[x+.006,y0+.013,z0+.021*s],.019,.015);
+      }
+      continue;
+    }
     const lens=loft(m.trim,[[x-.049,y-.047,y+.047,.107,z,.287],
       [x+.02,y-.056,y+.057,.108,z,.411],[x+.084,y-.029,y+.025,.093,z,.623],
       [x+.096,y-.009,y+.006,.072,z,.836]],s,27,31);
@@ -43,7 +68,23 @@ export function buildStudy(k,spec) {
   k.m.pan.color.set(0x292b31);
   k.m.mesh.color.set(0x454955);
   if(!k.clay) k.m.paint.roughness=.215;
-  spec.track=shell.rsr?1.002:.996;
+  if(shell.rsr) {
+    // Only the rear emitters share the game's brake intensity.
+    k.m.enamel=k.m.rubber.clone();
+    k.m.enamel.color.set(0xeb1915);
+    // Exposed cut edges catch light even in the shadow of the bumper.
+    k.m.edge=k.m.mesh.clone();
+    k.m.edge.color.set(0x6c7079);
+    k.m.edge.metalness=.28;
+    k.m.edge.roughness=.4;
+    k.m.carbon.roughness=.36;
+    k.m.pan.color.set(0x363941);
+    k.m.glass.opacity=.67;
+    k.m.glass.metalness=.42;
+    k.m.glass.roughness=.15;
+    k.m.cover.opacity=.154;
+  }
+  spec.track=shell.rsr?1.005:.996;
   panels(k,spec,shell);
   floor(k,spec,shell);
   cabin(k,spec,shell.roof,shell.deck);

@@ -37,7 +37,7 @@ export const VEHICLES = {
     driveGrip: 0.90, brakeGrip: 0.94, aeroGripX: 0.62,
     rpmMax: 9000, rpmIdle: 2800, gears: [26, 39, 51, 63, 75, 88],
   } },
-  falke: { name: 'Falke RS-R', classId: 'gtc', params: {
+  falke: { name: 'Porsche 911 RSR', classId: 'gtc', params: {
     ...gtc, a: 1.46, b: 1.05, aeroBal: 0.40, rearGrip: 1.10,
     P: 362e3, driveGrip: 0.77,
   } },
@@ -63,6 +63,9 @@ export function vehicleId(id) {
   if (Object.hasOwn(OLD_IDS, id)) return OLD_IDS[id];
   return Object.hasOwn(VEHICLES, id) ? id : 'formA';
 }
+
+// Public links use the make, while saved liveries, rooms and lap times keep their original keys.
+export const vehicleSlug = id => id === 'falke' ? 'porsche' : id;
 
 // A class lock still allows different models within the host's class (e.g. two GT makes).
 export function roomVehicle(requested, hostVehicle, fieldType) {

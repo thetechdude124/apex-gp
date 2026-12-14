@@ -7,7 +7,7 @@ import { defaultDesign } from '../src/render/designs/catalog.js';
 import { STUDIES, readLivery, saveLivery, studyLivery } from '../src/render/designs/studies/catalog.js';
 import { readReview, writeReview, report, draftId } from '../showroom/review.js';
 import { lineup, versions, CURRENT, PREVIOUS, hasLiveries, previewName, parseSelection } from '../showroom/catalog.js';
-import { VEHICLES, carParams } from '../src/sim/vehicles.js';
+import { VEHICLES, carParams, vehicleSlug, vehicleId } from '../src/sim/vehicles.js';
 
 test('the 3D showroom and its cockpit scenery load with the page import map', {
   skip: !nodeModule.registerHooks && 'Import map resolution needs Node 22.15 or newer',
@@ -113,6 +113,29 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
           assert.ok(data.rearLight);
           assert.equal(data.mirrors.length,2);
           assert.equal(data.design,variant);
+          if(id==='falke' && variant===car.preferred) {
+            // Inspect the actual emitters. A correct fender recess alone
+            // doesn't guarantee the four optics are seated in its plane.
+            const leds=model.children.find(o=>o.material?.emissiveIntensity>2).geometry.attributes.position;
+            for(const s of [-1,1]) for(const u of [-.471,.471]) for(const v of [-.41,.41]) {
+              const [x,y,z]=shell.lamp.point(u,v,.027);
+              let distance=Infinity;
+              for(let j=0;j<leds.count;j++) {
+                distance=Math.min(distance,Math.hypot(leds.getX(j)-x,leds.getY(j)-y,leds.getZ(j)-s*z));
+              }
+              assert.ok(distance<.005,'projector off its seat');
+            }
+            for(const {mesh} of data.mirrors) {
+              const {position,uv}=mesh.geometry.attributes;
+              const depth=Array.from({length:position.count},(_,i)=>position.getZ(i));
+              assert.ok(Math.max(...depth)-Math.min(...depth)>.004,'flat mirror');
+              for(const axis of ['getX','getY']) {
+                const range=Array.from({length:uv.count},(_,i)=>uv[axis](i));
+                assert.equal(Math.min(...range),0);
+                assert.equal(Math.max(...range),1);
+              }
+            }
+          }
           const eye=id==='falke'?[.235,.999,-.283]:[-.008,.945,-.283];
           assert.ok(data.eye.every((v,i)=>Math.abs(v-eye[i])<1e-6));
           for (const anchor of [data.eye,data.pod,data.lampAt]) {
@@ -121,7 +144,8 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
           }
           // Measure the rig itself. The distant shells omit rolled lips,
           // hardware on the wing tips and other millimetre-scale details.
-          let overhang=0,wing=0;
+          let overhang=0,wing=0,splitter=0,clearance=Infinity;
+          const vanes=[];
           model.traverse(o=>{
             if(!o.geometry) return;
             const {position,normal}=o.geometry.attributes;
@@ -131,8 +155,18 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
               const x=position.getX(j),y=position.getY(j);
               if(y<.31) overhang=Math.max(overhang,shell.tail-x);
               if(x<-1.9 && y>1) wing=Math.max(wing,Math.abs(position.getZ(j)));
+              if(x>shell.nose && y<.1) splitter=Math.max(splitter,x-shell.nose);
+              if(x>shell.nose || x<shell.tail) clearance=Math.min(clearance,y);
+              if(x<shell.tail && y<.1) vanes.push(position.getZ(j));
             }
           });
+          if(id==='falke' && variant===car.preferred) {
+            assert.ok(clearance>.03,'aero below ride height');
+            assert.ok(splitter>.12 && splitter<.17,'splitter overhang');
+            // Count separate fins below the five tunnel exits.
+            vanes.sort((a,b)=>a-b);
+            assert.equal(vanes.filter((z,i)=>!i || z-vanes[i-1]>.1).length,6);
+          }
           // The two draws now separate the entire shell from the live lights.
           const [body,lights]=distantDesign(data).children;
           assert.equal(body.geometry===raceShell,variant===car.preferred);
@@ -184,8 +218,14 @@ test('all playable cars offer only the installed version and a dated historical 
   assert.deepEqual(versions,['Current','Previous']);
   assert.equal(lineup.proto1.name,'Prototype Hybrid');
   assert.equal(lineup.proto1.previousName,'Hybrid prototype');
-  assert.equal(lineup.falke.name,'Falke RS-R');
-  assert.equal(lineup.falke.previousName,'Falke GT-R');
+  assert.equal(lineup.falke.tab,'Porsche');
+  assert.equal(vehicleSlug('falke'),'porsche');
+  assert.equal(vehicleId('porsche'),vehicleId('falke'));
+  for(const id of Object.keys(lineup)) {
+    assert.equal(parseSelection(new URLSearchParams({car:vehicleSlug(id)})).id,id);
+  }
+  assert.equal(lineup.falke.name,'Porsche 911 RSR');
+  assert.equal(lineup.falke.previousName,'Porsche 911 GT3 R');
   const dir=new URL('../showroom/previews/',import.meta.url);
   const renders=new Set(), files=[];
   for(const [id,car] of Object.entries(lineup)) {

@@ -6,14 +6,14 @@ For local listening, run `python3 tools/dev/serve.py 8123` from the repository r
 
 ## Round 3
 
-Start with the [Porsche Sprint cockpit](http://127.0.0.1:8123/sound/?round=3&car=porsche&cam=1&opt=2&mode=auto) and press **Start engine**. Switch between **Full mix**, **Gears only** and **Gears off** while the same lap plays. The gears are silent at a standstill and in Free rev. These listening controls only affect the lab.
+Start with the [Porsche 911 RSR Spa cockpit](http://127.0.0.1:8123/sound/?round=3&car=porsche&cam=1&opt=4&mode=auto) and press **Start engine**. Switch between **Full mix**, **Gears only** and **Gears off** while the same lap plays. The gears are silent at a standstill and in Free rev. These listening controls only affect the lab.
 
-| Porsche profile | What to listen for |
+| Porsche 911 RSR profile | What to listen for |
 | --- | --- |
 | 1 · Six-speed | The gear pitch drops on upshifts while the flat-six climbs back through the revs. |
 | 2 · Sprint | The strongest whine under power, with a sharper top end. |
 | 3 · Overrun | The whine comes forward on lift and under engine braking. |
-| 4 · Final drive | A lower tone keeps climbing with road speed through each shift. |
+| 4 · Spa onboard | Listen for the stereo flat-six opening up on throttle and the final drive climbing through the ignition cut. |
 
 Press **1–4** for the new versions, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
 
@@ -23,7 +23,7 @@ Press **1–4** for the new versions, **A** for the first pick from the previous
 | F2 | 2 · Mecachrome Pickup | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
 | LMP1 | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
 | LMP2 | 4 · V8 Flat-plane (Round 1) | 2 · V8 Endurance | 3 · V8 Low end |
-| Porsche | 4 · Straight-cut Final drive | 4 · Long trumpets | 1 · Endurance Flat-six |
+| Porsche 911 RSR | 4 · Spa onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
 | McLaren | 1 · Long primaries Rhythm | 1 · Long primaries Pulse | 2 · Long primaries Bass |
 | Ferrari | 4 · Low V6 Braking | 1 · Split banks Pulse | 2 · Split banks Low growl |
 | Aston Martin GT3 | 2 · Long pipes Gallop | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
@@ -42,13 +42,23 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## What the profiles model
 
-The sounds are original real-time syntheses. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
+Most profiles use real-time synthesis. The Porsche 911 RSR race default combines recorded engine cycles with a synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
-LMP1 pairs a seven-speed sequential gearbox with electric boost. Round 3 compares its twin-turbo V6 and V8 sounds. All three LMP2 rounds use a naturally aspirated 4.2 L V8 with a six-speed sequential gearbox. Each GT3 retains its own layout across all four profiles. The game’s rev counter and the engine processor use the same crank speed.
+LMP1 pairs a seven-speed sequential gearbox with electric boost. Round 3 compares its twin-turbo V6 and V8 sounds. All three LMP2 rounds use a naturally aspirated 4.2 L V8 with a six-speed sequential gearbox. Each GT3 retains its own layout across all four profiles. The Spa profile maps the recorded shift pitch to the game’s rev range.
 
-Round 3 adds a reflected pressure wave from the exhaust collector and varies its response when power returns. The Porsche models a six-speed straight-cut transaxle with separate gear and final-drive tones. Each depends on wheel speed, load and the direction of torque. Gear tooth counts and housing resonances are approximations for the game.
+Round 3 adds a reflected pressure wave from the exhaust collector and varies its response when power returns. The 911 RSR models a six-speed straight-cut transaxle with separate gear and final-drive tones. Each depends on wheel speed, load and the direction of torque. Gear tooth counts and housing resonances are approximations for the game.
+
+## Porsche 911 RSR onboard
+
+Round 3, option 4 uses the supplied [Le Mans Ultimate Porsche 911 GT3 R (LMGT3) gameplay at Spa](https://www.youtube.com/watch?v=VkwMZ-4gl6g). The visual reference is the RSR-19. The recording determines the sound. The game keeps its 8,500 rpm limiter, existing gear ratios and saved profile IDs.
+
+The [bank builder](tools/build-falke.py) follows 32 harmonics of the engine cycle with a 4,096-sample Hann window. It takes nine acceleration and eight lift-off passages from the cockpit section, reduces the strongest transmission tones and aligns the engine harmonics before blending. It also extracts two short gear changes. [The audio processor](../src/sound/falke-worklet.js) varies speed with RPM and mixes the two banks with throttle. Whole-cycle jumps with a short crossfade break up repetition at constant RPM. The final drive follows wheel speed independently of engine revs.
+
+Upshifts in the recording cluster near 78 cycles per second. At 80 cycles per second at the limiter, the game reaches that pitch just before shifting. The lowest clean lift-off passage is 44.81 cycles per second, about 4,760 game rpm. Low revs and idle use slower playback with slight speed variation. The source has no isolated idle.
+
+The game fetches `assets/sound/falke.bin` only when this profile is used. If the bank or its processor fails to load, the previous synthesized flat-six remains available. To rebuild the derived audio from the original, untrimmed M4A, install FFmpeg, NumPy and SciPy, then run `python3 sound/tools/build-falke.py path/to/onboard.m4a`. The source recording is not required for playback.
 
 ## Development
 
@@ -57,4 +67,4 @@ Round 3 adds a reflected pressure wave from the exhaust collector and varies its
 - `sound/drive.js` exercises the engines with the game’s gear ratios, power, mass and drag. No race physics changes are needed.
 - `sound/tools/renders.html` creates the static car art from the game models. Click a car to save its WebP into `sound/cars/`.
 
-Run `node --test tests/sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=f1&opt=1&cam=COCKPIT&secs=15) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=f2&opt=1&steady=7500,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.
+Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.

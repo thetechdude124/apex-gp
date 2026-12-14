@@ -1,4 +1,4 @@
-import { carParams } from '../src/sim/vehicles.js';
+import { carParams, vehicleSlug } from '../src/sim/vehicles.js';
 import { STUDIES, baseLivery, liveries, falkeLivery, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
 import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries, previewName, parseSelection } from './catalog.js';
 import { controls } from './controls.js';
@@ -113,7 +113,7 @@ function comparison() {
   $('compare').querySelector('span').textContent=comparing?'Exit compare':'Compare';
   $('pairs').hidden=!comparing;
   if(comparing) $('pairs').replaceChildren(...visibleVersions().map(i=>{
-    const detail=id==='falke' ? (i===CURRENT?'RS-R':'GT-R') : versionDetail(id,i);
+    const detail=id==='falke' ? (i===CURRENT?'911 RSR':'911 GT3 R') : versionDetail(id,i);
     return el('span',versions[i]+' · '+detail);
   }));
 }
@@ -144,7 +144,7 @@ function render() {
   if(studio?.focus) $('detailName').textContent=parts.selectedOptions[0].label;
   const paint=hasLiveries(id,index);
   const name=index===PREVIOUS && !comparing?car.previousName:car.name;
-  $('back').href='../?vehicle='+id;
+  $('back').href='../?vehicle='+vehicleSlug(id);
   $('title').textContent=name;
   $('title').parentElement.className='title'+(name.length>20?' long wide':name.length>10?' long':'');
   $('designId').textContent=car.family==='gt'?'GT':car.family==='formula'?'Open wheel':'Prototype';
@@ -161,7 +161,7 @@ function render() {
   // Keep one canonical URL, including when arriving from a retired review.
   const url=new URL(location.href);
   const view=url.searchParams.get('view');
-  url.search='?car='+id;
+  url.search='?car='+vehicleSlug(id);
   if(index===PREVIOUS) url.searchParams.set('version','previous');
   if(id==='falke' && (paint || comparing)) url.searchParams.set('livery',livery+1);
   if(comparing) url.searchParams.set('compare','1');

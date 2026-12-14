@@ -13,8 +13,8 @@ const bell=t=>Math.exp(-t*t);
 // ellipse so that the rubber gasket seats on the paint at every angle.
 function lampSeat(v) {
   const cx=2.088, cz=v===2?.719:.704, cy=[.588,.59,.598,.594][v];
-  const width=[.149,.16,.143,.157][v], rise=[.124,.127,.125,.132][v];
-  const rake=[.133,.139,.121,.135][v], sweep=.037, toe=.014, cant=.012;
+  const width=[.149,.16,.143,.157][v], rise=[.124,.127,.135,.132][v];
+  const rake=[.133,.139,.128,.135][v], sweep=.028, toe=.004, cant=.007;
   const det=width*rake-toe*sweep;
   function point(u,t,d=0) {
     // Raise the reflector stack and its clear cover together. The added
@@ -26,19 +26,17 @@ function lampSeat(v) {
     const u=((z-cz)*rake+(x-cx)*toe)/det;
     const t=((cx-x)*width-(z-cz)*sweep)/det;
     const r=Math.max(Math.hypot(u,t),.001), across=u/r, up=t/r;
-    // Blend the crown far back into the wheel arch but keep the lower
-    // transition tight so that it ends before the nose and bonnet seam.
-    const top=ease((up+.036)/1.036);
-    const run=.595+1.55*top;
+    // Roll the wheelhouse into the collar. Continue its tangent through
+    // the seal, then ease into the long crown without a second circular lip.
+    const top=Math.max(0,up), down=Math.max(0,-up);
     const gap=Math.max(0,r-1.034);
-    const blend=(1-ease(gap/run))*ease((z-.463)/.069)*ease((.98-z)/.099)
-      *ease((2.324-x)/.079)*ease((x-1.56)/.122);
+    const run=1.17+1.14*top*top-.51*down;
+    const weight=(1-ease(gap/run))*ease((z-.425)/.11)*ease((.995-z)/.11)
+      *ease((2.302-x)/.064)*ease((x-1.505)/.23);
     const rim=cy+(cant*u+rise*t)*Math.min(1,1.034/r);
-    // Continue the slope past the gasket. A flat ledge here makes a
-    // second bright ring around the lens under strip lighting.
-    const slope=.039*top-.076*Math.max(0,-up)-(.061-.02*across)*across*across;
-    const crown=rim+slope*gap/(1+.32*gap);
-    return mix(y,crown-.012*ease((.99-r)/.193),blend);
+    const slope=.057*top-.119*down-.024*across*across;
+    const crown=rim+slope*gap/(1+.87*gap);
+    return mix(y,crown-.026*ease((1.012-r)/.25),weight);
   }
   return {point,fairing};
 }
@@ -54,28 +52,28 @@ export function skin({id,a,b,variant:v}) {
   const nose=rsr?2.363:2.225, tail=rsr?-2.227+trim:-2.229;
   const fw=rsr?1.026:1.016, rw=rsr?1.031:1.022;
   const lamp=rsr?lampSeat(v):null;
-  const roof=rsr?[.911,.229,-.34,-1.697,.793,1.235,.748,.559]:
+  const roof=rsr?[.911,.229,-.372,-1.639,.791,1.235,.751,.58]:
     [.635,-.014,-.672,-1.62,.801,1.181,.754,.549];
   const sample=sections(rsr?[
     [tail,.743,.744,.748,.702,rw-.026,.814],
     [-2.079+.79*trim,.799,.79,.783,.715,rw-.021,.806],
     [-1.85+.36*trim,.836,.835,.82,.733,rw-.016,.808],
-    [-1.52,.868,.874,.866,.756,rw-.008,.814],
-    [-1.18,.878,.882,.874,.768,rw,.822],
-    [-.94,.873,.877,.866,.753,rw-.002,.82],
-    [-.695,.849,.851,.842,.729,rw-.013,.81],
-    [-.465,.803,.806,.79,.69,.984,.771],
-    [-.158,.778,.779,.769,.667,.953,.742],
-    [.433,.774,.774,.769,.671,.946,.765],
-    [.82,.769,.765,.787,.678,.966,.774],
-    [1.144,.733,.73,.81,.71,fw-.014,.793],
-    [a,.667,.672,.801,.717,fw,.798],
-    [1.722,.604,.607,.762,.672,fw-.003,.807],
-    [1.917,.554,.548,.695,.588,fw-.012,.786],
-    [2.087,.513,.505,.603,.496,fw-.018,.74],
-    [2.21,.479,.467,.515,.419,fw-.021,.713],
-    [nose-.072,.445,.439,.444,.359,fw-.024,.707],
-    [nose-.021,.409,.409,.403,.318,fw-.026,.733],
+    [-1.52,.863,.867,.856,.754,rw-.008,.822],
+    [-1.18,.875,.878,.875,.767,rw,.847],
+    [-.94,.864,.866,.876,.755,rw-.002,.845],
+    [-.695,.829,.832,.856,.741,rw-.013,.833],
+    [-.465,.789,.791,.806,.698,.981,.793],
+    [-.158,.775,.776,.765,.662,.946,.742],
+    [.433,.77,.77,.764,.661,.94,.765],
+    [.82,.761,.76,.786,.677,.96,.774],
+    [1.144,.716,.714,.807,.708,fw-.015,.779],
+    [a,.645,.65,.819,.724,fw,.787],
+    [1.722,.574,.579,.797,.689,fw-.003,.789],
+    [1.917,.525,.526,.736,.603,fw-.012,.766],
+    [2.087,.479,.477,.629,.481,fw-.018,.73],
+    [2.21,.447,.443,.51,.394,fw-.021,.719],
+    [nose-.072,.422,.42,.453,.362,fw-.024,.711],
+    [nose-.021,.402,.401,.401,.324,fw-.026,.733],
     [nose,.364,.367,.362,.297,fw-.027,.741],
   ]:[
     [tail,.792,.769,.721,.683,rw-.02,.801],
@@ -105,8 +103,8 @@ export function skin({id,a,b,variant:v}) {
   const sweep=(x,u)=>{
     const aft=x<0;
     const q=clamp(aft?(-x-b-.35)/(-tail-b-.35):(x-a-.35)/(nose-a-.35));
-    const corner=aft ? (rsr?.165:.108)*u*u+(rsr?.354:.241)*arc(u*u)
-      : (rsr?.114:.085)*u*u+(rsr?.244:.221)*arc(u*u);
+    const corner=aft ? (rsr?.155:.108)*u*u+(rsr?.298:.241)*arc(u*u)
+      : (rsr?.105:.085)*u*u+(rsr?.214:.221)*arc(u*u);
     return x+(aft?1:-1)*q*q*(2-q)*corner;
   };
   function deck(x,z,d=0) {
@@ -129,7 +127,16 @@ export function skin({id,a,b,variant:v}) {
     const well=ease((roof[0]+.167*(1-u*u)-x)/.139)*ease((x-roof[2]+.169)/.15)
       *ease((roof[6]+.007-abs(z))/.061);
     const px=sweep(x,u);
-    if(lamp && x>1.56 && abs(z)>.46) y=lamp.fairing(px,y,abs(z));
+    if(lamp) {
+      if(x>1.505 && abs(z)>.425) y=lamp.fairing(px,y,abs(z));
+      // Sink the extractor floor into the bonnet, leaving a painted ramp
+      // at its leading edge. nose.js follows these same curved boundaries.
+      if(x>1 && x<1.87 && abs(z)<.54) {
+        const u=(abs(z)-.148)/.349;
+        const t=(1.834-.102*u*u-x)/.66;
+        y-=.082*ease((u-.014)/.154)*ease((.986-u)/.154)*ease(t/.56)*ease((1-t)/.153);
+      }
+    }
     return [px,y-.634*well+d,z];
   }
 
@@ -167,7 +174,7 @@ export function skin({id,a,b,variant:v}) {
       y,z*(1-mix(.011*down*down,width(x)-p[2],corner)/width(x))+Math.sign(z)*d*corner];
   }
   const front=(z,y,d)=>face(true,z,y,d), back=(z,y,d)=>face(false,z,y,d);
-  const opening=rsr?.729:.716;
+  const opening=rsr?.771:.716;
   const chin=z=>{
     if(rsr) return bottom(nose);
     const t=clamp(abs(z)/opening);
@@ -175,7 +182,7 @@ export function skin({id,a,b,variant:v}) {
   };
   const mouth=z=>{
     const u=abs(z)/opening;
-    if(rsr) return bottom(nose)+(.231+.006*u*u)*(1-ease((u-.802)/.198));
+    if(rsr) return bottom(nose)+(.224+.009*u*u)*(1-ease((u-.858)/.142));
     const top=.43-.04*u*u; // a plain, low opening with a flat top edge
     return .199+(top-.199)*(1-arc((u-.819)/.181));
   };

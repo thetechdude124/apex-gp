@@ -60,6 +60,24 @@ test('every race car has three progressively lighter shells with working rear li
   }
 });
 
+test('the 911 RSR light bar spans both quarters at every viewing distance', () => {
+  const car = buildDesign('falke', defaultDesign.falke, {low:true});
+  const data = car.userData;
+  try {
+    const lights = ['mid','far','tiny'].map(level => distantDesign(data,level).children[1]);
+    for (const lamp of [data.rearLight,...lights]) {
+      const p = lamp.geometry.attributes.position, span = [];
+      for (let i = 0; i < p.count; i++) {
+        assert.ok(p.getX(i) < -1.7 && p.getY(i) > .6, 'only rear LEDs should brighten under braking');
+        if (p.getY(i) >= .65 && p.getY(i) < .73) span.push(p.getZ(i));
+      }
+      span.sort((a,b) => a-b);
+      assert.ok(span[0] < -.9 && span.at(-1) > .9, 'light bar should wrap around the shoulders');
+      assert.ok(span.every((z,i) => !i || z-span[i-1] < .2), 'missing centre section');
+    }
+  } finally { data.dispose(); }
+});
+
 test('the new GTs share all three shells while retaining each driver’s colours and braking', () => {
   for (const id of ['falke','ashford']) {
     const a = buildDesign(id,defaultDesign[id],{low:true,team}).userData;

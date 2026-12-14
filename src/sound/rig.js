@@ -8,6 +8,8 @@
 // The engine worklet hands over exhaust, intake, mechanical, transmission and turbo separately.
 // Where the listener sits decides how much of each arrives and what is in the way: a helmet, a
 // cabin, the car's own bodywork, or a hundred metres of air.
+import { loadFalkeBank } from './falke-bank.js';
+
 const WHEEL_R = 0.34;
 
 // The straight-cut set is driven from the output shaft. During launch and a
@@ -62,9 +64,8 @@ function noise(ctx) {
   return (noiseBuf = b);
 }
 
-export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
-  // A mixed grid can request four engines before the first module finishes.
-  const url = voice.measured ? new URL('./orders-worklet.js', workletUrl) : workletUrl;
+// A mixed grid can request four engines before the first module finishes.
+function loadWorklet(ctx, url) {
   if (!loaded.has(ctx)) loaded.set(ctx, new Map());
   const modules = loaded.get(ctx);
   if (!modules.has(String(url))) {
@@ -73,15 +74,32 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
       throw err;
     }));
   }
-  await modules.get(String(url));
-  const TABLE = voice.measured ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
+  return modules.get(String(url));
+}
+
+export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
+  let bank = null;
+  if (voice.onboard) {
+    try {
+      [bank] = await Promise.all([
+        loadFalkeBank(),
+        loadWorklet(ctx, new URL('./falke-worklet.js', workletUrl)),
+      ]);
+    } catch (error) {
+      // A missing recording or processor must not silence the entire grid.
+      console.warn('911 RSR onboard unavailable, using synthesized flat-six', error);
+      voice = { ...voice, onboard: false };
+    }
+  }
+  if (!bank) await loadWorklet(ctx, voice.measured ? new URL('./orders-worklet.js', workletUrl) : workletUrl);
+  const TABLE = bank || voice.measured ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
   // A mid-lap comparison starts at the running engine's speed and load.
   const start = { rpm: initial ? initial.rpm * scale : v.rpmIdle, load: initial?.throttle ?? 0, pitch: initial?.pitch ?? 1 };
-  const node = new AudioWorkletNode(ctx, voice.measured ? 'apex-orders' : 'apex-engine', {
+  const node = new AudioWorkletNode(ctx, bank ? 'apex-falke' : voice.measured ? 'apex-orders' : 'apex-engine', {
     numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], parameterData: start,
-    processorOptions: { voice: v, seed: Math.floor(Math.random() * 2 ** 32), start },
+    processorOptions: { voice: v, bank, seed: Math.floor(Math.random() * 2 ** 32), start },
   });
   const P = (n) => node.parameters.get(n);
   const split = ctx.createChannelSplitter(5);
@@ -92,8 +110,18 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   // engine channels
   const ch = [0, 1, 2, 3, 4].map(() => G(0));
   const exLp = F('lowpass', 8000, 0.5), boom = F('peaking', 115, 1.1, 0);
-  split.connect(exLp, 0); exLp.connect(boom).connect(ch[0]);
-  for (let i = 1; i < 5; i++) split.connect(ch[i], i);
+  if (bank) {
+    // Route both onboard microphones through the same camera filters.
+    const stereo = ctx.createChannelMerger(2);
+    split.connect(stereo, 0, 0);
+    split.connect(stereo, 1, 1);
+    stereo.connect(exLp);
+  } else {
+    split.connect(exLp, 0);
+    split.connect(ch[1], 1);
+  }
+  exLp.connect(boom).connect(ch[0]);
+  for (let i = 2; i < 5; i++) split.connect(ch[i], i);
   for (const c of ch) c.connect(bus);
   // air and road
   const srcs = [], src = (offset) => { const s = ctx.createBufferSource(); s.buffer = noise(ctx); s.loop = true; s.start(0, offset); srcs.push(s); return s; };
@@ -185,6 +213,10 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
     // the gearbox itself: dogs slamming home, and the driveline taking up the slack
     shift(dir) {
       if (gone) return;
+      if (bank) {
+        node.port.postMessage(dir > 0 ? 'up' : 'down');
+        return;
+      }
       const k = mix.g[3], body = mix.g[2] + 0.2;
       if (k) {
         burst('bandpass', dir > 0 ? 2100 : 1700, 0, 1.4, 0.25 * k, 0.045, 0.002);

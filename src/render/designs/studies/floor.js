@@ -1,4 +1,4 @@
-import { abs, cos, mix, PI, sides, sin } from '../surfaces.js';
+import { abs, cos, mix, PI, sections, sides, sin } from '../surfaces.js';
 import { blend, ease, join, line } from './skin.js';
 
 // From the front of the wheel tub to the rear axle the sides step around
@@ -81,10 +81,104 @@ export function floor(k,{a,b,variant:v},{rsr,flank}) {
   }
 }
 
-export function splitter(k,{a},{rsr,front,nose,width}) {
+// Developed outline of the splitter, from the centre to the front wheel.
+// Station, length, half beam and lower surface in the axle frame.
+const bladeEdge=sections([
+  [0,2.508,0,.041],[.14,2.497,.197,.041],[.295,2.451,.424,.048],
+  [.367,2.439,.533,.052],[.48,2.448,.697,.039],[.602,2.404,.858,.035],
+  [.72,2.304,.981,.043],[.822,2.168,1.047,.052],
+  [.924,1.982,1.069,.069],[1,1.831,1.063,.078],
+]);
+
+function splitter911(k,{a},{front,nose,width}) {
+  const {m,surface,tube,rod}=k;
+  // Arch the blade under the brake inlets. Keep the cut edge narrow,
+  // with a small round on the nose and a bevel on the pressure side.
+  for(const s of sides) {
+    const deck=(u,t,h=0)=>{
+      const [x,z,y]=bladeEdge(u);
+      const b=ease((u-.69)/.31);
+      return [mix(x,a+.363,t),mix(y,.044+.034*b,t)+h*(.017+.006*t),
+        s*z*(1-.028*t)];
+    };
+    for(const h of [0,1]) surface(h?m.carbon:m.pan,68,13,(u,t)=>deck(u,t,h));
+    join(k,m.inner,64,u=>deck(u,1),u=>deck(u,1,1));
+    join(k,m.carbon,7,t=>deck(1,t),t=>deck(1,t,1));
+    const noseRadius=(u,t)=>{
+      const [x,y,z]=deck(u,0), r=.0085*sin(PI*t), sweep=PI*.5*ease((u-.38)/.55);
+      return [x+r*cos(sweep),y+.0085*(1-cos(PI*t)),z+s*r*sin(sweep)];
+    };
+    surface(m.carbon,84,9,noseRadius);
+    // The second element rolls into the air dam. Its shadow line is
+    // deeper beneath each brake duct and fades out beside the wheel.
+    const step=(u,t)=>{
+      const q=.84*u, [x,y,z]=deck(q,0,1);
+      const [bx,by,bz]=front(s*width(nose)*sin(PI*.5*u),.088,.002);
+      const ledge=.19+.215*sin(PI*u)**2+.11*u;
+      const r=mix(ledge,1,t);
+      return [mix(x,bx,r),mix(y+.013,by,r*r)+.004*sin(PI*t),mix(z,bz,r)];
+    };
+    surface(m.pan,86,9,step);
+    join(k,m.inner,84,u=>step(u,0),u=>{
+      const [x,y,z]=step(u,0);return [x-.012,y-.019,z];
+    });
+    tube(m.edge,line(84,u=>step(u,0)),.0028);
+    if(!k.low) {
+      const anchor=front(s*.41,.249,.009), foot=step(.293,.084);
+      tie(k,anchor,foot);
+      rod(m.mesh,foot,[foot[0],foot[1]+.006,foot[2]],.017,.012);
+      rod(m.chrome,anchor,blend(anchor,foot,.046),.011,.008,8);
+      for(const f of [.068,.179,.388,.562,.746,.855]) {
+        const [x,y,z]=step(f,.16);
+        rod(m.mesh,[x,y-.002,z],[x,y+.003,z],.008);
+        rod(m.metal,[x,y,z],[x,y+.004,z],.004,.004,6);
+      }
+    }
+    // Outboard end fence, swept from the top of the knife edge into
+    // a raised carbon return just ahead of the tyre.
+    const fence=(u,t,d=0)=>{
+      const [x,y,z]=deck(.644+.356*u,0,1);
+      const lift=(.005+.076*ease(u))*(1-.14*u**9);
+      return [x-.073*t*sin(PI*u),y+t*lift,z+s*(d-.011*t*t+.01*sin(t*PI))];
+    };
+    for(const d of [0,-.008]) surface(m.carbon,38,6,(u,t)=>fence(u,t,d));
+    join(k,m.mesh,38,u=>fence(u,1),u=>fence(u,1,-.008));
+    join(k,m.carbon,8,t=>fence(1,t),t=>fence(1,t,-.008));
+    // A tapered flash follows the leading corners only.
+    if(!k.clay) surface(m.accent,44,4,(u,t)=>{
+      const [x,y,z]=noseRadius(.375+.574*u,.486+(t-.5)*.384*sin(PI*u));
+      return [x+.0015,y,z+.0015*s];
+    });
+    for(const j of [0,1]) {
+      // Each dive plane starts on the bumper and twists up as the
+      // airflow turns around the front wheel. Curl the tip, then
+      // carry the second skin all the way back to its mounting.
+      const plane=(u,t,d=0)=>{
+        const v=sin(PI*u/2);
+        const f=1-(.227-.027*j)*(1-v);
+        const h=.127+.058*j+.017*u+.066*u*u;
+        const [x,y,z]=front(s*width(nose)*f,h,.001);
+        const chord=(1-.21*j)*(.018+.083*ease(u*4))*(1-.3*u**6);
+        return [x+t*(chord*cos(u*1.7)-(.112-.02*j)*u**3),
+          y+.014*sin(PI*t)+t*(.043*u**3-.015)+.011*t**5+d,
+          z+s*chord*t*(.275+.72*sin(u*1.82))];
+      };
+      surface(m.carbon,43,9,plane);
+      if(k.distant) continue;
+      surface(m.pan,43,7,(u,t)=>plane(u,t,-.006));
+      join(k,m.edge,43,u=>plane(u,1),u=>plane(u,1,-.006));
+      for(const end of [0,1]) join(k,m.carbon,8,t=>plane(end,t),t=>plane(end,t,-.006));
+      tube(m.inner,line(40,u=>plane(u,0)),.005);
+    }
+  }
+}
+
+export function splitter(k,spec,shell) {
+  if(shell.rsr) return splitter911(k,spec,shell);
+  const {a}=spec, {front,nose,width}=shell;
   const {m,tube,surface,rod}=k;
-  const half=rsr?1.044:1.05;
-  const aft=a+.357, overhang=rsr?.122:.131;
+  const half=1.05;
+  const aft=a+.357, overhang=.131;
   // The leading edge rolls over like an airfoil. Varying its chord
   // across the front makes the returns curl up beside the wheel.
   const rim=(f,u)=>{
@@ -110,14 +204,13 @@ export function splitter(k,{a},{rsr,front,nose,width}) {
     join(k,m.carbon,29,u=>skin(s,u,0),u=>skin(s,u,1));
     const tip=(u,t)=>{
       const [x,y,z]=skin(s,u,1);
-      return [x-.003*t,y+t*(.007+.026*sin(PI*u)+(rsr?.026:.078)*u**5),
+      return [x-.003*t,y+t*(.007+.026*sin(PI*u)+.078*u**5),
         z-s*t*(.007+.009*sin(PI*u))];
     };
     surface(m.carbon,29,6,tip);
     tube(m.mesh,line(26,u=>tip(u,1)),.003);
     // Sweep the vortex generators from the fascia into the raised tip.
-    const count=rsr?1:2;
-    for(let i=0;i<count;i++) {
+    for(let i=0;i<2;i++) {
       const plane=(u,t)=>{
         const f=.784+.214*sin(PI*.5*u);
         const root=front(s*f*width(nose),.154+.071*i+.057*u*u,.001);
@@ -133,12 +226,10 @@ export function splitter(k,{a},{rsr,front,nose,width}) {
         const [x,y,z]=skin(s*(.103+.117*i),.099,1);
         rod(m.metal,[x,y-.004,z],[x,y+.003,z],.0046,.0046,6);
       }
-      if(!rsr) {
-        const attach=front(s*.632,.156);
-        const foot=skin(s*.621,.063,1);
-        rod(m.metal,attach,foot,.004);
-        rod(m.inner,foot,blend(foot,attach,.171),.008);
-      }
+      const attach=front(s*.632,.156);
+      const foot=skin(s*.621,.063,1);
+      rod(m.metal,attach,foot,.004);
+      rod(m.inner,foot,blend(foot,attach,.171),.008);
     }
   }
 }
@@ -189,11 +280,106 @@ function transaxle(k,{b},{tail,rsr},height) {
   }
 }
 
+// The trailing edge of each strake sweeps back, then cuts sharply
+// forward into a rolled shoe. The flare is greater on the outer pair.
+function rsrStrake(k,ramp,f) {
+  const {m,surface,tube,rod}=k;
+  const r=abs(f), s=Math.sign(f);
+  const point=(u,t,d=0)=>{
+    const [x,y,z]=ramp(f,.282+.718*u);
+    const kick=ease((u-.47)/.53), curl=ease((t-.64)/.36);
+    const heel=.049+.008*r*kick;
+    const toe=(.017+.033*r)*t-.007*sin(PI*t);
+    return [x+kick*(.006+.057*curl-.012*sin(PI*t)+.014*r*t),
+      mix(y+.004,heel,t),z+s*kick*toe+d];
+  };
+  if(k.distant) {
+    surface(m.carbon,42,11,point);
+    return;
+  }
+  for(const sign of sides) {
+    surface(m.carbon,42,16,(u,t)=>point(u,t,sign*.0065));
+    // Strengthening pad at the replaceable end of the blade.
+    surface(m.pan,11,12,(u,t)=>point(.878+.122*u,.062+.889*t,sign*.0076));
+  }
+  join(k,m.mesh,40,u=>point(u,1,-.0065),u=>point(u,1,.0065));
+  const radius=(t,q)=>{
+    const [x,y,z]=point(1,t,.0078*cos(PI*q));
+    return [x-.008*sin(PI*q),y,z];
+  };
+  surface(m.edge,22,7,radius);
+  const sole=(u,t)=>{
+    const [x,y,z]=point(.523+.477*u,1);
+    const w=.016*ease(u*4);
+    return [x+.019*t*t,y-.003+.005*t*t,z+w*t];
+  };
+  surface(m.mesh,24,6,(u,t)=>sole(u,t*2-1));
+  tube(m.carbon,line(28,u=>sole(u,s)),.0035);
+  if(!k.low) {
+    // Metal ferrules on the two faces of the carbon laminate.
+    for(const t of [.14,.75]) for(const sign of sides)
+      rod(m.metal,point(.974,t,.007*sign),point(.974,t,.01*sign),.004,.004,6);
+    tube(m.metal,line(24,t=>radius(.04+.906*t,.34)),.0016);
+  }
+  if(r>.98 && !k.clay) surface(m.accent,26,4,(u,t)=>{
+    const [x,y,z]=radius(.04+.91*u,.51+.207*(t-.5)*sin(PI*u));
+    return [x-.0008,y,z];
+  });
+}
+
+// The rear corner is a second, shallower channel wrapping the wheel
+// housing. Fold up its outer lip to meet the lower bumper return.
+function rsrCorner(k,{b},shell,ramp,cut,s,start,end) {
+  const {m,surface,tube,rod}=k, {tail,flank,bottom}=shell;
+  const tub=(start+b+.36)/(start-end);
+  const edge=t=>ramp(s,mix(1,tub,t));
+  const shoulder=(u,t,d=0)=>{
+    const [x,,z]=edge(t);
+    const exit=.127+.035*u**3-.022*sin(PI*u);
+    return [x+(.273*u**2+.071*sin(PI*u))*(1-t),
+      mix(exit,.077+.084*u,t)+.009*sin(PI*t)+d,
+      mix(z,s*(.937+.017*t),u)];
+  };
+  for(const d of [0,.013]) surface(m.carbon,29,27,(u,t)=>shoulder(u,t,d));
+  join(k,m.mesh,32,u=>shoulder(u,0),u=>shoulder(u,0,.013));
+  join(k,m.pan,27,edge,t=>shoulder(0,t,.013));
+  const tubEdge=u=>{
+    const x=mix(-b-.36,tail,u);
+    return flank(x,bottom(x),s);
+  };
+  join(k,m.pan,32,tubEdge,u=>shoulder(1,1-u,.013));
+  join(k,m.inner,32,u=>cut(s*(.68+.32*u)),u=>shoulder(u,0,.013));
+  join(k,m.black,22,u=>tubEdge(0),u=>shoulder(u,1));
+  join(k,m.inner,28,u=>shoulder(0,u),u=>cut(s*.679,-.092));
+  join(k,m.inner,14,u=>cut(s*.679,-.092*u),u=>shoulder(0,0));
+  // Roll the outer step down into a single outboard vane.
+  const blade=(u,t,d=0)=>{
+    const [x,y,z]=shoulder(1-.226*u,u*.783);
+    const fade=1-u*u;
+    return [x+(.066*t**3-.009*t)*fade,y-.109*t*fade,
+      z+s*(.021*t*t*fade+d)];
+  };
+  surface(m.carbon,26,8,blade);
+  if(!k.distant) {
+    surface(m.pan,26,8,(u,t)=>blade(u,t,-.008));
+    join(k,m.edge,18,t=>blade(0,t),t=>blade(0,t,-.008));
+    join(k,m.mesh,26,u=>blade(u,1),u=>blade(u,1,-.008));
+  }
+  if(!k.clay) tube(m.accent,line(30,u=>shoulder(u,0,.007)),.0036);
+  if(k.low) return;
+  const shoe=shoulder(.356,.142,.012);
+  tie(k,shoe,cut(s*.62,-.022));
+  for(const f of [.173,.51,.813]) {
+    const [x,y,z]=shoulder(f,.066,.014);
+    rod(m.metal,[x,y-.004,z],[x,y+.002,z],.005,.005,7);
+  }
+}
+
 export function diffuserPlan(rsr,v) {
   return {
     reach:[.121,.093,.118,.113][v],
-    half:(rsr?.583:.725)+[0,-.015,.024,0][v],
-    height:(rsr?.262:.196)+[-.016,0,.013,0][v],
+    half:(rsr?.661:.725)+[0,-.015,.024,0][v],
+    height:(rsr?.305:.196)+[-.016,0,.013,0][v],
     fins:rsr?[4,6,6,4][v]:[6,5,8,6][v],
   };
 }
@@ -208,31 +394,46 @@ export function diffuser(k,spec,shell) {
   // the same function all the way to the replaceable trailing shoes.
   function ramp(f,u,d=0) {
     const spread=ease((u-.578)/.422);
-    return [mix(start,end,u)+.034*f*f*spread,
-      .047+(h-.047)*ease((u-.288)/.876)+.011*f*f*spread+d,
+    // The centre channel clears the transaxle. The two pairs either
+    // side have individually vaulted roofs and flare past the rear tyres.
+    const vault=rsr
+      ? .009*sin(.5*(f+1)*(fins-1)*PI)**2-.089*f**6-.029*cos(PI*.82*f)**2
+      : .011*f*f;
+    const sweep=rsr ? .028*f*f+.048*f**6+.007*sin(PI*f*2.5)**2 : .034*f*f;
+    return [mix(start,end,u)+sweep*spread,
+      .047+(h-.047)*ease((u-.288)/.876)+vault*spread+d+(rsr?.0015*(1-spread):0),
       f*mix(.56,half,spread)];
   }
-  for(const d of [0,.015]) surface(m.pan,32,50,(u,t)=>ramp(u*2-1,t,d));
+  for(const d of [0,.015]) surface(m.pan,rsr?100:32,50,(u,t)=>ramp(u*2-1,t,d));
   for(let j=0;j<fins;j++) {
     const f=2*j/(fins-1)-1;
-    const fin=(u,t,d=0)=>{
-      const [x,y,z]=ramp(f,u);
-      const curl=ease((u-.749)/.251), turn=(rsr?.079:.061)+.023*abs(f);
-      // Round the leading nick of each vane, then sweep the foot forward
-      // and outwards so it finishes inside the rolled trailing edge.
-      return [x+(turn*t**3-.009*sin(PI*t))*curl,
-        mix(y+.003,.045+(.011+.012*abs(f))*curl,t),z+d+f*.021*t*t*curl];
-    };
-    if(k.distant) {
-      // A double-sided sheet takes the place of both skins and their fasteners.
-      surface(m.carbon,39,8,(u,t)=>fin(.266+.734*u,t));
-      continue;
+    if(rsr) rsrStrake(k,ramp,f);
+    else {
+      const fin=(u,t,d=0)=>{
+        const [x,y,z]=ramp(f,u);
+        const curl=ease((u-.749)/.251), turn=.061+.023*abs(f);
+        // Round the leading nick of each vane, then sweep the foot forward
+        // and outwards so it finishes inside the rolled trailing edge.
+        return [x+(turn*t**3-.009*sin(PI*t))*curl,
+          mix(y+.003,.045+(.011+.012*abs(f))*curl,t),
+          z+d+f*.021*t*t*curl];
+      };
+      if(k.distant) {
+        // A double-sided sheet takes the place of both skins and their fasteners.
+        surface(m.carbon,39,8,(u,t)=>fin(.266+.734*u,t));
+        continue;
+      }
+      for(const d of [-.005,.005]) surface(m.carbon,39,16,(u,t)=>fin(.266+.734*u,t,d));
+      join(k,m.mesh,24,t=>fin(1,t,-.005),t=>fin(1,t,.005));
+      join(k,m.carbon,39,u=>fin(.266+.734*u,1,-.005),u=>fin(.266+.734*u,1,.005));
+      tube(m.mesh,line(22,u=>fin(.53+.47*u,1)),.0055);
+      tube(abs(f)===1?m.accent:m.mesh,line(22,t=>fin(1,t)),.0052);
+      if(!k.low) for(const s of sides) {
+        tube(m.mesh,line(18,t=>fin(.988,.09+.801*t,s*.005)),.002);
+        for(const t of [.18,.68]) rod(m.metal,fin(.988,t,s*.004),fin(.988,t,s*.008),.004,.004,6);
+      }
     }
-    for(const d of [-.005,.005]) surface(m.carbon,39,16,(u,t)=>fin(.266+.734*u,t,d));
-    join(k,m.mesh,24,t=>fin(1,t,-.005),t=>fin(1,t,.005));
-    join(k,m.carbon,39,u=>fin(.266+.734*u,1,-.005),u=>fin(.266+.734*u,1,.005));
-    tube(m.mesh,line(22,u=>fin(.53+.47*u,1)),.0055);
-    tube(abs(f)===1?m.accent:m.mesh,line(22,t=>fin(1,t)),.0052);
+    if(k.distant) continue;
     // Bonded rib on the upper surface of the tunnel, aligned with the
     // fence beneath it. Inboard fasteners sit on a raised metallic pad.
     const cap=(u,t)=>ramp(f*(1-.026*abs(f))+.019*t,.798+.196*u,
@@ -242,18 +443,28 @@ export function diffuser(k,spec,shell) {
       const [a,b,c]=cap(.861,0);
       rod(m.mesh,[a,b-.014,c],[a,b+.001,c],.013);
       rod(m.metal,[a,b,c],[a,b+.005,c],.007,.007,6);
-      for(const s of sides) {
-        tube(m.mesh,line(18,t=>fin(.988,.09+.801*t,s*.005)),.002);
-        for(const t of [.18,.68]) rod(m.metal,fin(.988,t,s*.004),fin(.988,t,s*.008),.004,.004,6);
-      }
     }
   }
   const rim=(f,t)=>{
     const [x,y,z]=ramp(f,1,.0075*(1-cos(PI*t)));
     return [x-.0075*sin(PI*t),y,z];
   };
-  surface(m.carbon,60,10,(u,t)=>rim(2*u-1,t));
-  tube(m.accent,line(60,u=>rim(2*u-1,.63)),.0033);
+  surface(m.carbon,rsr?100:60,10,(u,t)=>rim(2*u-1,t));
+  if(!rsr) tube(m.accent,line(60,u=>rim(2*u-1,.63)),.0033);
+  if(rsr) {
+    // A small gurney and stiffening rib follow the five tunnel exits.
+    const lip=(f,t)=>{
+      const [x,y,z]=rim(f,.91);
+      return [x-.004*t,y+(.011+.021*f**4)*t,z];
+    };
+    surface(m.carbon,90,3,(u,t)=>lip(2*u-1,t));
+    tube(m.edge,line(90,u=>lip(2*u-1,1)),.0038);
+    if(!k.clay) surface(m.accent,98,4,(u,t)=>{
+      const f=2*u-1, [x,y,z]=rim(f,.538+.237*(t-.5));
+      return [x-.0014,y,z];
+    });
+    surface(m.carbon,72,4,(u,t)=>ramp(2*u-1,.954+.022*t,.015+.006*sin(PI*t)));
+  }
   transaxle(k,spec,shell,h);
   // Close the stepped joint to the wheel tub. Keep the visible carbon
   // shelf apart from the rising tunnel so there are no coincident faces.
@@ -265,6 +476,17 @@ export function diffuser(k,spec,shell) {
   join(k,m.inner,128,u=>cut(sin(PI*(u-.5))),u=>cut(sin(PI*(u-.5)),-.181));
   tube(m.carbon,line(100,u=>cut(.789*(2*u-1))),rsr?.006:.003);
   for(const s of sides) {
+    if(rsr) {
+      rsrCorner(k,spec,shell,ramp,cut,s,start,end);
+      const tip=ramp(s*.765,.962,.015);
+      tie(k,tip,cut(s*.443,-.013));
+      if(!k.low) {
+        const [x,y,z]=tip;
+        rod(m.mesh,[x,y-.005,z],[x,y+.006,z],.026,.016,10);
+        rod(m.metal,[x,y+.004,z],[x,y+.009,z],.008,.008,6);
+      }
+      continue;
+    }
     // Index both faces of the step from the very same outer ramp edge.
     // The step starts just behind the tyre and closes against its tub.
     const atTub=(start+b+.36)/(start-end);
@@ -272,24 +494,13 @@ export function diffuser(k,spec,shell) {
     const shoulder=(u,t,d=0)=>{
       const [x,,z]=edge(t);
       return [x+(.154*u**3+.016*sin(PI*u))*(1-t),
-        (rsr?.123:.084)+.049*u**3-.014*t-.012*sin(PI*u)*(1-t)+d,
+        .084+.049*u**3-.014*t-.012*sin(PI*u)*(1-t)+d,
         mix(z,s*(.814+.065*t),u)];
     };
     for(const d of [0,.013]) surface(m.pan,25,28,(u,t)=>shoulder(u,t,d));
     join(k,m.mesh,26,u=>shoulder(u,0),u=>shoulder(u,0,.013));
     join(k,m.carbon,28,edge,t=>shoulder(0,t));
     tube(m.accent,line(26,u=>shoulder(u,0,.009)),.003);
-    if(rsr) {
-      // Small curved returns guide the outside channels back under
-      // the rear quarters. The feet stop ahead of the main vanes.
-      const returnFin=(u,t)=>{
-        const [x,y,z]=shoulder(.584-.29*u,.554*u);
-        return [x+.029*t*t,y-(.061+.012*t)*t*(1-u*u),z+s*.024*t*t*(1-u*u)];
-      };
-      surface(m.carbon,19,9,returnFin);
-      tube(m.mesh,line(23,u=>returnFin(u,1)),.0047);
-      tube(m.accent,line(13,t=>returnFin(0,t)),.003);
-    }
     // Close the rear wheelhouse and return it into the lower diffuser step.
     const corner=u=>{
       const x=mix(-b-.36,tail,u); return flank(x,bottom(x),s);
@@ -301,7 +512,7 @@ export function diffuser(k,spec,shell) {
     join(k,m.inner,24,u=>shoulder(0,u),u=>cut(s*.703,-.079));
     join(k,m.inner,12,u=>cut(s*.703,-.079*u),u=>shoulder(0,0));
     const tip=ramp(s,.976,.011);
-    const mount=cut(s*(rsr?.541:.625),-.009);
+    const mount=cut(s*.625,-.009);
     tie(k,tip,mount);
     const support=shoulder(.288,.166,.012);
     tie(k,support,cut(s*.664,-.034));
@@ -314,11 +525,9 @@ export function diffuser(k,spec,shell) {
         rod(m.metal,[a,b-.003,c],[a,b+.004,c],.005);
       }
     }
-    if(!rsr) {
-      // The lime accent wraps the outside of the actual carbon cheek.
-      const outer=u=>blend(shoulder(1,0,.013),cut(s),u);
-      tube(m.accent,[shoulder(1,0),outer(0),outer(.51),cut(s),
-        ...line(15,u=>back(s*mix(width(tail),.875,1-(1-u)**2),mix(.235,.336,u),.006)).slice(1)],.005);
-    }
+    // The lime accent wraps the outside of the actual carbon cheek.
+    const outer=u=>blend(shoulder(1,0,.013),cut(s),u);
+    tube(m.accent,[shoulder(1,0),outer(0),outer(.51),cut(s),
+      ...line(15,u=>back(s*mix(width(tail),.875,1-(1-u)**2),mix(.235,.336,u),.006)).slice(1)],.005);
   }
 }

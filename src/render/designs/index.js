@@ -96,7 +96,18 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   }
   const mirrors=sides.map(side=>{
     const [x,y,z]=spec.mirror;
-    const g=new T.PlaneGeometry(.165,.064); k.own.add(g);
+    const g=spec.curvedMirrors ? new T.PlaneGeometry(.193,.079,16,8) : new T.PlaneGeometry(.165,.064);
+    if(spec.curvedMirrors) {
+      // Round the corners and bow the glass towards the driver. Retain the
+      // complete UV range for each half of the live mirror render target.
+      const pos=g.attributes.position;
+      for(let j=0;j<pos.count;j++) {
+        const u=pos.getX(j)/.0965, v=pos.getY(j)/.0395;
+        pos.setXYZ(j,pos.getX(j)*(1-.075*v**6),pos.getY(j)*(1-.16*u**6),.005*(1-u*u));
+      }
+      g.computeVertexNormals();
+    }
+    k.own.add(g);
     const mesh=new T.Mesh(g,m.chrome); mesh.position.set(x,y,z*side);
     mesh.rotation.y=-Math.PI/2; body.add(mesh);
     return {mesh,side};
@@ -106,7 +117,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   body.userData={vehicle:id,design:index,livery:spec.livery,modelKey,mirrors,flapPivot,
     paint:m.paint,rearLight:meshes.get(m.red),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
-  // Every team car wears its team's livery; a chosen study finish (the player's Falke or Ashford) keeps its own.
+  // Every team car wears its team's livery; a chosen study finish (the player's Porsche or Ashford) keeps its own.
   const frame = liveryFrame(body, m.paint, a, b, family);
   const teamPaint = team && !clay && !(study && livery != null);
   if (!low) {

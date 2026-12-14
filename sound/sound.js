@@ -1,4 +1,4 @@
-import { VEHICLES, carParams, vehicleId } from '../src/sim/vehicles.js';
+import { VEHICLES, carParams, vehicleId, vehicleSlug } from '../src/sim/vehicles.js';
 import { ROUNDS, RANKINGS, REFERENCES, CLOSED, PICK_KEY, readPicks, voiceFor } from '../src/sound/voices.js';
 import { createRig, CAMS } from '../src/sound/rig.js';
 import { createDrive } from './drive.js';
@@ -9,7 +9,7 @@ const cars = {
   formB: ['Formula B', '3.4 L V6  ·  Single turbo'],
   proto1: ['Prototype Hybrid', 'Hybrid  ·  7-speed sequential'],
   proto2: ['Prototype V8', '4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
-  falke: ['Falke RS-R', 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
+  falke: [VEHICLES.falke.name, 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
   marlow: ['Marlow M72 GT', 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
   volante: ['Volante V6 GT', 'GT  ·  3.0 L twin-turbo V6'],
   ashford: ['Ashford Vanguard GT', 'GT  ·  4.0 L twin-turbo V8  ·  Cross-plane'],
@@ -110,7 +110,7 @@ function render() {
   $('spec').textContent = (carId === 'proto1' ? voice.name + '  ·  ' : '') + cars[carId][1];
   // Preserve the active numbered profile while auditioning a reference.
   const url = new URL(location.href);
-  for (const [key, val] of Object.entries({ car: carId, round, opt: selected + 1, cam: CAMS.indexOf(cam), mode })) url.searchParams.set(key, val);
+  for (const [key, val] of Object.entries({ car: vehicleSlug(carId), round, opt: selected + 1, cam: CAMS.indexOf(cam), mode })) url.searchParams.set(key, val);
   if (ix < 0) url.searchParams.set('ref', 'AB'[ref]);
   else url.searchParams.delete('ref');
   history.replaceState(null, '', url);

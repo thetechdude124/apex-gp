@@ -4,10 +4,10 @@
 <canvas id="c" width="1400" height="700"></canvas>
 <script type="module">
 // Renders a voice off-line and shows what is in it.
-//   measure.html?car=falke&opt=1&cam=COCKPIT&secs=16        the scripted lap, as a spectrogram
-//   measure.html?car=falke&opt=1&steady=7000,1,4            held rpm, throttle, gear: level of each engine order
+//   measure.html?car=porsche&opt=1&cam=COCKPIT&secs=16        the scripted lap, as a spectrogram
+//   measure.html?car=porsche&opt=1&steady=7000,1,4            held rpm, throttle, gear: level of each engine order
 // Results are also left in window.__out. opt counts from 1 (the first candidate).
-import { carParams, vehicleId } from '../../src/sim/vehicles.js';
+import { carParams, vehicleId, VEHICLES } from '../../src/sim/vehicles.js';
 import { ROUNDS, CLOSED } from '../../src/sound/voices.js';
 import { createRig, meshHz } from '../../src/sound/rig.js';
 import { createDrive } from '../drive.js';
@@ -52,7 +52,10 @@ const out = { car, option: voice.id, cam, peak: +peak.toFixed(3), rms: +Math.sqr
 const c = document.getElementById('c'), g = c.getContext('2d'), W = c.width, H = c.height;
 g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
 if (steady) {
-  const n = 32768, m = spectrum(SR * 0.9, n), hz = SR / n, f1 = steady[0] * (voice.rpmScale || 1) / 60; // first engine order
+  const n = 32768, m = spectrum(SR * 0.9, n), hz = SR / n;
+  // The 911 RSR bank uses a 720° cycle. One crank revolution is twice that frequency.
+  const f1 = rig.voice.onboard ? 2 * rig.voice.onboard.cyclesAtLimit * steady[0] / p.rpmMax
+    : steady[0] * (voice.rpmScale || 1) / 60;
   const db = (v) => 20 * Math.log10(v + 1e-9);
   out.orders = {};
   for (let o = 0.5; o <= 12; o += 0.5) { let v = 0; const k = Math.round(o * f1 / hz); for (let j = k - 2; j <= k + 2; j++) v = Math.max(v, m[j] || 0); out.orders[o] = +db(v).toFixed(1); }
@@ -92,7 +95,7 @@ if (steady) {
   for (let px = 0; px < W; px++) { const s = log[Math.floor(px / W * log.length)]; if (s) { g.fillRect(px, H - 4 - s[1] * 6, 1, 2); } }
   out.gears = Math.max(...log.map((s) => s[1])); out.topSpeed = Math.round(Math.max(...log.map((s) => s[3])) * 3.6);
 }
-g.fillStyle = '#fff'; g.fillText(`${car} / ${voice.id} / ${cam}  peak ${out.peak} rms ${out.rms}`, 60, 14);
+g.fillStyle = '#fff'; g.fillText(`${VEHICLES[car].name} / ${voice.id} / ${cam}  peak ${out.peak} rms ${out.rms}`, 60, 14);
 // the rendered sound as base64 16-bit PCM (mono, the context's rate), for analysis outside the browser
 window.__pcm = () => { const b = new Int16Array(x.length); for (let i = 0; i < x.length; i++) b[i] = Math.max(-1, Math.min(1, x[i])) * 32767; const u = new Uint8Array(b.buffer); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); };
 window.__out = out; document.title = 'done';

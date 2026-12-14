@@ -11,8 +11,10 @@ Each tab opens the **Current** race model. Select **Previous** to see the earlie
 | F1 and F2 | Approved open-wheel cars | December 8, 2026 |
 | LMP1 | LMP1 Hybrid | December 8 Hybrid predecessor |
 | LMP2 | LMP2 V8 | December 8 Hybrid predecessor |
-| Porsche | 911 RSR | December 8 911 GT3 R |
+| Porsche 911 RSR | 911 RSR-19 | December 8 911 GT3 R |
 | McLaren, Ferrari and Aston Martin | 720S GT3, 296 GT3 and Vantage GT3 | December 8 versions of each car |
+
+All four finishes share the RSR-19 body. The race model adds a [full-width rear light bar](http://127.0.0.1:8127/showroom/?car=porsche&view=lights), a [stepped splitter with twin dive planes](http://127.0.0.1:8127/showroom/?car=porsche&view=splitter) and a [five-channel rear diffuser](http://127.0.0.1:8127/showroom/?car=porsche&view=diffuser).
 
 The historical models use the geometry from `22e19f4` with studio lighting and coordinated paint. LMP1 and LMP2 joined the game on December 11. Both use the earlier Hybrid prototype for comparison.
 

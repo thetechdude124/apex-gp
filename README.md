@@ -1,12 +1,12 @@
 # APEX GRAND PRIX
 
-A browser racing game with fictional teams and a mix of original and real-world circuits. Race Formula A, Formula B, two prototypes or one of four GT cars. All cars, teams, drivers and sponsors are fictional. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
+A browser racing game with fictional teams and a mix of original and real-world circuits. Race Formula A, Formula B, two prototypes or one of four GT cars. The Porsche 911 RSR joins a field of fictional cars, teams, drivers and sponsors. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
 
 [Play Apex Grand Prix](https://thetechdude124.github.io/apex-gp/)
 
-Open **Showroom** on the main menu to compare each car with its earlier model. Inspect the [Prototype Hybrid](https://thetechdude124.github.io/apex-gp/showroom/?car=proto1), [Falke RS-R](https://thetechdude124.github.io/apex-gp/showroom/?car=falke&compare=1) and [Ashford Vanguard GT](https://thetechdude124.github.io/apex-gp/showroom/?car=ashford&view=quarter), pin feedback to the bodywork or choose a Falke livery for races. [Showroom controls and model history](showroom/README.md)
+Open **Showroom** on the main menu to compare each car with its earlier model. Inspect the [Prototype Hybrid](https://thetechdude124.github.io/apex-gp/showroom/?car=proto1), [Porsche 911 RSR](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&compare=1) and [Ashford Vanguard GT](https://thetechdude124.github.io/apex-gp/showroom/?car=ashford&view=quarter), pin feedback to the bodywork or choose a Porsche livery for races. [Showroom controls and model history](showroom/README.md)
 
-[Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) has four new engine sounds per car in Round 3, including a [Falke straight-cut gearbox comparison](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=falke&cam=1&opt=2). Press **Start engine** and switch with **1–4**. Use **A** or **B** to compare the previous picks. Choose **Use in game** to save a sound for that car in this browser. [Local setup and listening controls](sound/README.md)
+[Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) has four new engine sounds per car in Round 3, including the [Porsche 911 RSR Spa onboard](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=porsche&cam=1&opt=4&mode=auto). Press **Start engine** and switch with **1–4**. Use **A** or **B** to compare the previous picks. Choose **Use in game** to save a sound for that car in this browser. [Local setup and listening controls](sound/README.md)
 
 In **Play with friends**, new rooms start with **Each driver chooses**. The host can switch **Car class rule** to **Lock to host’s class**. A GT lock still lets drivers choose different GT cars.
 
@@ -82,7 +82,7 @@ Run the simulation checks with `node --test tests/*.test.mjs` using Node 22.7 or
 
 ## Credits
 
-Made by Aditya Dewan and Nico Dascombe. Cars, teams, drivers and sponsors are fictional; circuits are named for their regions and are not affiliated with or endorsed by any venue, series or manufacturer.
+Made by Aditya Dewan and Nico Dascombe. Circuits are named for their regions. The game has no affiliation with or endorsement from any venue, series or manufacturer.
 
 - Rendering: three.js ([MIT license](vendor/three/LICENSE)).
 - Race engineer voice: synthesised with Kokoro v1.0 (Apache 2.0), voice `bm_george`.
