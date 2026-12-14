@@ -21,7 +21,7 @@
 const BROKER = 'wss://0.peerjs.com/peerjs?key=peerjs';
 // Raise this and the number in version.json together with every change that players must have:
 // a page still running an older build fetches itself afresh when the lobby opens.
-export const BUILD = 4;
+export const BUILD = 5;
 // The relay server (see tools/relay/README.md), e.g. 'wss://apex-gp-relay.<account>.workers.dev'.
 // Empty: no relay server; rooms use direct connections and the meeting points. ?relay=ws://… on
 // the page's address overrides it (tests, a relay on the home network); ?relay=off switches it off.
@@ -201,8 +201,12 @@ function mqttPacket(head, ...parts) {
   return out;
 }
 class MqttBroker extends Sealed {
-  constructor(name, url, id, room, unique) { super(name, url, id, room, unique, 'mqtt'); }
-  _hello() { this.ws.send(mqttPacket(0x10, mstr('MQTT'), [4, 2, 0, 30], mstr('agp' + rnd(16)))); }
+  constructor(name, url, id, room, unique, login) { super(name, url, id, room, unique, 'mqtt'); this.login = login; }
+  _hello() {
+    const [user, pass] = this.login || [];
+    this.ws.send(user ? mqttPacket(0x10, mstr('MQTT'), [4, 0xC2, 0, 30], mstr('agp' + rnd(16)), mstr(user), mstr(pass))
+      : mqttPacket(0x10, mstr('MQTT'), [4, 2, 0, 30], mstr('agp' + rnd(16))));
+  }
   _wire(data) {
     const add = new Uint8Array(data), old = this.buf || new Uint8Array(0), b = new Uint8Array(old.length + add.length);
     b.set(old); b.set(add, old.length);
@@ -256,6 +260,9 @@ class TrackerBroker extends Sealed {
 // ?meetonly=name,name and ?meetdown=name,name (tests) switch meeting points off, to rehearse an outage.
 const POINTS = [
   ['peerjs', (id) => new Broker(id)],
+  // shiftr.io's public broker is on port 443, like an ordinary website: it gets through school and
+  // office firewalls that block the others' ports (8084, 8884, 8081). Its public login is public/public.
+  ['shiftr', (id, room, host) => new MqttBroker('shiftr', 'wss://public.cloud.shiftr.io', id, room, host, ['public', 'public'])],
   ['emqx', (id, room, host) => new MqttBroker('emqx', 'wss://broker.emqx.io:8084/mqtt', id, room, host)],
   ['hivemq', (id, room, host) => new MqttBroker('hivemq', 'wss://broker.hivemq.com:8884/mqtt', id, room, host)],
   ['mosquitto', (id, room, host) => new MqttBroker('mosquitto', 'wss://test.mosquitto.org:8081/', id, room, host)],
