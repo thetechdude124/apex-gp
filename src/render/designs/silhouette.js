@@ -80,18 +80,23 @@ function oreca(k,{a,b,nose,tail}) {
 function prototype(k, {a,b,nose,tail,index,id}, {tip,tipH,breadth,roof,finTop,end,peak,wing:foil}) {
   const {m,loft,box,plate} = k;
   loft(m.paint,[[tail,.2,.52,.66],[-b,.09,.67,.58],[.8,.09,.54,.59],
-    [a,.14,.52,breadth+.1],[tip,.12,tipH,breadth*.68]],1,8,8);
+    [a,.14,.52,breadth+.1],[tip,.12,tipH,id==='proto1'?.72:breadth*.68]],1,id==='proto1'?6:8,8);
   for(const s of sides) {
     loft(m.paint,[[tail,.17,.52,.24,.69],[-b,.11,.81,.27,.66],
       [.45,.12,.57,.29,.65],[a,.1,.797,.21,.72],[nose-.04,.12,.32,.15,.76]],s,8,8);
-    box(m.accent,[0,.42,s*.934],[1.65,.055,.014]);
-    if(id==='proto1') box(m.red,[tail,.482,s*.952],[.036,.465,.05]);
-    else box(m.red,[tail-.03,.46,s*.71],[.025,.034,.38]);
+    if(id==='proto1') {
+      // A single sloped strip carries the flash of colour at long range.
+      k.surface(m.accent,1,1,(u,v)=>[.72-1.65*u,.343+.085*u+.039*v,s*.949]);
+      box(m.red,[tail,.482,s*.952],[.036,.465,.05]);
+    } else {
+      box(m.accent,[0,.42,s*.934],[1.65,.055,.014]);
+      box(m.red,[tail-.03,.46,s*.71],[.025,.034,.38]);
+    }
   }
   const floorFront=id==='proto1'?nose:nose+.08, floorRear=id==='proto1'?tail-.1:tail-.08;
   box(m.carbon,[(floorFront+floorRear)/2,.093,0],[floorFront-floorRear,.1,1.94]);
   box(m.inner,[tail,.277,0],[.14,.31,1.7]);
-  plate(index===3 ? m.paint : m.trim,[[tail+.086,.517],[end,peak],
+  plate(index===3 && id!=='proto1' ? m.paint : m.trim,[[tail+.086,.517],[end,peak],
     [-b+.033,finTop-.034],[-.293,roof[5]+.014],[-.18,.54]],0);
   canopy(k,roof);
   if(id==='proto1') box(m.trim,[-.11,1.123,0],[.117,.09,.079]);

@@ -129,7 +129,7 @@ function alloyColor({id,index,study,livery,sf21}) {
   if(id==='marlow') return [0x444954,0x303237,0x858890,0x363c46][livery];
   if(id==='proto2') return [0x54565c,0x414349,0x81848b,0xa28a5e][livery];
   if(id==='formB') return 0xc9c9cc;
-  if(id==='proto1') return 0x53565e;
+  if(id==='proto1') return 0x63656a;
   if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
   if(study && id==='ashford') return [0x41444c,0x987349,0x363741,0x50545b][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
@@ -199,7 +199,7 @@ export function wheels(k, spec, color) {
   const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
   const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open,id,true,spec.sf21),transparent:true,depthWrite:false,roughness:.69});
   const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
-  const caliper = new T.MeshStandardMaterial({color:id==='ashford'?0x887256:f2 ? 0x796648 : 0xde2815,metalness:.35,roughness:.28});
+  const caliper = new T.MeshStandardMaterial({color:id==='proto1'?0x756753:id==='ashford'?0x887256:f2 ? 0x796648 : 0xde2815,metalness:.35,roughness:.28});
   const result = [];
   // Build one complete wheel for each axle, including its own upright.
   for (const front of [true,false]) {
@@ -357,7 +357,7 @@ export function wheels(k, spec, color) {
       // Recess the centre lock inside the outer face of the wheel.
       const lock=half-(f2 ? .012 : spec.p2 ? .006 : 0);
       disk(m.inner,.046,(f2 ? lock : half)-.015,.021,24);
-      disk(id==='ashford'?m.mesh:formA || f2 ? m.gold : open ? m.metal : m.gold,.035,lock-.003,.027,12);
+      disk(id==='ashford' || id==='proto1'?m.mesh:formA || f2 ? m.gold : open ? m.metal : m.gold,.035,lock-.003,.027,12);
       disk(m.black,.019,lock+.012,.007,20);
       if (!low) {
         band(m.metal,.019,.002,lock+.015);

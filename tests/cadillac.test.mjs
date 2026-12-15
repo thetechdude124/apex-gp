@@ -122,6 +122,8 @@ test('V-Series.R rain clears the curved glass and the blade returns to centre', 
   globalThis.document = {createElement:()=>({getContext:()=>ctx})};
   const car = buildCar(TEAMS[0], 2, '#fff', 'proto1', false, 1, .5);
   try {
+    assert.equal(car.userData.numberBoards.length, 2);
+    assert.ok(car.userData.numberBoards.every(m => m.map && !m.emissiveMap));
     const blade = car.children.find(c => c.geometry?.attributes.position.usage === DynamicDrawUsage);
     const pos = blade.geometry.attributes.position, parked = pos.array.slice();
     const water = car.children.find(c => c.material?.uniforms?.phase && c.material.uniforms.amount);

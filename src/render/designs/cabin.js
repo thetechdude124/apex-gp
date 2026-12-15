@@ -141,11 +141,11 @@ export function cabin(k,spec,roof,deck) {
     }
   }
   for(const s of sides) {
-    const aft=v=>ferrari ? .175+.046*v+.119*(1-v)**4 : evo ? .261+.054*v+.054*(2*v-1)**4 : amg ? .156+.114*v+.098*(2*v-1)**4 : am ? .211+.143*v+.072*(2*v-1)**4 : rsr
+    const aft=v=>cad ? .652-.126*v+.049*(2*v-1)**6 : ferrari ? .175+.046*v+.119*(1-v)**4 : evo ? .261+.054*v+.054*(2*v-1)**4 : amg ? .156+.114*v+.098*(2*v-1)**4 : am ? .211+.143*v+.072*(2*v-1)**4 : rsr
       ? .187+.075*v+.037*(2*v-1)**4+.105*(1-v)**12
       : (study ? .215 : proto ? .394 : p ? .185 : mid ? .262 : .24)+(proto?.036:.07)*v+.06*(2*v-1)**4;
     const sidePane=pane((u,v)=>side(s,u,v),aft,frontEdge,
-      proto?.178:rsr?.061:.038,proto?.868:rsr?.917:.926,s<0,proto?.014:.012);
+      cad?.119:proto?.178:rsr?.061:.038,cad?.909:proto?.868:rsr?.917:.926,s<0,cad?.009:proto?.014:.012);
     for(const x of [0,1]) {
       tube(roofPaint,Array.from({length:23},(_,j)=>side(s,x,j/22)),x ? (proto?.019:.015) : (p?.009:.019));
     }
@@ -219,24 +219,53 @@ export function cabin(k,spec,roof,deck) {
     }
     if(cad) {
       if(!k.low && !k.clay) k.label(spec.livery===3?'IMSA  |  GTP':'FIA  |  WEC',(u,v)=>{
-        const [x,y,z]=side(s,.321+s*(u-.5)*.118,.105*v);
+        const [x,y,z]=side(s,.476+s*(u-.5)*.123,.032+.121*v);
         return [x,y,z+.013*s];
       },'#e9eef6',4,.98);
       const band=(u,v)=> {
-        const [x,y,z]=side(s,.305+.695*u,.059+.054*v);
+        const [x,y,z]=side(s,.377+.623*u,.169+.026*v);
         return [x,y,z+s*.005];
       };
-      surface(m.accent,39,5,band);
+      surface(m.accent,24,3,(u,v)=>band(.411*u,v));
       surface(m.accent,32,3,(u,v)=>{
         const [x,y,z]=side(s,.253+.747*u,.927+.069*v);
         return [x,y,z+.004*s];
       });
-      const [x,y,z]=side(s,.324,.57);
-      rod(m.black,[x,y,z-.017*s],[x,y,z+.041*s],.079,.078,26);
-      rod(m.metal,[x,y,z+.04*s],[x,y,z+.047*s],.064,.062,26);
-      rod(m.inner,[x,y,z+.047*s],[x,y,z+.049*s],.042,.041,26);
+      if(!k.low) {
+        // Project the dry-break coupling into the sloping shoulder. Keep
+        // the mouth circular in profile as the roof narrows above it.
+        const port=(x,y,d=0)=>{
+          const v=.495+.187*y;
+          const u=(x*.075-.087-mix(baseRear,back,v)+.049*sin(v*PI))/
+            (mix(baseFront-baseRear,front-back,v)+.098*sin(v*PI));
+          const p=side(s,u,v);
+          p[2]+=s*d;
+          return p;
+        };
+        aperture(k,port,m.black,m.chrome,.139,1);
+        aperture(k,(u,v,d)=>port(.769*u,.769*v,d+.008),m.metal,m.inner,.236,1);
+        aperture(k,(u,v,d)=>port(.585*u-1.99,.585*v-.386,d+.002),m.yellow,m.inner,.304,1);
+        for(let i=0;i<6;i++) {
+          const a=i*PI/3;
+          const screw=d=>port(.87*cos(a),.87*sin(a),d);
+          rod(m.inner,screw(.012),screw(.021),.0035,.0035,6);
+        }
+        // The side window has a small sliding panel and latch.
+        const hatch=(t,d=0)=>{
+          const a=t*2*PI, r=x=>Math.sign(x)*Math.pow(Math.abs(x),.27);
+          const p=sidePane(.346+.295*r(cos(a)),.496+.426*r(sin(a)));
+          p[2]+=s*d;
+          return p;
+        };
+        tube(m.mesh,Array.from({length:44},(_,i)=>hatch(i/44,.004)),.0038,true);
+        rod(m.inner,hatch(.91,.003),hatch(.97,.003),.008);
+        for(const u of [.06,.29,.56,.8,.96]) {
+          const pt=sidePane(u,.035);
+          rod(m.metal,pt,[pt[0],pt[1],pt[2]+s*.006],.003,.003,6);
+        }
+      }
     }
-    if(proto && !k.low) {
+    if(proto && !cad && !k.low) {
       const vent=[[.421,.265],[.451,.572],[.68,.572],[.699,.265]];
       tube(m.mesh,vent.map(([u,v])=>sidePane(u,v)),.005,true,22);
       rod(m.black,sidePane(.696,.331),sidePane(.688,.442),.009);

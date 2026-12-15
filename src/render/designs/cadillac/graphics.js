@@ -14,7 +14,7 @@ function text(g,word,x,y,height,width,color='#fff',font='bold') {
   g.fillText(word,x,y,width);
 }
 function panel(k,draw,point,aspect,n=22,m=8) {
-  k.graphic((g,w,h)=>{ g.scale(w/768,h/768); draw(g); },point,aspect,n,m);
+  return k.graphic((g,w,h)=>{ g.scale(w/768,h/768); draw(g); },point,aspect,n,m);
 }
 export function wordmark(k,point,aspect=8) {
   k.graphic((g,w,h)=>{
@@ -52,14 +52,15 @@ function crest(k,point) {
   },point,2.5);
 }
 const red='#d91c27';
-function raceNumber(k,spec,point) {
-  panel(k,g=>{
+function raceNumber(k,spec,point,backlit=false) {
+  const board=panel(k,g=>{
     const imsa=spec.livery===3;
     rectangle(g,red,0,0,768,768);
     rectangle(g,'#fff',0,0,768,155);
     text(g,imsa?'IMSA':'24h   LE MANS',384,81,148,706,'#18375e','italic bold');
     text(g,k.number,384,477,700,711,'#fff','bold');
   },point,1.04,18,16);
+  if(board && k.racing && backlit) (spec.numberBoards ??= []).push(board);
 }
 function category(k,spec,point) {
   panel(k,g=>{
@@ -96,9 +97,9 @@ export function stripes(k,spec,shell,s,wedge) {
     }
     return wedge(a,b,.01);
   };
-  raceNumber(k,spec,patch(1.149,.143,.299,.287));
+  raceNumber(k,spec,patch(1.149,.143,.299,.287),true);
   category(k,spec,patch(.893,.148,.175,.133));
-  k.label('MICHELIN',place(2.298,.154,.195,.046,.008),'#fff',4.7,1,'#183e8a');
+  k.label('MICHELIN',place(2.223,.171,.223,.047,.009),'#fff',4.7,1,'#183e8a');
   panel(k,g=>{
     text(g,'Mobil',282,407,711,555);
     text(g,'o',228,418,697,132,red);
@@ -107,7 +108,12 @@ export function stripes(k,spec,shell,s,wedge) {
   },place(-2.068,.595,.387,.11),3.51);
   k.label('MICHELIN',place(-2.079,.457,.338,.071),'#fff',5,.96,'#143990');
   k.label(spec.livery===3?'IMSA':'WEC',place(-.468,.344,.339,.087),'#172839',3.84,.91,'#fff');
-  k.label('dallara',place(2.234,.293,.181,.055,.009),'#ffde85',3.5,.9);
+  k.label('dallara',place(2.201,.345,.22,.059,.01),'#ffde85',3.5,.9);
+  // Small concentric service marker and the two marks below the class panel.
+  const marker=d=>flank(-.938,.314,d);
+  k.rod(m.yellow,marker(.008),marker(.014),.025,.025,14);
+  k.rod(m.enamel,marker(.014),marker(.017),.014,.014,14);
+  for(const x of [.854,.959]) surface(m.yellow,2,2,patch(x,.118,.008,.028));
   if(spec.livery===2) k.label('WHELEN',place(.061,.412,.858,.111,.012),'#fff',8,1);
   panel(k,g=>{
     for(let i=0;i<13;i++) rectangle(g,i%2?'#252933':'#dce0ea',0,i*59,768,59);

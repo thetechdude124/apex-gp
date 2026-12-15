@@ -551,7 +551,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=22`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=24`;
     $('carName').textContent = v.name; $('carClass').textContent = id === 'proto1' ? 'Hypercar' : CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -974,6 +974,12 @@ function startSession(s, inspectionPose) {
       }
       const factoryNumber = e.isPlayer && e.vehicle === 'proto1' && !s.net && !paint && !s.car?.number;
       const mesh = buildCar(team, factoryNumber ? car.numbers[livery] : e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
+      // Endurance number panels are backlit under the night lighting rig.
+      if (world.night && mesh.userData.numberBoards) for (const board of mesh.userData.numberBoards) {
+        board.emissiveMap = board.map;
+        board.emissive.setHex(0xffffff);
+        board.emissiveIntensity = 1.25;
+      }
       scene.add(mesh);
       const c = { e, mesh, brakeHeat: 0, sparkT: 0 };
       cars.push(c);

@@ -30,8 +30,8 @@ const form = sections([
   [1.85,.507,.49,.757,.116,.031,1],
   [2.08,.468,.455,.709,.138,.041,.996],
   [2.27,.428,.424,.606,.125,.054,.991],
-  [2.47,.385,.388,.497,.087,.039,.974],
-  [2.625,.348,.35,.406,.048,.007,.945],
+  [2.47,.373,.377,.49,.087,.039,.974],
+  [2.625,.331,.337,.396,.048,.007,.945],
 ]);
 export function coachwork() {
   const front=2.625, rear=-2.31;
@@ -221,7 +221,7 @@ function mirrors(k,spec,shell) {
     };
     surface(m.carbon,14,16,stem);
     tube(m.carbon,line(16,t=>between([1.135,.625,s*.927],[x-.044,y-.016,s*z],t)),.016);
-    const housing=loft(spec.livery===1?m.paint:m.trim,[
+    const housing=loft(m.trim,[
       [x-.063,y-.045,y+.046,.108,z,.44],[x-.041,y-.055,y+.052,.119,z,.57],
       [x+.009,y-.051,y+.054,.118,z-.006,.65],[x+.095,y-.024,y+.025,.077,z-.029,.8],
       [x+.119,y-.008,y+.009,.031,z-.049,.97],
@@ -242,10 +242,10 @@ export function cadillac(k,spec) {
   m.edge=m.mesh.clone();
   m.edge.color.set(0x575a60);
   m.carbon.roughness=.445;
-  m.glass.opacity=.696;
+  m.glass.opacity=.66;
   m.glass.roughness=.132;
   if(!k.clay) {
-    m.paint.roughness=.22;
+    m.paint.roughness=.285;
     m.paint.metalness=.33;
     m.trim.roughness=.29;
     m.trim.metalness=.35;
