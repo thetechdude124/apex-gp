@@ -415,7 +415,7 @@ export function buildTrack(def, { lines = true } = {}) {
     else for (let k = 0; k < 10; k++) P.boxes.push((-205 + 27 * k) * ps);
     // signed metres from the line for a lap distance s
     P.rel = (s) => { let r = s % L; if (r > L / 2) r -= L; if (r < -L / 2) r += L; return r; };
-    // Layouts sharing an approach can anchor the fork to lap metres.
+    // Allow pit entry stations specified in lap metres, as on Hallberg.
     P.e0 = P.rel(P.e0);
     if (P.entryEnd != null) P.entryEnd = P.rel(P.entryEnd);
     // lateral offset (magnitude, toward the pit side) of the pit path at relative distance r

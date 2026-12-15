@@ -1,11 +1,10 @@
 export function markHallbergApron(P, line, bar, yellow, green) {
   const { edge, inside, outside, bays } = P.apron;
-  const apronStart = P.bypass ? P.e1 : P.e0;
-  line(apronStart, P.lim0, outside, .22);
+  const start = P.e1;
+  line(start, P.lim0, outside, .22);
   line(P.lim0, P.lim1, outside, .22, yellow);
   line(P.lim1, P.x1, outside, .22);
-  let start = apronStart, finish = P.x1;
-  while (start < P.e1 && inside(start + 1) === edge) start++;
+  let finish = P.x1;
   while (finish > P.x0 && inside(finish - 1) === edge) finish--;
   line(start, finish, inside, .22);
 
@@ -16,6 +15,7 @@ export function markHallbergApron(P, line, bar, yellow, green) {
       const width = inside(r) - edge - .9;
       if (width < .8) break;
       const end = r + dir * width * .65;
+      if (end < start || end > finish) break;
       line(Math.min(r, end), Math.max(r, end), s => edge + .45 + width * (end - s) / (end - r), .58);
     }
   }

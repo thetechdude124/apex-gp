@@ -1,17 +1,21 @@
-import { raised, wide, low, kerbContactHeight, antiCutHeight } from './kerbs.js';
+import { raised, wide, kerbContactHeight, antiCutHeight } from './kerbs.js';
+import { project, tracePoly } from './trackgen.js';
 
+const name = 'Hallberg Waldring';
 const left = 1, right = -1;
 
-export const hallberg = {
-  id: 'hallberg',
-  name: 'Hallberg Waldring',
-  country: 'Central-European forest',
-  blurb: 'Use DRS down the long forest straight, brake hard for the hairpin, then carry speed through the fast bends into a tight final sector.',
-  width: 12.5,
-  startOffset: 340,
-  trialRollBack: 640, // T14 braking, then the final left
-  wallBase: 14,
-  runoff: 24,
+function cubic(points, b, c, d, steps) {
+  const a = points.at(-1);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    points.push(a.map((v, k) => u ** 3 * v + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k]));
+  }
+}
+
+// The first and last polygon vertices set the tangents for T1 and T13.
+// Join the two straights with a continuous, opening left through T14–15.
+const { pts } = tracePoly({
+  name,
   poly: [
     [0, 0, 60],
     [900, 0, 28],
@@ -29,6 +33,31 @@ export const hallberg = {
     [80, 300, 39],
     [-190, 136.8, 36],
   ],
+});
+const first = pts.findIndex(([x]) => x > 62);
+const last = pts.findLastIndex(([x, y]) => x > -103 && y > 180);
+const path = [[62.15, 0], ...pts.slice(first + 1, last + 1), [-103, 189.39]];
+cubic(path, [-122.7, 177.48], [-134, 160], [-136.3, 137.25], 64);
+cubic(path, [-137.9, 121.42], [-135, 107], [-128.2, 93], 46);
+cubic(path, [-100, 35], [-46, 0], [34, 0], 198);
+
+// The entry forks on the straight before T14. The last controls run
+// parallel to the garages well before the speed-limit line.
+const bypassPts = [[-47.72, 218.42]];
+cubic(bypassPts, [-78, 200.1], [-98, 166], [-96.7, 137.4], 12);
+cubic(bypassPts, [-95, 100], [-76, 72], [-47.5, 50.8], 12);
+cubic(bypassPts, [-20, 30.34], [-2, 16.25], [26, 16.25], 10);
+bypassPts.push([38, 16.25], [50, 16.25], [62.15, 16.25]);
+
+export const hallberg = {
+  id: 'hallberg',
+  name,
+  country: 'Central-European forest',
+  blurb: 'Use DRS on the forest straight, brake hard for the hairpin and carry speed through the long left from T14 to T15. Pit entry is on the left before T14.',
+  width: 12.5,
+  path, startOffset: 260, trialSector: 3,
+  wallBase: 14,
+  runoff: 24,
   elevMetres: [
     [0, 0], [425, -4], [850, 6], [1359, 20], [1784, 30], [2124, 14],
     [2699, 4], [3274, -8], [-1106, -6], [-875, -2], [-720, -8], [-595, -6],
@@ -53,12 +82,12 @@ hallberg.kerbColors = ['#b7212c', '#eeeae0'];
 hallberg.antiCuts = [
   { turn: 5, side: left, start: 1740, end: 1758, profile: raised },
   { turn: 13, side: right, start: 4098, end: 4122, profile: wide },
-  { turn: 14, side: left, start: 4368, end: 4386, profile: low },
 ];
 hallberg.finishRoad = T => {
   T.antiCutHeight = antiCutHeight;
   T.contactHeight = kerbContactHeight;
   T.pit.apron = hallbergApron(T);
+  openPitEntry(T);
 };
 hallberg.kerbZones = [
   [right, 434, 535, flat], [left, 548, 608, stepped], [right, 601, 704, exit],
@@ -72,22 +101,24 @@ hallberg.kerbZones = [
   [right, 3200, 3308, flat], [left, 3296, 3384, flat],
   [left, 3452, 3556, flat], [right, 3538, 3600, flat],
   [left, 3590, 3764, standard], [right, 3824, 3950, standard], [left, 3932, 4048, exit],
-  [right, 4060, 4166, standard], [left, 4156, 4234, exit],
-  [right, 4252, 4324, flat], [left, 4336, 4420, standard],
-  [right, 4408, 4478, exit], [right, 4610, 4700, exit], // clear the left for pit entry
+  [right, 4060, 4166, standard], [left, 4156, 4214, exit],
+  [right, 4228, 4292, flat], [left, 4310, 4390, flat],
+  [left, 4450, 4510, flat], [right, 4550, 4630, exit],
   ...hallberg.antiCuts.map(k => [k.side, k.start, k.end, sausage]),
 ];
 
 hallberg.pitSpec = {
-  side: left, e0: -462, entryEnd: -392, e1: -370, lim0: -366, nose0: -384,
+  side: left, bypassPts, e0: 4232, entryEnd: 4316, e1: -260, lim0: -248, nose0: -245,
   nose1: 90, lim1: 96, x0: 96, x1: 242,
   laneD: 16.25, boxD: 21.75, garageD: 25.75,
   releaseAtLimit: true, followApron: true,
-  // Keep the full paddock depth behind race control and the garages only.
-  // Bring the fence back alongside the lane at both limiter gantries.
+  // Keep the pit entry open until the limiter. The perimeter fence
+  // runs behind the garages and returns alongside the exit lane.
   outerWall(r, P, smooth) {
-    const lane = smooth((r - P.e0) / (P.e1 - P.e0)) * smooth((P.x1 - r) / (P.x1 - P.x0));
-    const garages = (.3 * smooth((r - P.lim0) / 40) + .7 * smooth((r + 311) / 65)) * smooth((111 - r) / 47);
+    if (r < P.e1) return hallberg.wallBase;
+    if (r < -210) return P.laneD + 4.5 + (P.outerD - P.laneD - 4.5) * smooth((r - P.e1) / 36);
+    const lane = smooth((P.x1 - r) / (P.x1 - P.x0));
+    const garages = smooth((111 - r) / 47);
     const shoulder = hallberg.wallBase + (P.laneD + 7.5 - hallberg.wallBase) * lane;
     return shoulder + (P.outerD - shoulder) * garages;
   },
@@ -111,9 +142,76 @@ function hallbergApron(T) {
     const d = asphalt(r);
     return d + (wall + .1 - d) * open(r);
   };
-  // Two response bays clear of the garages, race control and the walkway.
-  const bays = [{ r: -271, d: 30 }, { r: 73, d: 31 }];
+  const bays = [{ r: 73, d: 31 }];
   return { edge, verge, inside, outside, asphalt, concrete, bays };
+}
+
+function openPitEntry(T) {
+  const P = T.pit, bp = P.bypass;
+  P.onEntry = (r, d) => r >= P.e1 && d > P.wallD && d <= P.garageD;
+  const index = r => Math.round((T.length + r) / T.ds);
+  // Match the grade across the full width of the fork, including the
+  // white lines. Blend onto the shortcut's own grade past the island.
+  const blend = s => {
+    const w = Math.max(0, Math.min(1, (s - 54) / 36));
+    return w * w * (3 - 2 * w);
+  };
+  for (let q = 0; q <= bp.M; q++) {
+    const s = q * bp.len / bp.M;
+    if (s > 90) break;
+    const road = project(T, bp.x[q], bp.y[q], index(P.e0 + s));
+    bp.h[q] = road.h + (bp.h[q] - road.h) * blend(s);
+  }
+  const sample = bp.sample;
+  bp.sample = (u, d, out) => {
+    const p = sample(u, d, out);
+    const s = u * bp.len;
+    if (d && s < 90) {
+      // The centreline already includes the blend. Add just the crossfall.
+      const hint = index(P.e0 + s), centre = sample(u);
+      const dh = project(T, p.x, p.y, hint).h - project(T, centre.x, centre.y, hint).h;
+      p.h += dh * (1 - blend(s));
+    }
+    return p;
+  };
+  // The two shoulders are grass. At the fork the track and entry
+  // pavement still overlap on the driver's right.
+  bp.split = 55.5 / bp.len;
+  bp.bounds = (u, centre) => ({
+    wallL: Infinity, wallR: Infinity,
+    pavedL: centre + bp.halfW, pavedR: u < bp.split ? Infinity : bp.halfW - centre,
+  });
+
+  // Keep the circuit fence around T14 where the two roads are well
+  // apart. Leave the split and approach to the limiter unobstructed.
+  const end = index(P.e0 + 56);
+  P.entryGap.fill(0);
+  P.entryGap.fill(1, index(P.e0 + 20), index(P.e0 + 76) + 1);
+  P.entryGap.fill(1, index(-366), index(P.lim0) + 1);
+  // surfaceAt reads the segment's first sample, even on a partial apron.
+  P.zone.fill(0, end + 1, Math.floor((T.length + P.e1) / T.ds));
+  T.runoffPose = (track, e) => {
+    if (e.bypassU != null || e.d < 0) return;
+    const p = e.pr;
+    if (P.entryGap[p.i] && P.entryGap[p.i + 1]) {
+      p.wallL = Infinity;
+    } else if (e.s > track.length + P.e0 && e.s < track.length + P.e1 && e.d > p.wallL + .25) {
+      // A driver on the grass behind the circuit fence can rejoin
+      // the shortcut without being pushed through the fence onto T14.
+      p.wallR = -p.wallL - .5;
+      p.wallL = Infinity;
+    }
+  };
+  // Share the tapered mouth with tyre contact. The regular apron starts
+  // at the other end of the independent road and includes the exit.
+  const { verge, concrete } = P.apron;
+  P.apron.forkEnd = end * T.ds - T.length;
+  P.apron.concrete = r => {
+    if (r >= P.e1) return concrete(r);
+    if (r > P.apron.forkEnd) return verge;
+    const t = Math.max(0, Math.min(1, (r - P.e0) / 34));
+    return verge + (14 - verge) * t * t * (3 - 2 * t);
+  };
 }
 
 hallberg.stands = [
@@ -134,7 +232,7 @@ hallberg.brakingBoards = [
   { turn: 11, at: 3580, side: right, max: 200 },
   { turn: 12, at: 3824, side: left, max: 100, bridgestone: [100, 75, 50] },
   { turn: 13, at: 4058, side: left, max: 150 },
-  { turn: 14, at: 4330, side: right, max: 150 },
+  { turn: 14, at: 4294, side: right, max: 100 },
 ];
 hallberg.armcoZones = [
   [left, 416, 960], [right, 716, 1370], [left, 1180, 1660],

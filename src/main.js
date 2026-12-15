@@ -389,7 +389,7 @@ function drawTrackPreview(cv, T) {
   for (let i = 0; i <= T.N; i += 3) { const k = i % T.N; const x = ox + (T.x[k] - minx) * s, y = 200 - (oy + (T.y[k] - miny) * s); i ? c.lineTo(x, y) : c.moveTo(x, y); }
   c.closePath();
   c.strokeStyle = '#e10600'; c.lineWidth = 9; c.globalAlpha = 0.3; c.lineWidth = 24; c.stroke();
-  c.globalAlpha = 1; c.strokeStyle = T.def.previewColor ?? '#fff'; c.lineWidth = 10; c.stroke();
+  c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 10; c.stroke();
   c.fillStyle = '#e10600'; c.fillRect(ox + (T.x[0] - minx) * s - 4, 200 - (oy + (T.y[0] - miny) * s) - 4, 8, 8);
 }
 
@@ -467,7 +467,7 @@ function setupMenu() {
     $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '');
     $('tiBlurb').textContent = def.blurb;
     for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
-    syncTrackTime(); goLabel(); showHero(def.menuImage ?? def.id);
+    syncTrackTime(); goLabel(); showHero(def.id);
   };
   // the circuit's picture behind the menu: two layers, the new one fades in over the old once it has loaded
   let heroOn = 0, heroId = '';
@@ -488,7 +488,7 @@ function setupMenu() {
     card.className = 'tcard'; card.dataset.id = def.id; card.title = def.name;
     card.innerHTML = `<canvas width="92" height="68"></canvas><h3>${def.name}</h3><div class="meta">&nbsp;</div>`;
     card.onclick = () => { selTrack = def.id; showTrack(); };
-    card.onpointerenter = () => { new Image().src = `./assets/menu/${def.menuImage ?? def.id}.webp`; }; // (fetched ahead, so the click changes the picture at once)
+    card.onpointerenter = () => { new Image().src = `./assets/menu/${def.id}.webp`; }; // (fetched ahead, so the click changes the picture at once)
     tracksEl.appendChild(card);
     previews.push(() => {
       const T = trackCache.get(def.id) || buildTrack(def, { lines: false }); // (outline only: not kept, a session builds the full track)
@@ -582,7 +582,7 @@ function setupMenu() {
   $('pReplay').onclick = () => startReplay('pause');
   $('inspectTrack')?.addEventListener('click', () => {
     const s = readSettings();
-    startSession({ ...s, mode: 'trial', preview: true }, s.track.startsWith('hallberg') ? 'overview' : '');
+    startSession({ ...s, mode: 'trial', preview: true }, s.track === 'hallberg' ? 'overview' : '');
   });
   $('pInspect')?.addEventListener('click', () => inspectTrack());
   $('howto').onclick = () => tutorial.open();

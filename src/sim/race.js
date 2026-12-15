@@ -30,10 +30,6 @@ const WRECK = { throttle: 0, brake: 1, steer: 0, ers: false, drs: false };
 const sm01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function laneSurface(surf, pr, d) {
-  return d > pr.pavedL || -d > pr.pavedR ? surf.grass : surf.runoff;
-}
-
 const HELD_LAUNCH = 0.35; // seconds after lights out before a held throttle launches the car
 export class Race {
   constructor(T, opts) {
@@ -430,9 +426,9 @@ export class Race {
       fraction = station - i;
     }
     // An independent pit road has its own grass edges at this station.
-    const lane = e.bypassU != null && e.pr.pavedL != null;
-    const a = lane ? laneSurface(this.surf, e.pr, d + .8) : this.surfaceAt(i, d + .8, fraction);
-    const b = lane ? laneSurface(this.surf, e.pr, d - .8) : this.surfaceAt(i, d - .8, fraction);
+    const lane = e.bypassU != null && e.pr.pavedL != null ? e.pr : null;
+    const a = this.surfaceAt(i, d + .8, fraction, lane);
+    const b = this.surfaceAt(i, d - .8, fraction, lane);
     const profiled = !lane && T.contactHeight && (a.kerb || b.kerb || (T.contactIncludesVerge && (a.h || b.h)));
     if (a === b && !profiled) return a;
     const o = e[key] || (e[key] = { mu: 1, drag: 0, bump: 0, kerb: 0, h: 0 });
@@ -459,7 +455,8 @@ export class Race {
     return o;
   }
 
-  surfaceAt(i, d, fraction = 0) {
+  surfaceAt(i, d, fraction = 0, lane = null) {
+    if (lane) return d > lane.pavedL || -d > lane.pavedR ? this.surf.grass : this.surf.runoff;
     const T = this.T, w2 = T.width / 2, ad = Math.abs(d), left = d > 0;
     const S = this.surf;
     if (T.surfaceAt) return T.surfaceAt(T, S, i, d, fraction);

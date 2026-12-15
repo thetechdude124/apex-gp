@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRACKS } from '../src/sim/tracks.js';
+import { TRACKS, trackId } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { STRIP } from '../src/sim/kerbs.js';
 import { terrainGrid, keepTree, roadLight } from '../src/render/hallbergLandscape.js';
@@ -10,7 +10,6 @@ import { AIDriver } from '../src/sim/ai.js';
 import { resolveSessionTime } from '../src/options.js';
 
 const circuit = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
-const variants = ['hallberg-blue', 'hallberg-red'].map(id => buildTrack(TRACKS.find(t => t.id === id)));
 
 test('Hallberg keeps the roadside forest, clears the inner meadow and retains the high ridge', () => {
   for (const lat of [-1, 1]) {
@@ -49,36 +48,26 @@ test('the terrain keeps the original roadside grid and the outer sample heights 
   assert.equal(sample(x0 - 1, -y0), null);
 });
 
-test('the circuit picker keeps the original Hallberg alongside its two test layouts', () => {
-  assert.deepEqual(TRACKS.filter(t => /hallberg/i.test(t.name)).map(t => t.id), ['hallberg', 'hallberg-blue', 'hallberg-red']);
+test('the circuit picker offers one Hallberg and old comparison links select it', () => {
+  assert.deepEqual(TRACKS.filter(t => /hallberg/i.test(t.name)).map(t => t.id), ['hallberg']);
+  for (const id of ['hallberg-blue', 'hallberg-red']) assert.equal(trackId(id), 'hallberg');
   const T = circuit;
   assert.equal(T.name, 'Hallberg Waldring');
-  assert.ok(Math.abs(T.length - 4911.3) < .1);
+  assert.ok(Math.abs(T.length - 4889.745) < .1);
   assert.equal(T.width, 12.5);
   assert.equal(T.def.time, 'overcast');
   assert.deepEqual(T.sectors, [0, 1416, 2982].map(s => Math.round(s / T.ds)));
 });
 
-test('both T14 arcs open up around the same pit shortcut and retain the original exit', () => {
-  const [blue, red] = variants;
-  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const curvature = (T, s) => T.kappa[Math.round(s / T.ds)];
-  for (const T of variants) {
-    for (let s = 4300; s < 4440; s += 2) {
-      assert.ok(curvature(T, s) > 0 && curvature(T, s) < 1 / 50);
-    }
-    const P = T.pit;
-    assert.equal(T.length + P.e0, 4232);
-    assert.ok(P.e1 < P.lim0 && P.lim0 < P.boxes[0]);
-    for (let s = P.lim1; s <= P.x1; s++) {
-      assert.ok(distance(P.lanePos(s), circuit.pit.lanePos(s)) < .25);
-    }
+test('T14 and T15 form one sweeping left around the shorter pit road', () => {
+  const T = circuit, P = T.pit;
+  for (let s = 4300; s < 4580; s += 2) {
+    const k = T.kappa[Math.round(s / T.ds)];
+    assert.ok(k > 0 && k < 1 / 50);
   }
-  assert.ok(blue.length < circuit.length && red.length > circuit.length);
-  assert.ok(curvature(blue, 4660) > -1 / 1000 && curvature(red, 4660) < -1 / 80);
-  for (let i = 0; i <= 100; i++) {
-    assert.ok(distance(blue.pit.bypass.sample(i / 100), red.pit.bypass.sample(i / 100)) < .25);
-  }
+  assert.equal(T.length + P.e0, 4232);
+  assert.ok(P.bypass.len < P.e1 - P.e0 && P.e1 < P.lim0 && P.lim0 < P.boxes[0]);
+  assert.equal(P.x1, 242);
 });
 
 test('Hallberg keeps its overcast default and remembers night lighting through rain', () => {
@@ -101,15 +90,15 @@ test('Hallberg floodlights cover the main straight and fade to dark between spec
     assert.ok(light(s) > 1 && light(s) < 3, s);
   }
   assert.ok(light(2170) > light(2230) && light(2170) < light(2800));
-  for (const s of [800, 1150, 1750, 3040, 3610, 4400, 4540]) assert.equal(light(s), 0);
+  for (const s of [800, 1150, 1750, 3040, 3610, 4400, circuit.length - 370]) assert.equal(light(s), 0);
 });
 
 test('moulded Hallberg kerbs taper at both ends and have no invisible raised edges', () => {
   const T = circuit, w = T.width / 2;
   const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'formA' }] });
-  const [raised, wide, low] = T.def.antiCuts.map(k => k.profile);
-  assert.ok(wide.width > raised.width && raised.width > low.width);
-  assert.ok(raised.height > wide.height && wide.height > low.height);
+  const [raised, wide] = T.def.antiCuts.map(k => k.profile);
+  assert.ok(wide.width > raised.width);
+  assert.ok(raised.height > wide.height && wide.height > .1);
   assert.ok(raised.width >= 1 && raised.height >= .18);
   for (const k of T.def.antiCuts) {
     const centre = STRIP + k.profile.width / 2;
@@ -207,19 +196,19 @@ test('Hallberg time trials use DRS and mix fast, medium and slow turns in the la
   }
 });
 
-test('Hallberg kerbs keep the asphalt clear, with flat fast apexes and three raised anti-cuts', () => {
+test('Hallberg kerbs keep the asphalt clear, with flat fast apexes and two raised anti-cuts', () => {
   const T = circuit, w = T.width / 2;
   const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'formA' }] });
   const S = race.surf;
   for (let i = 0; i < T.N; i++) {
     for (const side of [1, -1]) assert.equal(race.surfaceAt(i, side * w), S.track);
   }
-  for (const [s, side] of [[1750, 1], [4108, -1], [4376, 1]]) {
+  for (const [s, side] of [[1750, 1], [4108, -1]]) {
     const i = Math.round(s / T.ds);
     assert.equal(race.surfaceAt(i, side * (w + .6)), S.kerb);
     assert.equal(race.surfaceAt(i, side * (w + 1.8)), S.sausage);
   }
-  for (const [s, side] of [[2190, -1], [3252, -1], [3504, 1]]) {
+  for (const [s, side] of [[2190, -1], [3252, -1], [3504, 1], [4376, 1]]) {
     assert.equal(race.surfaceAt(Math.round(s / T.ds), side * (w + .6)), S.kerbFlat);
   }
   assert.equal(race.surfaceAt(Math.round(2800 / T.ds), w + .6), S.kerbHigh);
@@ -228,9 +217,33 @@ test('Hallberg kerbs keep the asphalt clear, with flat fast apexes and three rai
 
 const idle = { steer: 0, throttle: 0, brake: 0 };
 
-test('players can steer through both Hallberg shortcuts, visit the garage and merge cleanly', t => {
+test('both sides of the pit shortcut allow grass excursions and re-entry without a wall impact', () => {
+  const T = circuit, P = T.pit, bp = P.bypass;
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, vehicle: 'formA' }] });
+  const e = race.player;
+  for (const side of [-1, 1]) {
+    for (let s = 60; s < bp.len - 1; s += 5) {
+      const u = s / bp.len;
+      race.place(e, P.e0 + u * (P.e1 - P.e0), 0, 20);
+      for (const distance of [0, 4, 6, 8, 12, 6, 3, 0]) {
+        const p = bp.sample(u, side * distance);
+        e.body.setPose(p.x, p.y, Math.atan2(p.ty, p.tx), 20);
+        const pr = race.updateTrackPos(e);
+        race.walls(e, pr, 0);
+        assert.ok(Math.hypot(e.body.X - p.x, e.body.Y - p.y) < .001, 'wall at ' + s + ' m, side ' + side);
+        if (distance === 0 || distance === 6) {
+          assert.equal(race.axleSurface(e, 'bF', e.idx, e.d), distance ? race.surf.grass : race.surf.runoff);
+        }
+      }
+      assert.ok(e.bypassU != null && race.pitEntryDistance(e) > 0);
+    }
+  }
+});
+
+test('players can steer through the open Hallberg shortcut, visit the garage and merge cleanly', t => {
   t.mock.method(Math, 'random', () => .5);
-  for (const T of variants) for (const [weather, vehicle] of [['dry', 'formA'], ['wet', 'falke']]) {
+  const T = circuit;
+  for (const [weather, vehicle] of [['dry', 'formA'], ['wet', 'falke']]) {
     const race = new Race(T, { mode: 'trial', weather, grid: [{ isPlayer: true, vehicle }] });
     const e = race.player, b = e.body, P = T.pit;
     race.place(e, P.e0 - 18, P.edgeD, 24);
@@ -292,7 +305,7 @@ test('Hallberg pit paint stays within the tapers and tyres leave the apron on th
   for (const { r, d } of bays) {
     for (const s of [r - 4.5, r + 4.5]) assert.ok(concrete(s) > d + 4);
   }
-  for (let r = P.e0; r <= P.x1; r++) {
+  for (let r = P.e1; r <= P.x1; r++) {
     assert.ok(edge <= inside(r) && inside(r) <= outside(r) && outside(r) <= asphalt(r) + 1e-6);
     assert.ok(asphalt(r) <= concrete(r));
     const fi = ((T.length + r) % T.length) / T.ds, i = Math.floor(fi);
@@ -302,21 +315,24 @@ test('Hallberg pit paint stays within the tapers and tyres leave the apron on th
   let entry = 0, exit = 0;
   markHallbergApron(P, (a, b, d, width) => {
     if (width !== .58) return;
-    if (b < P.nose0) entry++;
+    if (b < P.nose0) {
+      assert.ok(a >= P.e1, 'entry hatching stays on the paved apron');
+      entry++;
+    }
     if (a > P.nose1) exit++;
     for (const r of [a, (a + b) / 2, b]) {
       assert.ok(d(r) - width / 2 > edge + .11);
       assert.ok(d(r) + width / 2 < inside(r) - .11);
     }
   }, () => {});
-  assert.ok(entry > 2 && exit > 2);
+  assert.ok(entry >= 2 && exit > 2);
 });
 
 test('all ten Hallberg pit boxes and drive-throughs release the player at 60 km/h at the green line', t => {
   t.mock.method(Math, 'random', () => .5);
   const T = circuit, P = T.pit;
   assert.ok(P.nose1 + 5 < P.lim1 && P.lim1 === P.x0 && P.x0 < P.x1);
-  for (let r = P.e0; r <= P.x1; r++) {
+  for (let r = P.e1; r <= P.x1; r++) {
     const i = Math.round((r + T.length) / T.ds) % T.N;
     assert.ok(P.lat(r) + 3.1 < T.wallL[i], 'outer wall at ' + r);
     if (P.wall[i]) assert.ok(P.lat(r) - P.wallD > 4, 'divider at ' + r);

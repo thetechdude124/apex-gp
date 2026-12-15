@@ -19,11 +19,11 @@ function advance(race, done) {
 test('rolling approaches lead into the last turns and a flying start on every circuit', t => {
   t.mock.method(Math, 'random', () => 0.5);
   // Approximate distance from the first apex of the final sequence to the line.
-  const apex = { vallmar: 740, hallberg: 532, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486 };
+  const apex = { vallmar: 740, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486 };
   for (const track of circuits) for (const weather of ['dry', 'wet']) {
     const race = new Race(track, { mode: 'trial', grid, weather });
     const { player: e, T } = race;
-    if (T.id === 'hallberg-blue' || T.id === 'hallberg-red') {
+    if (T.id === 'hallberg') {
       assert.ok(Math.abs(e.s - T.sectors[2] * T.ds) < .01 && Math.abs(e.s - 2982) < 1, T.id);
     } else {
       const run = T.length - e.s - apex[T.id];

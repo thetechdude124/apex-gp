@@ -8,10 +8,12 @@ import { styria } from './track_styria.js';
 import { dunes } from './track_dunes.js';
 import { aerodrome } from './track_aerodrome.js';
 import { hallberg } from './track_hallberg.js';
-import { hallbergBlue, hallbergRed } from './hallberg_variants.js';
 
 // Circuit ids before the circuits were renamed, still found in saved settings and shared links.
-export const OLD_TRACK_IDS = { 'hallberg-c': 'hallberg', spielberg: 'styria', montmelo: 'valles', imola: 'santerno', spa: 'ardennes', bahrain: 'dunes', silverstone: 'aerodrome' };
+export const OLD_TRACK_IDS = {
+  'hallberg-c': 'hallberg', 'hallberg-blue': 'hallberg', 'hallberg-red': 'hallberg',
+  spielberg: 'styria', montmelo: 'valles', imola: 'santerno', spa: 'ardennes', bahrain: 'dunes', silverstone: 'aerodrome',
+};
 export const trackId = (id) => OLD_TRACK_IDS[id] ?? id;
 
 export const TRACKS = [
@@ -43,7 +45,6 @@ export const TRACKS = [
     time: 'day',
   },
   hallberg,
-  hallbergBlue, hallbergRed, // Temporary T14–15 comparison
   styria,
   valles,
   santerno,

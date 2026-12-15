@@ -21,7 +21,8 @@ function kerbLoad(T, surface, i, fraction, d) {
 export function tyreContacts(race, e, camera, distance, pan = 0) {
   const T = race.T, b = e.body, speed = b.speed();
   if (speed <= 1 || e.pit || e.replayPit) return null;
-  const heading = b.psi - Math.atan2(T.ty[e.idx], T.tx[e.idx]);
+  const lane = e.bypassU != null && e.pr?.pavedL != null ? e.pr : null;
+  const heading = b.psi - (lane ? Math.atan2(lane.ty, lane.tx) : Math.atan2(T.ty[e.idx], T.tx[e.idx]));
   const along = Math.cos(heading), across = Math.sin(heading);
   const wheels = [];
   function axle(offset, slip) {
@@ -29,7 +30,7 @@ export function tyreContacts(race, e, camera, distance, pan = 0) {
     const i = Math.floor(station), fraction = station - i;
     const d = e.d + offset * across;
     for (const lat of [d + 0.8, d - 0.8]) {
-      const surface = race.surfaceAt(i, lat, fraction);
+      const surface = race.surfaceAt(i, lat, fraction, lane);
       if (surface === race.surf.track) { wheels.push(null); continue; }
       const load = surface.kerb ? kerbLoad(T, surface, i, fraction, lat) : 1;
       const pitch = surface.kerb === 1 ? T.kerbPitch?.(lat > 0 ? T.kerbL[i] : T.kerbR[i], i, fraction, lat) : undefined;

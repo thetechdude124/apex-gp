@@ -29,16 +29,32 @@ test('Hallberg tyres read different surfaces on each side and across an axle tra
   race.place(car, 4110, -7.1, 40);
   assert.deepEqual(names(), ['kerb', 'sausage', 'kerb', 'sausage']);
   const wide = tyreContacts(race, car, 'TV POD').wheels[1];
-  race.place(car, 4377, 7.15, 40);
-  const low = tyreContacts(race, car, 'TV POD').wheels[0];
-  assert.equal(low.material, 'sausage');
-  assert.ok(wide.load > low.load * 1.5);
+  race.place(car, 4108, -6.77, 40);
+  const shoulder = tyreContacts(race, car, 'TV POD').wheels[1];
+  assert.equal(shoulder.material, 'sausage');
+  assert.ok(wide.load > shoulder.load * 1.5);
+  race.place(car, 4377, 6.15, 40);
+  assert.deepEqual(names(), ['kerbFlat', undefined, 'kerbFlat', undefined]);
   assert.ok(tyreContacts(race, car, 'TRACKSIDE', 120, -.5).gain < .2);
   assert.equal(tyreContacts(race, { ...car, pit: {} }, 'TV POD'), null);
   race.place(car, 4110, 0, 40);
   assert.equal(tyreContacts(race, car, 'TV POD'), null);
   race.place(car, 4110, -7.1, 0);
   assert.equal(tyreContacts(race, car, 'TV POD'), null);
+});
+
+test('tyre sound follows the two open verges on the Hallberg pit road', () => {
+  const P = T.pit, bp = P.bypass;
+  const r = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, vehicle: 'formA' }] });
+  const e = r.player;
+  r.place(e, (P.e0 + P.e1) / 2, 0, 20);
+  for (const side of [0, 1, -1]) {
+    const p = bp.sample(.5, side * bp.halfW);
+    e.body.setPose(p.x, p.y, Math.atan2(p.ty, p.tx), 20);
+    r.updateTrackPos(e);
+    const left = side > 0 ? 'grass' : 'runoff', right = side < 0 ? 'grass' : 'runoff';
+    assert.deepEqual(tyreContacts(r, e, 'COCKPIT').wheels.map(w => w.material), [left, right, left, right]);
+  }
 });
 
 test('wet and dry materials pass through to the stereo renderer, including front-only contact', () => {
@@ -76,7 +92,6 @@ function render(state) {
 test('kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
   // Left kerbs, in lap metres. Vallmar and Hallberg use the sound profile's spacing.
   const passes = {
-    'hallberg-blue': [575, undefined], 'hallberg-red': [575, undefined],
     vallmar: [735, undefined], hallberg: [575, undefined], styria: [357, .5], valles: [792, 1],
     santerno: [1324, .6], ardennes: [2375, 1], dunes: [1455, .5], aerodrome: [479, .55],
   };

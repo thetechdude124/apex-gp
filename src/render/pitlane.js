@@ -225,9 +225,8 @@ function pitApron(root, T, add, venue, outer) {
   const apron = P.apron;
   if (apron) {
     // Share the seam right through the curve and taper back into the verge.
-    const start = P.bypass ? P.e1 : P.e0;
-    add(strip(T, start, P.x1, () => apron.verge - .04, apron.asphalt, -.009, 1), laneMat);
-    add(strip(T, start, P.x1, apron.asphalt, apron.concrete, -.009, 1, 1 / 5), paddockMat);
+    add(strip(T, P.e1, P.x1, () => apron.verge - .04, apron.asphalt, -.009, 1), laneMat);
+    add(strip(T, P.e1, P.x1, apron.asphalt, apron.concrete, -.009, 1, 1 / 5), paddockMat);
   } else {
     const lim = r => Math.max(w2 + 1.6, Math.min(outer(r) - .25, P.garageD + 1.5));
     const start = P.exitPath ? P.nose0 : P.bypass ? P.e1 + 4 : P.e0 + 20;
@@ -383,7 +382,6 @@ function buildPitStructures(root, T, teams, limited) {
   const barrelTex = !aerodrome && canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
   const barrelMat = barrelTex && new THREE.MeshStandardMaterial({ map: barrelTex, roughness: 0.6 });
   const noses = aerodrome ? [] : [[P.nose0, -1, P.wallD], [P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]];
-  if (apron && P.bypass) noses.shift(); // divider continues from the track barrier
   if (P.entryNose != null) noses.push([P.entryNose * T.ds, -1, wallArr[P.entryNose] + 0.25]);
   for (const [r, dir, d] of noses) {
     for (let k = 0; k < 3; k++) {
@@ -394,17 +392,17 @@ function buildPitStructures(root, T, teams, limited) {
     }
   }
 
-  // Styria and Aerodrome build their entry with the rest of the road.
-  if (P.bypass && T.id !== 'styria' && !aerodrome) {
+  // Hallberg’s independent pit entry has open grass shoulders.
+  if (apron && P.bypass) {
     const bp = P.bypass;
-    const bStrip = (u0, u1, latA, latB, y, uvScale = 1 / 7) => {
+    const bStrip = (u0, u1, latA, latB, y, uvScale = 1 / 7, farY = y) => {
       const pos = [], uv = [], idx = [], oo = {};
       const steps = Math.max(4, Math.ceil(((u1 - u0) * bp.len) / 2));
       for (let k = 0; k <= steps; k++) {
         const u = u0 + ((u1 - u0) * k) / steps, s = u * bp.len;
-        for (const l of [latA(u), latB(u)]) {
+        for (const [l, h] of [[latA(u), y], [latB(u), farY]]) {
           bp.sample(u, l, oo);
-          pos.push(oo.x, oo.h + y, -oo.y); uv.push(l * uvScale, s * uvScale);
+          pos.push(oo.x, oo.h + h, -oo.y); uv.push(l * uvScale, s * uvScale);
         }
       }
       for (let k = 0; k < steps; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -420,45 +418,20 @@ function buildPitStructures(root, T, teams, limited) {
       }
       return g;
     };
-    const bWall = (u0, u1, latFn, y0, y1, uLen = 6) => {
-      const pos = [], uv = [], idx = [], oo = {};
-      const steps = Math.max(4, Math.ceil(((u1 - u0) * bp.len) / 2));
-      for (let k = 0; k <= steps; k++) {
-        const u = u0 + ((u1 - u0) * k) / steps, s = u * bp.len;
-        bp.sample(u, latFn(u), oo);
-        pos.push(oo.x, oo.h + y0, -oo.y, oo.x, oo.h + y1, -oo.y);
-        uv.push(s / uLen, 0, s / uLen, (y1 - y0) / uLen);
-      }
-      for (let k = 0; k < steps; k++) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      g.setIndex(idx);
-      g.computeVertexNormals();
-      return g;
-    };
-    // Let the shared apron carry the first few metres of the fork.
-    const { outerStart = .06, split, halfW } = bp;
-    add(bStrip(.055, 1, u => -halfW * THREE.MathUtils.smoothstep(u, .055, .14), () => halfW + .3, -.008), laneMat);
-    // crisp white edge lines along both edges of the bypass road
-    const bpLineMat = new THREE.MeshStandardMaterial({ color: 0xefefef, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    const bpWalls = [];
-    const stripeMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, side: THREE.DoubleSide });
-    for (const sign of [-1, 1]) {
-      const paint = u => sign < 0 || !apron ? sign * P.laneHalf
-        : THREE.MathUtils.lerp(apron.edge - P.edgeD, P.laneHalf, THREE.MathUtils.smoothstep(u, 0, .07));
-      add(bStrip(sign < 0 ? 33.3 / bp.len : 0, 1, u => paint(u) - .11, u => paint(u) + .11, .008, 1), bpLineMat);
-      const from = sign < 0 ? split : outerStart;
-      const face = () => sign * halfW, back = () => sign * (halfW + .5);
-      bpWalls.push(bWall(from, 1, face, -1.2, 1.05), bWall(from, 1, back, -1.2, 1.05), bStrip(from, 1, face, back, 1.05, 1));
-      add(bWall(from, 1, () => sign * (halfW - .02), .72, 1.02, 3), stripeMat);
+    const { halfW } = bp;
+    const first = .055;
+    const inside = u => -halfW * THREE.MathUtils.smoothstep(u, first, .14);
+    const outside = () => halfW;
+    add(bStrip(first, 1, inside, outside, -.008), laneMat);
+    // Share the asphalt edge at each sample, then slope down to the terrain.
+    for (const [sign, edge] of [[-1, inside], [1, outside]]) {
+      add(bStrip(first, 1, edge, u => edge(u) + sign * 8, -.012, 1 / 14, -.36), venue.pitVerge);
     }
-    add(mergeGeometries(bpWalls), wallMat).castShadow = true;
-    // Protect the island at the fork.
-    for (let k = 0; k < 3; k++) {
-      bp.sample(split - (.6 + k * .95) / bp.len, -halfW - .25, o);
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.4 - k * 0.05, 0.4 - k * 0.05, 1.0, 14), barrelMat);
-      b.position.set(o.x, o.h + 0.52, -o.y); b.castShadow = true; root.add(b);
+    const paintMat = new THREE.MeshStandardMaterial({ color: 0xefefef, roughness: .6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    for (const sign of [-1, 1]) {
+      const paint = u => sign < 0 ? -P.laneHalf
+        : THREE.MathUtils.lerp(apron.edge - P.edgeD, P.laneHalf, THREE.MathUtils.smoothstep(u, 0, .07));
+      add(bStrip(sign < 0 ? 33.3 / bp.len : 0, 1, u => paint(u) - .11, u => paint(u) + .11, .008, 1), paintMat);
     }
   }
   // pit-wall timing stands (one per team), then the pit building: garages, hospitality, race control

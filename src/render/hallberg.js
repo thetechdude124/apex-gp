@@ -16,6 +16,13 @@ export const waldring = {
   grass: [79, 104, 56], terrain: [65, 84, 48], dry: .22, hills: 96, fields: .28,
   kinds: ['spruce', 'pine', 'beech', 'spruce', 'oak'], count: 11500,
   tightForest: true, town: false, keepTree, terrainGrid,
+  // Meet the open pit verges just below the asphalt instead of cutting
+  // a deep trench for the footings of a concrete wall.
+  entryGround(T, x, y, h, i, lat, distance, k) {
+    if (distance >= 28) return h;
+    const bp = T.pit.bypass;
+    return THREE.MathUtils.lerp(bp.h[k] - .22, h, smooth(distance, 12, 28));
+  },
   ground(T, x, y, h, outside) {
     const bank = smooth(outside, 7, 52) * (1 - smooth(outside, 72, 165));
     const forest = smooth(y, 105, 335) * (.65 + .35 * Math.sin(x * .018 + y * .013));
@@ -283,6 +290,7 @@ function responseVan(B, m) {
 
 export function buildHallbergVenue(root, T, options) {
   const venue = getVenue(root), m = venue.mats, board = circuitBoard();
+  venue.pitVerge = options.surfaces.verge;
   brakingBoards(root, T, m, options.night);
   if (options.night) nightLighting(root, T, venue, board, options);
   // Build in local frames so existing tree, marshal and camera placement
@@ -296,7 +304,7 @@ export function buildHallbergVenue(root, T, options) {
     B.flush(g, venueFlush(m));
     root.add(g);
   };
-  place(T.pit.apron.inPost ?? T.pit.lim0 + 40, 1, T.pit.laneD + 9.5, B => pitPost(B, m));
+  place(T.pit.lim0 + 14, 1, T.pit.laneD + 9.5, B => pitPost(B, m));
   place(T.pit.lim1 - 14, 1, T.pit.laneD + 9.5, B => pitPost(B, m));
   for (const { r, d } of T.pit.apron.bays) place(r, 1, d, B => responseVan(B, m));
   place(bridgeMetres, 1, 0, B => footbridge(B, m, board, 40));
