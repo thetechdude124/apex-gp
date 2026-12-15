@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { TEAMS } from '../src/teams.js';
-import { CURRENT, PREVIOUS } from '../showroom/catalog.js';
 
 register('./three-loader.mjs', import.meta.url);
 const { Vector3 } = await import('three');
@@ -14,13 +13,12 @@ globalThis.document = {createElement:()=>({getContext:()=>ctx})};
 globalThis.Path2D = class {};
 
 for (const id of ['formA','formB']) {
-  test(id+' leaves the space above the steering wheel clear in races and both showroom versions',()=>{
+  test(id+' leaves the space above the steering wheel clear in races and the showroom',()=>{
     const point = new Vector3();
     for (const [view,build] of Object.entries({
       player:()=>buildCar(TEAMS[3],8,'#ffd400',id),
       rival:()=>buildCar(TEAMS[3],8,'#ffd400',id,true),
-      current:()=>showModel(id,CURRENT),
-      previous:()=>showModel(id,PREVIOUS),
+      showroom:()=>showModel(id),
     })) {
       const car=build();
       try {

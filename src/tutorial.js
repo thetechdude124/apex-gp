@@ -86,7 +86,7 @@ const PAGES = [
   {
     title: 'DRS and ERS: how to overtake',
     body: `${drsSvg}
-      <p>The Ferrari SF21 and Formula 2 have <b>DRS</b>. It opens a flap in the rear wing for more top speed. You get it when you cross a <b>detection line</b> less than
+      <p>The F1 and F2 cars have <b>DRS</b>. It opens a flap in the rear wing for more top speed. You get it when you cross a <b>detection line</b> less than
       <b>one second</b> behind another car (from lap 2). The HUD then shows <b class="g">DRS READY</b>; when you reach the zone it flashes
       <b class="g">DRS AVAILABLE</b>: press ${key('SPACE', 'w')} once. It closes by itself when you brake.
       Boards beside the track and green "DRS" paint on the road mark each zone. In time trial you can use it every lap.</p>
@@ -113,7 +113,7 @@ const PAGES = [
     body: `
       <p><b>Everyone plays on their own computer.</b> One of you presses <b>PLAY WITH FRIENDS</b> on the main menu, then <b>CREATE A ROOM</b>,
       and sends the others the invite link (or reads out the five-character room code). The others open the link, check their name and team, and press <b>JOIN</b>.</p>
-      <p>Each driver can choose a car independently. The host can lock the room to their class. A GT lock lets each driver pick any of the GT cars.</p>
+      <p>Each driver can choose a car independently. The host can lock the room to their class. A GT3 lock lets each driver pick any of the five GT3 cars.</p>
       <p><b>The host</b> (whoever made the room) picks the circuit, the laps, the weather and whether computer drivers fill the rest of the grid,
       then presses START RACE. The grid is drawn at random and the lights go out at the same moment for everyone.</p>
       <p><b>In the race</b> everything works as usual: pit stops, DRS, weather, track limits. Friends have their name above their car and a blue row in the

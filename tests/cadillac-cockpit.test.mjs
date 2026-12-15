@@ -161,7 +161,7 @@ test('V-Series.R uses the right wing camera for the dashboard and leaves rival r
 
 test('Cadillac showroom fits the same wheel and fixed screen in each finish',()=>{
   for(let livery=0;livery<4;livery++) {
-    const car=showModel('proto1',0,{livery,onboard:true});
+    const car=showModel('proto1',{livery,onboard:true});
     const data=car.userData;
     try {
       fitShowroomDriver(car,TEAMS[0]);

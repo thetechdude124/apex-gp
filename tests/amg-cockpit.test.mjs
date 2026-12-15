@@ -127,7 +127,7 @@ test('AMG shifts animate individual paddles, the display dims, the wiper clears 
 });
 
 test('separate AMG wing views see nearby rivals on the correct side and share the frame budget',()=>{
-  const car=showModel('mercedes',0,{onboard:true,livery:3});
+  const car=showModel('mercedes',{onboard:true,livery:3});
   const draws=[];
   const renderer={shadowMap:{autoUpdate:true},getRenderTarget:()=>null,setRenderTarget(){},clear(){},render(scene,cam){
     cam.updateMatrixWorld();

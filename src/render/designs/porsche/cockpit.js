@@ -18,10 +18,9 @@ export function porscheCockpit(body, spin, team, car) {
   const {m,rod} = k;
   rod(m.mesh,[0,-245,-493],[0,-226,-388],37,24,32);
   rod(m.gold,[0,-231,-421],[0,-228,-403],31,31,32);
-  const gt3 = car.design == null;
-  driverDoor(k,gt3);
+  driverDoor(k);
   k.flush();
-  const rightMonitor = fascia(k, hardware, gt3);
+  const rightMonitor = fascia(k, hardware);
   const screen = cluster(k, hardware);
   const shift = racingWheel(k, spin, hardware, accent);
   let last;
@@ -42,10 +41,10 @@ export function porscheCockpit(body, spin, team, car) {
   };
 }
 
-function driverDoor(k,gt3) {
-  const {m,box,rod,surface,tube,add}=k;
+function driverDoor(k) {
+  const {m,box,rod,surface}=k;
   // A recessed pull and a short loop of webbing in the door card.
-  const x=gt3 ? -325 : -383;
+  const x=-383;
   box(m.rubber,[x-13,-308,-405],[56,224,335]);
   box(m.mesh,[x+15,-234,-405],[5,65,156]);
   box(m.black,[x+19,-234,-405],[5,54,146]);
@@ -59,18 +58,6 @@ function driverDoor(k,gt3) {
   });
   const fabric=new T.MeshStandardMaterial({map:strap,side:T.DoubleSide,roughness:.82,emissive:0x280609});
   surface(fabric,24,3,(u,v)=>[x+20+30*Math.sin(PI*u),-219-43*Math.sin(PI*u)+4*v,-397-40*Math.cos(PI*u)-17*v]);
-  if(gt3) {
-    // Pad the exposed front leg of the earlier car's cage.
-    const leg=t=>{
-      const inset=40*(1-t)**2;
-      return [-212-93*t+inset,140-440*t-inset,-305-285*t+inset];
-    };
-    const path=new T.CatmullRomCurve3([[-176,127,-12],leg(0),leg(.34),leg(.72),leg(1)]
-      .map(p=>new T.Vector3(...p)));
-    add(m.rubber,new T.TubeGeometry(path,48,29,24));
-    for(const t of [.47,.74]) rod(m.mesh,path.getPointAt(t).toArray(),path.getPointAt(t+.018).toArray(),30,30,24);
-    tube(m.rubber,[[-321,-179,-574],[-337,-172,-430],[-346,-148,-145]],11);
-  }
 }
 
 function cluster(k, {bolt}) {
@@ -95,13 +82,13 @@ function cluster(k, {bolt}) {
   return k.flush(pod).get(lcd);
 }
 
-function fascia(k, {bolt}, gt3) {
+function fascia(k, {bolt}) {
   const {m,rod,box,plate,body,tube} = k;
   const panel = new T.Group();
   panel.position.set(0,-238,-459);
   panel.rotation.x=-.32;
   body.add(panel);
-  const edge = gt3 ? -313 : -354;
+  const edge = -354;
   const outline = [[edge,30],[edge+40,63],[135,63],[215,57],[839,57],[852,-154],[edge,-154]];
   plate(m.rubber,outline,-26,47,2);
   face(k,outline,1,({ctx,ring})=>{
@@ -139,7 +126,7 @@ function fascia(k, {bolt}, gt3) {
   face(k,bezel,1,({ctx,label})=>{
     ctx.fillStyle='#06080b';
     ctx.fillRect(-104,-39,208,92);
-    label(gt3?'911 GT3 R':'911 RSR',-65,47,12);
+    label('911 RSR',-65,47,12);
     label('RIGHT CAM',55,47,11,'#eaf4ff');
     ctx.fillStyle='#36efae';
     ctx.fillRect(91,-50,6,6);

@@ -10,7 +10,6 @@ const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js'
 const { wheelData } = await import('../src/render/designs/oreca/instruments.js');
 const { Mirror } = await import('../src/render/mirror.js');
 const { showModel } = await import('../showroom/models.js');
-const { CURRENT } = await import('../showroom/catalog.js');
 const { DynamicDrawUsage, PerspectiveCamera, Quaternion, Raycaster, Vector3 } = await import('three');
 
 const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},
@@ -159,7 +158,7 @@ test('07 mirrors look outboard from the glass and share no image with the opposi
 
 test('07 cockpit fits every showroom livery and stays off the rival rig',()=>{
   for(let livery=0;livery<4;livery++) {
-    const car=showModel('proto2',CURRENT,{onboard:true,livery});
+    const car=showModel('proto2',{onboard:true,livery});
     const data=car.userData;
     try {
       fitShowroomDriver(car,TEAMS[0],null);

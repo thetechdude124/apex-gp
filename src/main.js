@@ -24,7 +24,7 @@ import { Options, view, cfg, resolveSessionTime } from './options.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
-import { SCUDERIA } from './render/designs/catalog.js';
+import { SCUDERIA, previewUrl } from './render/designs/catalog.js';
 import { finishes, readLivery, studyLivery } from './render/designs/studies/catalog.js';
 import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
@@ -539,31 +539,30 @@ function setupMenu() {
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
     el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); goLabel(); });
   }
-  // Keep the selected chassis when returning from the showroom.
-  if (AUTO.has('vehicle') && !AUTO.has('auto')) $('vehicle').value = vehicleId(AUTO.get('vehicle'));
-  const showroomLink = $('showroom');
-  if (showroomLink) {
-    const linkToCar = () => {
-      const id = vehicleId($('vehicle').value);
-      showroomLink.href = './showroom/?car=' + vehicleSlug(id);
-    };
-    $('vehicle').addEventListener('change', linkToCar);
-    linkToCar();
-  }
   $('diffv').textContent = diffLabel($('diff').value);
-  // the car on show, with arrows that step through the same list as the setup's own car box
+  // The arrows, setup dropdown and lobby all select the same race car.
+  const picker = $('vehicle');
+  if (AUTO.has('vehicle')) picker.value = vehicleId(AUTO.get('vehicle'));
   const showCar = () => {
-    const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=34`;
-    $('carName').textContent = v.name; $('carClass').textContent = id === 'proto1' ? 'Hypercar' : CLASSES[v.classId] || '';
+    const id = vehicleId(picker.value), car = VEHICLES[id];
+    const src = previewUrl(id, readLivery(id));
+    if ($('carPic').src !== src) $('carPic').src = src;
+    $('carPic').alt = car.name;
+    $('carName').textContent = car.name;
+    $('carClass').textContent = CLASSES[car.classId];
+    $('showroom').href = './showroom/?car=' + vehicleSlug(id);
   };
   const stepCar = (by) => {
-    const el = $('vehicle'), n = el.options.length;
-    el.selectedIndex = (el.selectedIndex + by + n) % n;
-    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+    const n = picker.options.length;
+    picker.selectedIndex = (picker.selectedIndex + by + n) % n;
+    picker.dispatchEvent(new Event('input', { bubbles: true }));
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
   };
   $('carPrev').onclick = () => stepCar(-1); $('carNext').onclick = () => stepCar(1);
-  $('vehicle').addEventListener('input', showCar);
+  picker.addEventListener('input', showCar);
+  // Refresh the saved finish on browser Back or after a change in another tab.
+  window.addEventListener('pageshow', e => { if (e.persisted) showCar(); });
+  window.addEventListener('storage', e => { if (!e.key || e.key.includes('-livery-')) showCar(); });
   showCar();
   // what the folded-away setup currently says, so nobody has to open it to know
   const setupSum = () => {
@@ -688,7 +687,10 @@ const lobby = new Lobby({
   net, tracks: TRACKS, teams: TEAMS, vehicleOptions, profile: netProfile, audio: () => audio.init(),
   setName(v) { prefs.set('driverName', String(v).trim()); },
   setTeam(i) { $('team').value = i; cfg.set('team', i); },
-  setVehicle(v) { $('vehicle').value = vehicleId(v); cfg.set('vehicle', $('vehicle').value); },
+  setVehicle(v) {
+    $('vehicle').value = vehicleId(v);
+    $('vehicle').dispatchEvent(new Event('input', { bubbles: true }));
+  },
   roomDefaults: () => {
     const track = AUTO.get('track') || selTrack;
     const def = TRACKS.find((t) => t.id === track);

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as nodeModule from 'node:module';
-import { defaultDesign } from '../src/render/designs/catalog.js';
+import { CARS, defaultDesign, hasLiveries, previewName, previewUrl } from '../src/render/designs/catalog.js';
 import { STUDIES, ferrari, readLivery, saveLivery, studyLivery } from '../src/render/designs/studies/catalog.js';
 import { readReview, writeReview, report, draftId } from '../showroom/review.js';
-import { lineup, versions, CURRENT, PREVIOUS, hasLiveries, previewName, parseSelection } from '../showroom/catalog.js';
-import { VEHICLES, carParams, vehicleSlug, vehicleId } from '../src/sim/vehicles.js';
+import { lineup, parseSelection } from '../showroom/catalog.js';
+import { CLASSES, VEHICLES, carParams, vehicleSlug, vehicleId } from '../src/sim/vehicles.js';
 
 test('the 3D showroom and its cockpit scenery load with the page import map', {
   skip: !nodeModule.registerHooks && 'Import map resolution needs Node 22.15 or newer',
@@ -38,9 +38,30 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
   const { buildDesign, distantDesign } = await import('../src/render/designs/index.js');
   const { skin } = await import('../src/render/designs/studies/skin.js');
   const { showModel } = await import('../showroom/models.js');
-  assert.throws(() => showModel('formA',2,{}), RangeError);
-  assert.throws(() => showModel('constructor',0,{}), RangeError);
+  assert.throws(() => showModel('hybrid'), RangeError);
+  assert.throws(() => showModel('constructor'), RangeError);
   assert.throws(() => buildDesign('formA',4), RangeError);
+
+  await t.test('the studio loads the race body for every car and reuses only the selected model', t=>{
+    const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},
+      {get:(o,key)=>key in o?o[key]:()=>ctx});
+    globalThis.document={createElement:()=>({getContext:()=>ctx})};
+    globalThis.Path2D=class {};
+    t.after(()=>{delete globalThis.document; delete globalThis.Path2D;});
+    const studio=Object.create(Studio.prototype);
+    studio.preset('angle');
+    try {
+      for(const [id,car] of Object.entries(lineup)) {
+        studio.load(id,false,3);
+        const {mesh}=studio.model;
+        assert.equal(mesh.name,car.name);
+        assert.equal(mesh.userData.design,defaultDesign[id]);
+        if(hasLiveries(id)) assert.equal(mesh.userData.livery,3);
+        studio.load(id,false,3);
+        assert.equal(studio.model.mesh,mesh);
+      }
+    } finally {studio.model?.mesh.userData.dispose();}
+  });
 
   for(const id of ['falke','ashford']) await t.test(STUDIES[id].name+' uses the final body and cockpit for the race default', () => {
     const car=STUDIES[id];
@@ -377,65 +398,67 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
   });
 });
 
-test('all playable cars offer only the installed version and a dated historical comparison', () => {
+test('the showroom and race picker share nine model names, classes and public links', () => {
   assert.deepEqual(Object.keys(lineup),Object.keys(VEHICLES));
-  assert.deepEqual(versions,['Current','Previous']);
-  assert.equal(lineup.proto1.name,'Cadillac V-Series.R');
-  assert.equal(lineup.proto1.previousName,'Hybrid prototype');
-  assert.equal(lineup.ashford.name,'Aston Martin Vantage GT3');
-  assert.equal(vehicleSlug('ashford'),'aston');
-  assert.equal(vehicleId('aston'),vehicleId('ashford'));
-  assert.equal(lineup.falke.tab,'Porsche');
-  assert.equal(vehicleSlug('falke'),'porsche');
-  assert.equal(vehicleId('porsche'),vehicleId('falke'));
-  for(const id of Object.keys(lineup)) {
+  assert.deepEqual(Object.values(lineup).map(({className,name})=>[className,name]), [
+    ['F1','Ferrari SF21 (2021)'],
+    ['F2','Dallara F2 2024'],
+    ['Hypercar','Cadillac V-Series.R'],
+    ['LMP2','ORECA 07 Gibson'],
+    ['GT3','Porsche 911 RSR'],
+    ['GT3','McLaren 720S GT3 EVO'],
+    ['GT3','Ferrari 296 GT3'],
+    ['GT3','Aston Martin Vantage GT3'],
+    ['GT3','Mercedes-AMG GT3 Evo'],
+  ]);
+  assert.deepEqual(Object.values(lineup).map(car=>car.tab),
+    ['F1','F2','Hypercar','LMP2','Porsche','McLaren','Ferrari','Aston Martin','Mercedes']);
+  for(const [id,car] of Object.entries(lineup)) {
+    assert.equal(car.name,VEHICLES[id].name);
+    assert.equal(car.name,CARS[id].name);
+    assert.equal(car.className,CLASSES[VEHICLES[id].classId]);
     assert.equal(parseSelection(new URLSearchParams({car:vehicleSlug(id)})).id,id);
   }
-  assert.equal(lineup.proto2.name,'ORECA 07 Gibson');
-  assert.equal(vehicleSlug('proto2'),'oreca');
+  assert.deepEqual(Object.keys(lineup).map(vehicleSlug),
+    ['f1','f2','cadillac','oreca','porsche','mclaren','ferrari','aston','mercedes']);
   for(const alias of ['lmp2','proto2','oreca']) assert.equal(vehicleId(alias),'proto2');
-  assert.equal(lineup.falke.name,'Porsche 911 RSR');
-  assert.equal(lineup.falke.previousName,'Porsche 911 GT3 R');
+  for(const alias of ['hypercar','hybrid','cadillac']) assert.equal(vehicleId(alias),'proto1');
+});
+
+test('only race cars and their distinct finishes have preview files', () => {
   const dir=new URL('../showroom/previews/',import.meta.url);
   const renders=new Set(), files=[];
   for(const [id,car] of Object.entries(lineup)) {
-    const lmp=id==='proto1' || id==='proto2';
-    assert.equal(car.predecessor,lmp);
-    assert.equal(car.previousId,lmp?'hybrid':id);
-    assert.equal(car.date,id==='mercedes'?null:'Dec 8, 2026');
-    for (const i of versions.keys()) {
-      if(id==='mercedes' && i===PREVIOUS) continue;
-      assert.equal(hasLiveries(id,i),['falke','marlow','volante','proto1','proto2','mercedes','ashford'].includes(id) && i===CURRENT);
-      for (const choice of hasLiveries(id,i)?[0,1,2,3]:[undefined]) {
-        const file=previewName(id,i,choice)+'.webp';
-        files.push(file);
-        const image=readFileSync(new URL(file,dir));
-        assert.equal(image.toString('ascii',8,12),'WEBP');
-        renders.add(createHash('sha256').update(image).digest('hex'));
-      }
+    assert.equal(hasLiveries(id),car.family!=='formula');
+    for(const choice of hasLiveries(id)?[0,1,2,3]:[undefined]) {
+      const file=previewName(id,choice)+'.webp';
+      files.push(file);
+      const url=new URL(previewUrl(id,choice));
+      assert.equal(url.pathname,new URL(file,dir).pathname);
+      const image=readFileSync(url);
+      assert.equal(image.toString('ascii',8,12),'WEBP');
+      renders.add(createHash('sha256').update(image).digest('hex'));
     }
   }
-  assert.equal(previewName('falke',CURRENT),previewName('falke',CURRENT,1));
-  assert.equal(renders.size,files.length);
+  assert.equal(previewName('falke'),previewName('falke',1));
+  assert.equal(previewName('ashford',2),'ashford-current');
+  assert.equal(renders.size,30);
   assert.deepEqual(readdirSync(dir,{recursive:true}).filter(f=>f.endsWith('.webp')).sort(),files.sort());
 });
 
-test('links cannot select retired designs or change bodies through a livery',()=>{
+test('retired comparison links keep the car and finish but cannot change the body',()=>{
   const parse=s=>parseSelection(new URLSearchParams(s),3);
-  assert.deepEqual(parse('car=mclaren&livery=4'),{id:'marlow',index:CURRENT,comparing:false,livery:3});
-  assert.equal(previewName('marlow',CURRENT,3),'liveries/marlow-4');
-  assert.equal(previewName('marlow',CURRENT,1),'marlow-current');
-  assert.deepEqual(parse('car=ashford&design=4&round=9&compare=1'),{id:'ashford',index:CURRENT,comparing:false,livery:3});
-  assert.equal(vehicleSlug('volante'),'ferrari');
-  assert.equal(vehicleId('ferrari'),'volante');
-  assert.deepEqual(parse('car=ferrari&livery=3'),{id:'volante',index:CURRENT,comparing:false,livery:2});
+  assert.deepEqual(parse('car=mclaren&livery=4'),{id:'marlow',livery:3});
+  assert.equal(previewName('marlow',3),'liveries/marlow-4');
+  assert.equal(previewName('marlow',1),'marlow-current');
+  assert.deepEqual(parse('car=ashford&design=4&round=9&compare=1'),{id:'ashford',livery:3});
+  assert.deepEqual(parse('car=ferrari&livery=3'),{id:'volante',livery:2});
   assert.equal(parse('car=constructor&version=4').id,'falke');
-  assert.equal(parse('car=formB&version=9').index,CURRENT);
-  assert.deepEqual(parse('car=falke&version=previous&compare=1&livery=2'),{id:'falke',index:PREVIOUS,comparing:true,livery:1});
+  assert.deepEqual(parse('car=falke&version=previous&compare=1&livery=2'),{id:'falke',livery:1});
   for(const id of Object.keys(VEHICLES)) {
-    assert.equal(parse('car='+id).id,id);
-    assert.equal(parse('car='+id).index,CURRENT);
-    assert.equal(parse('car='+id+'&version=previous').index,id==='mercedes'?CURRENT:PREVIOUS);
+    const base=parse('car='+id);
+    assert.equal(base.id,id);
+    assert.deepEqual(parse('car='+vehicleSlug(id)+'&version=previous&compare=1'),base);
   }
 });
 
@@ -451,8 +474,8 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
     else delete globalThis.localStorage;
   });
   const p2Draft={part:'Mirrors',text:'Keep the mirrors'};
-  writeReview({notes:[],drafts:{'proto2-0':p2Draft}});
-  assert.deepEqual(readReview().drafts,{[draftId('proto2',CURRENT,1)]:{...p2Draft,livery:1}});
+  data.set('apex-showroom-review-v8',JSON.stringify({notes:[],drafts:{'proto2-0':p2Draft}}));
+  assert.deepEqual(readReview().drafts,{[draftId('proto2',1)]:{...p2Draft,livery:1}});
   // Start the legacy migration with no current review. Even an empty
   // current review deliberately takes precedence over an archived one.
   data.clear();
@@ -484,7 +507,7 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.equal(parseSelection(new URLSearchParams('car=proto2&livery=1')).livery,0);
   assert.equal(readLivery('proto2'),3);
   const clean=report(review).json;
-  assert.equal(clean.revision,11);
+  assert.equal(clean.revision,12);
   assert.deepEqual(clean.previousRound.picks,retired);
   assert.deepEqual(clean.previousRound.notes,[oldPin]);
   assert.equal(clean.previousRound.revision,9);
@@ -502,21 +525,19 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.deepEqual(round6.previousRound.previousRound.picks,{formA:0});
   assert.deepEqual(clean.cars.map(car=>car.id),Object.keys(lineup));
   for(const car of clean.cars) {
-    assert.deepEqual(car.designs.map(d=>d.inGame),car.id==='mercedes'?[true]:[true,false]);
-    assert.deepEqual(car.designs.map(d=>d.name),car.id==='mercedes'?[versions[0]]:versions);
+    assert.equal(car.name,lineup[car.id].name);
+    assert.deepEqual(car.comments,[]);
   }
   const feedback={part:'Headlights',text:'Keep the LED strip'};
   data.set('apex-showroom-review-v7',JSON.stringify({drafts:{'volante-0':feedback,'proto2-0':p2Draft}}));
   const moved=readReview();
-  assert.deepEqual(moved.drafts[draftId('volante',CURRENT,1)],{...feedback,livery:1});
-  assert.deepEqual(moved.drafts[draftId('proto2',CURRENT,1)],{...p2Draft,livery:1});
+  assert.deepEqual(moved.drafts[draftId('volante',1)],{...feedback,livery:1});
+  assert.deepEqual(moved.drafts[draftId('proto2',1)],{...p2Draft,livery:1});
   assert.match(report(moved).summary,/Rosso Corsa .*Keep the LED strip/);
-  const note={car:'falke',index:CURRENT,livery:3,type:'Like',part:'Taillights',text:'Keep this lens',
+  const note={car:'falke',livery:3,type:'Like',part:'Taillights',text:'Keep this lens',
     pin:[-2,.71,.63],camera:{view:'quarter',yaw:-141,lift:10,zoom:1.24,pan:[0,0]}};
-  const old={...note,car:'formA',index:PREVIOUS,text:'Earlier nose'};
-  review.notes.push(note,old);
-  review.drafts[draftId('ashford',PREVIOUS)]={part:'Headlights',text:'Narrow the lens'};
-  for(const livery of [1,2]) review.drafts[draftId('falke',CURRENT,livery)]={livery,part:'Paint and graphics',text:'Paint '+(livery+1)};
+  review.notes.push(note);
+  for(const livery of [1,2]) review.drafts[draftId('falke',livery)]={livery,part:'Paint and graphics',text:'Paint '+(livery+1)};
   assert.equal(writeReview(review),true);
   assert.deepEqual(readReview(),review);
   assert.equal(readLivery(),1);
@@ -539,13 +560,10 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.equal(readLivery('ashford'),3);
   assert.equal(readLivery('falke'),0);
   const {summary,json}=report(readReview());
-  const find=id=>json.cars.find(car=>car.id===id).designs;
-  assert.deepEqual(find('falke')[CURRENT].comments,[note]);
-  assert.equal(find('falke')[CURRENT].livery,0);
-  assert.equal(find('ashford')[CURRENT].livery,3);
-  assert.equal(find('falke')[PREVIOUS].livery,undefined);
-  assert.deepEqual(find('formA')[PREVIOUS].comments,[old]);
-  assert.deepEqual(find('ashford')[PREVIOUS].draft,review.drafts[draftId('ashford',PREVIOUS)]);
+  const find=id=>json.cars.find(car=>car.id===id);
+  assert.deepEqual(find('falke').comments,[note]);
+  assert.equal(find('falke').livery,0);
+  assert.equal(find('ashford').livery,3);
   assert.match(summary,/Keep this lens/);
   assert.match(summary,/pin -2, 0.71, 0.63/);
   assert.match(summary,/quarter/);
@@ -562,30 +580,52 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   data.set('apex-showroom-picks-v6','{');
   assert.equal(readLivery(),1);
   assert.deepEqual(readReview(),review);
-  data.delete('apex-showroom-review-v8');
+  data.delete('apex-showroom-review-v9');
   data.set('apex-showroom-review-v7',JSON.stringify({drafts:{'ashford-0':{text:'Review bonnet'}}}));
   const saved=readReview().drafts;
-  assert.deepEqual(saved[draftId('ashford',CURRENT,2)],{livery:2,text:'Review bonnet'});
+  assert.deepEqual(saved[draftId('ashford',2)],{livery:2,text:'Review bonnet'});
 });
 
-test('only pins and drafts on the replaced Formula B surface move to review history', t => {
+test('pre-Dallara F2 notes and comparison drafts stay in the review archive', t => {
   const stored = { notes: [
-    {car:'formB',index:CURRENT,text:'Nose',part:'Front',pin:[2,.2,0]},
-    {car:'formB',index:PREVIOUS,text:'Wing',part:'Rear'},
-    {car:'falke',index:CURRENT,text:'Keep',part:'Roof'},
+    {car:'formB',index:0,text:'Nose',part:'Front',pin:[2,.2,0]},
+    {car:'formB',index:1,text:'Wing',part:'Rear'},
+    {car:'falke',index:0,text:'Keep',part:'Roof'},
   ], drafts: {'formB-0':{text:'Old'},'formB-1':{text:'Earlier'}} };
   const data = new Map([['apex-showroom-review-v7',JSON.stringify(stored)]]);
   const original = globalThis.localStorage;
   globalThis.localStorage = {getItem:k=>data.get(k), setItem:(k,v)=>data.set(k,v)};
   t.after(()=>{ if(original) globalThis.localStorage=original; else delete globalThis.localStorage; });
   const current=readReview();
-  assert.deepEqual(current.notes,stored.notes.slice(1));
-  assert.deepEqual(current.drafts,{'formB-1':{text:'Earlier'}});
-  current.drafts['formB-0']={text:'New'};
+  assert.deepEqual(current.notes,[{car:'falke',text:'Keep',part:'Roof'}]);
+  assert.deepEqual(current.drafts,{});
+  current.drafts[draftId('formB')]={text:'New'};
   writeReview(current);
   assert.deepEqual(readReview(),current);
   const prior=report(current).json.previousRound;
   assert.equal(prior.revision,10);
   assert.deepEqual(prior.notes,stored.notes);
   assert.deepEqual(prior.drafts,stored.drafts);
+});
+
+test('only race-car feedback migrates from the comparison showroom, preserving old pins in JSON', t=>{
+  const note={car:'formB',text:'Keep this',part:'Wing',pin:[-2,.6,.2]};
+  const stored={
+    notes:[{...note,index:0},{...note,index:1,text:'Retired car'}],
+    drafts:{'formB-0':{text:'Nose'},'formB-1':{text:'Old nose'},
+      'falke-1':{text:'Earlier light'},'falke-0-3':{livery:3,text:'Stripe'}},
+  };
+  const data=new Map([['apex-showroom-review-v8',JSON.stringify(stored)]]);
+  const original=globalThis.localStorage;
+  globalThis.localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  t.after(()=>{ if(original) globalThis.localStorage=original; else delete globalThis.localStorage; });
+  const review=readReview();
+  assert.deepEqual(review.notes,[note]);
+  assert.deepEqual(review.drafts,{[draftId('formB')]:{text:'Nose'},[draftId('falke',3)]:{livery:3,text:'Stripe'}});
+  writeReview(review);
+  assert.deepEqual(readReview(),review);
+  const {summary,json}=report(review);
+  assert.doesNotMatch(summary,/Retired car|Old nose|Earlier light/);
+  assert.deepEqual(json.previousRound.notes,stored.notes);
+  assert.deepEqual(json.previousRound.drafts,stored.drafts);
 });

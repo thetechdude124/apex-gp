@@ -125,7 +125,7 @@ test('the F2 driver steers and shifts without obscuring the wheel display or mir
 });
 
 test('Dallara mirrors have independent, wider fields of view in the showroom and game',()=>{
-  const model=showModel('formB',0,{onboard:true});
+  const model=showModel('formB',{onboard:true});
   const {mirrors}=model.userData;
   fitShowroomDriver(model,TEAMS[1]);
   const recorded=[];
@@ -167,7 +167,7 @@ test('Dallara mirrors have independent, wider fields of view in the showroom and
 });
 
 test('the showroom F2 shares the race wheel and only the driver gets a live rig',()=>{
-  const car=showModel('formB',0,{onboard:true});
+  const car=showModel('formB',{onboard:true});
   const ai=buildCar(TEAMS[2],8,'#fff','formB',true);
   try {
     fitShowroomDriver(car,TEAMS[0]);

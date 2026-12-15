@@ -6,6 +6,8 @@ import { BOX_CUE, BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDista
 import { COMPOUNDS } from './sim/physics.js';
 
 const $ = (id) => document.getElementById(id);
+// Keep the narrow timing tower compact beside tyre badges and gaps.
+const towerClass = { ...CLASSES, proto1: 'HYP', proto2: 'P2', gtc: 'GT' };
 
 // Keep the speed roundel beside the pit instructions once past the line.
 export function pitGateStatus(race, player) {
@@ -288,7 +290,7 @@ export class HUD {
         }
         const pit = e.driveThroughDue && !e.dsq ? '<em class="pen">DT</em>' : e.dmg > 0.15 && !e.dnf ? '<em class="pen">DMG</em>' : e.pit ? '<em class="pit">PIT</em>' : e.body.drsOpen ? '<em class="d">DRS</em>' : e.penalty ? `<em class="pen">+${e.penalty}s</em>` : '';
         const ty = `<span class="ty" style="border-color:${COMPOUNDS[e.body.compound].color}">${e.body.compound}</span>`;
-        html += `<div class="row${e.isPlayer ? ' me' : e.friend ? ' fr' : ''}"><span class="p">${e.pos}</span><span class="c" style="background:${e.color}"></span><span class="n">${e.short}</span>${race.mixed ? '<small>' + CLASSES[e.classId] + '</small>' : ''}${pit}${ty}<span class="g">${gap}</span></div>`;
+        html += `<div class="row${e.isPlayer ? ' me' : e.friend ? ' fr' : ''}"><span class="p">${e.pos}</span><span class="c" style="background:${e.color}"></span><span class="n">${e.short}</span>${race.mixed ? '<small>' + towerClass[e.classId] + '</small>' : ''}${pit}${ty}<span class="g">${gap}</span></div>`;
       }
       this.tower.innerHTML = html;
       this.tower.style.display = 'block';

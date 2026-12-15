@@ -1,9 +1,10 @@
 import { carParams, vehicleSlug } from '../src/sim/vehicles.js';
 import { finishes, defaultLivery, liveries, validLivery, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
-import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries, previewName, parseSelection } from './catalog.js';
+import { hasLiveries, previewUrl } from '../src/render/designs/catalog.js';
+import { lineup, parseSelection } from './catalog.js';
 import { controls } from './controls.js';
 import { icon } from './icons.js';
-import { revision, designName, draftId, paintName, readReview, writeReview, report } from './review.js';
+import { revision, draftId, paintName, readReview, writeReview, report } from './review.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text) => Object.assign(document.createElement(tag),{ textContent:text });
@@ -12,12 +13,10 @@ for(const target of document.querySelectorAll('[data-icon]')) target.outerHTML=i
 
 const query=new URLSearchParams(location.search);
 const review=readReview();
-let {id,index,comparing,livery}=parseSelection(query);
+let {id,livery}=parseSelection(query);
 let raceLivery=readLivery(id);
 let neutral=false, all=false, editing=null, type='Note';
-const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=34';
-const draftKey=()=>draftId(id,index,livery);
-const visibleVersions=()=>comparing?[index,1-index]:[index];
+const draftKey=()=>draftId(id,livery);
 let toastTimer;
 function toast(text) {
   $('status').textContent=text;
@@ -63,27 +62,16 @@ try {
 }
 
 function display() {
-  const indices=visibleVersions();
   if(studio) {
-    studio.load(id,indices,neutral,livery);
+    studio.load(id,neutral,livery);
     camera.redraw();
   } else {
-    $('fallback').replaceChildren(...indices.map(i=>{
-      const image=new Image(); image.alt=designName(id,i); image.src=preview(id,i);
-      return image;
-    }));
+    $('fallback').alt=lineup[id].name;
+    $('fallback').src=previewUrl(id,livery);
   }
 }
 
-const cards=versions.map((name,i)=>{
-  const btn=el('button','');
-  btn.className='card';
-  btn.innerHTML='<img alt="" draggable="false"><span><b>'+name+'</b><small></small></span>';
-  btn.onclick=()=>select(id,i);
-  $('cards').append(btn);
-  return btn;
-});
-function renderCards() {
+function renderOptions() {
   for(const [i,btn] of swatches.entries()) {
     if(!finishes[id]) break;
     const [,paint,trim,accent]=finishes[id].options[i];
@@ -95,35 +83,12 @@ function renderCards() {
     btn.title=paintName(i,id)+(i===defaultLivery(id)?' (base)':'')+(raceLivery===i?', in game':'');
     btn.setAttribute('aria-label',btn.title);
   }
-  for(const [i,btn] of cards.entries()) {
-    btn.hidden=i===PREVIOUS && !lineup[id].date;
-    if(btn.hidden) continue;
-    const detail=versionDetail(id,i);
-    const target=preview(id,i);
-    const img=btn.querySelector('img');
-    if(img.getAttribute('src')!==target) img.src=target;
-    btn.querySelector('small').textContent=detail;
-    btn.title=designName(id,i)+' ('+(i+1)+')';
-    pressed(btn,i===index);
-  }
   const installed=livery===raceLivery;
   $('pick').disabled=installed;
   $('pick').innerHTML=icon(installed?'check':'flag')+(installed?'In game':'Use livery');
   $('pick').title=installed?'Selected for races':'Use this livery in races. Custom colors take priority.';
-  const count=review.notes.filter(n=>n.car===id && n.index===index).length;
+  const count=review.notes.filter(n=>n.car===id).length;
   $('count').textContent=count; $('count').hidden=!count;
-}
-
-function comparison() {
-  document.body.classList.toggle('comparing',comparing);
-  $('compare').hidden=!lineup[id].date;
-  pressed($('compare'),comparing);
-  $('compare').querySelector('span').textContent=comparing?'Exit compare':'Compare';
-  $('pairs').hidden=!comparing;
-  if(comparing) $('pairs').replaceChildren(...visibleVersions().map(i=>{
-    const detail=id==='falke' ? (i===CURRENT?'911 RSR':'911 GT3 R') : versionDetail(id,i);
-    return el('span',versions[i]+' · '+detail);
-  }));
 }
 
 const swatches=liveries.map((_,i)=>{
@@ -133,7 +98,7 @@ const swatches=liveries.map((_,i)=>{
       neutral=false; pressed($('clay'),false);
       if(i===livery) display();
     }
-    select(id,CURRENT,i);
+    select(id,i);
   };
   $('liveries').append(btn);
   return btn;
@@ -146,60 +111,64 @@ function render() {
     option.label=car.family==='formula'?option.dataset.formula:option.textContent;
   }
   if(studio?.focus) $('detailName').textContent=parts.selectedOptions[0].label;
-  const paint=hasLiveries(id,index);
-  const name=index===PREVIOUS && !comparing?car.previousName:car.name;
+  const paint=hasLiveries(id);
   $('back').href='../?vehicle='+vehicleSlug(id);
-  $('title').textContent=name;
-  $('title').parentElement.className='title'+(name.length>20?' long wide':name.length>10?' long':'');
-  $('designId').textContent=car.family==='gt'?'GT':car.family==='formula'?'Open wheel':'Prototype';
-  $('name').textContent=index===CURRENT?'Current':versionDetail(id,index);
+  $('title').textContent=car.name;
+  $('title').parentElement.classList.toggle('wide',car.name.length>20);
+  $('carClass').textContent=car.className;
+  $('category').textContent=car.family==='gt'?'Grand touring':car.family==='formula'?'Open wheel':'Prototype';
   $('paint').hidden=!paint;
   $('liveryName').textContent=finishes[id]?.options[livery][0] ?? '';
   $('specs').hidden=paint;
-  const params=index===PREVIOUS && car.predecessor ? {mass:1030,L:3.14,gears:7} : carParams(id);
+  const params=carParams(id);
   $('mass').textContent=params.mass.toLocaleString('en-US')+' kg';
   $('wheelbase').textContent=params.L.toFixed(2)+' m';
-  $('gears').textContent=params.gears.length ?? params.gears;
-  $('for').textContent=designName(id,index)+(paint?' · '+paintName(livery,id):'');
-  for(const btn of $('cars').children) pressed(btn,btn.dataset.car===id);
-  // Keep one canonical URL, including when arriving from a retired review.
+  $('gears').textContent=params.gears.length;
+  $('for').textContent=car.name+(paint?' · '+paintName(livery,id):'');
+  for(const btn of $('cars').children) {
+    const carId=btn.dataset.car, active=carId===id;
+    pressed(btn,active);
+    const src=previewUrl(carId,active?livery:readLivery(carId));
+    const img=btn.querySelector('img');
+    if(img.src!==src) img.src=src;
+  }
+  // Retired design and comparison links open the race car at the requested angle.
   const url=new URL(location.href);
   const view=url.searchParams.get('view');
   url.search='?car='+vehicleSlug(id);
-  if(index===PREVIOUS) url.searchParams.set('version','previous');
-  if(finishes[id] && (paint || comparing)) url.searchParams.set('livery',livery+1);
-  if(comparing) url.searchParams.set('compare','1');
+  if(paint) url.searchParams.set('livery',livery+1);
   if(view) url.searchParams.set('view',view);
   history.replaceState(null,'',url);
-  document.title=name+' · '+(comparing?'Comparison':versions[index])+' — Apex GP Showroom';
-  comparison(); renderCards(); renderNotes(); display();
+  document.title=car.className+' · '+car.name+' — Apex GP Showroom';
+  renderOptions(); renderNotes(); display();
 }
-function select(car,i,choice) {
-  if(!lineup[car].date && i!==CURRENT) return;
-  if(!lineup[car].date) comparing=false;
+function select(car,choice) {
   if(id!==car) raceLivery=readLivery(car);
   choice??=id===car?livery:raceLivery;
   if(pinning) placePin(false);
-  if(id===car && i===index && choice===livery) return;
-  id=car; index=i; livery=choice;
+  if(id===car && choice===livery) return;
+  id=car; livery=choice;
   loadDraft();
   render();
   $('cars').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'});
 }
 for(const [car,data] of Object.entries(lineup)) {
   const btn=el('button',data.tab);
+  const img=new Image();
+  img.alt=''; img.draggable=false;
+  btn.prepend(img);
   btn.dataset.car=car;
-  btn.title=data.name;
-  btn.onclick=()=>{ if(id!==car) select(car,CURRENT); };
+  btn.title=data.className+' · '+data.name;
+  btn.setAttribute('aria-label',btn.title);
+  btn.onclick=()=>select(car);
   $('cars').append(btn);
 }
 $('pick').onclick=()=>{
   if(!saveLivery(livery,id)) return toast('Could not save this livery. Browser storage is unavailable.');
   raceLivery=livery;
-  renderCards();
+  renderOptions();
   toast('Livery saved for races. Custom colors take priority.');
 };
-$('compare').onclick=()=>{ if(lineup[id].date) { comparing=!comparing; render(); } };
 $('views').onclick=e=>{ if(e.target.dataset.view) camera.preset(e.target.dataset.view); };
 $('in').onclick=()=>camera.zoom(1.2);
 $('out').onclick=()=>camera.zoom(1/1.2);
@@ -208,7 +177,7 @@ $('spin').onclick=()=>camera.toggle();
 $('clay').onclick=()=>{
   neutral=!neutral;
   pressed($('clay'),neutral); display();
-  toast(neutral?'Neutral paint · Compare the bodywork':'Livery restored');
+  toast(neutral?'Neutral paint':'Livery restored');
 };
 function expand() {
   const on=document.body.classList.toggle('expanded');
@@ -228,7 +197,7 @@ function placePin(start) {
   pinning=start;
   document.body.classList.toggle('pinning',start);
   $('pinInstruction').hidden=!start;
-  $('pinInstruction').querySelector('span').textContent='Select a point on the '+versions[index].toLowerCase()+' model.';
+  $('pinInstruction').querySelector('span').textContent='Select a point on the car.';
   if(start) {
     camera.spin(false);
     if(innerWidth<=1140) panel(false);
@@ -243,7 +212,7 @@ $('canvas').addEventListener('click',e=>{
   if(!pinning) return;
   const position=studio.pointAt(e.clientX,e.clientY);
   if(!position) {
-    $('pinInstruction').querySelector('span').textContent='Choose a spot on the '+versions[index].toLowerCase()+' model.';
+    $('pinInstruction').querySelector('span').textContent='Choose a spot on the car.';
     return;
   }
   placePin(false); showPin(position); storeDraft();
@@ -272,7 +241,7 @@ for(const btn of document.querySelectorAll('.reactions button')) {
 }
 function formValue() {
   const data={type,part:$('part').value,text:$('comment').value,pin};
-  if(hasLiveries(id,index)) data.livery=livery;
+  if(hasLiveries(id)) data.livery=livery;
   return data;
 }
 function storeDraft() {
@@ -304,34 +273,34 @@ $('form').onsubmit=e=>{
     Object.assign(editing,data);
   }
   else {
-    review.notes.unshift({...data,car:id,index,revision,created:new Date().toISOString(),camera:camera?.capture()});
+    review.notes.unshift({...data,car:id,revision,created:new Date().toISOString(),camera:camera?.capture()});
     delete review.drafts[draftKey()];
   }
-  save(); loadDraft(); renderCards(); renderNotes();
+  save(); loadDraft(); renderOptions(); renderNotes();
 };
 $('all').onclick=()=>{ all=!all; renderNotes(); };
 function renderNotes() {
-  const list=review.notes.filter(n=>all || (n.car===id && n.index===index));
+  const list=review.notes.filter(n=>all || n.car===id);
   $('noteTitle').textContent=(all?'All comments':'Comments')+' ('+list.length+')';
-  pressed($('all'),all); $('all').textContent=all?'This version':'View all';
+  pressed($('all'),all); $('all').textContent=all?'This car':'View all';
   $('notes').replaceChildren();
-  if(!list.length) $('notes').append(el('p',all?'No comments yet.':'No comments on this version yet.'));
+  if(!list.length) $('notes').append(el('p',all?'No comments yet.':'No comments on this car yet.'));
   $('notes').querySelector('p')?.classList.add('empty');
   for(const n of list) {
     const row=el('article',''); row.dataset.type=n.type;
-    if(all) row.append(el('small',designName(n.car,n.index)+' · '),el('br',''));
-    const paint=hasLiveries(n.car,n.index)?validLivery(n.car,n.livery):null;
+    if(all) row.append(el('small',lineup[n.car].name),el('br',''));
+    const paint=hasLiveries(n.car)?validLivery(n.car,n.livery):null;
     if(paint!=null) row.append(el('small',paintName(paint,n.car)),el('br',''));
     row.append(el('b',n.type+'  ·  '+n.part),el('p',n.text));
     const visit=el('button',''), edit=el('button','Edit'), remove=el('button','Delete');
     visit.innerHTML=icon(n.pin?'pin':'camera')+(n.pin?'View pin':'View'); remove.className='remove';
     visit.onclick=()=>{
-      select(n.car,n.index,paint??livery); camera?.restore(n.camera);
+      select(n.car,paint); camera?.restore(n.camera);
       if(innerWidth<=1140) panel(false);
       studio?.mark(n.pin,$('point'));
     };
     edit.onclick=()=>{
-      select(n.car,n.index,paint??livery); camera?.restore(n.camera); loadDraft(n);
+      select(n.car,paint); camera?.restore(n.camera); loadDraft(n);
       $('panel').scrollTop=0; $('comment').focus();
     };
     remove.onclick=()=>{
@@ -341,7 +310,7 @@ function renderNotes() {
         return;
       }
       if(editing===n) loadDraft();
-      review.notes.splice(review.notes.indexOf(n),1); save(); renderNotes(); renderCards();
+      review.notes.splice(review.notes.indexOf(n),1); save(); renderNotes(); renderOptions();
     };
     const actions=el('div',''); actions.append(visit,edit,remove);
     row.append(actions); $('notes').append(row);
@@ -376,9 +345,6 @@ document.addEventListener('keydown',e=>{
     if(pinning) placePin(false);
     else if(!$('panel').hidden) panel(false);
     else if(document.body.classList.contains('expanded')) expand();
-    else if(comparing) $('compare').click();
-  } else if(!['TEXTAREA','SELECT','INPUT'].includes(e.target.tagName) && /^[12]$/.test(e.key)) {
-    select(id,Number(e.key)-1);
   }
 });
 loadDraft(); render();

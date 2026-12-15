@@ -2,21 +2,21 @@
 
 Choose a car in the game menu, then open **Showroom**. For local development, run `python3 tools/dev/serve.py 8127` from the repository root and open [the showroom](http://127.0.0.1:8127/showroom/).
 
-## Compare models
+## Choose a car
 
-Each tab opens the **Current** race model. On cars with a model history, select **Previous** to see the earlier body, or **Compare** to move both cameras together. In comparison mode the selected model appears first, on the left or above. Click either version card to put it first for feedback. **Game** returns to the same vehicle, always using the current body.
+Select a thumbnail at the bottom of the showroom to inspect the same model you can drive in a race. **Game** returns to the race picker with that car selected. Use the colour swatches to preview a finish, then press **Use livery** to save it for races. The thumbnail in the race picker follows your saved finish. Custom colours and team designs still apply on track.
 
-| Car | Current | Previous |
-| --- | --- | --- |
-| F1 | 2021 Ferrari SF21 | December 8 Formula A |
-| Formula 2 | Dallara F2 2024 | December 8 Formula B |
-| Hypercar | Cadillac V-Series.R, Le Mans 2023 | December 8 Hybrid predecessor |
-| LMP2 | ORECA 07 Gibson | December 8 Hybrid predecessor |
-| [Mercedes-AMG GT3 Evo](https://thetechdude124.github.io/apex-gp/showroom/?car=mercedes) | C190, 2020 evolution | First release |
-| Porsche 911 RSR | 911 RSR-19 | December 8 911 GT3 R |
-| Ferrari 296 GT3 | 2023 competition car | December 8 mid-engine GT |
-| McLaren | 720S GT3 EVO | December 8 GT |
-| Aston Martin | 2024 Vantage GT3 | December 8 GT |
+| Class | Race model |
+| --- | --- |
+| F1 | [Ferrari SF21 (2021)](https://thetechdude124.github.io/apex-gp/showroom/?car=f1) |
+| F2 | [Dallara F2 2024](https://thetechdude124.github.io/apex-gp/showroom/?car=f2) |
+| Hypercar | [Cadillac V-Series.R](https://thetechdude124.github.io/apex-gp/showroom/?car=cadillac) |
+| LMP2 | [ORECA 07 Gibson](https://thetechdude124.github.io/apex-gp/showroom/?car=oreca) |
+| GT3 | [Porsche 911 RSR](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche) |
+| GT3 | [McLaren 720S GT3 EVO](https://thetechdude124.github.io/apex-gp/showroom/?car=mclaren) |
+| GT3 | [Ferrari 296 GT3](https://thetechdude124.github.io/apex-gp/showroom/?car=ferrari) |
+| GT3 | [Aston Martin Vantage GT3](https://thetechdude124.github.io/apex-gp/showroom/?car=aston) |
+| GT3 | [Mercedes-AMG GT3 Evo](https://thetechdude124.github.io/apex-gp/showroom/?car=mercedes) |
 
 The [SF21 cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=f1&view=cockpit) uses the 2021 No. 16 wheel. The [front controls](https://cdn-6.motorsport.com/images/mgl/0a9nARG0/s8/steering-wheel-of-charles-lecl-1.jpg) and [rear paddles](https://cdn-9.motorsport.com/images/mgl/2QznBRNY/s8/steering-wheel-for-charles-lec-1.jpg) follow photos from [Motorsport’s technical review](https://au.motorsport.com/f1/news/f1-mclaren-ferrari-tech-photos/7026305/). The LCD uses an Apex GP layout. The showroom shows sample telemetry and the view from each wing mirror while parked. In a session the display and both mirrors update as you drive.
 
@@ -40,8 +40,6 @@ The [ORECA 07](http://127.0.0.1:8127/showroom/?car=oreca) opens in sun yellow an
 
 All four Porsche finishes share the RSR-19 body. The race model adds a [full-width rear light bar](http://127.0.0.1:8127/showroom/?car=porsche&view=lights), a [stepped splitter with twin dive planes](http://127.0.0.1:8127/showroom/?car=porsche&view=splitter) and a [five-channel rear diffuser](http://127.0.0.1:8127/showroom/?car=porsche&view=diffuser).
 
-The historical models use the geometry from `22e19f4` with studio lighting and coordinated paint. The two prototype classes joined the game on December 11. Both use the earlier Hybrid prototype for comparison.
-
 ## Dallara F2 2024
 
 The [Monza launch specification and photographs](https://www.fiaformula2.com/Latest/6L7YrcVR1WQ7QCY5HPKW7r/fia-formula-2-next-generation-car-breaks-cover-in-monza) give a 5,284 mm length, 1,900 mm width, 1,097 mm height including the camera and a 3,135 mm wheelbase. The [series technical page](https://www.fiaformula2.com/en/information/the-car-and-engine-f2.14LCsEEMG9yyx5DkhcN1J8) lists the length as 5,285 mm. The rendered car follows the launch figure. The existing 3,130 mm simulation wheelbase, handling parameters, replay data and multiplayer vehicle key `formB` stay unchanged.
@@ -52,15 +50,15 @@ The [driver view](https://thetechdude124.github.io/apex-gp/showroom/?car=f2&view
 
 In the race, the left bar shows brake input and the right bar shows throttle. Blue shift lights prompt an upshift. The lower row shows tyre compound and set life alongside lap delta, DRS or a priority warning. A compact backup readout appears in tight turns and at small display sizes. With this open cockpit, rain beads on the helmet visor, with more detailed water trails on Medium and Ultra. There is no windscreen to wipe.
 
-The F2 has exposed wheels and a single rear rain light. Both open-wheel classes have unobstructed cockpits in the game and in both showroom versions. The game retains its night lighting for visibility on dark circuits. Inspect the [front wing](http://127.0.0.1:8127/showroom/?car=f2&view=splitter), [diffuser](http://127.0.0.1:8127/showroom/?car=f2&view=diffuser) and [cockpit](http://127.0.0.1:8127/showroom/?car=f2&view=cockpit). Review exports keep pins from the retired body in the previous round.
+The F2 has exposed wheels and a single rear rain light. Both open-wheel classes have unobstructed cockpits in the game and in the showroom. The game retains its night lighting for visibility on dark circuits. Inspect the [front wing](http://127.0.0.1:8127/showroom/?car=f2&view=splitter), [diffuser](http://127.0.0.1:8127/showroom/?car=f2&view=diffuser) and [cockpit](http://127.0.0.1:8127/showroom/?car=f2&view=cockpit).
 
 ## Controls and feedback
 
-- Press **1** for Current or **2** for Previous. Drag to orbit, scroll or pinch to zoom, and Shift-drag or right-drag to pan. Double-click to reset. With the viewer focused, the arrow keys rotate, **+** and **−** zoom and **Home** resets the view.
+- Drag to orbit, scroll or pinch to zoom, and Shift-drag or right-drag to pan. Double-click to reset. With the viewer focused, the arrow keys rotate, **+** and **−** zoom and **Home** resets the view.
 - **Floor** or **End** shows the underside. **Cockpit** and **Onboard** put the car on a reference straight with working mirrors. Drag to look around. Choose **¾** to return to the studio.
-- Choose **Close-ups** to inspect a part. Try the [Porsche lights](http://127.0.0.1:8127/showroom/?car=porsche&view=headlamp) or the [F1 front wing](http://127.0.0.1:8127/showroom/?car=f1&view=splitter&compare=1). **Neutral paint** makes it easier to compare surfaces.
+- Choose **Close-ups** to inspect a part. Try the [Porsche lights](http://127.0.0.1:8127/showroom/?car=porsche&view=headlamp) or the [F1 front wing](http://127.0.0.1:8127/showroom/?car=f1&view=splitter). **Neutral paint** makes it easier to see surface details.
 - Open **Feedback**, choose **Like**, **Change** or **Note** and select an aspect. **Pin on car** attaches a comment to the active model. **View pin** restores the camera and location.
-- Notes, drafts and livery choices stay in the current browser for this host and port. The ORECA and all five GTs each keep a draft per finish. **Export** offers a summary and a JSON file containing camera positions and earlier reviews. Old pins stay with their original surfaces.
+- Notes, drafts and livery choices stay in the current browser for this host and port. Both prototypes and all five GT3 cars each keep a draft per finish. **Export** offers a summary and a JSON file containing camera positions and earlier reviews. Old pins stay with their original surfaces.
 
 ## References and construction
 
@@ -80,8 +78,10 @@ The [new body surfaces and assemblies](../src/render/designs/studies/) use the g
 
 The [Vantage GT3 cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=aston&view=cockpit&livery=3) uses the same fixed instrument pod, carbon steering plate, gloves and control panel as the race car. The [factory interior photograph](https://media.astonmartin.com/wp-content/uploads/2024/10/f823e4bae3592f1406fbaba2ba54c526.jpg) shows the two swept banks of six switches, three selectors, coiled cable, cut-out lever, ball vents and illuminated keypad. The dashboard video monitor is a game addition. This parked view uses sample readings and a stationary circuit for the reflections. In a session the monitor and right door glass use a single live camera at the right mirror housing.
 
-[Factory colours](http://127.0.0.1:8127/showroom/?car=aston&livery=3) use Aston Martin green with lime trim. Silver, carbon and Spa green are alternate game finishes on the same body. Choose **Use livery** to save a finish for races. Each other GT keeps its own setting. Custom driver colours still take priority.
+[Factory colours](http://127.0.0.1:8127/showroom/?car=aston&livery=3) use Aston Martin green with lime trim. Silver, carbon and Spa green are alternate game finishes on the same body. Choose **Use livery** to save a finish for races. Each other GT3 keeps its own setting. Custom driver colours still take priority.
 
 ## Development
 
-The [showroom catalog](catalog.js) maps the [game lineup](../src/sim/vehicles.js) to dated comparisons. The [game catalog](../src/render/designs/catalog.js) selects the active geometry. The [inspection sheet](http://127.0.0.1:8127/tools/dev/showroom_views.html) renders multiple angles and version pairs. With the server running, regenerate the body previews and alternate liveries for the ORECA and all five GTs using `python3 tools/dev/showroom_previews.py 8127`. Run `node --test tests/race-models.test.mjs tests/showroom.test.mjs` to check the models, previews and review storage.
+The [showroom catalog](catalog.js) uses the [game lineup](../src/sim/vehicles.js). Both the showroom and races use the preferred body in the [design catalog](../src/render/designs/catalog.js). The [inspection sheet](http://127.0.0.1:8127/tools/dev/showroom_views.html) renders multiple angles and finishes.
+
+With the server running, regenerate the shared showroom and race picker previews using `python3 tools/dev/showroom_previews.py 8127`. Run `node --test tests/race-models.test.mjs tests/showroom.test.mjs` to check the models, previews and review storage.

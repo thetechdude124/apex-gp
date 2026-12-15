@@ -151,7 +151,7 @@ test('wing cameras see alongside the car and share one pass per refresh after pr
   const renderer={shadowMap:{autoUpdate:true},getRenderTarget(){return this.target ?? null;},setRenderTarget(t){this.target=t;},clear(){},
     render(scene,cam){frames.push({pos:cam.position.clone(),dir:cam.getWorldDirection(new Vector3()),target:this.target});}};
   const mirror=new Mirror(renderer);
-  const car=showModel('volante',0,{onboard:true,livery:3});
+  const car=showModel('volante',{onboard:true,livery:3});
   try {
     fitShowroomDriver(car,TEAMS[0],null);
     assert.ok(car.userData.cockpit.rightMonitor.isMesh);

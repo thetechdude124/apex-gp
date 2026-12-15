@@ -1,18 +1,17 @@
 import * as T from 'three';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { showModel } from './models.js';
-import { hasLiveries } from './catalog.js';
 import { circuit, instruments } from './circuit.js';
 import { sf21Fov } from '../src/render/designs/sf21/cockpit.js';
 import { aimWing } from '../src/render/mirror.js';
 import { seatPitch, seatFov } from '../src/render/designs/oreca/view.js';
 import { fitShowroomDriver } from '../src/render/carmodel.js';
-import { CARS } from '../src/render/designs/catalog.js';
+import { CARS, hasLiveries } from '../src/render/designs/catalog.js';
 import { validLivery } from '../src/render/designs/studies/catalog.js';
 
 const radians=Math.PI/180;
 // Close-ups orbit a point on the car. Store the minimum field width and
-// height in metres to keep the detail framed in portrait and comparison.
+// height in metres to keep the detail framed at any aspect ratio.
 const details={
   lights:   {target:[-2.063,.676,-.677], size:[1.17,.563]},
   diffuser: {target:[-2.194,.361,0], size:[2.51,1.124]},
@@ -169,7 +168,7 @@ export class Studio {
     this.underside=new T.DirectionalLight(0xe8efff,0);
     this.underside.position.set(2,-4,-3);
     this.scene.add(this.underside);
-    this.models=[];
+    this.model=null;
     this.preset('angle');
   }
   preset(key) {
@@ -224,12 +223,12 @@ export class Studio {
         return new T.MeshBasicMaterial({map:target.texture,toneMapped:false});
       });
     }
-    const display=id==='ashford' && data.design!=null
+    const display=id==='ashford'
       ? (this.amrDisplay??=instruments('VANTAGE GT3')) : this.display;
     if(!data.driver) {
       const [,color,,color2]=CARS[id].options[data.livery];
       data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},display);
-    } else if(data.screen && !data.cockpit) data.screen.material=display;
+    }
     data.driver.visible=pod;
     const gt296=id==='volante' && data.cockpit;
     const oreca=data.cockpit?.oreca;
@@ -252,32 +251,28 @@ export class Studio {
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
     return cam;
   }
-  load(id,versions,clay=false,choice) {
-    const next=versions.map(i=>{
-      const livery=hasLiveries(id,i)?validLivery(id,choice):undefined;
-      return this.models.find(c=>c.id===id && c.i===i && c.clay===clay && c.livery===livery) ||
-        {id,i,clay,livery,mesh:showModel(id,i,{clay,livery,onboard:this.onboard}),onboard:this.onboard};
-    });
-    for(const c of this.models) if(!next.includes(c)) c.mesh.userData.dispose();
-    if (!next.some(c=>c.mesh===this.wingCar)) this.wingCar=null;
-    this.models=next;
+  load(id,clay=false,choice) {
+    const livery=hasLiveries(id)?validLivery(id,choice):undefined;
+    const car=this.model;
+    if(car?.id===id && car.clay===clay && car.livery===livery && car.onboard===this.onboard) return;
+    const mesh=showModel(id,{clay,livery,onboard:this.onboard});
+    car?.mesh.userData.dispose();
+    this.model={id,clay,livery,onboard:this.onboard,mesh};
+    this.wingCar=null;
+    this.activeCamera=null;
   }
   size(width,height,ratio=Math.min(Math.max(1.45,devicePixelRatio),2)) {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width,height,false);
     this.width=width; this.height=height;
   }
-  // Intersect only the active design. The comparison camera is reframed
-  // independently, so save the primary viewport and projection on each draw.
   pointAt(clientX,clientY) {
-    if(!this.primary) return null;
+    if(!this.activeCamera) return null;
     const bounds=this.renderer.domElement.getBoundingClientRect();
-    const {camera,w,h,mesh}=this.primary;
-    const x=(clientX-bounds.left)/w, y=(clientY-bounds.top)/h;
-    if(x>1 || y>1) return null;
+    const x=(clientX-bounds.left)/bounds.width, y=(clientY-bounds.top)/bounds.height;
     const ray=new T.Raycaster();
-    ray.setFromCamera(new T.Vector2(x*2-1,1-y*2),camera);
-    const hit=ray.intersectObject(mesh).find(({object})=>object.visible && object.parent.visible);
+    ray.setFromCamera(new T.Vector2(x*2-1,1-y*2),this.activeCamera);
+    const hit=ray.intersectObject(this.model.mesh).find(({object})=>object.visible && object.parent.visible);
     return hit ? hit.point.toArray().map(v=>Number(v.toFixed(4))) : null;
   }
   mark(position,element) {
@@ -287,14 +282,13 @@ export class Studio {
   }
   locate() {
     if(!this.marker) return;
-    const {marker,pin,primary}=this;
-    marker.hidden=!pin || !primary;
+    const {marker,pin,activeCamera}=this;
+    marker.hidden=!pin || !activeCamera;
     if(marker.hidden) return;
-    const {camera,w,h}=primary;
-    const p=pin.clone().project(camera);
+    const p=pin.clone().project(activeCamera);
     marker.hidden=Math.abs(p.x)>1 || Math.abs(p.y)>1 || Math.abs(p.z)>1;
-    marker.style.left=(1+p.x)*.5*w+'px';
-    marker.style.top=(1-p.y)*.5*h+'px';
+    marker.style.left=(1+p.x)*50+'%';
+    marker.style.top=(1-p.y)*50+'%';
   }
   frame(mesh,w,h,preview) {
     const cam=this.camera, a=this.yaw*radians, e=this.lift*radians;
@@ -328,7 +322,7 @@ export class Studio {
       });
       mesh.userData.samples=points;
     }
-    const key=[w,h,preview,this.models.length,this.lift,this.yaw].join('/');
+    const key=[w,h,preview,this.lift,this.yaw].join('/');
     let fit=mesh.userData.fit;
     if(fit?.key!==key) {
       const pts=mesh.userData.samples;
@@ -343,9 +337,8 @@ export class Studio {
       };
       const f=2*Math.tan(cam.fov*radians/2);
       let d=12;
-      const split=this.models.length>1, stacked=split && this.width<770;
       const fillX=preview ? .89 : w<600 ? .92 : .814;
-      const fillY=preview ? .84 : stacked ? .58 : split?Math.min(.49,Math.max(.39,1-248/h)):w<600 ? .59 : .64;
+      const fillY=preview ? .84 : w<600 ? .59 : .64;
       for(let i=0;i<5;i++) {
         const {x,y}=extent(d);
         const correction=Math.max(x/(cam.aspect*fillX),y/fillY)/f;
@@ -356,50 +349,37 @@ export class Studio {
     }
     cam.position.copy(dir).multiplyScalar(fit.d).add(target);
     cam.zoom=this.zoom;
-    cam.setViewOffset(w,h,w*(this.zoom*fit.offsetX-this.pan[0]),h*(this.zoom*fit.offsetY-this.pan[1]-(preview || this.models.length>1 ? 0 : .018)),w,h);
+    cam.setViewOffset(w,h,w*(this.zoom*fit.offsetX-this.pan[0]),h*(this.zoom*fit.offsetY-this.pan[1]-(preview ? 0 : .018)),w,h);
     cam.updateMatrixWorld();
   }
   draw(preview=false) {
-    if (!this.width || !this.height || !this.models.length) return;
-    const {renderer:r,scene,camera,ground,mirror,models}=this;
-    const stack=models.length>1 && this.width<770;
-    const w=Math.floor(this.width/(stack?1 : models.length)),h=Math.floor(this.height/(stack?models.length:1));
+    const {renderer:r,scene,camera,ground,mirror,width:w,height:h}=this;
+    if(!w || !h || !this.model) return;
+    const {id,clay,livery}=this.model;
+    if(this.model.onboard!==this.onboard) this.load(id,clay,livery);
+    const {mesh}=this.model;
     this.underside.intensity=this.onboard ? 0 : 4*T.MathUtils.clamp(-this.lift/22,0,1);
-    r.setScissorTest(false); r.clear();
-    for (const [j,model] of models.entries()) {
-      const {id,i,clay}=model;
-      if (model.onboard!==this.onboard) {
-        if(model.mesh===this.wingCar) this.wingCar=null;
-        model.mesh.userData.dispose();
-        model.onboard=this.onboard;
-        model.mesh=showModel(id,i,{clay,livery:model.livery,onboard:this.onboard});
-      }
-      const mesh=model.mesh;
-      const x=stack?0:j*w,y=stack?(models.length-j-1)*h:0;
-      scene.add(mesh);
-      if(this.onboard) {
-        const view=this.driverView(mesh,id,w,h);
-        r.setViewport(x,y,w,h); r.setScissor(x,y,w,h); r.setScissorTest(true);
-        ground.visible=false;
-        r.render(this.track,view);
-        r.clearDepth();
-        r.render(scene,view);
-        if(!j) { this.primary={camera:view.clone(),w,h,mesh}; this.locate(); }
-        scene.remove(mesh);
-        continue;
-      }
+    r.clear();
+    scene.add(mesh);
+    if(this.onboard) {
+      this.activeCamera=this.driverView(mesh,id,w,h);
+      ground.visible=false;
+      r.render(this.track,this.activeCamera);
+      r.clearDepth();
+      r.render(scene,this.activeCamera);
+    } else {
       this.frame(mesh,w,h,preview);
+      this.activeCamera=camera;
       const u=ground.material.uniforms, wheels=mesh.userData.wheels;
       u.axles.value.set(wheels[0].steer.position.x,-wheels[2].steer.position.x).multiplyScalar(mesh.scale.x);
       u.track.value=Math.abs(wheels[0].steer.position.z)*mesh.scale.z;
-      u.rect.value.set(x,y,w,h).multiplyScalar(r.getPixelRatio());
+      u.rect.value.set(0,0,w,h).multiplyScalar(r.getPixelRatio());
       ground.visible=false;
       r.setRenderTarget(mirror); r.clear();
       mesh.scale.y*=-1;
       r.render(scene,camera);
       mesh.scale.y*=-1; ground.visible=this.lift>=0;
       r.setRenderTarget(null);
-      r.setViewport(x,y,w,h); r.setScissor(x,y,w,h); r.setScissorTest(true);
       r.render(scene,camera);
       if(this.ao) {
         const ratio=Math.min(r.getPixelRatio(),1400/w);
@@ -409,12 +389,8 @@ export class Studio {
         this.ao.renderPass(r,this.ao.blendMaterial,null);
         r.shadowMap.autoUpdate=true;
       }
-      if(j===0 && !preview) {
-        this.primary={camera:camera.clone(),w,h,mesh};
-        this.locate();
-      }
-      scene.remove(mesh);
     }
-    r.setScissorTest(false);
+    scene.remove(mesh);
+    this.locate();
   }
 }

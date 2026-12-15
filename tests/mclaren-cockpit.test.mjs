@@ -10,7 +10,6 @@ const { evoReadings } = await import('../src/render/designs/mclaren/instruments.
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { Mirror } = await import('../src/render/mirror.js');
 const { showModel } = await import('../showroom/models.js');
-const { CURRENT, PREVIOUS } = await import('../showroom/catalog.js');
 const { DynamicDrawUsage, Group, Mesh, PerspectiveCamera, Raycaster, Vector3 } = await import('three');
 
 const ctx = new Proxy({createImageData(w,h) { return {data:new Uint8ClampedArray(w*h*4)}; }},
@@ -164,8 +163,8 @@ test('EVO driver can see both screens, even on a 4:3 display, and steer past RIG
   } finally { dispose(); }
 });
 
-test('EVO instruments are available in the current showroom and omitted on rivals and archives',()=>{
-  const car=showModel('marlow',CURRENT,{livery:3,onboard:true});
+test('EVO instruments are available in the showroom and omitted on rivals',()=>{
+  const car=showModel('marlow',{livery:3,onboard:true});
   try {
     fitShowroomDriver(car,TEAMS[0]);
     const {cockpit,mirrors,livery}=car.userData;
@@ -173,7 +172,7 @@ test('EVO instruments are available in the current showroom and omitted on rival
     assert.ok(cockpit.rightMonitor && cockpit.screen.material.map);
     assert.deepEqual(mirrors.map(m=>m.side),[-1,1,0]);
   } finally {car.userData.dispose();}
-  for (const other of [buildCar(TEAMS[0],59,'#fff','marlow',true),showModel('marlow',PREVIOUS)]) {
+  for (const other of [buildCar(TEAMS[0],59,'#fff','marlow',true),showModel('marlow')]) {
     try {
       assert.ok(!other.userData.cockpit && !other.userData.wiper);
     } finally {other.userData.dispose();}

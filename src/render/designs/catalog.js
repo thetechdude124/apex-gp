@@ -1,4 +1,4 @@
-import { STUDIES, ferrari, oreca, mercedes, cadillac } from './studies/catalog.js';
+import { STUDIES, ferrari, oreca, mercedes, cadillac, finishes, defaultLivery, validLivery } from './studies/catalog.js';
 
 // The original surface and its approved iteration use zero-based indices.
 // Older iterations remain available to the procedural geometry tests.
@@ -25,6 +25,17 @@ export const CARS = {
 };
 
 export const defaultDesign = Object.fromEntries(Object.entries(CARS).map(([id,car])=>[id,car.preferred]));
+
+// The race picker, showroom thumbnails and WebGL fallback share the same studio renders.
+export const hasLiveries = id => Object.hasOwn(finishes,id);
+export function previewName(id,choice) {
+  const finish=validLivery(id,choice);
+  if(hasLiveries(id) && finish!==defaultLivery(id)) return 'liveries/'+id+'-'+(finish+1);
+  return id+'-current';
+}
+export function previewUrl(id,choice) {
+  return new URL('../../../showroom/previews/'+previewName(id,choice)+'.webp?v=36',import.meta.url).href;
+}
 
 export function validPick(id, index) {
   return Object.hasOwn(CARS, id) && Number.isInteger(index) && !!CARS[id].options[index];

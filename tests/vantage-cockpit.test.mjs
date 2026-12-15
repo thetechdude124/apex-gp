@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { carParams } from '../src/sim/vehicles.js';
 import { TEAMS } from '../src/teams.js';
-import { CURRENT } from '../showroom/catalog.js';
 
 register('./three-loader.mjs', import.meta.url);
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
@@ -191,7 +190,7 @@ test('Vantage screen uploads, paddle, night dimming, water and blade respond ind
 
 test('all four current showroom finishes fit the Vantage seat, mirrors and sample instruments',()=>{
   for(let livery=0;livery<4;livery++) {
-    const car=showModel('ashford',CURRENT,{livery,onboard:true});
+    const car=showModel('ashford',{livery,onboard:true});
     const d=car.userData;
     try {
       fitShowroomDriver(car,TEAMS[0],null);

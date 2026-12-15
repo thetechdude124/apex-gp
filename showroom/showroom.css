@@ -6,7 +6,7 @@
   --line: #ffffff21;
   --pad: clamp(22px, 3.6vw, 80px);
   --head: 74px;
-  --rail: clamp(112px, 15.5vh, 165px);
+  --rail: clamp(104px, 14.5vh, 154px);
   --panel: 370px;
   font: 15px/1.4 "Helvetica Neue", Arial, sans-serif;
   background: #0e0f12;
@@ -39,25 +39,23 @@ header { height: var(--head); flex: 0 0 auto; background: #0d0e11; border-bottom
 .actions, .tools, .utilities, .submit-row { display: flex; gap: 10px; align-items: center }
 .actions { margin-left: auto; gap: 22px }
 #back { gap: 4px }
-nav { height: 100%; display: flex; align-items: center; gap: clamp(15px, 1.7vw, 36px); scrollbar-width: none }
-nav button { position: relative; height: 100%; font-weight: 600; color: var(--muted); padding: 0 2px; font-size: 14px }
-nav button::after { position: absolute; content: ""; background: var(--lime); height: 3px; bottom: 0; left: -4px; right: -4px; opacity: 0 }
-nav button:hover { color: white }
-nav button[aria-pressed=true] { color: var(--lime) }
-nav button[aria-pressed=true]::after { opacity: 1 }
+#cars { flex:none; display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); grid-auto-rows:minmax(0,1fr); gap:clamp(6px,.8vw,16px); height:var(--rail); padding:clamp(10px,1.6vh,18px) var(--pad); background:#0f1013; border-top:1px solid var(--line) }
+#cars button { flex-direction:column; gap:2px; color:#d1d4db; font-weight:600; font-size:clamp(12px,1vw,16px); border:1px solid var(--line); border-radius:9px; background:radial-gradient(ellipse at 50% 48%,#383d46,#1a1d22 84%); min-height:0; padding:4px 3px 7px }
+#cars img { width:100%; min-height:0; flex:1; object-fit:contain; transition:transform .2s }
+#cars button:hover { border-color:#ffffff80; color:white }
+#cars button:hover img { transform:scale(1.04) }
+#cars button[aria-pressed=true] { border-color:var(--lime); color:var(--lime); background:radial-gradient(ellipse at 50% 48%,#444b50,#202722 84%) }
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative }
 .studio { isolation: isolate; position: relative; flex: 1; min-height: 368px; overflow: hidden; user-select: none; background: radial-gradient(ellipse 76% 67% at 51% 53%, #949ba4 0%, #545b65 38%, #292d35 67%, #13151b 87%, #0e0f13 100%) }
 .studio::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#0e0f12bc, transparent 35%, #0000 62%, #0d0f14e0),radial-gradient(ellipse 72% 16% at 50% 57%, #c3cbd62a, transparent); z-index: -2 }
 .studio::after { content:""; position:absolute; inset: 0; z-index:-1; pointer-events:none; opacity:.055; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' opacity='.9' d='M0 0h160v160H0z'/%3E%3C/svg%3E") }
 #stage, #fallback { position: absolute; inset: 0 }
-#fallback { display: flex; align-items: center; justify-content: center; pointer-events: none }
-#fallback img { object-fit: contain; height: 72%; max-width: 90%; min-width: 0 }
+#fallback { margin:auto; pointer-events:none; object-fit:contain; height:72%; width:90% }
 #canvas { width: 100%; height: 100%; display:block; touch-action:none; cursor: grab; outline-offset: -3px }
 #canvas:active { cursor: grabbing }
 .title, .tools { position: absolute; top: clamp(26px,4.3vh,66px) }
 .title { left: var(--pad); pointer-events: none }
-h1 { font: 900 clamp(42px, 4.3vw, 78px)/1 "Helvetica Neue", Arial, sans-serif; transform-origin: bottom left; transform: skew(-11deg); text-transform: uppercase; letter-spacing: -.06em; text-shadow: 0 2px 14px #0002 }
-.title.long h1 { font-size: clamp(30px,3.2vw,61px); word-spacing: .075em }
+h1 { font: 900 clamp(30px,3.2vw,61px)/1 "Helvetica Neue", Arial, sans-serif; transform-origin: bottom left; transform: skew(-11deg); text-transform: uppercase; letter-spacing: -.06em; word-spacing:.075em; text-shadow: 0 2px 14px #0002 }
 .title.wide h1 { font-size: clamp(27px,2.75vw,56px) }
 .sub { display: flex; gap: 14px; align-items: center; margin-top: 12px }
 .sub span { font: bold 12px/1 "SFMono-Regular", Menlo, Consolas, monospace; color: var(--lime); letter-spacing: 1.65px; text-transform: uppercase }
@@ -91,20 +89,9 @@ h1 { font: 900 clamp(42px, 4.3vw, 78px)/1 "Helvetica Neue", Arial, sans-serif; t
 #zoom button { width: 30px; height: 32px; padding: 0; min-width: 0 }
 #reset { position: relative; margin-top: 7px }
 #reset::before { position:absolute; content:""; top:-6px; left:2px; right:2px; height:1px; background:var(--line) }
-.options { display:flex; align-items:center; justify-content:space-between; flex:none; min-height:var(--rail); padding:16px var(--pad); gap:25px; background:#0f1013; border-top:1px solid var(--line) }
 h2 { font-size:20px; letter-spacing:-.5px; font-weight:640; white-space:nowrap }
-#cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; width:53%; max-width:890px }
-.card { position:relative; justify-content:flex-start; border-radius:10px; height:calc(var(--rail) - 42px); min-height:76px; gap:3%; padding:0 10px; border:1px solid #ffffff24; background:radial-gradient(ellipse 54% 140% at 24% 60%,#353942,#1d2026 72%,#191c20) }
-.card:hover { border-color:#ffffff78 }
-.card[aria-pressed=true] { border-color:var(--lime); background:radial-gradient(ellipse 57% 155% at 25% 60%,#444b50,#262b2b 68%,#1b201d) }
-.card[aria-pressed=true] b { color:var(--lime) }
-.card img { width:53%; height:96%; object-fit:contain; transition:transform .24s }
-.card:hover img { transform:scale(1.035) }
-.card span { text-align:left; display:flex; flex-direction:column; gap:3px; white-space:normal }
-.card b { font-size:16px; letter-spacing:-.25px }
-.card small { font-size:13px; font-weight:400; color:#c1c6cc }
 #paint, #specs { display:flex; align-items:center; justify-content:space-between; gap:clamp(12px,1.6vw,28px); margin:0 }
-#specs { gap:clamp(22px,5vw,98px); margin-right:1.5vw }
+#specs { gap:clamp(22px,5vw,98px); margin-right:0 }
 .label { color:var(--muted); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:1.35px }
 dd { font-weight:600; font-size:clamp(18px,1.5vw,26px); font-variant-numeric:tabular-nums; letter-spacing:-.65px; margin:3px 0 0; white-space:nowrap }
 .finish { display:flex; flex-direction:column; gap:4px }
@@ -125,13 +112,8 @@ dd { font-weight:600; font-size:clamp(18px,1.5vw,26px); font-variant-numeric:tab
 #pin { gap:5px }
 #pin svg { width:15px }
 body.pinning #canvas { cursor:crosshair }
-body.pinning .tools, body.pinning .title, body.pinning #pairs, body.pinning .hud { visibility:hidden }
-#pairs { pointer-events:none; position:absolute; inset:0; display:flex; justify-content:space-around; align-items:flex-end; padding-bottom:clamp(70px,10.4vh,98px); background: linear-gradient(90deg,transparent calc(50% - .5px), #ffffff24 50%,transparent calc(50% + .5px)) }
-#pairs span { position:absolute; left:25%; transform:translateX(-50%); border-radius:7px; padding:7px 13px; border:1px solid var(--line); background:#16191fe0; font-size:13px; white-space:nowrap }
-#pairs span:first-child { color:var(--lime) }
-#pairs span+span { left:75% }
-body.comparing #zoom { display:none }
-body.expanded header, body.expanded .options { display:none }
+body.pinning .tools, body.pinning .title, body.pinning .hud { visibility:hidden }
+body.expanded header, body.expanded #cars { display:none }
 body.expanded main { position:fixed; inset:0 }
 #panel { position:absolute; top: var(--head); right:0; width:var(--panel); height:calc(100dvh - var(--head)); background:#15171b; border-left:1px solid var(--line); z-index:2; padding:19px 23px; overflow:auto; box-shadow:-6px 0 30px #0002 }
 body.review main { margin-right:var(--panel); --pad: 2.8vw }
@@ -183,15 +165,14 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
 .onboard .hints { text-shadow:0 1px 5px #000 }
 .onboard .tools button,.onboard .toolbar,.onboard .square { background-color:#14171de8 }
 .onboard .toolbar button[aria-pressed=true] { background:#f5f6f7 }
-.comparing .title .sub { display:none }
-.comparing .title h1 { font-size:clamp(23px,2.6vw,40px) }
 @media (max-width:1420px) {
   :root { --pad:3vw; --head:68px }
   #views button { padding-inline:10px }
-  .actions { gap:16px; margin-left:0 }
-  .section { display:none }
+  .actions { gap:16px }
 }
 @media (max-width:1230px) {
+  .section { display:none }
+  .options { margin-left:auto }
   #export span { display:none }
   #export { width:37px; padding:0 }
   .hints { visibility:hidden }
@@ -202,13 +183,7 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
   #pick { width:112px; font-size:13px; gap:6px }
 }
 @media (max-width:1140px) {
-  :root { --head:106px; --pad:23px }
-  header { display:grid; grid-template-columns:auto 1fr auto; grid-template-rows:58px 48px; gap:0 20px }
-  .section, #export span { display:inline }
-  #export { width:auto; padding:0 12px; height:36px }
-  nav { grid-column:1/-1; grid-row:2; margin-inline:calc(-1 * var(--pad)); padding:0 var(--pad); justify-content:space-between; border-top:1px solid var(--line) }
-  .card b { font-size:15px }
-  .card small { font-size:12px }
+  :root { --pad:23px }
   body.review main { margin-right:0 }
   body.review #panel { box-shadow:0 0 0 200vw #07090c75 }
   #panel { position:fixed; top:0; height:100dvh; z-index:5 }
@@ -217,10 +192,8 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
   .finish { display:none }
   .tools span { display:none }
   .tools .outline { padding-inline:10px }
-  .title.long h1 { font-size:clamp(24px,4vw,32px) }
+  .title h1 { font-size:clamp(24px,4vw,32px) }
   .title.wide h1 { font-size:clamp(20px,3.22vw,29px) }
-  #cards { width:59%; gap:10px }
-  .card { padding:0 6px; gap:2% }
   #specs { gap:3vw; margin:0 }
   #views { position:static; transform:none }
   .hints { display:none }
@@ -228,31 +201,25 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
   #views>svg { display:none }
   #liveries { gap:1px }
   #pick { width:105px }
-  .options { gap:14px }
+}
+@media (max-width:900px) {
+  :root { --rail:160px }
+  #cars { grid-template-columns:repeat(3,minmax(0,1fr)); padding:8px var(--pad) max(8px,env(safe-area-inset-bottom)) }
+  #cars button { flex-direction:row; padding:3px 8px; gap:6px; justify-content:flex-start; font-size:13px }
+  #cars img { flex:none; width:48%; height:100% }
 }
 @media (max-width:769px) {
-  :root { --rail:125px; --pad:16px }
-  nav { gap:6px }
-  nav button { font-size:13px }
-  .options { flex-direction:column; padding:12px var(--pad) max(12px,env(safe-area-inset-bottom)); gap:11px }
-  #paint,#specs { width:100%; height:38px; justify-content:center; gap:4vw }
+  :root { --head:110px; --pad:16px }
+  header { display:grid; grid-template-columns:auto 1fr auto; grid-template-rows:54px 56px; gap:0 15px }
+  .section, #export span { display:inline }
+  #export { width:auto; padding:0 12px; height:34px }
+  .options { grid-row:2; grid-column:1/-1; margin:0; border-top:1px solid var(--line); display:flex; height:100%; align-items:center }
+  #paint,#specs { width:100%; justify-content:center; gap:4vw }
   #specs>div { display:flex; align-items:center; gap:8px }
   dd { font-size:16px; margin:0 }
   .label { font-size:10px; letter-spacing:1px }
-  #cards { width:100% }
-  .card { height:clamp(66px,10vh,95px); min-height:66px; gap:4%; padding-inline:5% }
   .finish { display:flex }
   .finish .label { display:none }
-  #pairs { padding:0; background:linear-gradient(transparent calc(50% - .5px), #ffffff36 50%,transparent calc(50% + .5px)) }
-  #pairs span,#pairs span+span { left:var(--pad); transform:none; max-width:calc(100% - 152px); font-size:12px; white-space:normal; padding:5px 9px }
-  #pairs span:first-child { top:12px }
-  #pairs span+span { top:calc(50% + 6px) }
-  body.comparing .title { display:none }
-  body.comparing .tools { top:9px }
-  body.comparing .studio { min-height:430px }
-  body.comparing .hud { bottom:8px }
-  body.comparing #fallback { flex-direction:column }
-  body.comparing #fallback img { height:44% }
   .utilities { gap:6px }
   .square { width:35px; height:35px }
   #views { padding:3px; gap:1px }
@@ -261,8 +228,8 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
   .hud { bottom:16px }
 }
 @media (max-width:625px) {
-  :root { --head:128px }
-  header { grid-template-rows:54px 74px; grid-template-columns:1fr auto; gap:0 }
+  :root { --rail:clamp(168px,24vh,210px) }
+  header { grid-template-columns:1fr auto; gap:0 }
   .logo b { font-size:18px }
   .logo svg { width:32px }
   .actions { gap:14px }
@@ -270,12 +237,11 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
   .section { display:none }
   #export { height:32px; gap:6px; padding:0 9px }
   .actions svg { width:15px }
-  nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; padding:0 6px }
-  nav button { font-size:clamp(11px,3vw,13px); padding:0 }
-  nav button::after { left:13%; right:13%; height:2px }
+  #cars button { flex-direction:column; padding:2px; gap:0; font-size:clamp(11px,3vw,13px) }
+  #cars img { width:100%; height:auto; flex:1 }
   .studio { min-height:348px }
   .title, .tools { top:19px }
-  .studio .title h1 { max-width:calc(100vw - 175px); font-size:clamp(18px,5.2vw,30px); line-height:1.1 }
+  .studio .title h1 { max-width:calc(100vw - 120px); font-size:clamp(18px,5.2vw,30px); line-height:1.1; text-wrap:balance }
   .sub { gap:8px; margin-top:8px; max-width:calc(100vw - 45px) }
   .sub strong { font-size:12px }
   .sub span { font-size:10px; letter-spacing:.8px }
@@ -283,8 +249,6 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
   .tools { gap:5px }
   .tools .outline { height:35px; padding:0 8px; gap:4px }
   .utilities { position:absolute; right:0; bottom:48px }
-  body.comparing .hud { top:0; align-items:flex-end }
-  body.comparing .utilities { bottom:calc(50% - 42px) }
   .hud { justify-content:center }
   #views { width:min(100%,455px); justify-content:center }
   #views button { flex:1 1 auto; min-width:0; padding:0 2px; font-size:clamp(10px,2.8vw,12px); letter-spacing:-.18px }
@@ -294,11 +258,6 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
 }
 @media (max-width:490px) {
   :root { --pad:13px }
-  .card { padding:0 3%; gap:2%; min-height:62px; height:9vh }
-  .card b { font-size:13px }
-  .card small { font-size:11px; line-height:1.15 }
-  .card img { width:50% }
-  #cards { gap:7px }
   #paint,#specs { justify-content:space-around; gap:8px }
   #specs>div { flex-direction:column; gap:0 }
   #pick { height:34px; width:96px; font-size:12px }
@@ -308,29 +267,48 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
 @media (max-width:375px) {
   .finish { display:none }
   #export span { display:none }
-  .card img { width:44% }
 }
-@media (max-height:705px) and (min-width:770px) {
+@media (max-height:630px) and (max-width:625px) {
+  :root { --head:94px; --rail:150px }
+  header { grid-template-rows:46px 48px }
+  .studio { min-height:304px }
+  .title, .tools { top:12px }
+  .hud { bottom:9px }
+  .utilities { bottom:42px }
+}
+@media (max-height:705px) and (min-width:901px) {
   :root { --rail:97px }
   .title, .tools { top:16px }
   .studio .title h1 { font-size:29px }
   .hud { bottom:13px }
-  .options { padding-block:10px }
   .sub { margin-top:7px }
 }
+@media (max-height:540px) and (min-width:500px) {
+  :root { --head:52px; --rail:70px; --pad:12px }
+  header { display:flex; gap:10px }
+  .section, #export span, .finish, .sub, #zoom { display:none }
+  .options { border:0 }
+  #cars { display:flex; overflow-x:auto; padding:5px var(--pad) }
+  #cars button { flex:1 0 70px; flex-direction:column; font-size:11px; padding:2px; gap:0 }
+  #cars img { width:100%; height:auto; flex:1 }
+  .studio { min-height:198px }
+  .title, .tools { top:8px }
+  .studio .title h1 { font-size:21px }
+  .hud { bottom:6px }
+}
+@media (max-height:540px) and (min-width:500px) and (max-width:625px) {
+  .logo b { display:none }
+  #specs>div { flex-direction:column; gap:0 }
+  .tools .outline, .square { height:30px }
+}
 @media (min-width:1141px) and (max-width:1540px) {
-  body.review .finish, body.review .tools span { display:none }
+  body.review .tools span { display:none }
   body.review .tools .outline { padding:0 10px }
   body.review #views { position:static; transform:none }
   body.review .hints,body.review #views>svg { display:none }
   body.review #views button { padding-inline:6px; min-width:0 }
-  body.review #liveries button { width:34px }
-  body.review #pick { width:102px; font-size:12px }
-  body.review .options { gap:14px }
-  body.review .card { padding-inline:5px; gap:1% }
-  body.review .card small { font-size:11px }
-  body.review .card b { font-size:14px }
-  body.review #specs { gap:20px }
+  body.review #cars { gap:5px }
+  body.review #cars button { font-size:12px }
 }
 /* The Vantage and 720S wheels reach the bottom of the image. Give
    the camera controls their own space, including in the expanded view. */

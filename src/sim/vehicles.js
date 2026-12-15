@@ -1,7 +1,7 @@
 // Game tuning in SI units. Gear speeds are metres/second at the rev limiter.
 import { CAR } from './physics.js';
 
-export const CLASSES = { formA: 'F1', formB: 'F2', proto1: 'HYP', proto2: 'P2', gtc: 'GT' };
+export const CLASSES = { formA: 'F1', formB: 'F2', proto1: 'Hypercar', proto2: 'LMP2', gtc: 'GT3' };
 export const SETUPS = {
   low: { name: 'Low', detail: 'Straight-line speed', lift: 0.83, drag: 0.91 },
   balanced: { name: 'Medium', detail: 'Balanced', lift: 1, drag: 1 },
@@ -63,17 +63,20 @@ export const VEHICLES = {
   } },
 };
 
-// Car ids before the cars were renamed, still found in saved settings and shared links.
-export const OLD_IDS = { f1: 'formA', f2: 'formB', cadillac: 'proto1', lmp1: 'proto1', lmp2: 'proto2', oreca: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford', amg: 'mercedes' };
-export function vehicleId(id) {
-  // Old links, saved grids and rooms used the retired prototype ID.
-  if (id === 'hybrid') return 'proto1';
+// Public links use the class or make. Saved liveries, rooms and lap times keep their original keys.
+const slugs = {
+  formA: 'f1', formB: 'f2', proto1: 'cadillac', proto2: 'oreca', falke: 'porsche',
+  marlow: 'mclaren', volante: 'ferrari', ashford: 'aston', mercedes: 'mercedes',
+};
+export const vehicleSlug = id => slugs[id] ?? id;
+export const OLD_IDS = {
+  ...Object.fromEntries(Object.entries(slugs).map(([id, slug]) => [slug, id])),
+  hybrid: 'proto1', hypercar: 'proto1', lmp1: 'proto1', lmp2: 'proto2', amg: 'mercedes',
+};
+export function vehicleId(id, fallback = 'formA') {
   if (Object.hasOwn(OLD_IDS, id)) return OLD_IDS[id];
-  return Object.hasOwn(VEHICLES, id) ? id : 'formA';
+  return Object.hasOwn(VEHICLES, id) ? id : fallback;
 }
-
-// Public links use the make, while saved liveries, rooms and lap times keep their original keys.
-export const vehicleSlug = id => id === 'proto1' ? 'cadillac' : id === 'falke' ? 'porsche' : id === 'marlow' ? 'mclaren' : id === 'volante' ? 'ferrari' : id === 'proto2' ? 'oreca' : id === 'formB' ? 'f2' : id === 'ashford' ? 'aston' : id;
 
 // A class lock still allows different models within the host's class (e.g. two GT makes).
 export function roomVehicle(requested, hostVehicle, fieldType) {

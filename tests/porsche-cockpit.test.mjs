@@ -9,7 +9,6 @@ register('./three-loader.mjs',import.meta.url);
 const { readings } = await import('../src/render/designs/porsche/instruments.js');
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
-const { CURRENT, PREVIOUS } = await import('../showroom/catalog.js');
 const { DynamicDrawUsage, PerspectiveCamera, Quaternion, Vector3 } = await import('three');
 
 // Exercise real meshes and texture uploads with the same canvas stub as livery.test.
@@ -126,18 +125,17 @@ test('the player screen stays on the column and only uploads changed readings',(
   } finally { rival.userData.dispose(); }
 });
 
-test('the showroom fits both 911s with a sampled display and three mirrors',()=>{
-  for(const version of [CURRENT,PREVIOUS]) {
-    const car=showModel('falke',version,{onboard:true});
-    const data=car.userData;
-    try {
-      if(!data.driver) fitShowroomDriver(car,TEAMS[0],null);
-      assert.ok(data.cockpit.screen.material.map.isCanvasTexture);
-      assert.ok(data.cockpit.rightMonitor.isMesh);
-      assert.equal(data.mirrors.length,3);
-      car.traverse(part=>{
-        if(part.geometry) assert.ok(part.geometry.attributes.position.array.every(Number.isFinite));
-      });
-    } finally { data.dispose(); }
-  }
+test('the showroom fits the 911 RSR with a sampled display and three mirrors',()=>{
+  const car=showModel('falke',{onboard:true});
+  const data=car.userData;
+  try {
+    assert.equal(car.name,'Porsche 911 RSR');
+    if(!data.driver) fitShowroomDriver(car,TEAMS[0],null);
+    assert.ok(data.cockpit.screen.material.map.isCanvasTexture);
+    assert.ok(data.cockpit.rightMonitor.isMesh);
+    assert.equal(data.mirrors.length,3);
+    car.traverse(part=>{
+      if(part.geometry) assert.ok(part.geometry.attributes.position.array.every(Number.isFinite));
+    });
+  } finally { data.dispose(); }
 });

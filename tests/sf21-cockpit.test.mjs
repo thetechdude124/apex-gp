@@ -7,7 +7,6 @@ import { carParams } from '../src/sim/vehicles.js';
 register('./three-loader.mjs',import.meta.url);
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
-const { CURRENT, PREVIOUS } = await import('../showroom/catalog.js');
 const { Mirror } = await import('../src/render/mirror.js');
 const { ferrariReadings } = await import('../src/render/designs/sf21/instruments.js');
 const { sf21Fov } = await import('../src/render/designs/sf21/cockpit.js');
@@ -174,20 +173,16 @@ test('wing cameras follow chassis pose, face rearward and refresh separately wit
   } finally { car.userData.dispose(); }
 });
 
-test('SF21 showroom uses the same instruments without adding cockpit costs to rivals or the archive',()=>{
-  for(const version of [CURRENT,PREVIOUS]) {
-    const model=showModel('formA',version,{onboard:true});
-    const data=model.userData;
-    try {
-      if(!data.driver) fitShowroomDriver(model,SCUDERIA,null);
-      assert.equal(!!data.cockpit?.sf21,version===CURRENT);
-      if(version===CURRENT) {
-        assert.ok(data.cockpit.screen.material.map.isCanvasTexture);
-        assert.equal(data.cockpit.rightMonitor,undefined);
-        assert.equal(data.mirrors.length,2);
-      }
-    } finally {data.dispose();}
-  }
+test('SF21 showroom uses the same instruments without adding cockpit costs to rivals',()=>{
+  const model=showModel('formA',{onboard:true});
+  const data=model.userData;
+  try {
+    fitShowroomDriver(model,SCUDERIA,null);
+    assert.ok(data.cockpit.sf21);
+    assert.ok(data.cockpit.screen.material.map.isCanvasTexture);
+    assert.equal(data.cockpit.rightMonitor,undefined);
+    assert.equal(data.mirrors.length,2);
+  } finally {data.dispose();}
   const rival=buildCar(SCUDERIA,16,'#fff','formA',true);
   try { assert.ok(!rival.userData.cockpit); } finally {rival.userData.dispose();}
 });

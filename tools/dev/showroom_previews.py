@@ -1,4 +1,4 @@
-"""Render card art directly from the WebGL cars. Run serve.py first."""
+"""Render the race picker and showroom previews directly from the WebGL cars. Run serve.py first."""
 import base64
 import json
 from pathlib import Path
@@ -10,13 +10,13 @@ directory = root / 'showroom' / 'previews'
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
 shots = json.loads(subprocess.check_output([
     'node', '--input-type=module', '-e',
-    """import { liveries } from './src/render/designs/studies/catalog.js';
-       import { lineup, versions, hasLiveries, previewName } from './showroom/catalog.js';
+    """import { finishes } from './src/render/designs/studies/catalog.js';
+       import { previewName } from './src/render/designs/catalog.js';
+       import { lineup } from './showroom/catalog.js';
        const shots=[];
-       for(const id of Object.keys(lineup)) for(const i of versions.keys()) {
-         if(i && !lineup[id].date) continue;
-         for(const livery of hasLiveries(id,i)?liveries.keys():[0])
-           shots.push([id,i,livery,previewName(id,i,livery)]);
+       for(const id of Object.keys(lineup)) {
+         for(const livery of finishes[id]?.options.keys() ?? [0])
+           shots.push([id,livery,previewName(id,livery)]);
        }
        console.log(JSON.stringify(shots));""",
 ], cwd=root))
@@ -28,10 +28,10 @@ steps = ['wait:1', """eval:(async()=>{
   s.yaw=-54;
   s.lift=11;
 })()"""]
-for car, design, livery, name in shots:
+for car, livery, name in shots:
     steps.append(f"""eval:(()=>{{
           const s=window.cards;
-          s.load('{car}',[{design}],false,{livery}); s.draw(true);
+          s.load('{car}',false,{livery}); s.draw(true);
           return 'image:{name}:'+s.renderer.domElement.toDataURL('image/webp',.91).split(',')[1];
         }})()""")
 result = subprocess.run([
@@ -48,7 +48,7 @@ for line in result.stdout.splitlines():
         images[name] = data
     else:
         print(line[:200])
-if images.keys() != {shot[3] for shot in shots}:
+if images.keys() != {shot[2] for shot in shots}:
     raise RuntimeError('Missing renders. Check server and WebGL.')
 for name, data in images.items():
     path = directory / (name + '.webp')

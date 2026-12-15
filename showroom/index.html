@@ -18,7 +18,18 @@
       <b>APEX<span>GP</span></b>
     </div>
     <span class="section">Showroom</span>
-    <nav id="cars" aria-label="Car selection"></nav>
+    <section class="options" aria-label="Car details">
+      <div id="paint" hidden>
+        <div class="finish"><span class="label">Livery</span><strong id="liveryName"></strong></div>
+        <div id="liveries" role="group" aria-label="Livery"></div>
+        <button id="pick" class="primary"></button>
+      </div>
+      <dl id="specs" aria-label="Game specifications">
+        <div><dt class="label">Mass</dt><dd id="mass"></dd></div>
+        <div><dt class="label">Wheelbase</dt><dd id="wheelbase"></dd></div>
+        <div><dt class="label">Gears</dt><dd id="gears"></dd></div>
+      </dl>
+    </section>
     <div class="actions">
       <button id="export" class="outline" title="Export review" aria-label="Export review"><i data-icon="export"></i><span>Export</span></button>
       <a href="../" id="back" class="plain" title="Back to game" aria-label="Back to game"><span>Game</span><i data-icon="arrow"></i></a>
@@ -27,14 +38,14 @@
   <main>
     <section class="studio" id="studio" aria-label="3D showroom">
       <div id="stage">
-        <div id="fallback" hidden></div>
+        <img id="fallback" alt="" hidden>
         <canvas id="canvas" tabindex="0" aria-label="Car model. Drag or use the arrow keys to rotate. Scroll or pinch to zoom. Press End for the underside. Double-click to reset."></canvas>
       </div>
       <span id="point" hidden></span>
       <div id="pinInstruction" hidden><span></span><button class="plain" id="stopPin">Cancel</button></div>
       <div class="title">
-        <h1 id="title"></h1>
-        <div class="sub"><span id="designId"></span><i></i><strong id="name"></strong></div>
+        <h1 id="title" aria-live="polite"></h1>
+        <div class="sub"><span id="carClass"></span><i></i><strong id="category"></strong></div>
       </div>
       <div class="tools">
         <label class="outline details" title="Inspect a part">
@@ -51,10 +62,8 @@
             <option value="tailSide">Rear profile</option>
           </select>
         </label>
-        <button class="outline" id="compare" aria-pressed="false" title="Compare current and previous versions" aria-label="Compare current and previous versions"><i data-icon="compare"></i><span>Compare</span></button>
         <button class="outline" id="feedback" aria-controls="panel" aria-expanded="false" aria-label="Feedback" title="Feedback"><i data-icon="message"></i><span>Feedback</span><small id="count" hidden></small></button>
       </div>
-      <div id="pairs" hidden></div>
       <div id="zoom" class="toolbar">
         <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
         <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
@@ -70,24 +79,12 @@
         </div>
         <div class="utilities">
           <button class="square" id="spin" aria-label="Auto rotate" title="Auto rotate" aria-pressed="false"><i data-icon="rotate"></i></button>
-          <button class="square" id="clay" aria-label="Neutral paint" title="Neutral paint to compare bodywork" aria-pressed="false"><i data-icon="paint"></i></button>
+          <button class="square" id="clay" aria-label="Neutral paint" title="Inspect the body in neutral paint" aria-pressed="false"><i data-icon="paint"></i></button>
           <button class="square" id="expand" aria-label="Expand viewer" title="Expand viewer" aria-pressed="false"><i data-icon="expand"></i></button>
         </div>
       </div>
     </section>
-    <section class="options" aria-label="Car versions">
-      <div id="cards" role="group" aria-label="Choose a version"></div>
-      <div id="paint" hidden>
-        <div class="finish"><span class="label">Livery</span><strong id="liveryName"></strong></div>
-        <div id="liveries" role="group" aria-label="Livery"></div>
-        <button id="pick" class="primary"></button>
-      </div>
-      <dl id="specs" aria-label="Game specifications">
-        <div><dt class="label">Mass</dt><dd id="mass"></dd></div>
-        <div><dt class="label">Wheelbase</dt><dd id="wheelbase"></dd></div>
-        <div><dt class="label">Gears</dt><dd id="gears"></dd></div>
-      </dl>
-    </section>
+    <nav id="cars" aria-label="Car selection"></nav>
   </main>
   <aside id="panel" hidden aria-labelledby="panelTitle">
     <div class="panel-head"><h2 id="panelTitle">Feedback</h2><button class="plain" aria-label="Close feedback" id="close"><i data-icon="close"></i></button></div>
