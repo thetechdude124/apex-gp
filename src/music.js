@@ -36,7 +36,7 @@ const LEAD = [
   [[0, 78, 2], [2, 81, 2], [4, 86, 2], [6, 81, 2], [8, 90, 8, 2]],
 ];
 
-let bus = null, ctx = null, out = null, noise = null, amps = null, timer = 0, step = 0, nextT = 0, playing = false, armed = false;
+let drums = null, bus = null, ctx = null, out = null, noise = null, amps = null, timer = 0, step = 0, nextT = 0, playing = false, armed = false;
 const strings = new Map();
 
 // One plucked string as a buffer. take: which guitarist (a different pick noise, so two takes do not phase).
@@ -87,7 +87,15 @@ function wire(c, dest) {
   out = dest;
   noise = c.createBuffer(1, Math.round(c.sampleRate * 1.2), c.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  amps = { left: amp(c, dest, 9, 0.17, -0.75, false), right: amp(c, dest, 9, 0.17, 0.75, false), lead: amp(c, dest, 14, 0.15, 0.2, true) };
+  amps = { left: amp(c, dest, 9, 0.14, -0.75, false), right: amp(c, dest, 9, 0.14, 0.75, false), lead: amp(c, dest, 14, 0.13, 0.2, true) };
+  // the kit gets its own channel, up front: a little saturation for weight, and a short room behind it
+  drums = c.createGain(); drums.gain.value = 1.9;
+  const sat = c.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) cv[i] = Math.tanh(1.6 * (i / 511.5 - 1)) / Math.tanh(1.6); sat.curve = cv;
+  const kit = c.createGain(); kit.gain.value = 0.62;
+  drums.connect(sat).connect(kit).connect(dest);
+  const room = c.createConvolver(), ir = c.createBuffer(2, Math.round(c.sampleRate * 0.5), c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d2 = ir.getChannelData(ch); for (let i = 0; i < d2.length; i++) d2[i] = (Math.random() * 2 - 1) * (1 - i / d2.length) ** 3; }
+  room.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.16; kit.connect(room).connect(wet).connect(dest);
 }
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -99,26 +107,28 @@ function build() {
 const env = (t, peak, attack, decay, dest = out) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay); g.connect(dest); return g; };
 
 function kick(t) {
+  const sub = ctx.createOscillator(); sub.frequency.setValueAtTime(70, t); sub.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  sub.connect(env(t, 0.7, 0.003, 0.24, drums)); sub.start(t); sub.stop(t + 0.3);
   const o = ctx.createOscillator(); o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.07);
-  o.connect(env(t, 1, 0.002, 0.2)); o.start(t); o.stop(t + 0.24);
+  o.connect(env(t, 1, 0.002, 0.2, drums)); o.start(t); o.stop(t + 0.24);
   const s = ctx.createBufferSource(); s.buffer = noise; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 1;
-  s.connect(f).connect(env(t, 0.22, 0.001, 0.012)); s.start(t); s.stop(t + 0.03); // the beater's click
+  s.connect(f).connect(env(t, 0.22, 0.001, 0.012, drums)); s.start(t); s.stop(t + 0.03); // the beater's click
 }
 function snare(t, level = 0.55) {
   const s = ctx.createBufferSource(); s.buffer = noise;
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2300; f.Q.value = 0.5;
-  s.connect(f).connect(env(t, level, 0.001, 0.19)); s.start(t); s.stop(t + 0.24);
+  s.connect(f).connect(env(t, level, 0.001, 0.19, drums)); s.start(t); s.stop(t + 0.24);
   const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(230, t); o.frequency.exponentialRampToValueAtTime(165, t + 0.07);
-  o.connect(env(t, level * 0.7, 0.001, 0.11)); o.start(t); o.stop(t + 0.14);
+  o.connect(env(t, level * 0.7, 0.001, 0.11, drums)); o.start(t); o.stop(t + 0.14);
 }
 function tom(t, f0, level = 0.5) {
   const o = ctx.createOscillator(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.6, t + 0.16);
-  o.connect(env(t, level, 0.002, 0.2)); o.start(t); o.stop(t + 0.25);
+  o.connect(env(t, level, 0.002, 0.2, drums)); o.start(t); o.stop(t + 0.25);
 }
 function cymbal(t, level, decay, cut = 7500) {
   const s = ctx.createBufferSource(); s.buffer = noise;
   const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = cut;
-  s.connect(f).connect(env(t, level, 0.001, decay)); s.start(t); s.stop(t + Math.min(1.15, decay + 0.05));
+  s.connect(f).connect(env(t, level, 0.001, decay, drums)); s.start(t); s.stop(t + Math.min(1.15, decay + 0.05));
 }
 // strike one string: into which amplifier, held for how long (a hand stops it there)
 function strike(t, note, dur, dest, muted, take, level = 0.5, slide = 0, vibrato = 0) {
@@ -149,13 +159,15 @@ const ring = (bar, k) => { let n = 1; while (k + n < 16 && bar[k + n] === 'x') n
 
 function schedule(t, s) {
   const bar = Math.floor(s / 16) % 16, k = s % 16, chorus = bar >= 8, b = bar % 8;
-  const fill = b === 7 && k >= 12;
+  const fill = (b === 7 && k >= 12) || (b === 3 && k >= 14);
   // drums
   if (!fill && (chorus ? KICK_B : KICK_A)[k]) kick(t);
   if (!fill && (k === 4 || k === 12)) snare(t);
-  if (fill) { [() => snare(t, 0.5), () => tom(t, 190), () => tom(t, 150), () => tom(t, 110)][k - 12](); if (k % 2 === 0) kick(t); }
+  if (fill) { [() => snare(t, 0.5), () => tom(t, 190), () => tom(t, 150), () => tom(t, 110)][b === 3 ? k - 14 : k - 12](); if (k % 2 === 0) kick(t); }
+  if (!fill && !chorus && (k === 7 || k === 9)) snare(t, 0.14);               // ghost notes
+  if (!chorus && b === 7 && k >= 8 && k < 12) snare(t, 0.2 + 0.08 * (k - 8));  // the roll into the chorus
   if (k === 0 && (b === 0 || b === 4)) cymbal(t, 0.26, 1.1, 5200);           // crash
-  if (chorus) { if (k % 4 === 0) cymbal(t, 0.12, 0.3, 6500); }               // open hat on the beat
+  if (chorus) { if (k % 4 === 0) cymbal(t, 0.14, 0.3, 6500); else if (k % 2 === 0) cymbal(t, 0.07, 0.05); }               // open hat on the beat
   else if (k % 2 === 0) cymbal(t, k % 4 === 0 ? 0.1 : 0.06, 0.04);           // closed hats in eighths
   // rhythm guitars and bass
   if (!chorus) {
@@ -213,12 +225,12 @@ export const music = {
 // Test hook: render the loop without playing it and report its level (peak and average), so a
 // change to the mix can be checked for clipping without listening. Not used by the game.
 export async function measureMusic(seconds = 52, wav = false) {
-  const live = [ctx, out, noise, amps];
+  const live = [ctx, out, noise, amps, drums];
   const off = new OfflineAudioContext(2, 44100 * seconds, 44100);
   ctx = off; const master = off.createGain(); master.gain.value = music.volume; master.connect(off.destination);
   wire(off, master);
   for (let s = 0, t = 0.05; t < seconds - 0.5; s++, t += STEP) schedule(t, s);
-  [ctx, out, noise, amps] = live;
+  [ctx, out, noise, amps, drums] = live;
   const buf = await off.startRendering(), data = buf.getChannelData(0), R = buf.getChannelData(1);
   if (wav) return [data, R];
   const level = (from, to) => { let peak = 0, sum = 0; for (let i = from; i < to; i++) { peak = Math.max(peak, Math.abs(data[i]), Math.abs(R[i])); sum += data[i] * data[i]; } return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / (to - from)).toFixed(3) }; };
