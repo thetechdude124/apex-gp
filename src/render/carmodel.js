@@ -5,7 +5,7 @@
 // Everything is built for the car's right-hand side (z >= 0) and mirrored, so the livery
 // texture (projected from the side) reads correctly on both flanks.
 import * as THREE from 'three';
-import { ferrariWheel } from './designs/296/cockpit.js';
+import { ferrariCockpit } from './designs/296/cockpit.js';
 import { sf21Cockpit } from './designs/sf21/cockpit.js';
 import { wings } from './designs/studies/aston.js';
 import { canvasMap } from './designs/surfaces.js';
@@ -927,7 +927,7 @@ function vantageControls(wheel, G, S, own) {
 }
 
 // Both generations share the driver and steering animation rig.
-function mountDriver(group, team, sport, suitMat, rival, own) {
+function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
   const G = wheelGeometry(), closed = !!sport;
   const openEye = group.userData.driverEye;
   const sf21 = group.userData.vehicle === 'formA' && !!openEye;
@@ -960,10 +960,11 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
   const swSpin = new THREE.Group(); swTilt.add(swSpin);
   let cockpit, scr;
-  if (!rival && sport?.vehicle === 'falke') {
-    sw.position.set(sport.eye[0] + .383, sport.eye[1] - .226, sport.eye[2]);
-    swTilt.rotation.z = -.31;
-    cockpit = porscheCockpit(group, swSpin, team, sport);
+  if (ferrari || (!rival && sport?.vehicle === 'falke')) {
+    sw.position.set(sport.eye[0] + (ferrari ? .412 : .383), sport.eye[1] - (ferrari ? .262 : .226), sport.eye[2]);
+    swTilt.rotation.z = ferrari ? -.36 : -.31;
+    cockpit = ferrari ? ferrariCockpit(group, swSpin, team, sport, fine)
+      : porscheCockpit(group, swSpin, team, sport);
     own.push(cockpit);
     scr = cockpit.screen;
   } else if (!rival && sf21) {
@@ -1009,10 +1010,10 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
           face.rotation.y = -Math.PI / 2; face.position.x = -.0148;
           swSpin.add(face); own.push(geo,mat,map);
         }
-        if (!ferrari) [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
+        [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
           for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
         });
-        if (!ferrari) for (const z of amg ? [-.071,.071] : [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
+        for (const z of amg ? [-.071,.071] : [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
       }
       for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
       gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x1d1e22).lerp(new THREE.Color(team.color), 0.14), roughness: 0.78, metalness: 0, emissive: 0x050506 }); // (race gloves: dark suede with a hint of the team colour)
@@ -1029,7 +1030,6 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
     }
     scr = new THREE.Mesh(G.display, S.screen);
     scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);
-    if (ferrari) ferrariWheel(swSpin,sw,scr,G,S,own);
     if (amg) {
       // The AMG logger stays on the dash as the wheel rotates. Reparent
       // the game's live display so timing and shift lights still update.
@@ -1136,7 +1136,7 @@ export function fitShowroomDriver(group, team, display) {
   const data=group.userData, own=[];
   const suit=new THREE.MeshStandardMaterial({ color:new THREE.Color(team.color).multiplyScalar(.45), roughness:.88 });
   const {driver,scr,swSpin,cockpit}=mountDriver(group,team,data.eye?data:null,suit,false,own);
-  if (cockpit) data.cockpit = cockpit;
+  if (cockpit) Object.assign(data,{cockpit,steeringWheel:swSpin});
   else {
     showroomGloves(swSpin, team, own);
     scr.material=display;
@@ -1177,7 +1177,7 @@ export function buildCar(team, number, compound = '#ffd400', vehicle = 'formA', 
   const data = group.userData;
   const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(.55), roughness: .92 });
   own.push(suit);
-  const { driver, helmet, swSpin, scr, cockpit } = mountDriver(group, team, data.eye ? data : null, suit, rival, own);
+  const { driver, helmet, swSpin, scr, cockpit } = mountDriver(group, team, data.eye ? data : null, suit, rival, own, fine);
   const blob = new THREE.Mesh(wheelGeometry().blob, shared().blob);
   blob.rotation.x = -Math.PI / 2;
   blob.position.set(.16,.016,0);

@@ -26,23 +26,30 @@ export class Mirror {
   // texture as the glass, so it costs no additional pass or frame of lag.
   setWings(mirrors) {
     for (const wing of this.wings || []) wing.target.dispose();
-    this.wingTick = 0;
-    this.wings = mirrors?.map(({mesh, side}) => ({
+    this.wingTick = this.tick = 0;
+    this.ready = false;
+    this.hasCenter = !!mirrors?.some(m => m.side === 0);
+    this.wings = mirrors?.filter(m => m.side).map(({mesh, side}) => ({
       side, mesh,
       target: new THREE.WebGLRenderTarget(392, 160, { type: THREE.HalfFloatType }),
-      camera: new THREE.PerspectiveCamera(25, 392 / 160, .065, this.cam.far),
+      camera: new THREE.PerspectiveCamera(this.hasCenter ? 26 : 25, 392 / 160, .065, this.cam.far),
     }));
+  }
+
+  texture(side) {
+    return this.wings?.find(w => w.side === side)?.target.texture ?? this.rt.texture;
   }
 
   updateWings(scene, prepare) {
     // Prime both on entry, then stagger renders, leaving room for probe
-    // captures. At 60 Hz each mirror runs at 20 / 15 / 10 Hz.
-    const period = this.every === 2 ? 3 : this.every === 3 ? 4 : 6;
+    // captures. The GT's three cameras share a 4 / 5 / 6 frame cycle.
+    const period = this.hasCenter ? this.every + 2 : this.every === 2 ? 3 : this.every === 3 ? 4 : 6;
     const tick = this.wingTick++;
     let drew = false;
     for (const wing of this.wings) {
       const {mesh, side, target, camera} = wing;
-      if (tick && tick % period !== (side > 0 ? 0 : Math.floor(period / 2))) continue;
+      const slot = this.hasCenter ? (side > 0 ? 1 : 2) : (side > 0 ? 0 : Math.floor(period / 2));
+      if (tick && tick % period !== slot) continue;
       if (camera.far !== this.cam.far) {
         camera.far = this.cam.far;
         camera.updateProjectionMatrix();
@@ -55,14 +62,25 @@ export class Mirror {
   }
 
   // pos: car position (three coords), psi: heading, grade: road gradient
-  update(scene, pos, psi, grade = 0, prepare) {
-    if (this.tick++ % this.every && this.ready) return;
+  update(scene, pos, psi, grade = 0, prepare, car) {
+    if (car && this.hasCenter) {
+      // Leave slot zero for the wide rear view. The 296's enclosed body
+      // would obstruct the inboard part of the wing cameras' fields.
+      const center = this.wingTick % (this.every + 2) === 0;
+      const visible = car.visible;
+      car.visible = false;
+      try {
+        const drew = this.updateWings(scene, prepare);
+        if (!center) return drew;
+      } finally { car.visible = visible; }
+    } else if (this.tick++ % this.every && this.ready) return false;
     const c = this.cam;
     const fx = Math.cos(psi), fz = -Math.sin(psi);
     c.position.set(pos.x - fx * 2.95, pos.y + 0.98 - grade * 2.95, pos.z - fz * 2.95);
     c.lookAt(this._v.set(pos.x - fx * 40, pos.y + 0.55 - grade * 40, pos.z - fz * 40));
     this.renderView(scene, c, this.rt, prepare);
     this.ready = true;
+    return true;
   }
 
   renderView(scene, c, target, prepare) {
@@ -70,11 +88,14 @@ export class Mirror {
     prepare?.(c);
     const auto = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false; // reuse this frame's shadow map
-    r.setRenderTarget(target);
-    r.clear();
-    r.render(scene, c);
-    r.setRenderTarget(previous);
-    r.shadowMap.autoUpdate = auto;
+    try {
+      r.setRenderTarget(target);
+      r.clear();
+      r.render(scene, c);
+    } finally {
+      r.setRenderTarget(previous);
+      r.shadowMap.autoUpdate = auto;
+    }
   }
 
   // rect in CSS pixels from the top-left of the canvas
@@ -99,6 +120,7 @@ export function aimWing(camera, glass, side, aim = new THREE.Vector3()) {
   glass.getWorldPosition(camera.position);
   const chassis = glass.parent.matrixWorld;
   camera.up.set(0, 1, 0).transformDirection(chassis);
-  aim.set(-1, -.035, .28 * side).transformDirection(chassis);
+  const gt296 = glass.parent.userData.vehicle === 'volante';
+  aim.set(-1, gt296 ? -.049 : -.035, (gt296 ? .36 : .28) * side).transformDirection(chassis);
   camera.lookAt(aim.add(camera.position));
 }

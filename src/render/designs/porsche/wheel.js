@@ -74,7 +74,7 @@ export function racingWheel(k, spin, hardware, accent) {
   };
 }
 
-function gloves(k, accent) {
+export function gloves(k, accent, {freeIndex=false, patch}={}) {
   const {m, surface,tube,oval}=k;
   // The glove back wraps from the fingertips to the same cuff position
   // used by the articulated forearm. Cross sections are [depth, x, y, rx, ry].
@@ -102,10 +102,18 @@ function gloves(k, accent) {
       return [s*(x+rx*cos(2*PI*u)),y+ry*sin(2*PI*u),depth];
     };
     surface(cloth,36,24,hand);
+    if(patch) {
+      // Follow the stitched gauntlet instead of hovering over it. Reverse
+      // the along-wrist direction on the left hand so the crest reads upright.
+      surface(patch,8,8,(u,v)=>{
+        const p=hand(.405-.1*(v-.5),.739+s*.153*(u-.5));
+        return [p[0]-s*.66,p[1]+.5,p[2]+.4];
+      });
+    }
     oval(m.black,[s*186,-9,76],[31,31,8]);
     for(const v of [.91,.995]) tube(m.black,Array.from({length:24},(_,j)=>hand(j/24,v)),1.6,true,24);
     // Curl the fingers behind the grip, then wrap the thumb over its front.
-    for(let i=0;i<4;i++) {
+    for(let i=freeIndex ? 1 : 0;i<4;i++) {
       const y=30-20*i;
       tube(m.rubber,[[s*169,y,5],[s*161,y,-20],[s*139,y,-29],[s*119,y,-19],[s*115,y,-6]],10,false,14);
     }

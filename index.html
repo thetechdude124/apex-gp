@@ -154,6 +154,17 @@
   /* Compact backup for the digits a glove can cover in a tight corner. */
   #hud.onDash :is(#pedals, #revs) { display: none; }
   #hud.onDash #dash { width: auto; padding: 7px 12px; grid-template-columns: auto auto auto; gap: 10px; align-items: center; }
+  #hud.gt296.clearDash :is(#dash, #curlap) { display: none; }
+  #hud.gt296:not(.clearDash) #revs { display: flex; height: 5px; gap: 2px; }
+  /* Keep the left glass clear of the standings in a full field. */
+  #hud.gt296 #tower .row { height: 18px; }
+  #hud.gt296 #tower:has(.me) .row:not(:first-child, .me, .me + *, .me + * + *, :has(+ .me), :has(+ * + .me)) { display: none; }
+  #hud.gt296 #toast:not(.go) { top: 2vh; padding: 6px 13px; font-size: clamp(12px, 1.7vh, 18px); }
+  #hud.gt296 #tr { width: min(202px, 22vw); padding: 7px 10px; }
+  #hud.gt296 #delta { font-size: 20px; min-height: 0; margin-top: 4px; }
+  #hud.gt296 #minimap { top: min(152px, 24vh); width: min(166px, 24vh); height: auto; }
+  #hud.gt296 #radio { top: auto; bottom: 12px; width: min(300px, 26vw); }
+  #hud.gt296:not(.clearDash) #radio { bottom: 72px; }
   #hud.onDash #speed { min-width: 39px; font-size: 21px; }
   #hud.onDash #spd small { font-size: 9px; }
   #hud.onDash #gear { width: 18px; font-size: 24px; }
