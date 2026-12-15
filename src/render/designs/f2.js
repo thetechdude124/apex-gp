@@ -15,7 +15,7 @@ function badge(k,point) {
 
 // Interlocking globe and toothed rim, fitted to the curvature of the nose.
 function federation(k,point) {
-  k.label('APEX GP',point,'#fff',3);
+  k.label('KERBSTONE',point,'#fff',3);
 }
 
 function tub(k) {
@@ -48,7 +48,7 @@ function tub(k) {
     const sticker=(x,dx,w)=>(u,v)=>mono(x+dx*(.5-v),(.5-u)*w);
     badge(k,sticker(1.89,.158,1.14));
     if(!k.racing) federation(k,sticker(2.347,.159,1.44));
-    label('APEX',sticker(2.611,.084,1.5),'white',3,.77,'#008c63');
+    label('KERB',sticker(2.611,.084,1.5),'white',3,.77,'#008c63');
     label('advanced fuel',sticker(2.687,.046,1.298),'white',4.5,.78);
     label('CIRCUIT',sticker(2.788,.073,1.196),'#d20b21',3.1,.88,'#ffda14');
     label('KITEWAKE',sticker(2.921,.069,1.13),'#ffce16',3.4,1);

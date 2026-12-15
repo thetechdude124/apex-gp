@@ -468,7 +468,7 @@ export const SPONSORS = [
   ['KESTREL', '#d0103a', '#ffffff'], ['HALCYON', '#1f4fff', '#ffd400'], ['MERIDIAN', '#111111', '#ff8a00'],
   ['QUANTA', '#6a2cff', '#ffffff'], ['ORBITAL', '#ffd400', '#111111'], ['TYREX', '#111111', '#ffd400'],
   ['SOLACE', '#ffffff', '#6a2cff'], ['FULMINE', '#ff4d1a', '#111111'], ['TUNDRA', '#00d4ff', '#0b1220'],
-  ['APEX GP', '#c8102e', '#ffffff'], ['VELOCE', '#0a8f8a', '#ffffff'], ['IRONBARK', '#5a6b2a', '#ffd9a0'],
+  ['KERBSTONE', '#c8102e', '#ffffff'], ['VELOCE', '#0a8f8a', '#ffffff'], ['IRONBARK', '#5a6b2a', '#ffd9a0'],
 ];
 
 export function adBoards() {

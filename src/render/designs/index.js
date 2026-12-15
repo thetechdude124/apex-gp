@@ -84,7 +84,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     colors[0]=team.color;
     colors[2]=team.color2 || '#fff';
   }
-  const k=workshop(colors,low,number ?? car.numbers?.[finish] ?? car.number,team?.livery?.partner || 'APEX',0,low ? 1 : fine,id==='proto1'?448:768);
+  const k=workshop(colors,low,number ?? car.numbers?.[finish] ?? car.number,team?.livery?.partner || 'KERB',0,low ? 1 : fine,id==='proto1'?448:768);
   k.racing=!!team;
   k.teamPaint=!!team?.livery;
   k.clay=clay;

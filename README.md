@@ -1,8 +1,8 @@
-# APEX GRAND PRIX
+# KERBSTONE GP
 
 A browser racing game with nine fictional cars, eight circuits and single-class or mixed racing. Race the 2021 Cinderlark Redshift, the Kitewake Cadet, two prototypes or one of five GT3 cars. The Vesperweald Pike competes in Hypercar and the Rillstone Dart in LMP2. The GT3 field includes the 2024 Alderrook Gale, [Ironthrush Toll](https://thetechdude124.github.io/apex-gp/?vehicle=mercedes), Emberfin Rondo, Sablewick Swift and Flintmere Quill. Under **Rival cars**, choose **Same class as mine** or **Multi-class**. Mixed grids show both overall and in-class positions.
 
-[Play Apex Grand Prix](https://thetechdude124.github.io/apex-gp/)
+[Play Kerbstone GP](https://thetechdude124.github.io/apex-gp/)
 
 [Inspect the Kitewake Cadet](https://thetechdude124.github.io/apex-gp/showroom/?car=f2) or [hear its Cadet V6](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=f2&cam=1&opt=2&mode=auto). The showroom uses the launch blue. Your race car wears the team colours and number you choose.
 
@@ -100,7 +100,7 @@ The [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circ
 
 Wickwind Field (Northamptonshire, Great Britain) is 5.891 km. The road climbs gently through the first half of the lap, then drops into the heavy braking zone before the pits. The two DRS zones run along the back straights. Each tyre follows the same kerb ribs and raised blocks visible from the cockpit. [Aerodrome sources and modelling notes](src/render/aerodrome/README.md)
 
-On Mac, double-click **Play Apex Grand Prix.command** and leave its Terminal window open while playing. You can also run `python3 tools/dev/serve.py 8756` from the repository and open [the local game](http://127.0.0.1:8756/). Opening `index.html` directly will take you there when the server is running.
+On Mac, double-click **Play Kerbstone GP.command** and leave its Terminal window open while playing. You can also run `python3 tools/dev/serve.py 8756` from the repository and open [the local game](http://127.0.0.1:8756/). Opening `index.html` directly will take you there when the server is running.
 
 Run the simulation checks with `node --test tests/*.test.mjs` using Node 22.7 or newer.
 

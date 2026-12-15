@@ -139,7 +139,7 @@ export function markings(k,spec,{rsr,deck,nose,tail,mouth,flank,front,back,exit,
     k.label('NOVA',decal(.565,v===2?.282:.264,.205,.045),contrast,3.95,.974);
     // Keep the contingency marks between the door cut and the number.
     k.label('TYREX',decal(.804,.31,.126,.044),'#fff',3.5,.92,'#152a45');
-    k.label('APEX GP',decal(.804,.361,.126,.034),contrast,4.8,1);
+    k.label('KERBSTONE',decal(.804,.361,.126,.034),contrast,4.8,1);
     k.label('Flintmere Quill',decal(v<2?.165:.265,.469,v<2?.336:.205,v<2?.067:.044),contrast,5.2,1.04);
   }
   if(v===1 || v===3) number(k,(u,t)=>deck(2.064-.211*t,(.5-u)*.238+.296,.007));

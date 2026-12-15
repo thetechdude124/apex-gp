@@ -26,7 +26,7 @@ import { closedLivery } from './cars/livery.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // fictional technical partners for the small decals (never another team's name)
-const PARTNERS = ['VOLTAIC', 'ORBITAL', 'TYREX', 'VELOCE', 'AEROMAX', 'LUMARA', 'KORVO', 'DENALIS', 'PELAGO', 'APEX GP'];
+const PARTNERS = ['VOLTAIC', 'ORBITAL', 'TYREX', 'VELOCE', 'AEROMAX', 'LUMARA', 'KORVO', 'DENALIS', 'PELAGO', 'KERBSTONE'];
 
 export const FRONT_X = 1.98, REAR_X = -1.62, WHEEL_R = 0.36;
 const FRONT_Z = 0.83, REAR_Z = 0.79, FRONT_W = 0.305, REAR_W = 0.405;
@@ -636,7 +636,7 @@ function sidewallTexture(color) {
   g.beginPath(); g.arc(0, 0, r(0.302), 0, 7); g.strokeStyle = 'rgba(255,255,255,0.25)'; g.stroke();
   // lettering around the sidewall
   g.fillStyle = '#e9e9e9'; g.font = `900 ${Math.round(r(0.04))}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const [str, start] of [['APEX', -1.05], ['RACING', 2.05]]) {
+  for (const [str, start] of [['KERB', -1.05], ['RACING', 2.05]]) {
     [...str].forEach((ch, i) => { const a = start + i * 0.16; g.save(); g.rotate(a); g.translate(0, -r(0.281)); g.fillText(ch, 0, 0); g.restore(); });
   }
   return mkTex(c);
@@ -862,7 +862,7 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
   // driver
   const driver = new THREE.Group();
   const hTex = helmetTexture(sf21
-    ? { ...team, name:'Cinderlark', livery:{ ...team.livery, partner:'APEX GP' } }
+    ? { ...team, name:'Cinderlark', livery:{ ...team.livery, partner:'KERBSTONE' } }
     : group.userData.vehicle==='proto1' ? {...team,name:'Vesperweald',livery:{...team.livery,partner:'VESPERWEALD'}} : team);
   const hMat = new THREE.MeshPhysicalMaterial({ map: hTex, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 });
   own.push(hTex, hMat);

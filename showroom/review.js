@@ -51,7 +51,7 @@ export function writeReview({notes,drafts}) {
 }
 
 export function report({notes,drafts}) {
-  const cars=[], lines=['APEX GP  /  Showroom review'];
+  const cars=[], lines=['KERBSTONE GP  /  Showroom review'];
   for(const [id,car] of Object.entries(lineup)) {
     const comments=notes.filter(n=>n.car===id);
     const paint=hasLiveries(id);

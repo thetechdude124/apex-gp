@@ -216,7 +216,7 @@ export function noseWing(k,spec,tip,noseHeight) {
     });
     blades.push(blade);
     for(const s of sides) {
-      if(j===0 || j===count-1) label(j?'APEX GP':'V O L T A',
+      if(j===0 || j===count-1) label(j?'KERBSTONE':'V O L T A',
         (u,t)=>blade(s*.555+(.5-u)*.491,.151+t*.708),j||v===3?k.contrast:'#fafafa',4.84);
       if(j===count-1) tube(m.accent,Array.from({length:26},(_,l)=>blade(s*(.14+.034*l),.986)),.004);
       if(j) for(const f of [.28,.597,.822]) {
@@ -235,7 +235,7 @@ export function noseWing(k,spec,tip,noseHeight) {
     plate(v===3?m.trim:m.paint,profile,z,.017,.008);
     tube(m.accent,profile.slice(2,7).map(([a,b])=>[a,b,z]),.006);
     tube(m.carbon,[[tipX+.006,.064,z],[tipX-.238,.058,z],[tipX-length+.019,.071,z]],.014);
-    label('APEX',(u,t)=>[tipX-.587*length+(u-.5)*s*length*.476,.183+.069*(t-.5)-.054*(u-.5)*s,z+s*.018],
+    label('KERB',(u,t)=>[tipX-.587*length+(u-.5)*s*length*.476,.183+.069*(t-.5)-.054*(u-.5)*s,z+s*.018],
       v===3?'#fff':k.contrast,3.37);
     // Tie the nose down into the main plane at the actual chord height.
     const support=junior && v===1 ? .031:v===2 ? .086:.061;
@@ -271,7 +271,7 @@ export function tailWing(k,spec,tail) {
       [tail+.064,h-.28],[trailing-.009,h-.133]];
     plate(jr?m.paint:m.carbon,end,s*span,.019,.006);
     tube(m.accent,end.slice(0,3).map(([x,y])=>[x,y,span*s]),.005);
-    k.label('APEX',(u,t)=>[tail+.139+(u-.5)*s*.283,h-.077+.088*(t-.5),s*(span+.017)],
+    k.label('KERB',(u,t)=>[tail+.139+(u-.5)*s*.283,h-.077+.088*(t-.5),s*(span+.017)],
       jr?k.contrast:'#fff',3);
     const mount=jr ? .115:.074;
     const top=main(s*mount/span,.529);

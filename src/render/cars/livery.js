@@ -10,7 +10,7 @@ import { LIVERY } from './kit.js';
 const DX = LIVERY.x1 - LIVERY.x0;
 const CARBON = '#121316';
 // invented technical partners for the small marks (never a real brand, never another team)
-const MARKS = ['VOLTAIC', 'ORBITAL', 'TYREX', 'VELOCE', 'AEROMAX', 'LUMARA', 'KORVO', 'DENALIS', 'PELAGO', 'APEX GP'];
+const MARKS = ['VOLTAIC', 'ORBITAL', 'TYREX', 'VELOCE', 'AEROMAX', 'LUMARA', 'KORVO', 'DENALIS', 'PELAGO', 'KERBSTONE'];
 
 const hexOf = (c) => '#' + c.getHexString();
 const mix = (a, b, t) => hexOf(new THREE.Color(a).lerp(new THREE.Color(b), t));

@@ -540,6 +540,7 @@ function setupMenu() {
     // remembered lap count from the short-lived 10-lap default is dropped once)
     if (id === 'laps' && !prefs.get('gfxAuto')) { prefs.set('gfxAuto', 1); cfg.reset(['quality']); } // Ultra was the default: everyone starts on AUTO once
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
+    if (id === 'laps' && !prefs.get('pitsOn')) { prefs.set('pitsOn', 1); cfg.reset(['pits', 'pitAssist']); } // pit stops and pit assist are on for everyone once; a later choice is kept
     if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
     if (id !== 'weather') el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;

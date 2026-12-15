@@ -227,7 +227,7 @@ export class Studio {
       ? (this.amrDisplay??=instruments('ALDERROOK GALE')) : this.display;
     if(!data.driver) {
       const [,color,,color2]=CARS[id].options[data.livery];
-      data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},display);
+      data.driver=fitShowroomDriver(mesh,{color,color2,name:'Kerbstone GP'},display);
     }
     data.driver.visible=pod;
     const gt296=id==='volante' && data.cockpit;

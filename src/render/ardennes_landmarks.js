@@ -372,7 +372,7 @@ export function buildArdennesLandmarks(root, T, { heightAt, night = false } = {}
   };
 
   addBridge(1345, 'RAINBELL RISE', 'FOREST STRAIGHT · ARDENNES');
-  addBridge(5834, 'APEX GRAND PRIX', 'ARDENNES · BELGIUM');
+  addBridge(5834, 'KERBSTONE GP', 'ARDENNES · BELGIUM');
 
   // 6. 24-Hour Endurance Floodlight Towers (Pit Straight, La Source, Eau Rouge / Raidillon & key braking zones)
   // Leaves the long forest straights (Kemmel, Pouhon drop, Blanchimont) dark under moonlight & headlights.

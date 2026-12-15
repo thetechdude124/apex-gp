@@ -1,4 +1,4 @@
-# Apex GP Engine Lab
+# Kerbstone GP Engine Lab
 
 Open [Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) or choose **Engine Lab** beside **How to play** in the game menu.
 

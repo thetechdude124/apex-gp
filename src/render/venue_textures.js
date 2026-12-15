@@ -175,7 +175,7 @@ let FLAGS = null;
 export function flagAtlas() {
   if (FLAGS) return FLAGS;
   const [c, g] = cnv(512, 64);
-  const d = [['h', '#111111', '#f0c419', '#c8102e'], ['v', '#0b7a3b', '#ffffff', '#c8102e'], ['v', '#1d3f8f', '#ffffff', '#c8102e'], ['h', '#c8102e', '#ffffff', '#c8102e'], ['h', '#c8102e', '#f0c419', '#c8102e'], ['s', '#a5101f', '#ffffff', 'APEX'], ['s', '#16181d', '#e8c14a', 'GP'], ['q', '#ffffff', '#111111', '']];
+  const d = [['h', '#111111', '#f0c419', '#c8102e'], ['v', '#0b7a3b', '#ffffff', '#c8102e'], ['v', '#1d3f8f', '#ffffff', '#c8102e'], ['h', '#c8102e', '#ffffff', '#c8102e'], ['h', '#c8102e', '#f0c419', '#c8102e'], ['s', '#a5101f', '#ffffff', 'KERB'], ['s', '#16181d', '#e8c14a', 'GP'], ['q', '#ffffff', '#111111', '']];
   d.forEach(([kind, a, b, c3], k) => {
     const x = k * 64;
     if (kind === 'h') [a, b, c3].forEach((col, q) => { g.fillStyle = col; g.fillRect(x, (q * 64) / 3, 64, 64 / 3 + 1); });
@@ -203,7 +203,7 @@ export function screenTex() {
   const cols = ['#c3262c', '#1d4fa8', '#e0b82e', '#2c7a4a', '#f08a1c', '#8fb7d9', '#ffffff', '#6c5a8a'];
   g.font = '700 11px Arial'; g.textBaseline = 'middle';
   cols.forEach((col, k) => { g.fillStyle = col; g.fillRect(20, 24 + k * 17, 4, 12); g.fillStyle = '#e8e8e8'; g.fillText(`${k + 1}  ${['VAR', 'DUA', 'ARA', 'SJO', 'FAB', 'MAR', 'BRA', 'SAL'][k]}`, 30, 30 + k * 17); });
-  g.fillStyle = '#e10600'; g.fillRect(380, 14, 118, 26); g.fillStyle = '#fff'; g.font = 'italic 900 16px Arial'; g.fillText('APEX GP · LIVE', 388, 28);
+  g.fillStyle = '#e10600'; g.fillRect(380, 14, 118, 26); g.fillStyle = '#fff'; g.font = 'italic 900 12px Arial'; g.fillText('KERBSTONE · LIVE', 386, 27);
   SCREEN = canvasTex(c);
   return SCREEN;
 }

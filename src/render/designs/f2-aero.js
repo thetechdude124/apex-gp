@@ -175,7 +175,7 @@ export function rearWing(k,spec) {
     rod(m.carbon,beam(.167*s,.475),[-1.82,.319,s*.076],.026);
   }
   if(!k.low && !k.clay) {
-    spec.flapMarks=[label('APEX GRAND PRIX',(u,v)=>
+    spec.flapMarks=[label('KERBSTONE GP',(u,v)=>
       blade((u-.5)*1.024,.313+.538*v,-1),'#fff',11,.96)];
   }
   loft(m.carbon,[[-1.916,.928,.958,.019],[-1.782,.917,.951,.036],[-1.558,.9,.949,.03],

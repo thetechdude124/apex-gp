@@ -26,7 +26,7 @@ function frontWing(k,spec,tip) {
     if(!k.low) for(const s of sides) {
       if(j===n-1) {
         tube(m.accent,Array.from({length:19},(_,q)=>point(s*(.08+q*.05),.976)),.0035);
-        label('APEX  GP',(u,v)=>point(s*.5+(.5-u)*.46,.1+v*.84),paintInk,5,.94);
+        label('KERBSTONE',(u,v)=>point(s*.5+(.5-u)*.46,.1+v*.84),paintInk,5,.94);
       }
       if(j===0) label('V O L T A',(u,v)=>point(s*.52+(.5-u)*.49,.14+v*.62),i===1?paintInk:'#f9f9f9',4.7,.65);
       for(const f of [.31,.63,.81]) {
@@ -149,7 +149,7 @@ export function formula(k,spec) {
   }
   const printScale=jr?(tip-a)/1.052:1;
   label(String(k.number),(u,v)=>mono(a+(.315+(.5-v)*.309)*printScale,(.5-u)*1.033),'#fff',.83,.94);
-  label('APEX',(u,v)=>mono(a+(.62-v*.121)*printScale,(.5-u)*.99),'#fff',2.35,.86);
+  label('KERB',(u,v)=>mono(a+(.62-v*.121)*printScale,(.5-u)*.99),'#fff',2.35,.86);
   label('V O L T A',(u,v)=>mono(a+(.833-v*.118)*printScale,(.5-u)*1.06),'#fff',3,.66);
   for (const x of [1.13,1.37,a-.09,tip-.109]) {
     tube(m.inner,Array.from({length:21},(_,j)=>mono(x,(j-10)*.206)),.002);
@@ -187,7 +187,7 @@ export function formula(k,spec) {
     ],s,68,32);
     tube(m.inner,[[-.017,.7,s*.158],[.14,.695,s*.195],[.292,.673,s*.216],
       [.56,.646,s*.216],[.747,.65,s*.141],[.803,.613,s*.072]],.023);
-    label('APEX GP',(u,v)=>rail(.332+.384*(u-.5)*s,1.548-.558*v),k.contrast,6);
+    label('KERBSTONE',(u,v)=>rail(.332+.384*(u-.5)*s,1.548-.558*v),k.contrast,6);
   }
   mirrors(k,spec,[.833,.547,.212],[1.018,.733,.625]);
 

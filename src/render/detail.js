@@ -174,7 +174,7 @@ const BANNERS = [
   ['VOLTAIC', '#0c0e12', '#e9ecef', '#2fbf6b'], ['NORDLINE', '#10244f', '#ffffff', '#9fb4dc'], ['AEROMAX', '#e6e6e2', '#9c1027', '#1a1a1a'],
   ['KESTREL', '#8f1220', '#f2f2f0', '#f2f2f0'], ['MERIDIAN', '#141414', '#e07b12', '#e6e6e2'], ['HALCYON', '#1b3aa8', '#f0d040', '#ffffff'],
   ['SOLACE', '#ececE8', '#3b2a86', '#3b2a86'], ['TYREX', '#161616', '#e3c21c', '#e3c21c'], ['IRONBARK', '#33401f', '#ecd9b0', '#ecd9b0'],
-  ['APEX GP', '#a5101f', '#ffffff', '#ffffff'], ['VELOCE', '#0c5f5c', '#f0f0ee', '#bfe6e2'], ['ORBITAL', '#d9b21a', '#151515', '#151515'],
+  ['KERBSTONE', '#a5101f', '#ffffff', '#ffffff'], ['VELOCE', '#0c5f5c', '#f0f0ee', '#bfe6e2'], ['ORBITAL', '#d9b21a', '#151515', '#151515'],
   ['QUANTA', '#3a2a80', '#f0f0f4', '#b9a8ff'], ['TUNDRA', '#0d1a2a', '#57c3e0', '#e8eef2'], ['FULMINE', '#c2461c', '#141414', '#141414'],
   ['NORDLINE', '#e9e9e6', '#10244f', '#10244f'],
 ];

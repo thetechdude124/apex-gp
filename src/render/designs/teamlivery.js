@@ -38,7 +38,7 @@ function decalTexture(partner, font, spacing, number) {
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
   // the wordmark fills the top half, the number the bottom-left quarter
-  const word = String(partner || 'APEX').toUpperCase();
+  const word = String(partner || 'KERB').toUpperCase();
   const px = 92;
   g.font = (font || '800 {px}px Arial').replace('{px}', px);
   if ('letterSpacing' in g) g.letterSpacing = Math.round((spacing || 0) * px) + 'px';

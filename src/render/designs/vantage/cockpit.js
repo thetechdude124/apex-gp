@@ -179,7 +179,7 @@ function doorAndColumn(k) {
 
 export function vantageCockpit(body,spin,team,car,fine) {
   const accent='#d3f036';
-  const k=workshop(['#00716b',accent,accent],false,95,'APEX',0,fine);
+  const k=workshop(['#00716b',accent,accent],false,95,'KERB',0,fine);
   const {m}=k;
   const hardware=fittings(k);
   m.kill=new T.MeshStandardMaterial({color:0xdd1122,emissive:0x46030b,roughness:.42});

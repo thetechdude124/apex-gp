@@ -50,7 +50,7 @@ def main():
         webbrowser.open(url)
         return
     with server:
-        print(f'Apex Grand Prix is running at {url}  Press Ctrl+C to stop.', flush=True)
+        print(f'Kerbstone GP is running at {url}  Press Ctrl+C to stop.', flush=True)
         if launch:
             webbrowser.open(url)
         try:

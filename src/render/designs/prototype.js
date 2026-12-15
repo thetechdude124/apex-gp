@@ -107,7 +107,7 @@ function fairing(k,spec,s,front) {
     surface(m.carbon,6,12,(u,v)=>top(ventStart+(j+u*.769)*.061,.017+.69*v,.007+.022*u));
   }
   if(!front) {
-    label('APEX',(u,v)=>edge(tail+.245+(u-.5)*.337*s,.394+(v-.5)*.111,1,.008),k.contrast,3);
+    label('KERB',(u,v)=>edge(tail+.245+(u-.5)*.337*s,.394+(v-.5)*.111,1,.008),k.contrast,3);
     return;
   }
   prototypeLamp(k,spec,top,end);

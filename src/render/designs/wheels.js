@@ -17,7 +17,7 @@ function lettering(color, open) {
     }
     const ink=open ? color : '#d3d7da';
     for(let side=0;side<2;side++) {
-      word('APEX GP',405,48,.1,ink);
+      word('KERBSTONE',405,48,.1,ink);
       g.rotate(PI/2);
       line(408,5,ink,.62);
       word('OUTSIDE',377,18,.043,'#94999c');

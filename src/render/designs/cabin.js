@@ -660,7 +660,7 @@ export function racePlate(k,project,cls) {
   k.graphic((g,w,h)=>{
     g.fillStyle='#f5f6f8'; g.fillRect(0,0,w,h);
     g.fillStyle='#101119'; g.fillRect(0,0,w,.156*h);
-    g.textAlign='center'; g.fillStyle='white'; g.font='bold 81px Arial'; g.fillText('APEX   RACING',w*.5,h*.115);
+    g.textAlign='center'; g.fillStyle='white'; g.font='bold 81px Arial'; g.fillText('KERB   RACING',w*.5,h*.115);
     g.fillStyle='#09090d'; g.font='italic 1000 645px Arial'; g.fillText(k.number,w*.469,h*.81,w*.915);
     g.fillStyle=cls==='P1'?'#ee132c':cls==='P2'?'#2164c9':'#fa5622';g.fillRect(0,h*.85,w,h*.15);
     g.fillStyle='white';g.font='bold 95px Arial';g.fillText(cls,w*.5,h*.969);

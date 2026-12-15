@@ -42,11 +42,11 @@ export function buildPodium(root, T, top3, title) {
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0d1220'); gr.addColorStop(1, '#1a2238');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(255,255,255,0.05)';
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 9; x++) { g.font = 'italic 900 20px Arial'; g.fillText('APEX GP', 24 + x * 116 + (y % 2) * 58, 60 + y * 92); }
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 9; x++) { g.font = 'italic 900 16px Arial'; g.fillText('KERBSTONE', 24 + x * 116 + (y % 2) * 58, 60 + y * 92); }
     g.font = 'italic 900 64px "Helvetica Neue", Arial'; g.textAlign = 'left';
-    const wa = g.measureText('APEX ').width, wb = g.measureText('GRAND PRIX').width, x0 = (w - wa - wb) / 2;
-    g.fillStyle = '#ffffff'; g.fillText('APEX', x0, 92);
-    g.fillStyle = '#ff2a1f'; g.fillText('GRAND PRIX', x0 + wa, 92);
+    const wa = g.measureText('KERBSTONE ').width, wb = g.measureText('GP').width, x0 = (w - wa - wb) / 2;
+    g.fillStyle = '#ffffff'; g.fillText('KERBSTONE', x0, 92);
+    g.fillStyle = '#ff2a1f'; g.fillText('GP', x0 + wa, 92);
     g.textAlign = 'center';
     g.fillStyle = '#c9ced6'; g.font = '700 30px "Helvetica Neue", Arial'; g.fillText(title.toUpperCase(), w / 2, 138);
     g.fillStyle = '#e10600'; g.fillRect(0, h - 14, w, 14);

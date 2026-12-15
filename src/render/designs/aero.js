@@ -45,7 +45,7 @@ export function rearWing(k,spec, tail, height, span, base, mount) {
     tube(m.accent,make(end.slice(0,3)).map(([x,y])=>[x,y,z+s*.009]),.005);
     if (!k.low) {
       for(const [x,y] of [[.054,-.068],[chord-.039,-.071]]) rod(m.metal,[tail+x,height+y,z],[tail+x,height+y,z+s*.015],.006);
-      if(family!=='gt') label('APEX',(u,v)=>[tail+(junior ? .238 : .149)+(u-.5)*s*.271,height-.079-ext*.36+(v-.5)*.088,z+s*.014],'#fff',3.2);
+      if(family!=='gt') label('KERB',(u,v)=>[tail+(junior ? .238 : .149)+(u-.5)*s*.271,height-.079-ext*.36+(v-.5)*.088,z+s*.014],'#fff',3.2);
     }
     if (!open || i===3) {
       const zn=mount*s, dx=base[0]-tail;
@@ -58,7 +58,7 @@ export function rearWing(k,spec, tail, height, span, base, mount) {
   }
   if(open && i!==3) plate(m.carbon,[[base[0]+.151,base[1]],[base[0]-.022,base[1]],
     [tail+.013,height-.14],[tail+.052,height-.095],[tail+chord,height-rise-.034]],0,.036,.007);
-  if (family==='prototype') label('APEX   RACING',(u,v)=>wing(.69-1.38*u,.065+.75*v),'#fff',7,.86);
+  if (family==='prototype') label('KERB   RACING',(u,v)=>wing(.69-1.38*u,.065+.75*v),'#fff',7,.86);
   if(open) {
     foil(k,m.carbon,span-.025,t=>[tail+.37,.335+t*t*.14,.21,.073,.038],30);
     rod(m.metal,[tail+.17,height-.195,0],[tail+.087,height-.029,0],.014,.011);

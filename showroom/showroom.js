@@ -139,7 +139,7 @@ function render() {
   if(paint) url.searchParams.set('livery',livery+1);
   if(view) url.searchParams.set('view',view);
   history.replaceState(null,'',url);
-  document.title=car.className+' · '+car.name+' — Apex GP Showroom';
+  document.title=car.className+' · '+car.name+' — Kerbstone GP Showroom';
   renderOptions(); renderNotes(); display();
 }
 function select(car,choice) {

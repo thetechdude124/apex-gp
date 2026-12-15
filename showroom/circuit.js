@@ -4,7 +4,7 @@ import { treeGeometry, foliageMaterial, foliageLight } from '../src/render/natur
 import { treeAtlas } from '../src/render/scenery_textures.js';
 import { canvasMap } from '../src/render/designs/surfaces.js';
 
-export function instruments(mark='APEX GP') {
+export function instruments(mark='KERBSTONE') {
   const map=canvasMap(512,256,(g,w,h)=>{
     g.fillStyle='#080b0d'; g.fillRect(0,0,w,h);
     for(let i=0;i<15;i++) {
@@ -141,7 +141,7 @@ export function circuit() {
     g.font='italic 1000 129px Helvetica Neue, Arial';
     g.textAlign='center';
     for(const offset of [-646,0,646]){
-      g.fillStyle='white';g.fillText('APEX',w/2+offset-98,128);
+      g.fillStyle='white';g.fillText('KERB',w/2+offset-98,128);
       g.fillStyle='#c7ff49';g.fillText('GP',w/2+offset+174,128);
     }
   });
