@@ -14,9 +14,11 @@ export function showModel(id,version,{clay,onboard,livery}={}) {
     return buildDesign(id,defaultDesign[id],{clay,onboard,livery});
   }
   const {number,predecessor}=lineup[id];
-  const palette=CARS[id].options[studyLivery(id,defaultDesign[id])];
+  // The archived McLaren keeps the charcoal and lime in its December preview.
+  const [,primary,,accent]=CARS[id].options[studyLivery(id,defaultDesign[id])];
+  const [color,color2]=id==='marlow'?['#272f3b','#ccff29']:[primary,accent];
   const team={name:'Apex GP',pace:0,liveryKey:'showroom/'+id,
-    color:clay?'#aaa9a7':palette[1],color2:clay?'#aaa9a7':palette[3]};
+    color:clay?'#aaa9a7':color,color2:clay?'#aaa9a7':color2};
   if(predecessor) originalHybrid ??= {...hybrid('hybrid'),id:'hybrid',params:{a:1.68,b:1.46}};
   const mesh=buildClassicCar(team,number,'#f53039',id,0,{archive:true,shell:predecessor?originalHybrid:null,clay});
   // The studio supplies its own contact shadows. The classic builder

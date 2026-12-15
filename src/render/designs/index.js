@@ -11,6 +11,7 @@ import { prototype } from './prototype.js';
 import { ferrari296 } from './296/body.js';
 import { grandTourer } from './gt.js';
 import { STUDIES, studyLivery } from './studies/catalog.js';
+import { buildEvo } from './studies/mclaren.js';
 import { buildStudy } from './studies/body.js';
 import { silhouette } from './silhouette.js';
 import { applyLivery, liveryFrame } from './teamlivery.js';
@@ -87,7 +88,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   for(const material of [m.trim,m.accent]) {
     material.polygonOffset=true; material.polygonOffsetFactor=-1; material.polygonOffsetUnits=-1;
   }
-  const build = id==='volante' ? ferrari296 : study ? buildStudy : open ? formula : family==='prototype' ? prototype : grandTourer;
+  const build = id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : open ? formula : family==='prototype' ? prototype : grandTourer;
   const profile = build(k,spec);
 
   const meshes=k.flush();

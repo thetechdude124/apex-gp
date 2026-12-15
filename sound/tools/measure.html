@@ -53,7 +53,7 @@ const c = document.getElementById('c'), g = c.getContext('2d'), W = c.width, H =
 g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
 if (steady) {
   const n = 32768, m = spectrum(SR * 0.9, n), hz = SR / n;
-  // The 911 RSR bank uses a 720° cycle. One crank revolution is twice that frequency.
+  // Each onboard bank uses a 720° cycle. One crank revolution is twice that frequency.
   const f1 = rig.voice.onboard ? 2 * rig.voice.onboard.cyclesAtLimit * steady[0] / p.rpmMax
     : steady[0] * (voice.rpmScale || 1) / 60;
   const db = (v) => 20 * Math.log10(v + 1e-9);

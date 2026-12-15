@@ -164,3 +164,28 @@ export function markings(k,spec,{rsr,deck,nose,tail,mouth,flank,front,back,exit,
   if(v===1 || v===3) number(k,(u,t)=>deck(rsr?2.064-.211*t:1.61-.219*t,
     (.5-u)*.238+(rsr?.296:.085),.007),rsr);
 }
+
+// Extended italic wordmark with the speedmark swept over the final n.
+export function mclarenMark(k,at,ink='#fff',badge=false) {
+  if(k.clay || k.low) return;
+  k.graphic((g,w,h)=>{
+    if(badge) {
+      g.fillStyle='#101317';
+      g.beginPath();g.roundRect(0,0,w,h,16);g.fill();
+    }
+    g.fillStyle=ink;
+    g.save();
+    g.font='italic 1000 150px Arial, sans-serif';
+    const text='McLaren';
+    g.translate(w*.046,h*.819);
+    g.scale(w*.831/g.measureText(text).width,h*.56/106);
+    g.fillText(text,0,0);
+    g.restore();
+    g.fillStyle=badge?'#ff6111':ink;
+    g.beginPath();
+    g.moveTo(.783*w,.348*h);
+    g.bezierCurveTo(.917*w,-.113*h,1.069*w,-.1*h,.889*w,.704*h);
+    g.quadraticCurveTo(.956*w,.138*h,.783*w,.348*h);
+    g.fill();
+  },at,6,46,8);
+}

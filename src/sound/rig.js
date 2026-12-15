@@ -9,6 +9,7 @@
 // Where the listener sits decides how much of each arrives and what is in the way: a helmet, a
 // cabin, the car's own bodywork, or a hundred metres of air.
 import { loadOnboard, onboardRevision } from './falke-bank.js';
+import { loadEvoBank, evoRevision } from './marlow-bank.js';
 
 const WHEEL_R = 0.34;
 
@@ -79,15 +80,16 @@ function loadWorklet(ctx, url) {
 
 export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
   let bank = null;
+  const evo = voice.onboard?.bank === 'marlow';
   if (voice.onboard) {
     try {
       [bank] = await Promise.all([
-        loadOnboard(voice.onboard.model),
-        loadWorklet(ctx, new URL('./falke-worklet.js?v=' + onboardRevision, workletUrl)),
+        evo ? loadEvoBank() : loadOnboard(voice.onboard.model),
+        loadWorklet(ctx, new URL(evo ? './marlow-worklet.js?v=' + evoRevision : './falke-worklet.js?v=' + onboardRevision, workletUrl)),
       ]);
     } catch (error) {
       // A missing recording or processor must not silence the entire grid.
-      console.warn('Onboard unavailable, using synthesized engine', error);
+      console.warn(voice.name + ' unavailable, using synthesized engine', error);
       voice = { ...voice, onboard: false };
     }
   }
@@ -97,7 +99,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
   // A mid-lap comparison starts at the running engine's speed and load.
   const start = { rpm: initial ? initial.rpm * scale : v.rpmIdle, load: initial?.throttle ?? 0, pitch: initial?.pitch ?? 1 };
-  const node = new AudioWorkletNode(ctx, bank ? 'apex-falke' : voice.measured ? 'apex-orders' : 'apex-engine', {
+  const node = new AudioWorkletNode(ctx, bank ? (evo ? 'apex-marlow' : 'apex-falke') : voice.measured ? 'apex-orders' : 'apex-engine', {
     numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], parameterData: start,
     processorOptions: { voice: v, bank, seed: Math.floor(Math.random() * 2 ** 32), start },
   });
@@ -190,7 +192,11 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
       const rpm = s.rpm * scale, rps = rpm / 60, wheel = s.speed / (2 * Math.PI * WHEEL_R), tr = v.trans;
       T(P('rpm'), rpm, 0.012); T(P('load'), s.throttle, 0.012); T(P('cut'), s.cut ? 1 : 0, 0.002);
       T(P('drive'), s.drive ?? 0, 0.02); T(P('regen'), s.regen ?? 0, 0.03); T(P('pitch'), s.pitch ?? 1, 0.03);
-      if (tr) {
+      if (bank && evo) {
+        // Input shaft and crown wheel tracks measured independently.
+        T(P('gearHz'), s.gear > 0 ? rps * 9.31 : 0, .008);
+        T(P('finalHz'), wheel * 135, .012);
+      } else if (tr) {
         T(P('gearHz'), meshHz(tr, s.gear, rps, wheel), tr.straight ? .003 : .008);
         T(P('finalHz'), wheel * tr.finalTeeth, 0.02);
       }

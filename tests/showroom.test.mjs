@@ -42,7 +42,8 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
   assert.throws(() => showModel('constructor',0,{}), RangeError);
   assert.throws(() => buildDesign('formA',4), RangeError);
 
-  for(const [id,car] of Object.entries(STUDIES)) await t.test(car.name+' uses the final body and cockpit for the race default', () => {
+  for(const id of ['falke','ashford']) await t.test(STUDIES[id].name+' uses the final body and cockpit for the race default', () => {
+    const car=STUDIES[id];
     const {a,b}=carParams(id);
     const reference=skin({id,a,b,variant:3});
     const approved=buildDesign(id,defaultDesign[id],{low:true});
@@ -213,6 +214,63 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
     }
     assert.equal(geometry.size,1);
   });
+  await t.test('720S GT3 EVO dimensions, headlamps, sightlines and lights across all finishes',async()=>{
+    const {evoShell}=await import('../src/render/designs/studies/mclaren.js');
+    const close=(value,target)=>assert.ok(Math.abs(value-target)<1e-5,value+' vs '+target);
+    const colors=new Set();
+    for(const livery of STUDIES.marlow.options.keys()) {
+      const car=buildDesign('marlow',defaultDesign.marlow,{low:true,livery});
+      const d=car.userData;
+      try {
+        assert.equal(car.name,'McLaren 720S GT3 EVO');
+        assert.equal(d.livery,livery);
+        assert.equal('#'+d.paint.color.getHexString(),STUDIES.marlow.options[livery][1]);
+        colors.add(d.paint.color.getHexString());
+        const [a,b]=[true,false].map(front=>{
+          const [l,r]=d.wheels.filter(w=>w.front===front).map(w=>w.steer.position);
+          close(Math.abs(l.z-r.z),front?1.745:1.716);
+          return Math.abs(l.x);
+        });
+        close(a+b,2.696);
+        const h=evoShell(a,b);
+        close(h.splitter-h.tail,4.664);
+        close(h.splitter-a,1.155);
+        close(-h.tail-b,.813);
+        for(const x of [a,-b]) {
+          close(h.width(x)*2,2.04);
+          assert.ok(h.edge(x)>.701);
+        }
+        assert.ok(h.deck(1.33,0)[1]+.065<h.deck(1.33,.49)[1]);
+        assert.ok(h.deck(2.31,.74)[1]<h.deck(2.31,.93)[1]);
+        assert.ok(d.lampAt[0]>a && d.lampAt[0]<h.nose);
+        assert.ok(d.eye[1]>.90 && d.eye[1]<d.roofHeight && d.pod[1]>d.roofHeight);
+        assert.equal(d.mirrors.length,2);
+        for(const {mesh,side} of d.mirrors) {
+          assert.ok(mesh.position.z*side>1.02 && mesh.geometry.attributes.position.count>4);
+        }
+        for(const mesh of car.children) if(mesh.geometry) {
+          mesh.geometry.computeBoundingBox();
+          assert.ok(mesh.position.y+mesh.geometry.boundingBox.min.y>=-.0001,'bodywork below ground');
+        }
+        for(const level of ['mid','far','tiny']) {
+          const [body,lights]=distantDesign(d,level).children;
+          assert.equal(lights.material,d.rearLight.material);
+          body.geometry.computeBoundingBox();
+          assert.ok(body.geometry.boundingBox.min.y>=-.0001);
+          assert.ok(body.geometry.boundingBox.max.x>2.6);
+          assert.ok(body.geometry.boundingBox.min.x<-2.26);
+          if(level==='tiny') {
+            // The palette UV identifies primary paint, accent or fixed trim.
+            const {position,uv}=body.geometry.attributes;
+            const paintedNose=position.array.some((x,i)=>i%3===0 && x>2.45 && uv.getX(i/3)<.3);
+            assert.equal(paintedNose,livery===0 || livery===3);
+          }
+        }
+      } finally { d.dispose(); }
+    }
+    assert.equal(colors.size,4);
+    assert.equal(studyLivery('marlow',2),1);
+  });
   await t.test('all four 911 finishes share Candidate 3 geometry and retain independent graphics',()=>{
     const body=new Set(), graphics=new Set(), colors=new Set();
     for(let livery=0;livery<4;livery++) {
@@ -261,7 +319,7 @@ test('all playable cars offer only the installed version and a dated historical 
     assert.equal(car.previousId,lmp?'hybrid':id);
     assert.equal(car.date,'Dec 8, 2026');
     for (const i of versions.keys()) {
-      assert.equal(hasLiveries(id,i),(id==='falke' || id==='volante') && i===CURRENT);
+      assert.equal(hasLiveries(id,i),['falke','marlow','volante'].includes(id) && i===CURRENT);
       for (const choice of hasLiveries(id,i)?[0,1,2,3]:[undefined]) {
         const file=previewName(id,i,choice)+'.webp';
         files.push(file);
@@ -278,6 +336,9 @@ test('all playable cars offer only the installed version and a dated historical 
 
 test('links cannot select retired designs or change bodies through a livery',()=>{
   const parse=s=>parseSelection(new URLSearchParams(s),3);
+  assert.deepEqual(parse('car=mclaren&livery=4'),{id:'marlow',index:CURRENT,comparing:false,livery:3});
+  assert.equal(previewName('marlow',CURRENT,3),'liveries/marlow-4');
+  assert.equal(previewName('marlow',CURRENT,1),'marlow-current');
   assert.deepEqual(parse('car=ashford&design=4&round=9&compare=1'),{id:'ashford',index:CURRENT,comparing:false,livery:3});
   assert.equal(vehicleSlug('volante'),'ferrari');
   assert.equal(vehicleId('ferrari'),'volante');
@@ -359,10 +420,13 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.equal(writeReview(review),true);
   assert.deepEqual(readReview(),review);
   assert.equal(readLivery(),1);
+  assert.equal(readLivery('marlow'),1);
+  assert.equal(saveLivery(3,'marlow'),true);
   assert.equal(saveLivery(0),true);
   assert.equal(readLivery('volante'),1);
   assert.equal(saveLivery(3,'volante'),true);
   assert.equal(readLivery('volante'),3);
+  assert.equal(readLivery('marlow'),3);
   assert.equal(readLivery(),0);
   const {summary,json}=report(readReview());
   const find=id=>json.cars.find(car=>car.id===id).designs;

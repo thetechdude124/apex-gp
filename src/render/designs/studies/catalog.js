@@ -1,4 +1,4 @@
-// The third body is now the race car for both GTs. Paint, wheel finish
+// The third body is now the race car for these GTs. Paint, wheel finish
 // and vinyl layout can change independently of the body and aero.
 const study=(tab,name,number,options)=>({ tab,name,number,family:'gt',preferred:2,options });
 export const STUDIES={
@@ -7,6 +7,12 @@ export const STUDIES={
     ['Pearl and turquoise','#e2e5e4','#152a45','#13b9ab'],
     ['Midnight blue and tangerine','#112946','#090f1e','#ff7831'],
     ['Ice blue and vermilion','#9fc4e1','#0d2038','#ff5218'],
+  ]),
+  marlow:study('McLaren','McLaren 720S GT3 EVO',59,[
+    ['Glacier and electric blue','#f4f7fb','#151c25','#008cff'],
+    ['Papaya and carbon','#ff7800','#13151c','#ff8300'],
+    ['Anthracite and papaya','#292e39','#0c1018','#ff7300'],
+    ['Azure and sunset','#20b8dd','#102339','#ff4b1b'],
   ]),
   ashford:study('Ashford','Ashford Vanguard GT',95,[
     ['Green and bronze','#0a564c','#141c21','#dfc28b'],
@@ -25,7 +31,7 @@ export const ferrari = {
     ['Bianco Italia','#eeeeea','#138551','#e61626'],
   ],
 };
-export const finishes = {falke:STUDIES.falke, volante:ferrari};
+export const finishes = {falke:STUDIES.falke, marlow:STUDIES.marlow, volante:ferrari};
 export const liveries=STUDIES.falke.options.map(([name])=>name);
 export const baseLivery=1;
 export const finishIndex=i=>Number.isInteger(i) && i>=0 && i<liveries.length ? i : baseLivery;
@@ -36,12 +42,13 @@ export function studyLivery(id,index,choice) {
 }
 
 const key='apex-falke-livery-v1';
+const liveryKey=id=>id==='volante' || id==='marlow' ? `apex-${id}-livery-v1` : key;
 try { const old=localStorage.getItem('apex-porsche-livery-v1'); if(old!=null && localStorage.getItem(key)==null) localStorage.setItem(key,old); localStorage.removeItem('apex-porsche-livery-v1'); } catch { /* no storage */ }
 export function readLivery(id='falke') {
   try {
-    const saved=localStorage.getItem(id==='volante'?'apex-volante-livery-v1':key);
+    const saved=localStorage.getItem(liveryKey(id));
     if(saved!==null) return finishIndex(JSON.parse(saved));
-    if(id==='volante') return baseLivery;
+    if(id==='volante' || id==='marlow') return baseLivery;
     // Carry over only an explicit finish on the winning body. Previous
     // trial selections can never override a game model.
     const old=JSON.parse(localStorage.getItem('apex-showroom-picks-v6'));
@@ -50,7 +57,7 @@ export function readLivery(id='falke') {
 }
 export function saveLivery(choice,id='falke') {
   try {
-    localStorage.setItem(id==='volante'?'apex-volante-livery-v1':key,JSON.stringify(finishIndex(choice)));
+    localStorage.setItem(liveryKey(id),JSON.stringify(finishIndex(choice)));
     return true;
   } catch { return false; }
 }

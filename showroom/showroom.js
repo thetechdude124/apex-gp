@@ -15,7 +15,7 @@ const review=readReview();
 let raceLivery=readLivery(parseSelection(query).id);
 let {id,index,comparing,livery}=parseSelection(query,raceLivery);
 let neutral=false, all=false, editing=null, type='Note';
-const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=13';
+const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=14';
 const draftKey=()=>draftId(id,index,livery);
 const visibleVersions=()=>comparing?[index,1-index]:[index];
 let toastTimer;

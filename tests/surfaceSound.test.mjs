@@ -103,7 +103,7 @@ test('296 GT3 kerb sound needs real tyre contact and vanishes on clean asphalt',
   assert.equal(contacts(0), null);
 });
 
-test('kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
+for (const vehicle of ['falke', 'marlow']) test(vehicle + ' kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
   // Left kerbs, in lap metres. Vallmar and Hallberg use the sound profile's spacing.
   const passes = {
     vallmar: [735, undefined], hallberg: [575, undefined], styria: [357, .5], valles: [792, 1],
@@ -112,13 +112,14 @@ test('kerbs on every circuit use the local pitch and respond to how far the tyre
   for (const def of TRACKS) {
     const [s, pitch] = passes[def.id];
     const track = buildTrack(def);
-    const session = new Race(track, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle: 'falke' }] });
+    const session = new Race(track, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle }] });
     const i = Math.floor(s / track.ds);
     const edge = track.edges?.[1].edge?.[i] ?? track.halfWidth?.[i] ?? track.width / 2;
     function at(d) {
       session.place(session.player, s, d, 50);
       return tyreContacts(session, session.player, 'COCKPIT');
     }
+    assert.equal(at(0), null, def.id);
     const crown = at(edge + .17);
     assert.match(crown.wheels[0].material, /^kerb/, def.id);
     assert.equal(crown.wheels[0].pitch, pitch, def.id);

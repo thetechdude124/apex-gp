@@ -1,4 +1,4 @@
-// Mid-engined GT supercar in the shape of the Marlow M72 GT Evo.
+// Archived mid-engined GT body for the December showroom comparison.
 // Real car: 4.66 m long, 2.04 m wide, about 1.20 m high, 2.70 m wheelbase.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

@@ -433,8 +433,9 @@ export const VOICES = {
       peaks: [213, 596, 1320, 2710], length: .93, intake: 1.52, level: 1.04 }) },
   ],
   marlow: [
-    evolve(pulse8, 'long-beat', 'Long primaries · Rhythm', 'A compact V8 pulse with a little more weight as power returns.', {
-      outlet: [4.83, 1540, .52, .72], pipes: [3.76, 4.55], response: .92, boost: .72, bank: .69, airbox: 376 }),
+    { onboard: { bank: 'marlow', cyclesAtLimit: 7950/120 },
+      ...evolve(pulse8, 'long-beat', '720S GT3 EVO · Onboard', 'Stereo twin-turbo V8 with a deep bank pulse, a harder edge on boost and continuous final-drive whine.', {
+        outlet: [4.83, 1540, .52, .72], pipes: [3.76, 4.55], response: .92, boost: .72, bank: .69, airbox: 376 }) },
     evolve(pulse8, 'long-edge', 'Long primaries · Edge', 'The same low V8 with a dry crack at the start of each gear.', {
       outlet: [3.46, 2210, .45, 1.15], pipes: [3.19, 4.14], bank: .8, length: .92, response: 1.17,
       peaks: [183, 481, 1030, 2130], airbox: 424, rasp: 1.15, lift: 1.33 }),

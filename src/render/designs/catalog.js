@@ -18,8 +18,7 @@ export const CARS = {
   proto2: series('P2','Prototype V8','prototype',37,2,1,
     ['#fd5613','#20242d','#fec929','#e7490b','#ff7528']),
   falke: STUDIES.falke,
-  marlow: series('Marlow','Marlow M72 GT','gt',59,3,2,
-    ['#414651','#121418','#ccff29','#272f3b','#616874']),
+  marlow: STUDIES.marlow,
   volante: ferrari,
   ashford: STUDIES.ashford,
 };

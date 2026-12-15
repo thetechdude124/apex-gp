@@ -42,9 +42,9 @@ function formula(k, spec) {
   box(m.red,[tail,.262,0],[.025,.098,.078]);
 }
 
-function canopy(k, [front,a,b,rear,belt,h,w,cap]) {
+function canopy(k, [front,a,b,rear,belt,h,w,cap], paint=k.m.paint) {
   const {m,surface} = k;
-  surface(m.paint,1,4,(u,v)=>[mix(b,a,u),h-.06*(2*v-1)**2,cap*(2*v-1)]);
+  surface(paint,1,4,(u,v)=>[mix(b,a,u),h-.06*(2*v-1)**2,cap*(2*v-1)]);
   for(const [x,foot] of [[a,front],[b,rear]]) {
     surface(m.glass,4,1,(u,v)=>[mix(x,foot,v),mix(h-.06*(2*u-1)**2,belt-.08,v),mix(cap,w,v)*(2*u-1)]);
   }
@@ -82,10 +82,16 @@ function gt(k, spec, shell) {
   // cutouts. Keep the real shoulder roll and the sweep of both bumpers.
   const r = radius+.019, diagonal = r*Math.SQRT1_2;
   const arch = x => [x-r-.04,x-r,x-diagonal,x,x+diagonal,x+r,x+r+.04];
-  const rows = [tail,...arch(-b),0,...arch(a),nose-.16,nose];
+  const split = shell.evo && (spec.livery===1 || spec.livery===2);
+  const rear = [tail,...arch(-b)], seam = rear.length;
+  const rows = [...rear,split ? -.402 : 0,...arch(a),nose-.16,nose];
   const n = rows.length-1, station = u => rows[Math.round(u*n)];
-  surface(m.paint,n,8,(u,v)=>deck(station(u),2*v-1));
-  if(study) {
+  // Keep the large dark nose when a 720S switches to its last two draws.
+  const panels = split ? [[m.paint,0,seam],[m.trim,seam,n]] : [[m.paint,0,n]];
+  for (const [mat,lo,hi] of panels) {
+    surface(mat,hi-lo,8,(u,v)=>deck(rows[lo+Math.round(u*(hi-lo))],2*v-1));
+  }
+  if(study && !shell.evo) {
     // Project the same livery bands onto the coarse panels.
     stripes(k,spec,(z,u)=>{
       const [x,y]=deck(station(1-4*u/n),0);
@@ -97,27 +103,27 @@ function gt(k, spec, shell) {
       stripes(k,spec,(z,u)=>[x-.022,mix(shell.exit(z),y,u),z],1);
     }
   }
-  for(const s of sides) {
-    surface(m.paint,n,1,(u,v)=>{
-      const x=station(u), d=Math.min(Math.abs(x+b),Math.abs(x-a));
+  for(const s of sides) for(const [mat,lo,hi] of panels) {
+    surface(mat,hi-lo,1,(u,v)=>{
+      const x=rows[lo+Math.round(u*(hi-lo))], d=Math.min(Math.abs(x+b),Math.abs(x-a));
       const bottom=d>r+1e-6 ? .1 : radius+Math.sqrt(Math.max(0,r*r-d*d));
       return v ? deck(x,s) : flank(x,bottom,s);
     });
   }
   for(const x of [tail,nose]) {
-    surface(m.paint,8,1,(u,v)=>{
+    surface(split && x===nose ? m.trim : m.paint,8,1,(u,v)=>{
       const [px,y,z]=deck(x,2*u-1);
       return [px,mix(.1,y,v),z];
     });
   }
-  canopy(k,roof);
+  canopy(k,roof,split ? m.trim : m.paint);
   // The floor follows the rounded plan, narrowing under the axles.
   box(m.carbon,[0,.085,0],[3,.064,1.53]);
   for(const x of [tail,nose]) {
     const dir = x===nose ? 1 : -1;
     surface(m.carbon,8,1,(u,v)=>{
       const [px,,z]=deck(x,2*u-1);
-      return [px+dir*(v?.12:-1),.066,z*1.04];
+      return [px+dir*(v ? (shell.evo && x===nose ? .079 : .12) : -1),.066,z*1.04];
     });
   }
   const fascia = (x,mat,start,end,lo,hi,d) => surface(mat,8,1,(u,v)=>{
@@ -136,13 +142,13 @@ function gt(k, spec, shell) {
   } else {
     fascia(nose,m.inner,-.72,.72,.1,.31,.016);
     fascia(tail,m.inner,-.73,.73,.071,.249,-.016);
-    fascia(tail,m.inner,-.94,.94,.39,id==='marlow' ? .61 : .644,-.016);
+    fascia(tail,m.inner,-.94,.94,.39,.644,-.016);
   }
-  const {span,chord,height,pitch} = study ? wingPlan(id==='falke',variant)
+  const {span,chord,height,pitch} = shell.evo ? {span:1,chord:.36,height:1.17,pitch:0} : study ? wingPlan(id==='falke',variant)
     : {span:1.02,chord:.37,height:shell.wing,pitch:0};
-  wing(k,tail-(study?.23:.16),height+pitch/2,span,chord,.63,.49);
+  wing(k,tail-(shell.evo ? .31 : study ? .23 : .16),height+pitch/2,span,chord,.63,.49);
   // Follow the rounded rear corners so the lamps stay outside the paint.
-  const bar = id==='ashford' || shell.rsr, lightY = shell.rsr ? .687 : bar ? .71 : id==='volante' ? .713 : .55;
+  const bar = id==='ashford' || shell.rsr, lightY = shell.evo ? .723 : shell.rsr ? .687 : bar ? .71 : id==='volante' ? .713 : .55;
   for(const s of sides) {
     fascia(tail,m.red,s*(bar?0:.43),s*.91,lightY,lightY+.032,-.032);
     surface(m.lens,1,1,(u,v)=>{

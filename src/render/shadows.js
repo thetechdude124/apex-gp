@@ -53,6 +53,11 @@ const PCSS = /* glsl */`
 	}
 	// sc: shadow coordinate (already divided, biased). k: penumbra uv per unit depth. Returns lit fraction.
 	float apxSoftShadow( sampler2D map, vec2 mapSize, float k, vec3 sc, vec2 slope ) {
+		#ifdef APX_CLOSE_PAINT
+			// A wing a few centimetres above a glossy deck casts a contact
+			// shadow. A rotating blocker search sparkles across the lip.
+			return apxTightShadow( map, mapSize, sc );
+		#endif
 		vec2 texel = 1.0 / mapSize;
 		float ang = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853;
 		mat2 rot = mat2( cos( ang ), sin( ang ), - sin( ang ), cos( ang ) );

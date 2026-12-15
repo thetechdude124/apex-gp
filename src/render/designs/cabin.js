@@ -1,6 +1,6 @@
 import { mix, sin, cos, PI, sides, clamp } from './surfaces.js';
 import { wordmark, ferrariStripes } from './296/paint.js';
-import { porscheMark, stripes } from './studies/markings.js';
+import { mclarenMark, porscheMark, stripes } from './studies/markings.js';
 
 const frontEdge=v=>.975-.037*(2*v-1)**6;
 
@@ -11,6 +11,8 @@ export function cabin(k,spec,roof,deck) {
   const {id,study}=spec, proto=spec.family==='prototype';
   const [baseFront,front,back,baseRear,belt,height,width,cap]=roof;
   const ferrari=id==='volante';
+  const evo=id==='marlow' && study;
+  const roofPaint=evo && (spec.livery===1 || spec.livery===2)?m.trim:m.paint;
   const mid=id==='marlow'||id==='volante', p=id==='falke', rsr=p && study;
   const crown=proto ? .085 : .056, arch=proto ? .078 : .055;
   const top=(u,t,off=0)=>[
@@ -41,9 +43,9 @@ export function cabin(k,spec,roof,deck) {
       edge[2]*t,
     ];
   };
-  surface(m.paint,32,36,(u,v)=>top(u,v*2-1));
+  surface(roofPaint,32,36,(u,v)=>top(u,v*2-1));
   const roofStripe=(z,t)=>top(t,z/(cap+.021*sin(PI*t)),.002);
-  if(study) stripes(k,spec,roofStripe,32);
+  if(study && !evo) stripes(k,spec,roofStripe,32);
   if(ferrari) ferrariStripes(k,spec.livery,roofStripe,32);
   surface(m.glass,44,20,(u,v)=>window(1,u*2-1,v),true);
   if(!proto && !k.low) {
@@ -56,10 +58,10 @@ export function cabin(k,spec,roof,deck) {
   const pane=(point,l,r,b,t,flip=false,perimeter=.011)=>{
     const edge=(u,v)=>point(mix(l(v),r(v),u),v);
     const at=(u,v)=>edge(u,mix(b,t,v));
-    surface(m.paint,43,7,(u,v)=>point(u,b*v));
-    surface(m.paint,43,7,(u,v)=>point(u,mix(t,1,v)));
-    surface(m.paint,15,24,(u,v)=>point(l(mix(b,t,v))*u,mix(b,t,v)));
-    surface(m.paint,15,24,(u,v)=>point(mix(r(mix(b,t,v)),1,u),mix(b,t,v)));
+    surface(roofPaint,43,7,(u,v)=>point(u,b*v));
+    surface(roofPaint,43,7,(u,v)=>point(u,mix(t,1,v)));
+    surface(roofPaint,15,24,(u,v)=>point(l(mix(b,t,v))*u,mix(b,t,v)));
+    surface(roofPaint,15,24,(u,v)=>point(mix(r(mix(b,t,v)),1,u),mix(b,t,v)));
     surface(m.glass,44,24,at,flip);
     for(const f of [0,1]){
       tube(m.inner,Array.from({length:26},(_,i)=>at(f,i/25)),perimeter);
@@ -78,6 +80,17 @@ export function cabin(k,spec,roof,deck) {
     for(const s of sides) for(let j=0;j<6;j++) {
       surface(m.inner,18,5,(u,v)=>panel(s*(.033+.935*u),.021+j*.074+.052*v,.009+.013*v));
     }
+  } else if(evo) {
+    // Recessed engine hatch between the twin buttresses.
+    surface(m.paint,64,36,rear);
+    const hatch=(u,t,d=0)=>window(0,(2*u-1)*(.529+.116*t),.017+.968*t,.006+d);
+    surface(m.carbon,44,35,hatch);
+    for(let j=0;j<7;j++) {
+      const slat=(u,t,d=0)=>hatch(.061+.878*u,.053+.09*j+t*.073,.003+d);
+      surface(m.black,34,4,slat);
+      surface(m.mesh,33,6,(u,t)=>slat(u,.632*t,.018*(1-t)*sin(PI*u)**.4));
+    }
+    surface(m.lens,32,12,(u,t)=>hatch(.049+.902*u,.706+.246*t,.004));
   } else if(study && p) {
     // On the RSR the rear screen is replaced by a vented engine cover.
     surface(m.paint,54,35,rear);
@@ -112,16 +125,16 @@ export function cabin(k,spec,roof,deck) {
     }
   }
   for(const s of sides) {
-    const aft=v=>ferrari ? .175+.046*v+.119*(1-v)**4 : rsr
+    const aft=v=>ferrari ? .175+.046*v+.119*(1-v)**4 : evo ? .261+.054*v+.054*(2*v-1)**4 : rsr
       ? .187+.075*v+.037*(2*v-1)**4+.105*(1-v)**12
       : (study ? .215 : proto ? .394 : p ? .185 : mid ? .262 : .24)+(proto?.036:.07)*v+.06*(2*v-1)**4;
     const sidePane=pane((u,v)=>side(s,u,v),aft,frontEdge,
       proto?.178:rsr?.061:.038,proto?.868:rsr?.917:.926,s<0,proto?.014:.012);
     for(const x of [0,1]) {
-      tube(m.paint,Array.from({length:23},(_,j)=>side(s,x,j/22)),x ? (proto?.019:.015) : (p?.009:.019));
+      tube(roofPaint,Array.from({length:23},(_,j)=>side(s,x,j/22)),x ? (proto?.019:.015) : (p?.009:.019));
     }
     // The sill joins the door skin even where the greenhouse is narrower.
-    surface(m.paint,44,3,(u,v)=>{
+    surface(roofPaint,44,3,(u,v)=>{
       const [x,y,z]=side(s,u,0);
       return [x,y-v*.145,z+s*v*.063];
     });
@@ -139,6 +152,16 @@ export function cabin(k,spec,roof,deck) {
           return [x,y,s*.004+z];
         });
       }
+    }
+    if(evo) {
+      const panel=(u,v,d=0)=>{
+        const [x,y,z]=side(s,.074+.235*u+.028*v,.054+(.472+.416*u)*v);
+        return [x,y,s*(Math.abs(z)+.006+d)];
+      };
+      surface(m.carbon,24,17,panel);
+      const fuel=(u,t,d)=>panel(.667+.183*u-.084*t,.391+.272*t,d);
+      aperture(k,fuel,m.inner,m.mesh,.12,1);
+      aperture(k,(u,t,d)=>fuel(.743*u,.743*t,.007+d),m.metal,m.chrome,.191,1);
     }
     if((study || ferrari) && !k.low) {
       const glazing=(u,v,d=.007)=>{
@@ -176,10 +199,17 @@ export function cabin(k,spec,roof,deck) {
       tube(m.carbon,Array.from({length:41},(_,i)=>lining(i/40,0)),.015);
     } else if(!k.distant) doorTrim(k,s,side,window,top);
   }
-  if(rsr && !k.low) {
+  if((rsr || evo) && !k.low) {
     // Welded main hoop and rear X brace. Keep the front leg tucked up
     // behind the A pillar, clear of the driver's sightline.
     for(const s of sides) {
+      if(evo) {
+        const shoulder=[-.32,1.033,s*.511];
+        tube(m.inner,[[-.431,.277,s*.655],shoulder,[-.32,1.119,0]],.024);
+        rod(m.inner,shoulder,[-.324,.384,-s*.545],.021);
+        tube(m.inner,[shoulder,[.15,1.066,s*.482],[.39,1.013,s*.57],[.915,.725,s*.704]],.022);
+        continue;
+      }
       const shoulder=[-.217,1.066,.551*s], foot=[-.335,.34,.674*s];
       const crown=[-.206,1.145,.471*s];
       tube(m.paint,[foot,shoulder,crown,[-.205,1.169,0]],.022);
@@ -199,13 +229,14 @@ export function cabin(k,spec,roof,deck) {
   surface(m.trim,52,8,(u,v)=>window(1,u*2-1,1-(proto?.092:.184+.047*(2*u-1)**6)*(1-v),.004));
   const logo=proto ? 'A P E X   •   '+spec.tab : 'A P E X    R A C I N G';
   if(ferrari) wordmark(k,(u,t)=>window(1,(.5-u)*.959,.823+.163*t,.012));
+  else if(evo) mclarenMark(k,(u,t)=>window(1,(.5-u)*1.198,.819+.176*t,.012));
   else if(rsr) porscheMark(k,(u,t)=>window(1,(.5-u)*1.621,.82+.174*t,.011));
   else label(logo,(u,v)=>window(1,(.5-u)*(proto?1.061:1.65),1-(proto?.08:.168)*(1-v)+.002,.01),'#fff',proto?6 : 8.5,.91);
   for(const f of [0,1]) {
     const path=Array.from({length:25},(_,j)=>window(f,j/12-1,0));
     if (f) tube(m.inner,path,proto?.014:.008);
-    tube(m.paint,Array.from({length:25},(_,j)=>window(f,j/12-1,1)),.018);
-    if (proto || f) surface(m.paint,32,2,(u,v)=>{
+    tube(roofPaint,Array.from({length:25},(_,j)=>window(f,j/12-1,1)),.018);
+    if (proto || f) surface(roofPaint,32,2,(u,v)=>{
       const [x,y,z]=window(f,u*2-1,0);
       return [x+(f ? .071:-.076)*v,y-.146*v,z];
     });
@@ -216,7 +247,7 @@ export function cabin(k,spec,roof,deck) {
   {
     const blade=Array.from({length:14},(_,j)=>ferrari
       ? window(1,-.035+.094*j/13,.071+.657*j/13,.012)
-      : window(1,(proto?.36:.019)+.517*j/13,.028+(proto?.231:.432)*j/13,.008));
+      : window(1,(evo?-.18:proto?.36:.019)+(evo?.968:.517)*j/13,.028+(evo?.017:proto?.231:.432)*j/13,.008));
     tube(m.inner,blade,.007);
     const pivot=window(1,proto?.11:-.103,0,.006);
     const lever=window(1,ferrari?-.053:proto?.429:.098,proto?.064:.113,.016);
@@ -307,6 +338,21 @@ export function cabin(k,spec,roof,deck) {
       tube(m.mesh,lip,.002);
     }
     if(!k.low && !ferrari) {
+      if(evo) {
+        // Carbon passenger fascia and a recessed switch bank. Keep the
+        // projection clear of the driver's live screen and paddles.
+        const dashFace=(u,v,d=0)=>[xf-.011-d,upper-.074+.044*v,.041+.348*u];
+        surface(m.carbon,26,6,dashFace);
+        mclarenMark(k,(u,v)=>dashFace(.294+.563*u,.091+.818*v,.002));
+        for(const u of [.02,.98]) rod(m.metal,dashFace(u,.49),dashFace(u,.49,.004),.004);
+        k.label('ABS     MAP    WIPER    FUEL    FAN',(u,v)=>[xf-.042,upper-.096+.014*v,-.025+.182*u],'#e8e6df',12,.84);
+        tube(m.mesh,[[xf-.011,upper-.027,-.143],[xf-.012,upper-.028,.216],[xf+.019,upper-.031,.52]],.003);
+        // Driver restraint net in the gap between the seat and the cage.
+        for(const i of [0,1,2]) {
+          const b=.563+.093*i;
+          surface(m.inner,12,2,(u,v)=>[mix(-.266,.573,u),b+.018*v-.086*u,.015-.038*u]);
+        }
+      }
       const z0=proto ? .124:.068;
       k.box(m.carbon,[xf-.014,upper-.142,z0],[.04,.13,.213]);
       for (let j=0;j<5;j++) for(let l=0;l<2;l++) {

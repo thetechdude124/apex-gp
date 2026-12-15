@@ -24,7 +24,7 @@ Press **1–4** for the new versions, **A** for the first pick from the previous
 | LMP1 | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
 | LMP2 | 4 · V8 Flat-plane (Round 1) | 2 · V8 Endurance | 3 · V8 Low end |
 | Porsche 911 RSR | 4 · Spa onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
-| McLaren | 1 · Long primaries Rhythm | 1 · Long primaries Pulse | 2 · Long primaries Bass |
+| McLaren 720S GT3 EVO | 1 · 720S GT3 EVO Onboard | 1 · Long primaries Pulse | 2 · Long primaries Bass |
 | Ferrari 296 GT3 | 4 · 296 GT3 Onboard | 1 · Split banks Pulse | 2 · Split banks Low growl |
 | Aston Martin GT3 | 2 · Long pipes Gallop | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
 
@@ -62,6 +62,16 @@ RPM, shift points and tooth counts are estimates from sound. The lowest clean li
 
 To rebuild `assets/sound/296.bin`, run `python3 sound/tools/build-296.py path/to/ferrari.m4a` with FFmpeg, SciPy and NumPy installed. The source recording is private. Run `node --test tests/ferrari-sound.test.mjs tests/surfaceSound.test.mjs` to check ten-second steady holds, texture repetition, shifts and actual kerb contacts.
 
+## McLaren 720S GT3 EVO onboard
+
+[Round 3, option 1](http://127.0.0.1:8123/sound/?round=3&car=mclaren&cam=1&opt=1&mode=auto) uses the supplied stereo onboard. The player, nearby opponents and Engine Lab use the same [worklet](../src/sound/marlow-worklet.js). The car retains its internal ID `marlow`, profile key `long-beat`, ratios and 7,950 rpm limit. The previous V8 synthesizer remains available if the bank cannot load.
+
+The [builder](tools/build-marlow.py) tracks a 720° cycle with 32 half-orders in overlapping 4,096-sample windows. It resamples ten pulls and ten lift passages against crank angle, measures the median energy at 148 orders over five-cycle windows and subtracts a local spectral noise estimate. The first strong pulse at 7,200 rpm is 240 Hz, with the eight-cylinder firing order at 480 Hz. The stereo cycles share phases across load and speed. The processor varies upper harmonics and synthesizes intake turbulence. There are no lap loops or recorded gear-change clips. The gear tone tracks engine speed and the higher whine follows road speed through a shift. Their ratios are estimates from the recording.
+
+The clean windows span roughly 4,000–7,550 rpm. The end cycles extend in pitch to idle and the limiter. Part throttle blends the pull and coast maps. Exterior microphones use camera mixes of the onboard. Kerbs and other surfaces enter through live tyre contacts.
+
+To rebuild the 246 kB bank from the untrimmed recording, install FFmpeg, NumPy and SciPy and run `python3 sound/tools/build-marlow.py /path/to/mclaren.m4a`. Run `node --test tests/marlow-sound.test.mjs tests/surfaceSound.test.mjs` for ten-second isolated holds, upshifts, downshifts and kerb contacts on all eight circuits.
+
 ## Porsche 911 RSR onboard
 
 Round 3, option 4 uses the supplied [Le Mans Ultimate Porsche 911 GT3 R (LMGT3) gameplay at Spa](https://www.youtube.com/watch?v=VkwMZ-4gl6g). The visual reference is the RSR-19. The recording determines the sound. The game keeps its 8,500 rpm limiter, existing gear ratios and saved profile IDs.
@@ -81,4 +91,4 @@ The game fetches `assets/sound/falke.bin` only when this profile is used. If the
 - `sound/drive.js` exercises the engines with the game’s gear ratios, power, mass and drag. No race physics changes are needed.
 - `sound/tools/renders.html` creates the static car art from the game models. Click a car to save its WebP into `sound/cars/`.
 
-Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.
+Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/marlow-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { canvasMap, arc, PI, sin, cos, sides } from './surfaces.js';
 
-function lettering(color, open, ferrari=false) {
+function lettering(color, open, pirelli=false) {
   return canvasMap(1024,1024,g=>{
     g.translate(512,512);
     function line(radius, width, ink, length = PI) {
@@ -18,14 +18,14 @@ function lettering(color, open, ferrari=false) {
     const gold = open ? color : '#ffd154';
     line(449, 2, '#4a494b'); line(364, 3, '#333438');
     for (let i=0;i<2;i++) {
-      word(ferrari ? (i ? 'P ZERO' : 'PIRELLI') : i ? 'RACING' : 'TYREX',408,53,.092,gold);
+      word(pirelli ? (i ? 'P ZERO' : 'PIRELLI') : i ? 'RACING' : 'TYREX',408,53,.092,gold);
       if (!i) {
         g.save(); g.rotate(.059); line(429,6,gold,.27); g.restore();
       }
       g.rotate(PI/2);
       line(411,open ? 8 : 5,gold,.89);
       line(426,2,'#767779',.86);
-      word(i ? 'ROTATION   >>>' : ferrari ? 'GT3  R18' : '305/720  R18',389,15,.031,'#a9aaae');
+      word(i ? 'ROTATION   >>>' : pirelli ? 'GT3  R18' : '305/720  R18',389,15,.031,'#a9aaae');
       g.rotate(PI/2);
     }
   });
@@ -55,6 +55,7 @@ export function tireHalfWidth({open,id}, front) {
 }
 
 function alloyColor({id,index,study,livery}) {
+  if(id==='marlow') return [0x444954,0x303237,0x858890,0x363c46][livery];
   if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
   return id==='volante' ? [0x54545d,0x93969d,0xb8974f,0x55575a][livery] : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
@@ -121,7 +122,7 @@ export function wheels(k, spec, color) {
   const rubber = new T.MeshStandardMaterial({color:0x18181a,roughness:.76,metalness:.04,side:T.DoubleSide});
   const tread = low ? rubber : new T.MeshStandardMaterial({map:treadMap(),roughness:.78,side:T.DoubleSide});
   const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
-  const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open,ferrari),transparent:true,depthWrite:false,roughness:.69});
+  const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open,ferrari || id==='marlow'),transparent:true,depthWrite:false,roughness:.69});
   const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
   const caliper = new T.MeshStandardMaterial({color:0xde2815,metalness:.35,roughness:.28});
   const result = [];
@@ -129,7 +130,7 @@ export function wheels(k, spec, color) {
   for (const front of [true,false]) {
     const half = tireHalfWidth(spec,front);
     const r = ferrari ? (front ? .34 : .355) : spec.radius;
-    const z = ferrari ? (front ? .863 : .855) : track-half, n = count(96);
+    const z = ferrari ? (front ? .863 : .855) : id==='marlow' ? (front ? .8725 : .858) : track-half, n = count(96);
     const shoulder = r-.034;
     const profile = [[.223,-half+.012],[.239,-half],[shoulder-.024,-half-.003],[shoulder,-half],
       [r-.019,-half+.005],[r-.008,-half+.015],[r-.002,-half+.025],[r,-half+.045],
@@ -208,7 +209,7 @@ export function wheels(k, spec, color) {
         });
       }
     } else if(spec.study && !low) {
-      studyRim(k,alloy,half,index,band,id==='falke');
+      studyRim(k,alloy,half,index,band,id==='falke'||id==='marlow');
     } else {
       const num=id==='volante' ? 10 : [10,7,6,8][index];
       for (let i=0;i<num;i++) {

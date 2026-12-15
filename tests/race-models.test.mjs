@@ -130,7 +130,7 @@ test('the racing models load with the game import map', {
 
 test('the approved race models use the final GT bodies', () => {
   assert.deepEqual(defaultDesign,{formA:2,formB:1,proto1:2,proto2:1,falke:2,marlow:2,volante:1,ashford:2});
-  assert.deepEqual(Object.values(CARS).map(car=>car.source ?? car.preferred),[0,3,3,2,2,3,3,2]);
+  assert.deepEqual(Object.values(CARS).map(car=>car.source ?? car.preferred),[0,3,3,2,2,2,3,2]);
   assert.deepEqual(new Set(Object.keys(VEHICLES)), new Set(Object.keys(CARS)));
   assert.deepEqual(new Set(Object.keys(CLASSES)), new Set(Object.values(VEHICLES).map(v=>v.classId)));
 });

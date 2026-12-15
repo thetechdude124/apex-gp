@@ -35,6 +35,10 @@ function detailFor(mesh,key) {
     return {target:targets[key],size:key==='headlamp'?[1.66,.955]:details[key].size};
   }
   const {target,size}=details[key];
+  if(vehicle==='marlow') {
+    const shift=target[0]>1 ? .211 : target[0]<-1 ? .175 : 0;
+    return {target:[target[0]+shift,target[1],target[2]],size};
+  }
   if(vehicle==='ashford' && target[0]>1) return {target:[target[0]-.124,target[1],target[2]],size};
   if(CARS[vehicle].family==='prototype') {
     const [x,y,z]=target;

@@ -194,14 +194,17 @@ export function skin({id,a,b,variant:v}) {
   return {rsr,nose,tail,roof,bridge,lamp,deck,flank,front,back,width,edge,bottom,opening,mouth,chin,exit};
 }
 
-export function panels(k,{a,b,radius},{nose,tail,deck,width,edge,bottom,front,back,flank,mouth,chin,exit,rsr}) {
+export function coachwork(k,{a,b,radius},{nose,tail,deck,width,edge,bottom,flank,evo=false},split=null) {
   const {m,surface,tube}=k;
   // Cluster the samples at the heavily rolled edges of the panels.
   const across=u=>sin(PI*(u-.5));
-  const top=surface(m.paint,216,160,(u,v)=>{
-    const x=mix(tail,nose,.5-.5*cos(PI*u));
+  const fore=split===null?m.paint:m.trim;
+  const panel=(mat,n,l,r)=>surface(mat,n,160,(u,v)=>{
+    const x=mix(l,r,.5-.5*cos(PI*u));
     return deck(x,width(x)*across(v));
-  });
+  },evo);
+  const top=panel(m.paint,split===null?216:78,tail,split ?? nose);
+  if(split!==null) panel(fore,156,split,nose);
   const arch=radius+.019;
   for(const s of sides) {
     for(const axle of [-b,a]) {
@@ -210,23 +213,39 @@ export function panels(k,{a,b,radius},{nose,tail,deck,width,edge,bottom,front,ba
         const y=radius+r*sin(q)-clamp((abs(u-.5)-.375)*8)*(radius-bottom(x));
         return flank(x,y,s,d);
       };
-      surface(m.paint,72,14,(u,v)=>{
+      const paint=axle===a?fore:m.paint;
+      surface(paint,72,14,(u,v)=>{
         const q=PI*u, x=axle-arch*cos(q);
         return flank(x,mix(radius+arch*sin(q),edge(x),v),s);
-      });
+      },evo && s<0);
       // A turned-in return, a painted bead and a dark wheel tub.
-      surface(m.paint,96,6,(u,v)=>at(u,arch+.016*v,.001+.003*sin(PI*v)));
-      surface(m.inner,96,7,(u,v)=>at(u,arch,-v*.417));
+      surface(paint,96,6,(u,v)=>at(u,arch+.016*v,.001+.003*sin(PI*v)));
+      surface(m.inner,96,7,(u,v)=>{
+        const p=at(u,arch,-v*.417);
+        if(evo && axle===a) p[1]-=.14*ease((v-.62)/.38)*ease((p[1]-radius)/.22);
+        return p;
+      });
       tube(m.rubber,line(96,u=>at(u,arch,-.002)),.003);
-      k.rod(m.black,[axle,radius,.552*s],[axle,radius,.619*s],radius-.019,radius-.013,48);
+      // The 720S bonnet drops steeply inboard of the arch. Keep the
+      // backing disc below that valley, behind the wheel rim.
+      if(evo && axle===a) k.rod(m.black,[axle,radius,.635*s],[axle,radius,.702*s],radius-.11,radius-.082,48);
+      else k.rod(m.black,[axle,radius,.552*s],[axle,radius,.619*s],radius-.019,radius-.013,48);
     }
-    for(const [l,r] of [[tail,-b-arch],[-b+arch,a-arch],[a+arch,nose]]) {
-      surface(m.paint,68,39,(u,v)=>{
+    const doors=split===null?[[-b+arch,a-arch]]:[[-b+arch,split],[split,a-arch]];
+    for(const [l,r] of [[tail,-b-arch],...doors,[a+arch,nose]]) {
+      surface(split!==null && l>=split?fore:m.paint,68,39,(u,v)=>{
         const x=mix(l,r,u);
         return flank(x,mix(bottom(x),edge(x),v),s);
-      });
+      },evo && s<0);
     }
   }
+  return {top,across};
+}
+
+export function panels(k,spec,shell) {
+  const {m,surface}=k;
+  const {nose,tail,deck,width,bottom,front,back,mouth,chin,exit,rsr}=shell;
+  const {top,across}=coachwork(k,spec,shell);
   for(const [x,face,cut] of [[nose,front,mouth],[tail,back,exit]]) {
     const bumper=surface(m.paint,160,48,(u,v)=>{
       const z=width(x)*across(u);

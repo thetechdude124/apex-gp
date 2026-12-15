@@ -41,7 +41,7 @@ export const VEHICLES = {
     ...gtc, a: 1.46, b: 1.05, aeroBal: 0.40, rearGrip: 1.10,
     P: 362e3, driveGrip: 0.77,
   } },
-  marlow: { name: 'Marlow M72 GT', classId: 'gtc', params: {
+  marlow: { name: 'McLaren 720S GT3 EVO', classId: 'gtc', params: {
     ...gtc, a: 1.52, b: 1.18, h: 0.37, Iz: 1490, CdA: 1.15, rpmMax: 7950,
     P: 365e3, driveGrip: 0.815,
   } },
@@ -68,7 +68,7 @@ export function vehicleId(id) {
 }
 
 // Public links use the make, while saved liveries, rooms and lap times keep their original keys.
-export const vehicleSlug = id => id === 'falke' ? 'porsche' : id === 'volante' ? 'ferrari' : id;
+export const vehicleSlug = id => id === 'falke' ? 'porsche' : id === 'marlow' ? 'mclaren' : id === 'volante' ? 'ferrari' : id;
 
 // A class lock still allows different models within the host's class (e.g. two GT makes).
 export function roomVehicle(requested, hostVehicle, fieldType) {
