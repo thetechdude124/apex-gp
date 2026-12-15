@@ -20,7 +20,7 @@ Press **1–4** for the original options or **5** for the ORECA onboard in Round
 | Car | Race default (Round 3 unless marked) | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- | --- |
 | F1 | 1 · Aston Martin Long sweep | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
-| F2 | 2 · Mecachrome Pickup | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
+| F2 | 2 · Mecachrome Onboard | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
 | LMP1 | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
 | LMP2 | 5 · Gibson GK428 onboard | 2 · V8 Endurance | 3 · V8 Low end |
 | Mercedes-AMG GT3 Evo | 4 · GT3 Evo onboard | 1 · Side pipes Pulse | 3 · Short primaries Attack |
@@ -43,7 +43,7 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## What the profiles model
 
-Most profiles use real-time synthesis. The ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
+Most profiles use real-time synthesis. The Dallara F2 2024, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
@@ -79,6 +79,18 @@ Loud outlier windows are discarded. Median order energy above the local backgrou
 RPM, shift points and tooth counts are estimates from sound. The lowest clean lift and pull sections start near 4,270 and 4,730 rpm. Playback below them and above the last recorded bands uses the nearest spectrum. The tachometer spans the recorded upshifts near 7,900 rpm with an 8,160 rpm limit. Gear speeds and normalized power delivery are unchanged. Part throttle interpolates between the measured load states.
 
 To rebuild `assets/sound/296.bin`, run `python3 sound/tools/build-296.py path/to/ferrari.m4a` with FFmpeg, SciPy and NumPy installed. The source recording is private. Run `node --test tests/ferrari-sound.test.mjs tests/surfaceSound.test.mjs` to check ten-second steady holds, texture repetition, shifts and actual kerb contacts.
+
+## Dallara F2 2024 onboard
+
+[Round 3, option 2](http://127.0.0.1:8123/sound/?car=f2&round=3&opt=2&cam=1&mode=auto) is the race default. It retains the saved `fb-punch` ID. Other selections still work. If the bank or processor fails to load, the game uses the V6 synthesizer.
+
+The [builder](tools/build-f2.py) follows a weighted harmonic comb through clean parts of the supplied stereo `f2.m4a`. Six firings per 720 degrees put the main line at RPM divided by 20. It measures 96 harmonics in overlapping eight-cycle windows, subtracts the local noise floor and takes medians across nearby windows. A shared phase reference keeps the firing pulses aligned across all loads. Only periodic pressure data and variation components enter the bank. No timed excerpts, including shift recordings, enter playback.
+
+The [worklet](../src/sound/f2-worklet.js) interpolates 11 coast, 8 light-load and 14 acceleration rows on one crank clock. It measures how much the engine cycles reinforce each other before blending, so a steady pedal does not produce a swell between bands. The weaker low orders vary in phase independently of the firing line. Wheel speed drives the six-speed gear whine. A shift event triggers the cut or blip and dog engagement. Tyre contact supplies kerb sounds through a separate [surface renderer](../src/sound/surface.js).
+
+There is no pedal or gearbox telemetry in the supplied audio. The light-load estimate, effective gear mesh ratios and shift transients are approximations. The simulation idles at 3,000 rpm. The recorded idle is near 2,920 rpm and the highest clean acceleration windows are near 8,600 rpm. The processor interpolates between available measurements and follows the game to 8,750 rpm.
+
+To regenerate `assets/sound/f2.bin` with FFmpeg, NumPy and SciPy installed, run `python3 sound/tools/build-f2.py path/to/f2.m4a`. Bump `f2Revision` when publishing a changed bank or processor. Run `node --test tests/f2-sound.test.mjs tests/surfaceSound.test.mjs` for the sustained RPM, transition and kerb checks.
 
 ## McLaren 720S GT3 EVO onboard
 

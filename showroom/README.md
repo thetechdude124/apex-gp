@@ -8,7 +8,8 @@ Each tab opens the **Current** race model. On cars with a model history, select 
 
 | Car | Current | Previous |
 | --- | --- | --- |
-| F1 and F2 | Approved open-wheel cars | December 8, 2026 |
+| Formula A | Approved open-wheel car | December 8, 2026 |
+| Formula 2 | Dallara F2 2024 | December 8 Formula B |
 | LMP1 | LMP1 Hybrid | December 8 Hybrid predecessor |
 | LMP2 | ORECA 07 Gibson | December 8 Hybrid predecessor |
 | [Mercedes-AMG GT3 Evo](https://thetechdude124.github.io/apex-gp/showroom/?car=mercedes) | C190, 2020 evolution | First release |
@@ -30,6 +31,14 @@ The [ORECA 07](http://127.0.0.1:8127/showroom/?car=oreca) opens in sun yellow an
 All four Porsche finishes share the RSR-19 body. The race model adds a [full-width rear light bar](http://127.0.0.1:8127/showroom/?car=porsche&view=lights), a [stepped splitter with twin dive planes](http://127.0.0.1:8127/showroom/?car=porsche&view=splitter) and a [five-channel rear diffuser](http://127.0.0.1:8127/showroom/?car=porsche&view=diffuser).
 
 The historical models use the geometry from `22e19f4` with studio lighting and coordinated paint. LMP1 and LMP2 joined the game on December 11. Both use the earlier Hybrid prototype for comparison.
+
+## Dallara F2 2024
+
+The [Monza launch specification and photographs](https://www.fiaformula2.com/Latest/6L7YrcVR1WQ7QCY5HPKW7r/fia-formula-2-next-generation-car-breaks-cover-in-monza) give a 5,284 mm length, 1,900 mm width, 1,097 mm height including the camera and a 3,135 mm wheelbase. The [series technical page](https://www.fiaformula2.com/en/information/the-car-and-engine-f2.14LCsEEMG9yyx5DkhcN1J8) lists the length as 5,285 mm. The rendered car follows the launch figure. The existing 3,130 mm simulation wheelbase, handling parameters, replay data and multiplayer vehicle key `formB` stay unchanged.
+
+The [body](../src/render/designs/f2.js) and [wings and floor](../src/render/designs/f2-aero.js) use hand-fitted sections. Lukas Raich’s [side view](https://commons.wikimedia.org/wiki/File:FIA_F2_Austria_2024_Nr._10_Bortoleto_%28side%29.jpg) and [front three-quarter view](https://commons.wikimedia.org/wiki/File:FIA_F2_Austria_2024_Nr._10_Bortoleto.jpg) of Gabriel Bortoleto in Austria informed the radiator openings, nose, fin and wheel proportions. The internal tunnels and suspension pickups are estimates. The 18-inch O.Z. rims use the series widths of 12 and 13.7 inches. Team paint, driver numbers and tyre compounds remain dynamic.
+
+The car has a halo, exposed wheels and a single rear rain light. The game retains its night lighting for visibility on dark circuits. Inspect the [front wing](http://127.0.0.1:8127/showroom/?car=f2&view=splitter), [diffuser](http://127.0.0.1:8127/showroom/?car=f2&view=diffuser) and [cockpit](http://127.0.0.1:8127/showroom/?car=f2&view=cockpit). Review exports keep pins from the retired body in the previous round.
 
 ## Controls and feedback
 

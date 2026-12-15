@@ -1,8 +1,8 @@
 import { baseLivery, finishes, liveries, finishIndex, readLivery } from '../src/render/designs/studies/catalog.js';
 import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries } from './catalog.js';
 
-export const revision=10;
-const key='apex-showroom-review-v7';
+export const revision=11;
+const key='apex-showroom-review-v8';
 export const designName=(id,i)=>lineup[id].name+' · '+versions[i]+(i===PREVIOUS?' · '+versionDetail(id,i):'');
 export const paintName=(i,id='falke')=>'Livery '+(i+1)+' · '+finishes[id].options[finishIndex(i)][0];
 export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+finishIndex(choice):'');
@@ -14,7 +14,7 @@ function read(key) {
 // projecting them onto the new bodies or changing the archived review.
 function previousReview() {
   let previousRound;
-  for(const [version,revision] of [[1,1],[2,5],[3,6],[4,7],[5,8],[6,9]]) {
+  for(const [version,revision] of [[1,1],[2,5],[3,6],[4,7],[5,8],[6,9],[7,10]]) {
     const review=read('apex-showroom-review-v'+version);
     const picks=read('apex-showroom-picks-v'+version);
     if(review || picks) previousRound={...review,picks,revision,previousRound};
@@ -22,7 +22,10 @@ function previousReview() {
   return previousRound;
 }
 export function readReview() {
-  const stored=read(key);
+  // A changed body invalidates only its own surface coordinates. Preserve
+  // the original notes and pins in the prior round of the JSON export.
+  const current=read(key);
+  const stored=current ?? read('apex-showroom-review-v7');
   const notes=Array.isArray(stored?.notes) ? stored.notes.filter(n =>
     n && Object.hasOwn(lineup,n.car) && (n.index===CURRENT || n.index===PREVIOUS)
       && typeof n.text==='string' && typeof n.part==='string') : [];
@@ -34,6 +37,10 @@ export function readReview() {
       drafts[target]={...drafts[old],livery:baseLivery};
       delete drafts[old];
     }
+  }
+  if(!current && stored) {
+    delete drafts[draftId('formB',CURRENT)];
+    return {notes:notes.filter(n=>n.car!=='formB' || n.index!==CURRENT),drafts};
   }
   return {notes,drafts};
 }

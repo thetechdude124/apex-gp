@@ -35,7 +35,9 @@ cam.position.set(6.1, 2.52, -13);
 cam.lookAt(0, 0, 0);
 cam.updateMatrixWorld();
 const box = new THREE.Box3(), point = new THREE.Vector3();
+const only = new URLSearchParams(location.search).get('car');
 for (const [car, index] of Object.entries({ formA: 2, formB: 3, proto1: 4, proto2: 4, falke: 5, marlow: 2, volante: 8, ashford: 0, mercedes: 1 })) {
+  if (only && only !== car) continue;
   const team = TEAMS[index];
   // Use the same paint and graphics as the player's default finish.
   const finish = finishes[car];

@@ -225,3 +225,25 @@ test('GT3 Evo over the Hallberg kerb excites a separate surface voice only on co
   assert.ok(rms(render(kerb)) > .001);
   assert.equal(contact(0), null);
 });
+
+test('F2 at Hallberg triggers the kerb voice only on contact, in the dry and the wet', () => {
+  for (const weather of ['dry','wet']) {
+    const r = new Race(T, { mode:'trial', weather, grid:[{isPlayer:true,vehicle:'formB'}] });
+    const synth = new SurfaceSynth(48000);
+    const left = new Float32Array(8192), right = left.slice();
+    function place(d) {
+      r.place(r.player,1749,d,40);
+      const contacts = tyreContacts(r,r.player,'COCKPIT');
+      synth.set(contacts);
+      synth.render(left,right);
+      return contacts;
+    }
+    assert.equal(place(0),null);
+    assert.equal(rms(left)+rms(right),0);
+    assert.deepEqual(place(6.15).wheels.map(w=>w?.material), ['kerb',undefined,'kerb',undefined]);
+    assert.ok(rms(left)>.001 && rms(left)>rms(right)*1.5);
+    assert.equal(place(0),null);
+    for(let i=0;i<5;i++) synth.render(left,right);
+    assert.equal(rms(left)+rms(right),0);
+  }
+});

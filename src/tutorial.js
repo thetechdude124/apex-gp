@@ -86,7 +86,7 @@ const PAGES = [
   {
     title: 'DRS and ERS: how to overtake',
     body: `${drsSvg}
-      <p>Formula A and Formula B have <b>DRS</b>. It opens a flap in the rear wing for more top speed. You get it when you cross a <b>detection line</b> less than
+      <p>Formula A and Formula 2 have <b>DRS</b>. It opens a flap in the rear wing for more top speed. You get it when you cross a <b>detection line</b> less than
       <b>one second</b> behind another car (from lap 2). The HUD then shows <b class="g">DRS READY</b>; when you reach the zone it flashes
       <b class="g">DRS AVAILABLE</b>: press ${key('SPACE', 'w')} once. It closes by itself when you brake.
       Boards beside the track and green "DRS" paint on the road mark each zone. In time trial you can use it every lap.</p>

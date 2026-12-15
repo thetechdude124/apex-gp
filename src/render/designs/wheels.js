@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { canvasMap, arc, PI, sin, cos, sides } from './surfaces.js';
+import { canvasMap, arc, PI, sin, cos, sides, signedPow } from './surfaces.js';
 
 function lettering(color, open, id, front=true) {
-  const amg=id==='mercedes', pirelli=amg || id==='volante' || id==='marlow', oreca=id==='proto2';
+  const f2=id==='formB', amg=id==='mercedes', pirelli=amg || id==='volante' || id==='marlow', oreca=id==='proto2';
   return canvasMap(1024,1024,g=>{
     g.translate(512,512);
     function line(radius, width, ink, length = PI) {
@@ -17,6 +17,19 @@ function lettering(color, open, id, front=true) {
       g.restore();
     }
     const gold = open ? color : '#ffd154';
+    if(f2) {
+      line(449,2,'#48484a'); line(348,4,'#38383b');
+      for(let j=0;j<2;j++) {
+        word(j?'P ZERO':'PIRELLI',402,j?50:57,.088,gold);
+        if(!j) { g.save(); g.rotate(.022); line(425,7,gold,.275); g.restore(); }
+        g.rotate(PI/2);
+        line(406,28,gold,1.115);
+        line(424,2,'#858486',1.11);
+        word(j?'O U T S I D E':'P I R E L L I   R A C I N G',367,13,.024,'#adadb1');
+        g.rotate(PI/2);
+      }
+      return;
+    }
     line(449, 2, '#4a494b'); line(364, 3, '#333438');
     for (let i=0;i<2;i++) {
       word(oreca ? 'GOODYEAR' : pirelli ? (i ? 'P ZERO' : 'PIRELLI') : i ? 'RACING' : 'TYREX',408,oreca ? 60 : 53,oreca ? .121 : .092,gold);
@@ -53,12 +66,14 @@ export function tireHalfWidth({open,id}, front) {
   if (id==='mercedes') return .1625;
   if (id==='volante' || id==='proto2') return front ? .15 : .155;
   if (!open) return front ? .15 : .163;
+  if(id==='formB') return front ? .1524 : .174;
   return front ? .153 : id==='formA' ? .201 : .185;
 }
 
 function alloyColor({id,index,study,livery}) {
   if(id==='marlow') return [0x444954,0x303237,0x858890,0x363c46][livery];
   if(id==='proto2') return [0x54565c,0x414349,0x81848b,0xa28a5e][livery];
+  if(id==='formB') return 0xc9c9cc;
   if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
   if(id==='mercedes') return [0x353b41,0x41454c,0x947846,0x53565a][livery];
@@ -122,13 +137,13 @@ export function wheels(k, spec, color) {
   const {m, body, low, add, surface, rod, plate, flush, own, count} = k;
   const {open, id, index, a, b, track} = spec;
   const ferrari = id==='volante';
-  const formA = id==='formA';
+  const formA = id==='formA', f2=id==='formB';
   const rubber = new T.MeshStandardMaterial({color:0x18181a,roughness:.76,metalness:.04,side:T.DoubleSide});
   const tread = low ? rubber : new T.MeshStandardMaterial({map:treadMap(),roughness:.78,side:T.DoubleSide});
   const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
   const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open,id),transparent:true,depthWrite:false,roughness:.69});
   const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
-  const caliper = new T.MeshStandardMaterial({color:0xde2815,metalness:.35,roughness:.28});
+  const caliper = new T.MeshStandardMaterial({color:f2 ? 0x796648 : 0xde2815,metalness:.35,roughness:.28});
   const result = [];
   // Build one complete wheel for each axle, including its own upright.
   for (const front of [true,false]) {
@@ -226,10 +241,25 @@ export function wheels(k, spec, color) {
             half-.037+.029*sin(PI*.749*u)+.011*sin(2*PI*t)];
         });
       }
+    } else if(f2 && !low) {
+      // Eight tapering, dished magnesium spokes on the 18-inch O.Z.
+      lathe(alloy,[[.213,half-.061],[.209,half-.012],[.223,half],[.235,half-.002],[.235,half-.028]]);
+      band(m.chrome,.222,.002,half+.002);
+      for(let j=0;j<8;j++) {
+        const a=arc(j,8);
+        surface(alloy,16,12,(u,v)=>{
+          const r=.042+.174*u, t=2*PI*v;
+          const w=(.019-.007*sin(PI*u)+.01*u**5)*signedPow(cos(t),.55);
+          const d=.014*signedPow(sin(t),.58);
+          return [r*cos(a)-w*sin(a),r*sin(a)+w*cos(a),half-.031-.022*sin(PI*u)+d+.017*u];
+        });
+      }
+      disk(alloy,.068,half-.037,.03);
+      band(m.inner,.051,.006,half-.013);
     } else if(spec.study && !low) {
       studyRim(k,alloy,half,index,band,id==='falke' || id==='marlow' || id==='mercedes');
     } else {
-      const num=id==='volante' ? 10 : [10,7,6,8][index];
+      const num=f2 ? 8 : id==='volante' ? 10 : [10,7,6,8][index];
       for (let i=0;i<num;i++) {
         const t=arc(i,num);
         const shape = (pts)=>plate(alloy,pts.map(([x,y])=>[x*cos(t)-y*sin(t),x*sin(t)+y*cos(t)]),half-.032,.027,.002);
@@ -239,9 +269,10 @@ export function wheels(k, spec, color) {
       }
     }
     disk(alloy,.059,half-.037,.041,24);
-    disk(m.inner,.046,half-.015,.021,24);
-    const lock=half-(spec.p2 ? .006 : 0);
-    disk(formA ? m.gold : open ? m.metal : m.gold,.035,lock-.003,.027,12);
+    // Recess the centre lock inside the outer face of the wheel.
+    const lock=half-(f2 ? .012 : spec.p2 ? .006 : 0);
+    disk(m.inner,.046,(f2 ? lock : half)-.015,.021,24);
+    disk(formA || f2 ? m.gold : open ? m.metal : m.gold,.035,lock-.003,.027,12);
     disk(m.black,.019,lock+.012,.007,20);
     if (!low) {
       band(m.metal,.019,.002,lock+.015);
@@ -267,7 +298,7 @@ export function wheels(k, spec, color) {
   }
   function setCompound(hex) {
     if (!open || !wall) return;
-    wall.map.dispose(); wall.map=lettering(hex,true);
+    wall.map.dispose(); wall.map=lettering(hex,true,id);
   }
   own.add(rubber);
   return { wheels:result, setCompound };

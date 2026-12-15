@@ -1,7 +1,7 @@
 // Game tuning in SI units. Gear speeds are metres/second at the rev limiter.
 import { CAR } from './physics.js';
 
-export const CLASSES = { formA: 'FA', formB: 'FB', proto1: 'P1', proto2: 'P2', gtc: 'GT' };
+export const CLASSES = { formA: 'FA', formB: 'F2', proto1: 'P1', proto2: 'P2', gtc: 'GT' };
 export const SETUPS = {
   low: { name: 'Low', detail: 'Straight-line speed', lift: 0.83, drag: 0.91 },
   balanced: { name: 'Medium', detail: 'Balanced', lift: 1, drag: 1 },
@@ -18,7 +18,7 @@ const gtc = {
 
 export const VEHICLES = {
   formA: { name: 'Formula A', classId: 'formA', params: {} },
-  formB: { name: 'Formula B', classId: 'formB', params: {
+  formB: { name: 'Dallara F2 2024', classId: 'formB', params: {
     mass: 795, Iz: 1020, a: 1.79, b: 1.34, h: 0.32, ClA: 3.15, CdA: 1.26, mu: 1.65,
     P: 420e3, steerP: 465e3, ersP: 0, ersCap: 0, drsCd: 0.35, drsCl: 0.57, brakeForce: 41500,
     driveGrip: 0.88, brakeGrip: 0.94, aeroGripX: 0.45,
@@ -72,7 +72,7 @@ export function vehicleId(id) {
 }
 
 // Public links use the make, while saved liveries, rooms and lap times keep their original keys.
-export const vehicleSlug = id => id === 'falke' ? 'porsche' : id === 'marlow' ? 'mclaren' : id === 'volante' ? 'ferrari' : id === 'proto2' ? 'oreca' : id;
+export const vehicleSlug = id => id === 'falke' ? 'porsche' : id === 'marlow' ? 'mclaren' : id === 'volante' ? 'ferrari' : id === 'proto2' ? 'oreca' : id === 'formB' ? 'f2' : id;
 
 // A class lock still allows different models within the host's class (e.g. two GT makes).
 export function roomVehicle(requested, hostVehicle, fieldType) {

@@ -62,7 +62,8 @@ export function buildHeadlights(scene, cars, { pool = 4, floodlit = false } = {}
         // the flare is the lamp seen from in front; it grows a little with distance so far cars still read as lights
         // A roof camera or driver may be ahead of the car origin while
         // still sitting behind the lenses. Keep the actual beam on.
-        const show = THREE.MathUtils.smoothstep(facing, 0.02, 0.45)
+        // The Dallara has no headlamps. Retain the night driving light for visibility.
+        const show = m.userData.vehicle === 'formB' ? 0 : THREE.MathUtils.smoothstep(facing, 0.02, 0.45)
           * THREE.MathUtils.smoothstep(forward, r.at[0], r.at[0] + .35);
         r.mat.opacity = show;
         const size = (r.closed ? 0.42 : 0.3) * (0.7 + 0.6 * show) * (1 + Math.min(dist, 260) * 0.012);

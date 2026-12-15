@@ -20,6 +20,7 @@ const FINISH = {
 //  length (m), height (m)]; the wordmark is drawn 4:1 and the number 2:1. The top number is
 // [x centre (share of wheelbase), across the car (m), along the car (m)].
 const LAYOUT = {
+  f2: { word: [.408, .317, .765, .168], num: [-.168, .552, .248, .17], top: [1.165, .218, -.236] },
   formula: { word: [.45, .40, .9, .22], num: [.12, .5, .5, .25], top: [.86, .3, .16] },
   gt: { word: [.58, .22, .76, .19], num: [.58, .42, .52, .26], top: [1.13, .5, .25] },
   oreca: { word: [.21, .42, .62, .155], num: [.77, .28, .41, .205], top: [1.04, .32, .16] },
@@ -162,6 +163,7 @@ vec3 livPaint(vec3 p, vec3 n) {
   }
   if (abs(up) > .5 && Y > .12 && livTop.y > 0.) {
     vec2 q = vec2((p.z / livTop.y) + .5, (X - livTop.x) * livFrame.y / livTop.z + .5);
+    if (livTop.z < 0.) q.x = 1. - q.x; // face the approaching spectator
     if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.)
       c = livDecalOn(c, livInkOn(livPattern(livTop.x, .9, 0., vec3(0., 1., 0.))), vec2(q.x * .5, q.y * .5));
   }
@@ -203,7 +205,7 @@ export function applyLivery(mat, team, number, frame, { shell = false } = {}) {
     livStyle: { value: style < 0 ? 99 : style },
     livFrame: { value: new T.Vector4(-frame.b, wb, frame.y0, h) },
     livHalf: { value: frame.half },
-    livDecal: { value: decalTexture(frame.make ?? v.partner, v.font, v.spacing, number) },
+    livDecal: { value: frame.family === 'f2' ? decalTexture('dallara', 'italic 900 {px}px Arial', 0, number) : decalTexture(frame.make ?? v.partner, v.font, v.spacing, number) },
     livWord: { value: new T.Vector4(...lay.word) },
     livNum: { value: new T.Vector4(...lay.num) },
     livTop: { value: new T.Vector3(...lay.top) },

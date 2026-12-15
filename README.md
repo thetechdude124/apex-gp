@@ -1,8 +1,10 @@
 # APEX GRAND PRIX
 
-A browser racing game with fictional teams and a mix of original and real-world circuits. Race Formula A, Formula B, two prototypes or one of five GT cars. The ORECA 07 Gibson competes in LMP2. The GT field includes the [Mercedes-AMG GT3 Evo](https://thetechdude124.github.io/apex-gp/?vehicle=mercedes), Ferrari 296 GT3, McLaren 720S GT3 EVO and Porsche 911 RSR. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
+A browser racing game with fictional teams and a mix of original and real-world circuits. Race Formula A, the Dallara F2 2024, two prototypes or one of five GT cars. The ORECA 07 Gibson competes in LMP2. The GT field includes the [Mercedes-AMG GT3 Evo](https://thetechdude124.github.io/apex-gp/?vehicle=mercedes), Ferrari 296 GT3, McLaren 720S GT3 EVO and Porsche 911 RSR. Choose **My class only** or **Multi-class** on the grid menu. Mixed grids show both overall and in-class positions.
 
 [Play Apex Grand Prix](https://thetechdude124.github.io/apex-gp/)
+
+[Inspect the Dallara F2 2024](https://thetechdude124.github.io/apex-gp/showroom/?car=f2) or [hear its Mecachrome V6](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=f2&cam=1&opt=2&mode=auto). The showroom uses the launch blue. Your race car wears the team colours and number you choose.
 
 Open **Showroom** on the main menu to view cars and compare those with earlier models. Inspect the [Ferrari 296 GT3](https://thetechdude124.github.io/apex-gp/showroom/?car=ferrari), [ORECA 07 Gibson](https://thetechdude124.github.io/apex-gp/showroom/?car=oreca), [Prototype Hybrid](https://thetechdude124.github.io/apex-gp/showroom/?car=proto1), [Porsche 911 RSR](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&compare=1), [McLaren 720S GT3 EVO](https://thetechdude124.github.io/apex-gp/showroom/?car=mclaren&livery=2) and [Ashford Vanguard GT](https://thetechdude124.github.io/apex-gp/showroom/?car=ashford&view=quarter), pin feedback to the bodywork or choose a race livery for the [AMG](https://thetechdude124.github.io/apex-gp/showroom/?car=mercedes), ORECA, Ferrari, McLaren or Porsche. [Showroom controls and model history](showroom/README.md)
 
@@ -14,7 +16,7 @@ In **Play with friends**, new rooms start with **Each driver chooses**. The host
 
 Press W, the up arrow, or the controller trigger after lights-out to launch. A new throttle press while all five red lights are on earns a drive-through. An earlier press is free, even if held through the fifth light. Release and press again after lights-out to launch from a hold. Follow the blue pit-entry arrows by the end of lap three, or by the finish on a shorter race, to avoid disqualification. The penalty clears at pit exit. A required tyre change needs its own visit.
 
-A/D or the arrow keys steer. S brakes. Space opens DRS on Formula A and Formula B in eligible zones. Shift deploys electric boost on Formula A and the Prototype Hybrid. C changes camera and H opens the driving guide.
+A/D or the arrow keys steer. S brakes. Space opens DRS on Formula A and Formula 2 in eligible zones. Shift deploys electric boost on Formula A and the Prototype Hybrid. C changes camera and H opens the driving guide.
 
 **Graphics** controls how far away rivals and the time-trial ghost keep their detail. Each of the nine cars has three progressively lighter models. Your own car stays at full detail. In the default chase view, the switches happen at these approximate distances from the camera.
 
@@ -66,7 +68,7 @@ At Santerno, follow the **PIT** arrows on the right after the last double left. 
 
 Ardennes Circuit (Belgium) is 7.004 km. Choose **Day** or **Night**. The road climbs out of the valley over a blind crest, with 102 m of relief across the lap. The tyre model follows six kerb profiles and recessed gravel traps. [Ardennes survey and sources](src/sim/ardennes/README.md)
 
-At Ardennes, one pit exit opens automatically for the whole grid. If every car is Formula A or Formula B, merge just past the first hairpin. If any other class joins, everyone continues past the downhill garages. **Take the wheel at the green PIT EXIT line.** On the longer route, drive the separate lane up through Eau Rouge and Raidillon, then merge left onto the Kemmel straight when clear.
+At Ardennes, one pit exit opens automatically for the whole grid. If every car is Formula A or Formula 2, merge just past the first hairpin. If any other class joins, everyone continues past the downhill garages. **Take the wheel at the green PIT EXIT line.** On the longer route, drive the separate lane up through Eau Rouge and Raidillon, then merge left onto the Kemmel straight when clear.
 
 Circuit del Vallès (Catalonia, Spain) replaces the earlier layout. The 4.657 km circuit has 14 turns, two DRS zones and the fast final sector. The track and tyre contact use the same pavement mesh. Existing Valles links still work. [Valles survey and sources](src/sim/valles/README.md)
 

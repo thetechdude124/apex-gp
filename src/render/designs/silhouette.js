@@ -28,7 +28,7 @@ function formula(k, spec) {
   loft(m.paint,[[-b,.46,.73,.09],[-.54,.53,.94,.2],[0,.56,1.04,.19]],1,4,8);
   for(const s of sides) {
     loft(m.paint,[[-b,.18,.32,.08,.3],[-.46,.16,.58,.25,pod-.25],
-      [.42,.18,.61,.26,pod-.26],[junior?.65:.94,.25,.54,.19,pod-.23]],s,4,8);
+      [.42,.18,.61,.26,pod-.26],[junior?.79:.94,.25,.54,.19,pod-.23]],s,4,8);
     box(m.accent,[0,.42,s*pod],[1.12,.041,.012]);
   }
   box(m.carbon,[-.2,.092,0],[2.5,.099,2*pod]);
@@ -38,7 +38,14 @@ function formula(k, spec) {
   box(m.carbon,[tip-.26,.12,0],[.55,.08,span*2],-.18);
   box(m.paint,[tip-.47,.212,0],[.22,.06,span*2],-.23);
   add(m.accent,new SphereGeometry(.14,6,4).translate(driverEye[0]-.024,driverEye[1]-.022,0));
-  wing(k,tail,top-.08,junior?.558:.616,.41,.24,.085,true);
+  if(junior) {
+    const arch=t=>.947-.139*t**4;
+    k.surface(m.trim,10,2,(u,v)=>[tail+.393*v,arch(2*u-1)-.123*v,(u-.5)*1.17]);
+    for(const s of sides) {
+      box(m.paint,[tail+.205,.53,.51*s],[.347,.466,.028],.068);
+      box(m.carbon,[tail+.407,.578,.098*s],[.064,.602,.031]);
+    }
+  } else wing(k,tail,top-.08,.616,.41,.24,.085,true);
   box(m.red,[tail,.262,0],[.025,.098,.078]);
 }
 

@@ -204,9 +204,10 @@ export function workshop(colors, low, number, partner, density = 0, fine = 1) {
     const mat = new T.MeshStandardMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false,
       roughness:.36,metalness:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     surface(mat,nx,ny,point);
+    return mat;
   }
   function label(word, point, ink='#fff', aspect=4, size=.82, background=null) {
-    graphic((g,w,h)=>{
+    return graphic((g,w,h)=>{
       if (background) { g.fillStyle=background; g.fillRect(0,0,w,h); }
       g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=ink;
       g.font='italic 1000 '+h*size+'px "Arial Black", "Helvetica Neue", Arial, sans-serif';

@@ -544,7 +544,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=16`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=17`;
     $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -1048,7 +1048,7 @@ function drawMfd() {
   const gear = b.gear === -1 ? 'R' : b.gear === 0 ? 'N' : String(b.gear);
   const kmh = Math.round(b.speed() * 3.6), ers = b.p.ersCap ? Math.round(b.ers / b.p.ersCap * 100) : '–';
   const amg = player.vehicle === 'mercedes';
-  const rpm = (amg || player.vehicle === 'volante' || player.vehicle === 'proto2') ? Math.round(b.rpm / 10) * 10 : null;
+  const rpm = (amg || player.vehicle === 'volante' || player.vehicle === 'proto2' || player.vehicle === 'formB') ? Math.round(b.rpm / 10) * 10 : null;
   const key = `${rev}|${gear}|${kmh}|${rpm ?? ers}|${player.pos}|${player.lap}|${b.drsOpen}`;
   if (key === mfd.key) return;
   mfd.key = key;
@@ -1158,7 +1158,9 @@ function syncCars(dt) {
     const target = b.drsOpen ? 0.46 : 0;
     if (ud.flapPivot) ud.flapPivot.rotation.z += (target - ud.flapPivot.rotation.z) * Math.min(1, dt * 14);
     // GT brake strips, harvesting blink and a separate rain lamp where fitted.
-    const bright = ud.eye ? (e.input?.brake || 0) > 0.12 : b.harvest > 0.2 && blink;
+    // The non-hybrid F2 blinks its single rear LED in the wet.
+    const warning = ud.vehicle === 'formB' ? race.rain > .02 || race.wetness > .3 : b.harvest > .2;
+    const bright = ud.eye ? (e.input?.brake || 0) > 0.12 : warning && blink;
     const runningLight = ud.rainLight ? (world.night ? 2.4 : 0.9) : (world.night ? 1.5 : 0.4);
     ud.rearLight.material.emissiveIntensity = bright ? 5 : runningLight;
     if (ud.rainLight) ud.rainLight.material.emissiveIntensity = race.rain > 0.02 || race.wetness > 0.3 ? 9 : 0;

@@ -5,7 +5,7 @@ import { tireHalfWidth } from './wheels.js';
 export function runningGear(k,spec,mono) {
   const {m,rod,oval}=k;
   const {a,b,radius:r,track}=spec;
-  const senior=spec.id==='formA';
+  const senior=spec.id==='formA', detailed=senior || spec.id==='formB' && !k.low;
   // The inner face is shared with the wheel builder. Uprights overlap the
   // backing plate, and every arm starts inside the sampled chassis surface.
   for(const front of [true,false]) for(const s of sides) {
@@ -34,20 +34,20 @@ export function runningGear(k,spec,mono) {
     ]) {
       const root=mount(dx,t), r0=radius*(senior?1.21:1);
       const at=t=>root.map((v,i)=>mix(v,joint[i],t));
-      if(senior && joint!==link) {
+      if(detailed && joint!==link) {
         // A thin trailing edge and a fuller leading edge at the tub.
         k.surface(m.carbon,9,16,(u,v)=>{
           const [x,y,z]=at(u), ang=2*PI*v, w=r0*(1-.18*u);
           return [x+w*(1.8-.52*u*u)*cos(ang),y+w*sin(ang)*(1+.22*cos(ang)),z];
         });
       } else rod(m.carbon,root,joint,r0,r0*.8);
-      if(senior && !k.low) {
+      if(detailed && !k.low) {
         rod(m.mesh,at(.01),at(.106),r0*1.29,r0*1.13,16);
         rod(m.metal,at(.092),at(.113),r0*1.15,r0*1.13,16);
         rod(m.mesh,at(.865),joint,r0*.95,r0*.83,16);
       }
     }
-    if(!senior) continue;
+    if(!detailed) continue;
     // Steering arm, bearing caps and the rear half-shaft with CV boots.
     rod(m.mesh,lower,link,.018,.017);
     rod(m.mesh,link,upper,.017,.018);

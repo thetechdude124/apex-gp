@@ -6,6 +6,7 @@ import { VisibleGroup } from '../rivals.js';
 import { workshop, sides } from './surfaces.js';
 import { rearview } from './rearview.js';
 import { fixedWheels, wheels } from './wheels.js';
+import { dallara, F2 } from './f2.js';
 import { formula } from './formula.js';
 import { prototype } from './prototype.js';
 import { buildAMG } from './amg/body.js';
@@ -68,9 +69,10 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team,number);
   // Keep the simulation's balance and contact points independent of the
   // homologated visual wheelbase (2660 mm on the Ferrari).
-  const {a,b}=id==='volante' ? {a:1.455,b:1.205} : carParams(id);
+  const {a:front,b}=id==='volante' ? {a:1.455,b:1.205} : carParams(id);
+  const a=id==='formB' ? F2.wheelbase-b : front;
   const radius=open ? .36 : family==='prototype' ? .347 : .341;
-  const track=open ? (id==='formB' ? .917 : .984) : family==='prototype' ? .947 : .976;
+  const track=open ? (id==='formB' ? F2.width/2-.006 : .984) : family==='prototype' ? .947 : .976;
   const spec={ id, study, index:study ? index : car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
   spec.livery=finish;
   const colors=car.options[spec.livery].slice(1,4);
@@ -89,16 +91,20 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   for(const material of [m.trim,m.accent]) {
     material.polygonOffset=true; material.polygonOffsetFactor=-1; material.polygonOffsetUnits=-1;
   }
-  const build = id==='mercedes' ? buildAMG : id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : open ? formula : family==='prototype' ? prototype : grandTourer;
+  const build = id==='mercedes' ? buildAMG : id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : id==='formB' ? dallara
+    : open ? formula : family==='prototype' ? prototype : grandTourer;
   const profile = build(k,spec);
 
   const meshes=k.flush();
   let flapPivot=null;
   if(spec.flap) {
-    const flap=meshes.get(spec.flap);
     flapPivot=new T.Group(); flapPivot.position.set(...spec.flapAt);
-    flap.position.copy(flapPivot.position).negate();
-    flapPivot.add(flap); body.add(flapPivot);
+    for(const material of [spec.flap,...(spec.flapMarks || [])]) {
+      const flap=meshes.get(material);
+      flap.position.copy(flapPivot.position).negate();
+      flapPivot.add(flap);
+    }
+    body.add(flapPivot);
   }
   const mirrors=sides.map(side=>{
     const [x,y,z]=spec.mirror;
@@ -124,7 +130,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     paint:m.paint,rearLight:meshes.get(m.red),rainLight:meshes.get(m.rain),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
   // Every team car wears its team's livery; the player's chosen finish keeps its own graphics.
-  const frame = liveryFrame(body, m.paint, spec.a, spec.b, spec.p2 ? 'oreca' : family);
+  const frame = liveryFrame(body, m.paint, spec.a, spec.b, spec.p2 ? 'oreca' : id==='formB' ? 'f2' : family);
   if (id==='mercedes') frame.make='AMG';
   if (id==='volante') frame.make='Ferrari';
   if (spec.p2) frame.make='ORECA';

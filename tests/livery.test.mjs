@@ -43,3 +43,32 @@ for (const id of ['falke', 'marlow']) test(id + ' keeps a chosen finish on the p
   assert.equal(car.userData.paint.userData.livery, undefined);
   car.userData.dispose();
 });
+
+test('the Dallara F2 2024 keeps its launch dimensions, camera positions and hinged DRS across presets', async () => {
+  const { Box3, Vector3 } = await import('three');
+  const { vehicleId, vehicleSlug, carParams } = await import('../src/sim/vehicles.js');
+  assert.equal(vehicleId('f2'),'formB');
+  assert.equal(vehicleSlug('formB'),'f2');
+  assert.equal(VEHICLES.formB.name,'Dallara F2 2024');
+  assert.equal(carParams('formB').L,3.13); // historical simulation and replay wheelbase
+  for (const fine of [1,.62,.5,0]) {
+    const car=buildDesign('formB',defaultDesign.formB,{low:!fine,fine,team:TEAMS[3],number:6});
+    try {
+      const { wheels, flapPivot, mirrors, driverEye, pod, paint }=car.userData;
+      const bounds=new Box3().setFromObject(car,true);
+      const {x,z}=bounds.getSize(new Vector3());
+      assert.ok(Math.abs(x-5.284)<.001 && Math.abs(z-1.9)<.001 && Math.abs(bounds.max.y-1.097)<.001);
+      assert.ok(Math.abs(bounds.min.y)<.001);
+      assert.ok(Math.abs(wheels[0].steer.position.x-wheels[2].steer.position.x-3.135)<1e-5);
+      assert.equal(mirrors.length,2);
+      assert.ok(driverEye[1]>.8 && driverEye[1]<.85 && pod[1]>bounds.max.y);
+      assert.ok(paint.userData.livery.livNum.value.x<0, 'number must sit aft of the rear axle');
+      assert.equal(flapPivot.children.length,fine ? 2 : 1);
+      const before=new Box3().setFromObject(flapPivot,true);
+      flapPivot.rotation.z=.46;
+      const after=new Box3().setFromObject(flapPivot,true);
+      assert.ok(after.min.y>before.min.y && after.min.x>bounds.min.x);
+      assert.ok(after.max.y<bounds.max.y);
+    } finally { car.userData.dispose(); }
+  }
+});

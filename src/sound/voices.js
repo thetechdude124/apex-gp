@@ -88,7 +88,7 @@ export const ORIGINALS = {
       bite: .51, body: 1.54, rasp: .81, lift: .44, intake: .93, spread: 1.65, boost: 1.5 }),
   ],
   formB: [
-    tune(fbEngine, 'race24', 'Formula B · Race', 'A coarse midrange growl, then a short rush of air as the throttle closes.', {
+    tune(fbEngine, 'race24', 'Mecachrome · Race', 'A coarse midrange growl, then a short rush of air as the throttle closes.', {
       pipes: [3.21, 3.92], bank: .67, peaks: [194, 466, 1040, 2120], airbox: 410,
       bite: .48, body: 1.46, rasp: .98, lift: .58, intake: .62, spread: 1.31 }),
     tune(fbEngine, 'bark24', 'Short collector', 'Dry, close exhaust pulses with a harder crack on downshifts.', {
@@ -265,15 +265,15 @@ const roundTwo = {
       airbox: 398, body: 1.11, intake: .92, length: 1.03, mesh: .72, level: .92 }),
   ],
   formB: [
-    revise(inlet, 'fb-pulse', 'Formula B · Induction', 'A stronger intake beat and short, distinct flutter when you lift.', {
+    revise(inlet, 'fb-pulse', 'Mecachrome · Induction', 'A stronger intake beat and short, distinct flutter when you lift.', {
       returnMs: 2.26, fullness: .85, response: .71, pipes: [2.97, 3.67], airbox: 452, body: 1.08, boost: .83, level: .96 }),
-    revise(inlet, 'fb-pull', 'Formula B · Midrange', 'A quicker bark out of slow corners and less air noise on a long straight.', {
+    revise(inlet, 'fb-pull', 'Mecachrome · Midrange', 'A quicker bark out of slow corners and less air noise on a long straight.', {
       returnMs: 1.61, fullness: .66, response: 1.12, pipes: [3.19, 3.74], bank: .68,
       peaks: [214, 530, 1160, 2140], airbox: 572, boost: .57, lift: 1.38, length: .91 }),
-    revise(inlet, 'fb-long', 'Formula B · Long inlet', 'Inlet chatter over the longer, lower exhaust of the second pick.', {
+    revise(inlet, 'fb-long', 'Mecachrome · Long inlet', 'Inlet chatter over the longer, lower exhaust of the second pick.', {
       returnMs: 3.52, fullness: 1.12, response: .57, pipes: headers.ex.pipeMs, bank: .71,
       peaks: [166, 398, 865, 1740], airbox: 372, rasp: .89, body: 1.22, length: 1.08, level: .84 }),
-    revise(headers, 'fb-roll', 'Formula B · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
+    revise(headers, 'fb-roll', 'Mecachrome · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
       returnMs: 2.91, fullness: .74, response: .85, pipes: [4.34, 5.19], airbox: 344,
       bank: .69, lift: 1.18, intake: 1.18, length: .96, boost: .77 }),
   ],
@@ -413,15 +413,20 @@ export const VOICES = {
       peaks: [184, 476, 1020, 2010], body: 1.12, lift: 1.4, length: 1.13, level: .92 }),
   ],
   formB: [
-    evolve(longFb, 'fb-valley', 'Formula B · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
+    evolve(longFb, 'fb-valley', 'Mecachrome · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
       outlet: [4.53, 1510, .48, .71], pipes: [3.61, 4.86], bank: .64, airbox: 418, intake: 1.18, boost: .83 }),
-    evolve(longFb, 'fb-punch', 'Formula B · Pickup', 'Shorter pipes and a crisp V6 bark when you pick up the throttle.', {
+    // Upgrade the existing race pick in place. Its V6 synth is the offline fallback.
+    { onboard: { model: 'f2', cyclesAtLimit: 8750 / 120 },
+      ...evolve(longFb, 'fb-punch', 'Mecachrome · Onboard', 'F2 2024 stereo V6 cycles, turbo release and six-speed Hewland whine.', {
       outlet: [3.56, 2190, .57, 1.1], pipes: [3.12, 4.06], bank: .78, response: 1.1, returnMs: 2.61,
       peaks: [201, 516, 1140, 2200], airbox: 483, length: .9, boost: .66 }),
-    evolve(overrun, 'fb-drum', 'Formula B · Low drum', 'A deep rolling note that breaks up into separate pops on lift.', {
+      // Effective mesh ratios, estimated from the onboard. Use shaft speed
+      // during rev matching so this line can move independently of the V6.
+      trans: { teeth: [46, 39, 34, 29, 25, 23], finalTeeth: 23, gain: .018, straight: { ratio: 1.72, caseHz: 1490, coast: .64, edge: .23, final: .46 } } },
+    evolve(overrun, 'fb-drum', 'Mecachrome · Low drum', 'A deep rolling note that breaks up into separate pops on lift.', {
       outlet: [6.21, 1080, .64, .4], pipes: [4.62, 5.54], bank: .57, body: 1.16, intake: .8,
       returnMs: 3.8, rasp: .85, lift: 1.12, level: .91 }),
-    evolve(overrun, 'fb-blip', 'Formula B · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
+    evolve(overrun, 'fb-blip', 'Mecachrome · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
       outlet: [3.74, 1950, .52, .93], pipes: [3.61, 4.69], bank: .83, response: 1.25, airbox: 457,
       peaks: [204, 477, 1220, 2320], length: .9, lift: .78, level: 1.04 }),
   ],

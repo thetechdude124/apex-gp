@@ -400,7 +400,9 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   const p2Draft={part:'Mirrors',text:'Keep the mirrors'};
   writeReview({notes:[],drafts:{'proto2-0':p2Draft}});
   assert.deepEqual(readReview().drafts,{[draftId('proto2',CURRENT,1)]:{...p2Draft,livery:1}});
-  writeReview({notes:[],drafts:{}});
+  // Start the legacy migration with no current review. Even an empty
+  // current review deliberately takes precedence over an archived one.
+  data.clear();
   const previous={'falke':3,'ashford':3,'volante':1,'marlow':2};
   const oldPin={car:'falke',index:3,type:'Change',part:'Rear end',text:'Revise',pin:[-2,.65,.4]};
   data.set('apex-showroom-picks-v1','{"formA":0}');
@@ -429,7 +431,7 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.equal(parseSelection(new URLSearchParams('car=proto2&livery=1')).livery,0);
   assert.equal(readLivery('proto2'),3);
   const clean=report(review).json;
-  assert.equal(clean.revision,10);
+  assert.equal(clean.revision,11);
   assert.deepEqual(clean.previousRound.picks,retired);
   assert.deepEqual(clean.previousRound.notes,[oldPin]);
   assert.equal(clean.previousRound.revision,9);
@@ -451,9 +453,10 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
     assert.deepEqual(car.designs.map(d=>d.name),car.id==='mercedes'?[versions[0]]:versions);
   }
   const feedback={part:'Headlights',text:'Keep the LED strip'};
-  data.set('apex-showroom-review-v7',JSON.stringify({drafts:{'volante-0':feedback}}));
+  data.set('apex-showroom-review-v7',JSON.stringify({drafts:{'volante-0':feedback,'proto2-0':p2Draft}}));
   const moved=readReview();
   assert.deepEqual(moved.drafts[draftId('volante',CURRENT,1)],{...feedback,livery:1});
+  assert.deepEqual(moved.drafts[draftId('proto2',CURRENT,1)],{...p2Draft,livery:1});
   assert.match(report(moved).summary,/Rosso Corsa .*Keep the LED strip/);
   const note={car:'falke',index:CURRENT,livery:3,type:'Like',part:'Taillights',text:'Keep this lens',
     pin:[-2,.71,.63],camera:{view:'quarter',yaw:-141,lift:10,zoom:1.24,pan:[0,0]}};
@@ -498,4 +501,26 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   data.set('apex-showroom-picks-v6','{');
   assert.equal(readLivery(),1);
   assert.deepEqual(readReview(),review);
+});
+
+test('only pins and drafts on the replaced Formula B surface move to review history', t => {
+  const stored = { notes: [
+    {car:'formB',index:CURRENT,text:'Nose',part:'Front',pin:[2,.2,0]},
+    {car:'formB',index:PREVIOUS,text:'Wing',part:'Rear'},
+    {car:'falke',index:CURRENT,text:'Keep',part:'Roof'},
+  ], drafts: {'formB-0':{text:'Old'},'formB-1':{text:'Earlier'}} };
+  const data = new Map([['apex-showroom-review-v7',JSON.stringify(stored)]]);
+  const original = globalThis.localStorage;
+  globalThis.localStorage = {getItem:k=>data.get(k), setItem:(k,v)=>data.set(k,v)};
+  t.after(()=>{ if(original) globalThis.localStorage=original; else delete globalThis.localStorage; });
+  const current=readReview();
+  assert.deepEqual(current.notes,stored.notes.slice(1));
+  assert.deepEqual(current.drafts,{'formB-1':{text:'Earlier'}});
+  current.drafts['formB-0']={text:'New'};
+  writeReview(current);
+  assert.deepEqual(readReview(),current);
+  const prior=report(current).json.previousRound;
+  assert.equal(prior.revision,10);
+  assert.deepEqual(prior.notes,stored.notes);
+  assert.deepEqual(prior.drafts,stored.drafts);
 });

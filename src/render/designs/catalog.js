@@ -11,8 +11,8 @@ function series(tab,name,family,number,source,preferred,colors) {
 export const CARS = {
   formA: series('FA','Formula A','formula',16,0,2,
     ['#e41926','#14151b','#ffebeb','#ba1020','#fd3942']),
-  formB: series('FB','Formula B','formula',8,3,1,
-    ['#692adf','#25113b','#fe86c7','#4b28ad','#8350f7']),
+  formB: series('F2','Dallara F2 2024','formula',8,3,1,
+    ['#163474','#0a1022','#22baff','#b60d23','#f1d329']),
   proto1: series('P1','Prototype Hybrid','prototype',7,3,2,
     ['#47485b','#121217','#f75921','#323642','#6d7084']),
   proto2: oreca,

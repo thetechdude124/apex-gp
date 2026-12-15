@@ -10,7 +10,7 @@ export const lineup=Object.fromEntries(Object.entries(VEHICLES).map(([id,vehicle
   const car=CARS[id];
   const predecessor=car.family==='prototype';
   const previousId=predecessor?'hybrid':id;
-  const previousName=id==='falke'?'Porsche 911 GT3 R':id==='marlow'?'McLaren 720S GT3':predecessor?'Hybrid prototype':vehicle.name;
+  const previousName=id==='formB'?'Formula B':id==='falke'?'Porsche 911 GT3 R':id==='marlow'?'McLaren 720S GT3':predecessor?'Hybrid prototype':vehicle.name;
   const date=id==='mercedes'?null:'Dec 8, 2026';
   return [id,{
     tab:car.tab, name:vehicle.name, number:car.number,

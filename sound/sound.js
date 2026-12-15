@@ -6,7 +6,7 @@ import { createDrive } from './drive.js';
 const $ = id => document.getElementById(id);
 const cars = {
   formA: ['Formula A', '1.6 L turbo V6 hybrid'],
-  formB: ['Formula B', '3.4 L V6  ·  Single turbo'],
+  formB: [VEHICLES.formB.name, '3.4 L Mecachrome V6  ·  Single turbo'],
   proto1: ['Prototype Hybrid', 'Hybrid  ·  7-speed sequential'],
   proto2: [VEHICLES.proto2.name, 'LMP2  ·  Gibson GK428  ·  4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
   falke: [VEHICLES.falke.name, 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
@@ -55,7 +55,7 @@ function persist(key, obj) {
 }
 
 $('tabs').innerHTML = Object.entries(cars).map(([id, [name]]) =>
-  `<button data-car="${id}"><img src="./cars/${id}.webp?v=16" alt="">${name}</button>`).join('');
+  `<button data-car="${id}"><img src="./cars/${id}.webp?v=17" alt="">${name}</button>`).join('');
 $('cams').innerHTML = cameras.map((name, i) => `<button data-cam="${i}">${name}</button>`).join('');
 
 function profiles() { return ROUNDS[round][carId]; }
@@ -101,7 +101,7 @@ function render() {
   $('cams').firstElementChild.textContent = CLOSED[carId] ? 'Roof cam' : 'T-cam';
   for (const btn of $('cams').children) btn.setAttribute('aria-pressed', CAMS[btn.dataset.cam] === cam);
   for (const btn of $('modes').children) btn.setAttribute('aria-pressed', btn.dataset.mode === mode);
-  $('gearMix').hidden = !['falke', 'volante', 'marlow', 'proto2', 'mercedes'].includes(carId);
+  $('gearMix').hidden = !['falke', 'volante', 'marlow', 'proto2', 'mercedes', 'formB'].includes(carId);
   for (const btn of $('gearMix').children) btn.setAttribute('aria-pressed', btn.dataset.mix === gearbox);
   $('gearHint').hidden = gearbox !== 'only' || !['manual', 'rev'].includes(mode);
   $('gearHint').textContent = mode === 'rev' ? 'Select a driving mode to engage the gears.' : 'Press W or Throttle to get moving.';
@@ -147,7 +147,7 @@ function changeCar(id, option, reference) {
   $('speed').max = params.rpmMax;
   $('speed').value = params.rpmMax * .8;
   $('title').textContent = VEHICLES[id].name;
-  $('car').src = './cars/' + id + '.webp?v=16';
+  $('car').src = './cars/' + id + '.webp?v=17';
   reset();
   showRound(round, option, reference);
 }
