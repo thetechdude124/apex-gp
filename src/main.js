@@ -545,7 +545,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=18`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=19`;
     $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {

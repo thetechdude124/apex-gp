@@ -99,12 +99,12 @@ export function tireHalfWidth({open,id,sf21}, front) {
 
 function alloyColor({id,index,study,livery,sf21}) {
   if(sf21) return 0xc1bcb5;
+  if(id==='mercedes') return [0x353b41,0x41454c,0x947846,0x53565a][livery];
   if(id==='marlow') return [0x444954,0x303237,0x858890,0x363c46][livery];
   if(id==='proto2') return [0x54565c,0x414349,0x81848b,0xa28a5e][livery];
   if(id==='formB') return 0xc9c9cc;
   if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
-  if(id==='mercedes') return [0x353b41,0x41454c,0x947846,0x53565a][livery];
   return id==='volante' ? [0x54545d,0x93969d,0xb8974f,0x55575a][livery] : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
 }
 

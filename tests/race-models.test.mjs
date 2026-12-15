@@ -60,7 +60,10 @@ test('the racing models load with the game import map', {
         assert.equal(data.livery, livery);
         assert.ok(data.rainLight && data.rainLight.material !== data.rearLight.material);
         assert.equal('#' + data.paint.color.getHexString(), CARS.mercedes.options[livery][1]);
-        for (const {steer, front} of data.wheels) {
+        const rimColor = [0x353b41, 0x41454c, 0x947846, 0x53565a][livery];
+        for (const {steer, spin, front} of data.wheels) {
+          assert.ok(spin.children.some(mesh => mesh.material.color.getHex() === rimColor),
+            'AMG rim finish for livery ' + livery);
           assert.equal(steer.position.x, front ? car.a : -car.b);
           assert.equal(mm(steer.position.y * 2), front ? 680 : 705);
         }
