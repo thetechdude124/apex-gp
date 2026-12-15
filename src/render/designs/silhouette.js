@@ -172,9 +172,14 @@ function gt(k, spec, shell) {
     : {span:1.02,chord:.37,height:shell.wing,pitch:0});
   wing(k,tail-(shell.foil?.overhang ?? (shell.evo ? .31 : study ? .23 : .16)),height+pitch/2,span,chord,.63,.49);
   // Follow the rounded rear corners so the lamps stay outside the paint.
-  const bar = id==='ashford' || shell.rsr, lightY = shell.evo ? .723 : id==='mercedes' ? .652 : shell.rsr ? .687 : bar ? .71 : id==='volante' ? .713 : .55;
+  const lightY = shell.evo ? .723 : id==='mercedes' ? .652 : shell.rsr ? .687 : id==='volante' ? .713 : .55;
   for(const s of sides) {
-    fascia(tail,m.red,s*(bar?0:.43),s*.91,lightY,lightY+.032,-.032);
+    if(id==='ashford') {
+      surface(m.red,8,1,(u,v)=>{
+        const f=.944*u, [x,,z]=deck(tail,s*f);
+        return [x-.032,shell.bridge(f)+.027*v-.011,z];
+      });
+    } else fascia(tail,m.red,s*(shell.rsr?0:.43),s*.91,lightY,lightY+.032,-.032);
     surface(m.lens,1,1,(u,v)=>{
       const [x,y,z]=deck(nose-.14-.21*u,s*(.596+.245*v));
       return [x+.02,y+.031,z];

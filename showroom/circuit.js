@@ -4,7 +4,7 @@ import { treeGeometry, foliageMaterial, foliageLight } from '../src/render/natur
 import { treeAtlas } from '../src/render/scenery_textures.js';
 import { canvasMap } from '../src/render/designs/surfaces.js';
 
-export function instruments() {
+export function instruments(mark='APEX GP') {
   const map=canvasMap(512,256,(g,w,h)=>{
     g.fillStyle='#080b0d'; g.fillRect(0,0,w,h);
     for(let i=0;i<15;i++) {
@@ -18,7 +18,7 @@ export function instruments() {
     text(256,193,'4',161,'#eaff50');
     text(86,88,'KM/H',27,'#8bcaff'); text(86,167,'164',71);
     text(420,88,'DELTA',27,'#8bcaff'); text(420,156,'−0.12',48,'#60f582');
-    text(80,226,'L 03',28); text(256,226,'APEX GP',22,'#b3c0c8');text(428,226,'01:12.4',27);
+    text(80,226,'L 03',28); text(256,226,mark,22,'#b3c0c8');text(428,226,'01:12.4',27);
   });
   return new T.MeshBasicMaterial({map,toneMapped:false});
 }

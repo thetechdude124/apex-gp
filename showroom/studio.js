@@ -5,7 +5,7 @@ import { hasLiveries } from './catalog.js';
 import { circuit, instruments } from './circuit.js';
 import { fitShowroomDriver } from '../src/render/carmodel.js';
 import { CARS } from '../src/render/designs/catalog.js';
-import { finishIndex } from '../src/render/designs/studies/catalog.js';
+import { validLivery } from '../src/render/designs/studies/catalog.js';
 
 const radians=Math.PI/180;
 // Close-ups orbit a point on the car. Store the minimum field width and
@@ -39,7 +39,7 @@ function detailFor(mesh,key) {
     const shift=target[0]>1 ? .211 : target[0]<-1 ? .175 : 0;
     return {target:[target[0]+shift,target[1],target[2]],size};
   }
-  if(vehicle==='ashford' && target[0]>1) return {target:[target[0]-.124,target[1],target[2]],size};
+  if(vehicle==='ashford' && target[0]>1) return {target:[target[0]-.039,target[1],target[2]],size};
   if(CARS[vehicle].family==='prototype') {
     const [x,y,z]=target;
     const offset=Math.abs(x)>1.9 ? Math.sign(x)*.27 : 0;
@@ -191,10 +191,12 @@ export class Studio {
         return new T.MeshBasicMaterial({map:target.texture,toneMapped:false});
       });
     }
+    const display=id==='ashford' && data.design!=null
+      ? (this.amrDisplay??=instruments('VANTAGE GT3')) : this.display;
     if(!data.driver) {
       const [,color,,color2]=CARS[id].options[data.livery];
-      data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},this.display);
-    } else if(data.screen && !data.cockpit) data.screen.material=this.display;
+      data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},display);
+    } else if(data.screen && !data.cockpit) data.screen.material=display;
     for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
     data.driver.visible=pod;
     const position=pod ? data.pod ?? [-.38,(data.roofHeight ?? .94)+.23,0] : data.eye ?? data.driverEye ?? [.34,.80,0];
@@ -210,7 +212,7 @@ export class Studio {
   }
   load(id,versions,clay=false,choice) {
     const next=versions.map(i=>{
-      const livery=hasLiveries(id,i)?finishIndex(choice):undefined;
+      const livery=hasLiveries(id,i)?validLivery(id,choice):undefined;
       return this.models.find(c=>c.id===id && c.i===i && c.clay===clay && c.livery===livery) ||
         {id,i,clay,livery,mesh:showModel(id,i,{clay,livery,onboard:this.onboard}),onboard:this.onboard};
     });

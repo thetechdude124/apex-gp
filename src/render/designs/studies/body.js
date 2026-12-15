@@ -1,3 +1,4 @@
+import { vantageDoor, vantageMirrors } from './aston.js';
 import { cos,mix,PI,sides,sin } from '../surfaces.js';
 import { aperture,cabin } from '../cabin.js';
 import { skin,panels,join,line } from './skin.js';
@@ -6,12 +7,11 @@ import { floor } from './floor.js';
 import { noseDetails } from './nose.js';
 import { tailDetails } from './rear.js';
 
-export function mirrors(k,spec,{rsr,roof,deck}) {
-  const curved=rsr || spec.id==='mercedes';
+export function mirrors(k,spec,{roof,deck}) {
   const {m,loft,surface}=k;
-  const x=roof[0]-(spec.id==='mercedes'?.067:curved?.137:.096), y=curved?.919:.948, z=curved?1.054:1.018;
-  spec.mirror=[x-(curved?.059:.052),y,z];
-  spec.curvedMirrors=curved;
+  const x=roof[0]-(spec.id==='mercedes'?.067:.137), y=.919, z=1.054;
+  spec.mirror=[x-.059,y,z];
+  spec.curvedMirrors=true;
   for(const s of sides) {
     const root=deck(x,s*.833);
     // Sweep an elliptical stay into the underside of the mirror housing.
@@ -20,77 +20,73 @@ export function mirrors(k,spec,{rsr,roof,deck}) {
       const angle=PI*2*t;
       const dy=y-.014-root[1]-.023*PI*cos(u*PI);
       const dz=z-.833+.021*PI*cos(u*PI);
-      const cross=(curved?.012:.015)*sin(angle)/Math.hypot(dy,dz);
+      const cross=.012*sin(angle)/Math.hypot(dy,dz);
       return [mix(root[0],x+.004,u)+(.031+.009*(1-u))*cos(angle),
         mix(root[1]-.009,y-.023,u)-.023*sin(u*PI)+cross*dz,
         s*(mix(.833,z,u)+.021*sin(PI*u)-cross*dy)];
     };
     aperture(k,(u,t,d)=>deck(x+.052*u,s*(.833+.027*t),d+.002),m.trim,m.carbon,.17,.635);
     surface(m.carbon,25,16,stay);
-    if(curved) {
-      // A taper in both plan and elevation, with a separate rolled rim
-      // around the live rear-view glass and a painted upper shell.
-      const housing=loft(m.carbon,[
-        [x-.056,y-.049,y+.049,.109,z,.44],
-        [x-.029,y-.057,y+.055,.118,z,.56],
-        [x+.034,y-.052,y+.048,.11,z-.009,.67],
-        [x+.089,y-.028,y+.023,.077,z-.026,.81],
-        [x+.108,y-.009,y+.007,.039,z-.037,.97],
-      ],s,32,36);
-      const cap=(u,t)=>{
-        const [a,b,c]=housing(x-.046+.149*u,(t-.5)*(2.53+.43*u));
-        return [a,b+.003,c+.001*s*(t-.5)];
-      };
-      surface(spec.id==='mercedes'?m.paint:m.accent,26,17,cap);
-      k.tube(m.inner,line(35,t=>housing(x-.05,2*PI*t)),.003);
-      k.tube(m.trim,line(38,t=>housing(x-.056,2*PI*t)),.004);
-      if(!k.low) {
-        for(const f of [0,1]) k.tube(m.mesh,line(25,u=>cap(u,f)),.0016);
-        const [x0,y0,z0]=root;
-        k.rod(m.mesh,[x0,y0,z0],[x+.006,y0+.013,z0+.021*s],.019,.015);
-      }
-      continue;
+    // A taper in both plan and elevation, with a separate rolled rim
+    // around the live rear-view glass and a painted upper shell.
+    const housing=loft(m.carbon,[
+      [x-.056,y-.049,y+.049,.109,z,.44],
+      [x-.029,y-.057,y+.055,.118,z,.56],
+      [x+.034,y-.052,y+.048,.11,z-.009,.67],
+      [x+.089,y-.028,y+.023,.077,z-.026,.81],
+      [x+.108,y-.009,y+.007,.039,z-.037,.97],
+    ],s,32,36);
+    const cap=(u,t)=>{
+      const [a,b,c]=housing(x-.046+.149*u,(t-.5)*(2.53+.43*u));
+      return [a,b+.003,c+.001*s*(t-.5)];
+    };
+    surface(spec.id==='mercedes'?m.paint:m.accent,26,17,cap);
+    k.tube(m.inner,line(35,t=>housing(x-.05,2*PI*t)),.003);
+    k.tube(m.trim,line(38,t=>housing(x-.056,2*PI*t)),.004);
+    if(!k.low) {
+      for(const f of [0,1]) k.tube(m.mesh,line(25,u=>cap(u,f)),.0016);
+      const [x0,y0,z0]=root;
+      k.rod(m.mesh,[x0,y0,z0],[x+.006,y0+.013,z0+.021*s],.019,.015);
     }
-    const lens=loft(m.trim,[[x-.049,y-.047,y+.047,.107,z,.287],
-      [x+.02,y-.056,y+.057,.108,z,.411],[x+.084,y-.029,y+.025,.093,z,.623],
-      [x+.096,y-.009,y+.006,.072,z,.836]],s,27,31);
-    surface(m.accent,21,19,(u,t)=>lens(x-.047+.135*u,2.03*(t-.5)).map((n,i)=>i===1?n+.003:n));
   }
 }
 
 export function buildStudy(k,spec) {
   const shell=skin(spec);
   k.m.carbon.color.set(0x383b43);
-  k.m.carbon.roughness=.421;
   // The tunnel floor has a satin finish, unlike the polished wing.
   k.m.pan=k.m.carbon.clone();
   k.m.pan.roughness=.685;
   k.m.pan.metalness=.12;
-  k.m.pan.color.set(0x292b31);
   k.m.mesh.color.set(0x454955);
   if(!k.clay) k.m.paint.roughness=.215;
-  if(shell.rsr) {
-    // Only the rear emitters share the game's brake intensity.
-    k.m.enamel=k.m.rubber.clone();
-    k.m.enamel.color.set(0xeb1915);
-    // Exposed cut edges catch light even in the shadow of the bumper.
-    k.m.edge=k.m.mesh.clone();
-    k.m.edge.color.set(0x6c7079);
-    k.m.edge.metalness=.28;
-    k.m.edge.roughness=.4;
-    k.m.carbon.roughness=.36;
-    k.m.pan.color.set(0x363941);
-    k.m.glass.opacity=.67;
-    k.m.glass.metalness=.42;
-    k.m.glass.roughness=.15;
-    k.m.cover.opacity=.154;
+  // Only the rear emitters share the game's brake intensity.
+  k.m.enamel=k.m.rubber.clone();
+  k.m.enamel.color.set(0xeb1915);
+  // Exposed cut edges catch light even in the shadow of the bumper.
+  k.m.edge=k.m.mesh.clone();
+  k.m.edge.color.set(0x6c7079);
+  k.m.edge.metalness=.28;
+  k.m.edge.roughness=.4;
+  k.m.carbon.roughness=.36;
+  k.m.pan.color.set(0x363941);
+  k.m.glass.opacity=.67;
+  k.m.glass.metalness=.42;
+  k.m.glass.roughness=.15;
+  k.m.cover.opacity=.154;
+  if(!shell.rsr && !k.clay) {
+    k.m.paint.metalness=.49;
+    k.m.paint.clearcoat=.72;
+    k.m.carbon.color.set(0x303238);
+    k.m.cover.opacity=.206;
   }
-  spec.track=shell.rsr?1.005:.996;
+  spec.track=shell.rsr?1.005:1.001;
   panels(k,spec,shell);
   floor(k,spec,shell);
   cabin(k,spec,shell.roof,shell.deck);
   for(const s of sides) door(k,spec,shell,s);
-  mirrors(k,spec,shell);
+  if(shell.rsr) mirrors(k,spec,shell);
+  else vantageMirrors(k,spec,shell);
   noseDetails(k,spec,shell);
   tailDetails(k,spec,shell);
   if(!k.clay) markings(k,spec,shell);
@@ -163,21 +159,5 @@ function door(k,spec,shell,s) {
       aperture(k,pin,m.metal,m.black,.12,.49);
       rod(m.metal,pin(0,-.45,.007),pin(0,.45,.007),.004);
     }
-  } else {
-    const gill=(u,t,d=0)=>{
-      const y=.316+.369*t+.028*u;
-      const x=a-.367-.063*t-u*(.163+.213*t+.054*sin(PI*t));
-      return side(x,y,.006+d);
-    };
-    aperture(k,(u,t,d)=>gill(.498+.498*u,.497+.489*t,d),m.trim,m.black,.074,.382);
-    for(let j=0;j<5;j++) surface(m.mesh,16,5,(u,t)=>gill(.136+.694*u,.175+.154*j+.057*t,.009+.02*t));
-    const fin=(u,t)=>gill(.504+.217*u+.129*t-.481*u**11,.113+.832*u-.047*t,.024+.018*sin(t*PI));
-    surface(m.carbon,28,8,fin);
-    tube(m.accent,line(26,u=>fin(u,0)),.008);
-    join(k,m.mesh,24,u=>fin(u,1),u=>gill(.733,.089+.853*u,.008));
-    tailpipe(k,(u,t,d)=>side(a-.577+.144*u,.168+.061*t-.011*u,.021+d),.651);
-    const fuel=(u,t,d)=>side(-b+.404+.061*u,.657+.061*t,.004+d);
-    aperture(k,fuel,m.trim,m.inner,.112,1);
-    aperture(k,(u,t,d)=>fuel(.74*u,.74*t,.009+d),m.metal,m.mesh,.127,1);
-  }
+  } else vantageDoor(k,spec,shell,s);
 }

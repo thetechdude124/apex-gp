@@ -5,7 +5,7 @@ import { porscheMark, stripes } from './markings.js';
 import { wing } from './wing.js';
 import { diffuser } from './floor.js';
 
-function rainLight(k,at,w,h,cols,rows) {
+function rainLight(k,at,w,h,cols,rows,lamp=k.m.red) {
   const {m,box,rod}=k, [x,y,z]=at;
   box(m.inner,[x+.012,y,z],[.039,h+.018,w+.016]);
   box(m.garnet,[x-.01,y,z],[.008,h+.002,w+.002]);
@@ -16,7 +16,7 @@ function rainLight(k,at,w,h,cols,rows) {
   }
   for(let i=0;i<cols;i++) for(let j=0;j<rows;j++) {
     const a=y+h*((j+.5)/rows-.5), b=z+w*((i+.5)/cols-.5);
-    rod(m.red,[x-.014,a,b],[x-.017,a,b],.32*Math.min(h/rows,w/cols),undefined,8);
+    rod(lamp,[x-.014,a,b],[x-.017,a,b],.32*Math.min(h/rows,w/cols),undefined,8);
   }
 }
 
@@ -194,18 +194,18 @@ function tail911(k,spec,shell) {
   tube(m.enamel,line(23,u=>[tow[0]-.046+.034*cos(PI*2*u*23/24),tow[1]-.017,.032*sin(PI*2*u*23/24)]),.0045,true);
 }
 
-function vanguardTail(k,spec,{back,deck,tail,width,exit,bridge}) {
+function vantageTail(k,spec,{back,deck,tail,width,exit,bridge}) {
   const {m,surface,tube,rod}=k, half=width(tail);
   // The ledge continues directly from the deck's last station and
   // curls over the light guide. Its overhang falls to zero at the edge.
   const ledge=(f,t)=>{
     const [x,y,z]=deck(tail,half*f);
-    return [x-.084*(1-f**4)*t,y+.005*sin(PI*t)*(1-f**4),z];
+    return [x-.047*(1-f**4)*t,y+.005*sin(PI*t)*(1-f**4),z];
   };
   const upper=f=>ledge(f,1);
   surface(m.paint,128,6,(u,t)=>ledge(sin((u-.5)*PI),t));
   const lens=(f,t,d=0)=>{
-    const u=abs(f), depth=(.068-.021*u+.055*ease((u-.334)/.319))*(1-.68*u**8);
+    const u=abs(f), depth=(.042-.008*u+.064*ease((u-.334)/.319))*(1-.68*u**8);
     const y=bridge(u)+.017-depth*t-.012*ease((u-.903)/.097);
     const p=upper(f), q=back(f*half,y);
     const fold=t*t*.782;
@@ -218,34 +218,39 @@ function vanguardTail(k,spec,{back,deck,tail,width,exit,bridge}) {
   });
   const strip=(mat,lo,hi,d)=>surface(mat,136,4,(u,t)=>lens(.995*sin((u-.5)*PI),mix(lo,hi,t),d));
   strip(m.garnet,.08,.89,.003);
-  strip(m.red,.184,.393,.007);
+  // Keep the full-width filament readable at chase-camera distance.
+  m.red.emissive.setRGB(.95,.012,.016);
+  strip(m.red,.138,.447,.007);
   if(!k.low) strip(m.cover,.04,.931,.009);
   for(const s of sides) {
-    for(const a of [.531,.755]) surface(m.red,34,3,(u,t)=>lens(s*(.558+.409*u),a+.081*t,.007));
+    for(const a of [.531,.755]) surface(m.red,34,3,(u,t)=>lens(s*(.544+.399*u),a+.07*t,.007));
     join(k,m.inner,12,t=>lens(s,t),t=>back(s*half,lens(s,t)[1]));
-    const port=(u,t,d)=>back(s*(.922+.056*u+.014*t),.466+.149*t+.021*u,.005+d);
+    const port=(u,t,d)=>back(s*(.91+.069*u+.007*t),.466+.157*t+.021*u,.005+d);
     aperture(k,port,m.trim,m.inner,.074,.348);
-    for(let i=0;i<6;i++) surface(m.carbon,12,4,(u,t)=>port(1.744*u-.872,.722-i*.286+.112*t,.007+.02*t));
-    tube(m.accent,line(14,t=>port(-.919,.798-1.624*t,.015)),.005);
+    for(let i=0;i<6;i++) surface(m.carbon,16,6,(u,t)=>port(1.744*u-.872,.727-i*.286+.136*t,.01+.028*t));
+    tube(m.accent,line(18,t=>port(-.931+.268*t**6,.883-1.802*t,.029)),.007);
     tube(m.inner,line(36,u=>back(s*(.376+.481*u),.455-.032*u,.002)),.0016);
     const pin=(u,t,d)=>back(s*(.515+.031*u),.565+.034*t,.004+d);
     aperture(k,pin,m.trim,m.black,.181,.991);
     rod(m.metal,pin(0,0,0),pin(0,0,.016),.009);
-    const hatch=(u,t,d)=>deck(tail+.261+.067*t,s*(.638+.034*u),.004+d);
-    aperture(k,hatch,m.metal,m.black,.109,.641);
+
   }
-  const insert=(u,t,d=0)=>back(u*(.343+.11*t),.353+.104*t,.006+d);
-  aperture(k,insert,m.trim,m.carbon,.062,.433);
-  const [x,y]=insert(0,0,.035);
-  rainLight(k,[x,y,0],.058,.121,3,7);
-  tube(m.accent,line(96,u=>{
-    const z=1.692*(u-.5);return back(z,exit(z)+.004,.003);
-  }),.004);
+  const [x,y]=back(0,.351,.026);
+  const lock=(u,t,d=0)=>back(.024*u,.535+.023*t,.004+d);
+  aperture(k,lock,m.trim,m.black,.1,.95);
+  tube(m.mesh,line(42,t=>back(.724*(t-.5),.455,.002)),.0016);
+  // The central array signals a wet track independently of the brakes.
+  if(!k.distant) {
+    m.rain=m.garnet.clone();
+    m.rain.emissive.set(0xff0801);
+    m.rain.emissiveIntensity=0;
+  }
+  rainLight(k,[x,y,0],.058,.121,3,7,m.rain);
 }
 
 export function tailDetails(k,spec,shell) {
   if(shell.rsr) tail911(k,spec,shell);
-  else vanguardTail(k,spec,shell);
+  else vantageTail(k,spec,shell);
   diffuser(k,spec,shell);
   wing(k,spec,shell);
 }

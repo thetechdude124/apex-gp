@@ -13,12 +13,12 @@ const cars = {
   marlow: [VEHICLES.marlow.name, 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
   volante: [VEHICLES.volante.name, 'GT  ·  3.0 L twin-turbo V6'],
   mercedes: [VEHICLES.mercedes.name, 'GT  ·  6,208 cc V8  ·  Naturally aspirated  ·  Cross-plane'],
-  ashford: ['Ashford Vanguard GT', 'GT  ·  4.0 L twin-turbo V8  ·  Cross-plane'],
+  ashford: [VEHICLES.ashford.name, 'GT  ·  4.0 L twin-turbo V8  ·  Cross-plane'],
 };
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);
 const requestedCar = vehicleId(query.get('car'));
-const artwork = id => './cars/' + id + '.webp?v=20';
+const artwork = id => './cars/' + id + '.webp?v=21';
 const first = Object.hasOwn(cars, requestedCar) ? requestedCar : 'formA';
 // Links shared before round two already contain a numbered option.
 const legacyLink = query.has('opt') && !query.has('round');
@@ -102,7 +102,7 @@ function render() {
   $('cams').firstElementChild.textContent = CLOSED[carId] ? 'Roof cam' : 'T-cam';
   for (const btn of $('cams').children) btn.setAttribute('aria-pressed', CAMS[btn.dataset.cam] === cam);
   for (const btn of $('modes').children) btn.setAttribute('aria-pressed', btn.dataset.mode === mode);
-  $('gearMix').hidden = !['formA', 'falke', 'volante', 'marlow', 'proto2', 'mercedes', 'formB'].includes(carId);
+  $('gearMix').hidden = !['formA', 'falke', 'volante', 'marlow', 'ashford', 'proto2', 'mercedes', 'formB'].includes(carId);
   for (const btn of $('gearMix').children) btn.setAttribute('aria-pressed', btn.dataset.mix === gearbox);
   $('gearHint').hidden = gearbox !== 'only' || !['manual', 'rev'].includes(mode);
   $('gearHint').textContent = mode === 'rev' ? 'Select a driving mode to engage the gears.' : 'Press W or Throttle to get moving.';

@@ -27,20 +27,20 @@ export function floor(k,{a,b,variant:v},{rsr,flank}) {
       const roll=(1-u)**6+.6*u**9, scoop=sin(PI*u)**2;
       const outer=1.012+.012*roll-(rsr?.038:.048)*scoop;
       const y=.059+.016*roll;
-      const h=rsr?.171+.107*(1-u)**7:.146+.155*(1-u)**4+.076*u**7+.06*scoop;
+      const h=rsr?.171+.107*(1-u)**7:.162+.034*(1-u)**4+.078*u**7+.043*scoop;
       const top=flank(x,h,s,.008);
       return [x,mix(y,h,t),s*(mix(outer,abs(top[2]),ease(t))-(rsr?.026:.043)*sin(PI*t)+d)];
     };
     surface(m.carbon,80,16,sill);
     const edge=(u,t,d=0)=>{
       const [x,y,z]=sill(u,0);
-      const tip=rsr?.022*(1-u)**8:.142*(1-u)**6+.056*u**9;
+      const tip=rsr?.022*(1-u)**8:.031*(1-u)**6+.018*u**9;
       return [x,y-.021+.031*t+tip*t*t,d*s+z+s*(.013+.026*t+.009*sin(PI*t))];
     };
     surface(m.carbon,80,9,edge);
     join(k,m.carbon,80,u=>edge(u,0),u=>[edge(u,0)[0],.048,.705*s]);
     join(k,m.carbon,80,u=>edge(u,1),u=>sill(u,0));
-    surface(m.accent,80,5,(u,t)=>edge(u,.293+.404*t,.002));
+    surface(m.accent,80,5,(u,t)=>edge(u,.293+(rsr?.404:.267)*t,.002));
     for(const u of [0,1]) {
       join(k,m.inner,10,t=>sill(u,t),t=>[sill(u,t)[0],sill(u,t)[1],s*.701]);
       join(k,m.carbon,8,t=>edge(u,t),t=>sill(u,0));
@@ -61,11 +61,11 @@ export function floor(k,{a,b,variant:v},{rsr,flank}) {
       tube(m.accent,line(80,u=>blade(u,1,-.002)),.0027);
     } else {
       const blade=(u,t)=>{
-        const [x,y,z]=sill(u,.789-.691*u+.133*sin(PI*u));
-        return [x,y+.052*t*(1-u),mix(z,s*(1.037-.048*u),t)];
+        const [x,y,z]=sill(u,.29-.165*u+.074*sin(PI*u));
+        return [x,y+.029*t*(1-u),mix(z,s*(1.009-.053*u),t)];
       };
       surface(m.carbon,64,8,blade);
-      tube(m.accent,line(58,u=>blade(u,1)),.004);
+      tube(m.mesh,line(58,u=>blade(u,1)),.003);
     }
     if(!k.low) for(let j=0;j<8;j++) {
       const u=.053+.127*j;
@@ -178,13 +178,13 @@ export function splitter(k,spec,shell) {
   const {a}=spec, {front,nose,width}=shell;
   const {m,tube,surface,rod}=k;
   const half=1.05;
-  const aft=a+.357, overhang=.131;
+  const aft=a+.357, overhang=.095;
   // The leading edge rolls over like an airfoil. Varying its chord
   // across the front makes the returns curl up beside the wheel.
   const rim=(f,u)=>{
     const q=abs(f), a=u*PI, over=overhang+.041*q**4;
     const x=nose+over-.148*q*q-.209*q**6-.156*(1-Math.sqrt(1-q**14));
-    const y=.051+.007*q*q+.009*q**8+.027*q**19;
+    const y=.051+.007*q*q+.009*q**8+.007*q**19;
     return [x+.014*sin(a)*(1-q**7),y-.017*cos(a),f*(half+.014*sin(a)*q**7)];
   };
   const sweep=u=>sin((u-.5)*PI);
@@ -204,32 +204,27 @@ export function splitter(k,spec,shell) {
     join(k,m.carbon,29,u=>skin(s,u,0),u=>skin(s,u,1));
     const tip=(u,t)=>{
       const [x,y,z]=skin(s,u,1);
-      return [x-.003*t,y+t*(.007+.026*sin(PI*u)+.078*u**5),
+      return [x-.003*t,y+t*(.007+.026*sin(PI*u)+.029*u**5),
         z-s*t*(.007+.009*sin(PI*u))];
     };
     surface(m.carbon,29,6,tip);
     tube(m.mesh,line(26,u=>tip(u,1)),.003);
     // Sweep the vortex generators from the fascia into the raised tip.
     for(let i=0;i<2;i++) {
-      const plane=(u,t)=>{
-        const f=.784+.214*sin(PI*.5*u);
-        const root=front(s*f*width(nose),.154+.071*i+.057*u*u,.001);
-        const lip=skin(s*(.797+.2*sin(PI*.5*u)),.095+.905*u*u,1);
-        const p=blend(root,lip,t);
-        return [p[0]+.031*t*(1-u),root[1]+t*(.055*u**2-.014)+.009*sin(t*PI),p[2]+s*.021*t];
+      const plane=(u,t,d=0)=>{
+        const f=.924+.076*sin(.5*PI*u);
+        const root=front(s*f*width(nose),.119+.121*i+.098*u*u,.002);
+        const span=.009+.053*sin(PI*.88*u);
+        return [root[0]+t*(.018-.084*u),root[1]+.008*sin(PI*t)-.022*t*(1-u)+d,
+          root[2]+s*span*t];
       };
-      surface(m.carbon,42,7,plane);
-      tube(i===1?m.accent:m.mesh,line(40,u=>plane(u,1)),.0038);
+      for(const d of [0,-.006]) surface(m.carbon,37,6,(u,t)=>plane(u,t,d));
+      join(k,m.mesh,37,u=>plane(u,1),u=>plane(u,1,-.006));
+      join(k,m.carbon,6,t=>plane(1,t),t=>plane(1,t,-.006));
     }
-    if(!k.low) {
-      for(let i=0;i<8;i++) {
-        const [x,y,z]=skin(s*(.103+.117*i),.099,1);
-        rod(m.metal,[x,y-.004,z],[x,y+.003,z],.0046,.0046,6);
-      }
-      const attach=front(s*.632,.156);
-      const foot=skin(s*.621,.063,1);
-      rod(m.metal,attach,foot,.004);
-      rod(m.inner,foot,blend(foot,attach,.171),.008);
+    if(!k.low) for(let i=0;i<6;i++) {
+      const [x,y,z]=skin(s*(.118+.139*i),.102,1);
+      rod(m.metal,[x,y-.004,z],[x,y+.003,z],.004,.004,6);
     }
   }
 }
@@ -376,6 +371,7 @@ function rsrCorner(k,{b},shell,ramp,cut,s,start,end) {
 }
 
 export function diffuserPlan(rsr,v) {
+  if(!rsr) return {reach:.113,half:.654,height:.201,fins:8};
   return {
     reach:[.121,.093,.118,.113][v],
     half:(rsr?.661:.725)+[0,-.015,.024,0][v],
@@ -450,7 +446,12 @@ export function diffuser(k,spec,shell) {
     return [x-.0075*sin(PI*t),y,z];
   };
   surface(m.carbon,rsr?100:60,10,(u,t)=>rim(2*u-1,t));
-  if(!rsr) tube(m.accent,line(60,u=>rim(2*u-1,.63)),.0033);
+  if(!rsr) {
+    surface(m.accent,65,5,(u,t)=>{
+      const [x,y,z]=rim(2*u-1,.15+.79*t);
+      return [x-.002,y+.007*t,z];
+    });
+  }
   if(rsr) {
     // A small gurney and stiffening rib follow the five tunnel exits.
     const lip=(f,t)=>{
@@ -500,13 +501,12 @@ export function diffuser(k,spec,shell) {
     for(const d of [0,.013]) surface(m.pan,25,28,(u,t)=>shoulder(u,t,d));
     join(k,m.mesh,26,u=>shoulder(u,0),u=>shoulder(u,0,.013));
     join(k,m.carbon,28,edge,t=>shoulder(0,t));
-    tube(m.accent,line(26,u=>shoulder(u,0,.009)),.003);
+    tube(m.mesh,line(26,u=>shoulder(u,0,.009)),.003);
     // Close the rear wheelhouse and return it into the lower diffuser step.
     const corner=u=>{
       const x=mix(-b-.36,tail,u); return flank(x,bottom(x),s);
     };
     join(k,m.pan,32,corner,u=>shoulder(1,1-u));
-    join(k,m.pan,29,u=>cut(s*(.7+.3*u)),u=>shoulder(u,0,.013));
 
     join(k,m.black,24,u=>corner(0),u=>shoulder(u,1));
     join(k,m.inner,24,u=>shoulder(0,u),u=>cut(s*.703,-.079));
@@ -526,8 +526,22 @@ export function diffuser(k,spec,shell) {
       }
     }
     // The lime accent wraps the outside of the actual carbon cheek.
-    const outer=u=>blend(shoulder(1,0,.013),cut(s),u);
-    tube(m.accent,[shoulder(1,0),outer(0),outer(.51),cut(s),
-      ...line(15,u=>back(s*mix(width(tail),.875,1-(1-u)**2),mix(.235,.336,u),.006)).slice(1)],.005);
+    // Both panels terminate on the same rolled edge as the vent.
+    // A flat diagonal between the bumper and step would cover that edge.
+    const root=shoulder(1,0,.013), lip=back(.85782*s,.3078,.034);
+    const outer=u=>{
+      const t=ease(u);
+      return [mix(root[0],lip[0],t)-.027*sin(PI*u),mix(root[1],lip[1],u),mix(root[2],lip[2],t)];
+    };
+    const upper=u=>blend(cut(s*(.7+.167*u)),lip,u**6);
+    surface(m.pan,30,24,(u,t)=>{
+      const p=blend(shoulder(u,0,.013),upper(u),t);
+      const q=blend(root,lip,t), r=outer(t);
+      return p.map((x,i)=>x+u**3*(r[i]-q[i]));
+    });
+    join(k,m.carbon,24,outer,u=>blend(shoulder(1,0),cut(s),u),6);
+    join(k,m.inner,24,upper,u=>cut(s*(.7+.3*u)),6);
+    const [x,y,z]=root;
+    tube(m.accent,[[x,.065,z],[x,y-.023,z],...line(24,outer)],.007);
   }
 }

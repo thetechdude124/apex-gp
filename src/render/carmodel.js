@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { ferrariWheel } from './designs/296/cockpit.js';
 import { wheelLabels } from './designs/sf21/controls.js';
+import { wings } from './designs/studies/aston.js';
+import { canvasMap } from './designs/surfaces.js';
 import { porscheCockpit } from './designs/porsche/cockpit.js';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign } from './designs/index.js';
@@ -851,6 +853,79 @@ function makeFarCar(vehicle, bodyGeo, paint, axles, own) {
   return far;
 }
 
+// The GT3 steering plate has three rotary switches and a central wing
+// emblem. Its grips and paddles remain part of the animated hand rig.
+function vantageControls(wheel, G, S, own) {
+  const edge = [[0,.04],[.067,.048],[.117,.077],[.14,.07],[.141,.037],[.104,.027],
+    [.096,-.034],[.131,-.049],[.139,-.068],[.068,-.072],[.05,-.057],[0,-.059]];
+  const shape = new THREE.Shape([...edge,...edge.slice(1,-1).reverse().map(([x,y])=>[-x,y])]
+    .map(([x,y])=>new THREE.Vector2(x,y)));
+  const plate = new THREE.ExtrudeGeometry(shape,{depth:.016,bevelSize:.003,bevelThickness:.002,bevelSegments:2})
+    .translate(0,0,-.008).rotateY(-Math.PI/2);
+  const buttons = [[.047,.108],[.039,.086],[.03,.064],[.005,.079],[-.018,.079],[-.04,.082]];
+  const rotaries = [[.022,-.032,0],[.022,.032,2],[-.034,0,3]];
+  // Print the switch collars, fasteners and dial graduations on one
+  // twill face. Its UVs are in the same units as the physical controls.
+  const face = canvasMap(960,512,(g,w,h)=>{
+    g.fillStyle='#17191e'; g.fillRect(0,0,w,h);
+    g.fillStyle='#353940';
+    for(let i=-2;i<h/4;i++) for(let j=-1;j<w/16;j++)
+      g.fillRect(j*16+(i%4)*4,i*4,7,3);
+    g.translate(w/2,h/2);
+    g.scale(3200,-3200);
+    const disc=(x,y,r,ink)=>{
+      g.fillStyle=ink; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+    };
+    for(const s of [-1,1]) {
+      for(const [y,z] of buttons) {
+        disc(z*s,y,.0101,'#888c93'); disc(z*s,y,.0094,'#090a0c');
+      }
+      for(const [y,z] of [[.061,.115],[-.055,.076],[.003,.052]]) {
+        disc(z*s,y,.0037,'#b8c1cc'); disc(z*s,y,.0021,'#0c0d11');
+      }
+    }
+    for(const [y,z] of rotaries) {
+      disc(z,y,.016,'#050608');
+      for(let i=-6;i<=6;i++) {
+        const a=i*.396;
+        disc(z+.014*Math.sin(a),y+.014*Math.cos(a),.00084,'#dee3e8');
+      }
+    }
+    g.translate(-.033,.003); g.scale(.00022,-.00022);
+    wings(g,300,66);
+  });
+  const {position,uv}=plate.attributes;
+  for(let i=0;i<position.count;i++)
+    uv.setXY(i,.5+position.getZ(i)/.3,.5+position.getY(i)/.16);
+  const carbon=S.wheelPlate.clone();
+  carbon.map=carbon.emissiveMap=face;
+  carbon.color.set(0xffffff);
+  carbon.emissive.set(0x929292);
+  wheel.add(new THREE.Mesh(plate,carbon));
+  own.push(plate,face,carbon);
+  for(const s of [-1,1]) {
+    for(const [j,[y,z]] of buttons.entries()) {
+      const button = new THREE.Mesh(G.wheelButton,S.wheelButtons[(s>0?[0,4,3,2,1,4]:[0,4,3,2,0,5])[j]]);
+      button.position.set(-.013,y,s*z);
+      button.scale.setScalar(.72);
+      wheel.add(button);
+    }
+  }
+  const pointer=new THREE.BoxGeometry(.006,.022,.006);
+  const arc=new THREE.TorusGeometry(.017,.0023,5,16,1.82).rotateZ(.66).rotateY(-Math.PI/2);
+  own.push(arc,pointer);
+  for(const [y,z,i] of rotaries) {
+    const knob = new THREE.Mesh(G.wheelKnob,S.wheelBody);
+    knob.position.set(-.019,y,z);
+    const switchTip = new THREE.Mesh(pointer,S.wheelKnob);
+    switchTip.rotation.x = i===3 ? -.12 : .37;
+    switchTip.position.set(-.028,y,z);
+    const scale = new THREE.Mesh(arc,S.wheelButtons[i]);
+    scale.position.set(-.012,y,z);
+    wheel.add(knob,switchTip,scale);
+  }
+}
+
 // Both generations share the driver and steering animation rig.
 function mountDriver(group, team, sport, suitMat, rival, own) {
   const G = wheelGeometry(), closed = !!sport;
@@ -871,6 +946,7 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   group.add(driver);
 
   // steering wheel (rotates with the front wheels)
+  const vantage = sport?.vehicle === 'ashford' && sport.design != null && !rival;
   const ferrari = !rival && sport?.vehicle==='volante' && sport.design != null;
   const sw = new THREE.Group();
   if (closed && sport.design != null) sw.position.set(sport.eye[0] + .404, sport.eye[1] - .209, sport.eye[2]);
@@ -879,6 +955,7 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   else sw.position.set(0.74, 0.665, 0);
   const amg = !rival && sport?.vehicle === 'mercedes';
   if (amg) sw.position.y -= .038;
+  if (vantage) sw.position.y -= .049;
   const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
   const swSpin = new THREE.Group(); swTilt.add(swSpin);
   let cockpit, scr;
@@ -894,12 +971,15 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
     let gloveMat = S.glove;
     if (rival) swSpin.add(new THREE.Mesh(G.wheelBody, S.wheelBody));
     else {
-      swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
-      if (sf21) wheelLabels(swSpin, own);
-      if (!ferrari) [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
-        for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
-      });
-      if (!ferrari) for (const z of amg ? [-.071,.071] : [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
+      if (vantage) vantageControls(swSpin, G, S, own);
+      else {
+        swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
+        if (sf21) wheelLabels(swSpin, own);
+        if (!ferrari) [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
+          for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
+        });
+        if (!ferrari) for (const z of amg ? [-.071,.071] : [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
+      }
       for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
       gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x1d1e22).lerp(new THREE.Color(team.color), 0.14), roughness: 0.78, metalness: 0, emissive: 0x050506 }); // (race gloves: dark suede with a hint of the team colour)
       if (amg) gloveMat.color.set(0x292d34);
@@ -967,6 +1047,17 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
       badge.rotation.y=-Math.PI/2; badge.position.set(-.015,0,0);
       swSpin.add(badge);
       own.push(badge.geometry,badge.material,badge.material.map);
+    } else if (vantage) {
+      // A fixed instrument pod just above the rotating AMR wheel.
+      const geometry = new THREE.BoxGeometry(.044,.103,.201);
+      own.push(geometry);
+      const pod = new THREE.Mesh(geometry, S.wheelBody);
+      pod.rotation.z = -.16;
+      pod.position.set(sport.eye[0]+.45, sport.eye[1]-.146, sport.eye[2]);
+      pod.add(scr);
+      scr.position.set(-.0226,0,0);
+      scr.scale.set(1.67,1.62,1);
+      group.add(pod);
     }
   }
   group.add(sw);

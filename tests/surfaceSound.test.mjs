@@ -247,3 +247,23 @@ test('F2 at Hallberg triggers the kerb voice only on contact, in the dry and the
     assert.equal(rms(left)+rms(right),0);
   }
 });
+
+test('Vantage kerb signal starts at contact and clears when back on the racing line', () => {
+  const r = new Race(T, {mode:'trial',grid:[{isPlayer:true,vehicle:'ashford'}]});
+  const synth = new SurfaceSynth(48000);
+  function drive(offset) {
+    r.place(r.player,1749,offset,40);
+    const contact = tyreContacts(r, r.player, 'COCKPIT');
+    if (offset) assert.equal(contact.wheels[0].material, 'kerb');
+    else assert.equal(contact, null);
+    const l = new Float32Array(48000), right = l.slice();
+    for (let i=0;i<l.length;i+=128) {
+      if (i%768===0) synth.set(contact);
+      synth.render(l.subarray(i,i+128),right.subarray(i,i+128));
+    }
+    return rms(l.subarray(24000));
+  }
+  assert.equal(drive(0),0);
+  assert.ok(drive(6.15)>.003);
+  assert.ok(drive(0)<1e-6);
+});

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { canvasMap, arc, PI, sin, cos, sides, signedPow } from './surfaces.js';
 
 function lettering(color, open, id, front=true, sf21=false) {
-  const f2=id==='formB', amg=id==='mercedes', pirelli=amg || id==='volante' || id==='marlow', oreca=id==='proto2';
+  const f2=id==='formB', amg=id==='mercedes', pirelli=amg || id==='volante' || id==='marlow', oreca=id==='proto2', vantage=id==='ashford';
   return canvasMap(1024,1024,g=>{
     g.translate(512,512);
     function line(radius, width, ink, length = PI) {
@@ -15,6 +15,16 @@ function lettering(color, open, id, front=true, sf21=false) {
       g.textAlign='center'; g.textBaseline='middle';
       for (const c of text) { g.fillText(c,0,-radius); g.rotate(spacing); }
       g.restore();
+    }
+    if(vantage) {
+      for(let j=0;j<2;j++) {
+        line(408,43,'#1a4288',.438);
+        word('MICHELIN',408,39,.092,'#f7f8fa');
+        g.save();g.rotate(-.422);line(408,43,'#f9d126',.055);g.restore();
+        g.rotate(PI/2);word('PILOT SPORT',394,15,.032,'#bebfc1');
+        g.rotate(PI/2);
+      }
+      return;
     }
     const gold = open ? color : '#ffd154';
     if(f2) {
@@ -104,6 +114,7 @@ function alloyColor({id,index,study,livery,sf21}) {
   if(id==='proto2') return [0x54565c,0x414349,0x81848b,0xa28a5e][livery];
   if(id==='formB') return 0xc9c9cc;
   if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
+  if(study && id==='ashford') return [0x41444c,0x987349,0x363741,0x50545b][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
   return id==='volante' ? [0x54545d,0x93969d,0xb8974f,0x55575a][livery] : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
 }
@@ -141,7 +152,7 @@ export function fixedWheels(k, spec, wheels, far) {
 // The review cars have a dished, forged wheel. Each spoke has a rounded
 // section, forks above the hub and lands inside the lip of the barrel.
 function studyRim(k,alloy,half,index,band,rsr) {
-  const {surface,m,rod}=k, count=rsr?10:[7,6,9,8][index];
+  const {surface,m,rod}=k, count=rsr?10:6;
   band(alloy,.216,.006,half-.014);
   band(m.metal,.223,.002,half-.003);
   for(let i=0;i<count;i++) {
@@ -149,8 +160,8 @@ function studyRim(k,alloy,half,index,band,rsr) {
     for(const s of sides) {
       surface(alloy,15,10,(u,t)=>{
         const distance=.046+.176*u;
-        const fork=s*(rsr?.027*u**1.81:[.041,.059,.032,.043][index]*u**1.46);
-        const w=(rsr?.011-.005*sin(PI*u):.012-.006*sin(PI*u)+.002*u)*cos(2*PI*t);
+        const fork=s*(rsr?.027*u**1.81:.048*u**1.32);
+        const w=(rsr?.011-.005*sin(PI*u):.012-.006*sin(PI*u)-.003*u)*cos(2*PI*t);
         const depth=.013*sin(2*PI*t);
         return [distance*cos(a)-(fork+w)*sin(a),distance*sin(a)+(fork+w)*cos(a),
           half-.036+.027*sin(PI*.806*u)-.009*u**4+depth];
@@ -171,7 +182,7 @@ export function wheels(k, spec, color) {
   const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
   const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open,id,true,spec.sf21),transparent:true,depthWrite:false,roughness:.69});
   const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
-  const caliper = new T.MeshStandardMaterial({color:f2 ? 0x796648 : 0xde2815,metalness:.35,roughness:.28});
+  const caliper = new T.MeshStandardMaterial({color:id==='ashford'?0x887256:f2 ? 0x796648 : 0xde2815,metalness:.35,roughness:.28});
   const result = [];
   // Build one complete wheel for each axle, including its own upright.
   for (const front of [true,false]) {
@@ -329,7 +340,7 @@ export function wheels(k, spec, color) {
       // Recess the centre lock inside the outer face of the wheel.
       const lock=half-(f2 ? .012 : spec.p2 ? .006 : 0);
       disk(m.inner,.046,(f2 ? lock : half)-.015,.021,24);
-      disk(formA || f2 ? m.gold : open ? m.metal : m.gold,.035,lock-.003,.027,12);
+      disk(id==='ashford'?m.mesh:formA || f2 ? m.gold : open ? m.metal : m.gold,.035,lock-.003,.027,12);
       disk(m.black,.019,lock+.012,.007,20);
       if (!low) {
         band(m.metal,.019,.002,lock+.015);

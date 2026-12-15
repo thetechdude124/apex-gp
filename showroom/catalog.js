@@ -1,6 +1,6 @@
 import { VEHICLES, OLD_IDS } from '../src/sim/vehicles.js';
 import { CARS } from '../src/render/designs/catalog.js';
-import { baseLivery, finishIndex, finishes, readLivery } from '../src/render/designs/studies/catalog.js';
+import { finishes, defaultLivery, validLivery, readLivery } from '../src/render/designs/studies/catalog.js';
 
 export const CURRENT=0, PREVIOUS=1;
 export const versions=['Current','Previous'];
@@ -24,8 +24,8 @@ export function versionDetail(id,i) {
   return car.predecessor?'Hybrid predecessor · Dec 8':car.date;
 }
 export function previewName(id,i,choice) {
-  const finish=finishIndex(choice);
-  if(hasLiveries(id,i) && finish!==baseLivery) return 'liveries/'+id+'-'+(finish+1);
+  const finish=validLivery(id,choice);
+  if(hasLiveries(id,i) && finish!==defaultLivery(id)) return 'liveries/'+id+'-'+(finish+1);
   return id+'-'+versions[i].toLowerCase();
 }
 export function parseSelection(query, savedLivery) {
@@ -35,6 +35,6 @@ export function parseSelection(query, savedLivery) {
   const index=lineup[id].date && query.get('version')==='previous'?PREVIOUS:CURRENT;
   const comparing=!!lineup[id].date && !query.has('design') && query.get('compare')==='1';
   const finish=Number(query.get('livery'))-1;
-  const livery=finishIndex(Object.hasOwn(finishes,id) && finish>=0?finish:(savedLivery ?? readLivery(id)));
+  const livery=validLivery(id,hasLiveries(id,CURRENT) && finish>=0?finish:savedLivery??readLivery(id));
   return {id,index,comparing,livery};
 }

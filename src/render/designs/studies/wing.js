@@ -7,7 +7,7 @@ import { join, line } from './skin.js';
 // Keep the trailing edge near the same station as the fourth Round 7
 // wing. Most of the added chord is at the front of the section.
 export function wingPlan(rsr,v) {
-  if(!rsr) return {span:.981,chord:.347,pitch:.082,height:1.099};
+  if(!rsr) return {span:.981,chord:.341,pitch:.054,height:1.137};
   return {
     span:[1.013,1.031,1.063,1.048][v],
     chord:[.362,.377,.392,.383][v],
@@ -85,11 +85,12 @@ function endplate(k,{x,y,c,r,z},v,bolt) {
 export function wing(k,{variant:v},{deck,tail,rsr}) {
   const {m,surface,plate,tube,rod}=k;
   const {span,chord,pitch,height:h}=wingPlan(rsr,v);
+  if(!rsr) return vantageWing(k,tail,deck,span,chord,h,pitch);
   const leading=tail+chord-.228;
   const station=f=>[leading+.038*f**4,h+.017*f**4,chord-.018*f*f,pitch+.009*f*f,.054];
   const blade=foil(k,m.carbon,span,station,74);
   // Separate return flange and the upright edge strip along the trailing edge.
-  const lip=(u,t)=>{const [x,y,z]=blade(2*u-1,1);return [x-.002*t,y+t*(rsr?(v===2?.023:.017):.012),z];};
+  const lip=(u,t)=>{const [x,y,z]=blade(2*u-1,1);return [x-.002*t,y+t*(v===2?.023:.017),z];};
   join(k,m.mesh,68,u=>blade(2*u-1,.977),u=>lip(u,0));
   surface(m.carbon,68,3,lip);
   tube(m.accent,line(72,u=>lip(u,1)),.0025);
@@ -99,20 +100,18 @@ export function wing(k,{variant:v},{deck,tail,rsr}) {
       return [x,y+.001,z];
     });
   }
-  if(rsr) {
-    porscheMark(k,(u,t)=>{
-      const [x,y,z]=blade((u-.5)*1.538,.838-.473*t);
-      return [x,y+.002,z];
-    });
-    // Thin anti-chafe strip and fasteners along the upturned trailing lip.
-    surface(m.mesh,74,3,(u,t)=>{
-      const [x,y,z]=blade(2*u-1,.939+.015*t);
-      return [x,y+.001,z];
-    });
-    if(!k.low) for(let i=0;i<17;i++) {
-      const [x,y,z]=lip(.039+.922*i/16,.46);
-      rod(m.metal,[x+.001,y,z],[x-.002,y,z],.0029,.0029,7);
-    }
+  porscheMark(k,(u,t)=>{
+    const [x,y,z]=blade((u-.5)*1.538,.838-.473*t);
+    return [x,y+.002,z];
+  });
+  // Thin anti-chafe strip and fasteners along the upturned trailing lip.
+  surface(m.mesh,74,3,(u,t)=>{
+    const [x,y,z]=blade(2*u-1,.939+.015*t);
+    return [x,y+.001,z];
+  });
+  if(!k.low) for(let i=0;i<17;i++) {
+    const [x,y,z]=lip(.039+.922*i/16,.46);
+    rod(m.metal,[x+.001,y,z],[x-.002,y,z],.0029,.0029,7);
   }
   const bolt=(x,y,z,d=.0045)=>{
     rod(m.inner,[x,y,z-.006],[x,y,z+.006],d*1.67);
@@ -122,16 +121,8 @@ export function wing(k,{variant:v},{deck,tail,rsr}) {
     // Endplate curves follow the changing chord, including the forward
     // radius and the small step at the bottom of the trailing edge.
     const [x,y,c,r]=station(s);
-    if(rsr) endplate(k,{x,y,c,r,z:s*span},v,bolt);
-    else {
-      const pts=[[.014,-.09],[.029,-.04],[.029,.016],[.021,.036],[0,.05],[-.048,.061],
-        [-c+.035,r+.052],[-c-.012,r+.052],[-c-.022,r+.042],[-c-.017,-.038],
-        [-c+.006,-.05],[-c+.022,-.081],[-c+.041,-.091],[-.141,-.104],[-.025,-.102]]
-        .map(([dx,dy])=>[x+dx,y+dy]);
-      plate(m.carbon,pts,span*s,.011,.0028);
-      tube(m.accent,pts.slice(1,9).map(([x,y])=>[x,y,(span+.008)*s]),.0045);
-    }
-    for(const u of rsr?[.107,.41,.903]:[.104,.409,.814]) {
+    endplate(k,{x,y,c,r,z:s*span},v,bolt);
+    for(const u of [.107,.41,.903]) {
       const [a,b]=blade(s,u);
       bolt(a,b-.011,s*(span+.009));
       if(!k.low) tube(m.inner,[[a-.006,b-.031,s*(span+.009)],[a,b-.016,s*(span+.009)],[a+.004,b,s*(span+.009)]],.005,false,8);
@@ -148,9 +139,9 @@ export function wing(k,{variant:v},{deck,tail,rsr}) {
 
     // A bonded shoe follows the curved deck. Pair of steel adjuster
     // cheeks above it clamp the blade between two indexed pivots.
-    const z=(rsr?.464:.556)*s, f=z/span;
+    const z=.464*s, f=z/span;
     const [ax,ay]=blade(f,0);
-    const base=tail+(rsr?.305:.345);
+    const base=tail+.305;
     const y0=deck(base,z)[1];
     const shoe=(u,t,d=0)=>deck(base+.105*(2*u-1),z+.031*(2*t-1),d);
     surface(m.mesh,12,5,(u,t)=>shoe(u,t,.013));
@@ -166,7 +157,7 @@ export function wing(k,{variant:v},{deck,tail,rsr}) {
       [ax+.031,ay+.023],[ax+.056,ay+.004],
     ];
     plate(m.carbon,hook,z,.018,.003);
-    if(rsr && !k.low) {
+    if(!k.low) {
       // Close-fitting reinforcement channels run up both sides of the
       // swan neck, seated against the same shoe as the carbon upright.
       for(const q of sides) {
@@ -200,5 +191,53 @@ export function wing(k,{variant:v},{deck,tail,rsr}) {
       }
     }
     join(k,m.inner,16,u=>[...pad(.15+.459*u).slice(0,2),z-.017],u=>[...pad(.15+.459*u).slice(0,2),z+.017]);
+  }
+}
+
+// Short, square tips with a radius at the upper corners. The two curved
+// pylons are rooted in the deck, with a fork bolted over the top surface.
+function vantageWing(k,tail,deck,span,chord,h,pitch) {
+  const {m,plate,rod,surface,tube}=k;
+  const leading=tail+.138;
+  const blade=foil(k,m.carbon,span,f=>[
+    leading+.011*f*f,h+.006*f**4,chord-.005*f*f,pitch+.006*f*f,.079,
+  ],63);
+  join(k,m.carbon,63,u=>blade(2*u-1,1),u=>{
+    const [x,y,z]=blade(2*u-1,1);
+    return [x-.002,y+.009,z];
+  });
+  tube(m.mesh,line(64,u=>blade(2*u-1,1)),.002);
+  for(const s of sides) {
+    const x=leading+.03,y=h+.091;
+    plate(m.carbon,[[x,y-.014],[x-.003,y-.004],[x-.013,y],
+      [x-.359,y+.001],[x-.366,y-.003],[x-.368,y-.012],
+      [x-.368,y-.24],[x,y-.24]],span*s,.013,.0025);
+    for(const a of sides) {
+      const z=s*(span+.009*a);
+      surface(m.accent,18,3,(u,t)=>[x-.004-.358*u,y-.003-.019*t,z]);
+      surface(m.accent,3,16,(u,t)=>[x-.001-.022*u,y-.011-.228*t,z]);
+    }
+    for(const u of [.157,.84]) {
+      const [a,b]=blade(s,u);
+      rod(m.inner,[a,b-.031,s*(span+.01)],[a,b+.009,s*(span+.01)],.005);
+      rod(m.metal,[a,b,s*(span+.01)],[a,b,s*(span+.015)],.005);
+    }
+    const z=s*.529, base=tail+.281, y0=deck(base,z)[1];
+    const outline=[[base+.065,y0-.011],[base-.063,y0-.015],[leading-.023,h-.073],
+      [leading-.029,h-.029],[leading-.047,h-.011],[leading-.216,h+.022],
+      [leading-.214,h+.052],[leading-.19,h+.066],[leading-.159,h+.071],
+      [leading-.018,h+.064],[leading+.017,h+.051],[leading+.034,h+.023],
+      [leading+.038,h-.039]];
+    plate(m.carbon,outline,z,.019,.002);
+    for(const a of sides) {
+      const c=z+a*.011;
+      tube(m.mesh,[[base+.046,y0,c],[leading+.026,h-.014,c],
+        [leading+.009,h+.04,c],[leading-.056,h+.056,c],[leading-.194,h+.048,c]],.003);
+      for(const dx of [.064,.171]) {
+        rod(m.metal,[leading-dx,h+.046,c],[leading-dx,h+.046,c+.004*a],.007);
+        rod(m.black,[leading-dx,h+.046,c],[leading-dx,h+.046,c+.005*a],.004);
+      }
+    }
+    surface(m.inner,18,4,(u,t)=>deck(base-.083+.169*u,z+.021*(2*t-1),.004));
   }
 }

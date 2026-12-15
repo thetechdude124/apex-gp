@@ -1,11 +1,11 @@
-import { baseLivery, finishes, liveries, finishIndex, readLivery } from '../src/render/designs/studies/catalog.js';
+import { finishes, validLivery, readLivery } from '../src/render/designs/studies/catalog.js';
 import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries } from './catalog.js';
 
 export const revision=11;
 const key='apex-showroom-review-v8';
 export const designName=(id,i)=>lineup[id].name+' · '+versions[i]+(i===PREVIOUS?' · '+versionDetail(id,i):'');
-export const paintName=(i,id='falke')=>'Livery '+(i+1)+' · '+finishes[id].options[finishIndex(i)][0];
-export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+finishIndex(choice):'');
+export const paintName=(i,id='falke')=>'Livery '+(i+1)+' · '+finishes[id].options[validLivery(id,i)][0];
+export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+validLivery(id,choice):'');
 
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -31,10 +31,10 @@ export function readReview() {
       && typeof n.text==='string' && typeof n.part==='string') : [];
   const drafts={...stored?.drafts};
   // Preserve the single current-model draft from before each finish picker.
-  for(const id of ['volante','proto2']) {
-    const old=id+'-'+CURRENT, target=draftId(id,CURRENT,baseLivery);
+  for(const id of ['volante','proto2','marlow','ashford']) {
+    const old=id+'-'+CURRENT, target=draftId(id,CURRENT,validLivery(id));
     if(drafts[old] && !drafts[target]) {
-      drafts[target]={...drafts[old],livery:baseLivery};
+      drafts[target]={...drafts[old],livery:validLivery(id)};
       delete drafts[old];
     }
   }
@@ -58,7 +58,7 @@ export function report({notes,drafts}) {
       const comments=notes.filter(n=>n.car===id && n.index===index);
       const paint=hasLiveries(id,index);
       const draft=drafts[draftId(id,index)];
-      const paintDrafts=paint?liveries.map((_,i)=>drafts[draftId(id,index,i)]).filter(d=>d?.text?.trim()):undefined;
+      const paintDrafts=paint?finishes[id].options.map((_,i)=>drafts[draftId(id,index,i)]).filter(d=>d?.text?.trim()):undefined;
       return { index, name, inGame:index===CURRENT, model:index===CURRENT?car.name:car.previousName,
         date:index===PREVIOUS?car.date:undefined, livery:paint?readLivery(id):undefined,
         comments, draft:!paint && draft?.text?.trim()?draft:undefined, paintDrafts };
@@ -72,11 +72,11 @@ export function report({notes,drafts}) {
       for(const note of d.comments) {
         const view=note.camera ? ' ('+(note.camera.view || 'custom view')+')' : '';
         const pin=note.pin ? ' [pin '+note.pin.join(', ')+']' : '';
-        const finish=paint?' · '+paintName(finishIndex(note.livery),id):'';
+        const finish=paint?' · '+paintName(validLivery(id,note.livery),id):'';
         lines.push('  '+note.type+' · '+note.part+finish+view+pin+' — '+note.text);
       }
       if(d.draft) lines.push('  Draft · '+d.draft.part+' — '+d.draft.text);
-      for(const draft of d.paintDrafts || []) lines.push('  Draft · '+draft.part+' · '+paintName(draft.livery,id)+' — '+draft.text);
+      for(const draft of d.paintDrafts || []) lines.push('  Draft · '+draft.part+' · '+paintName(validLivery(id,draft.livery),id)+' — '+draft.text);
     }
   }
   return { summary:lines.join('\n'), json:{ revision, created:new Date().toISOString(), cars, previousRound:previousReview() } };

@@ -1,5 +1,5 @@
 import { carParams, vehicleSlug } from '../src/sim/vehicles.js';
-import { finishes, baseLivery, liveries, finishIndex, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
+import { finishes, defaultLivery, liveries, validLivery, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
 import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries, previewName, parseSelection } from './catalog.js';
 import { controls } from './controls.js';
 import { icon } from './icons.js';
@@ -15,7 +15,7 @@ const review=readReview();
 let {id,index,comparing,livery}=parseSelection(query);
 let raceLivery=readLivery(id);
 let neutral=false, all=false, editing=null, type='Note';
-const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=20';
+const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=21';
 const draftKey=()=>draftId(id,index,livery);
 const visibleVersions=()=>comparing?[index,1-index]:[index];
 let toastTimer;
@@ -84,14 +84,15 @@ const cards=versions.map((name,i)=>{
   return btn;
 });
 function renderCards() {
-  if(hasLiveries(id,index)) for(const [i,btn] of swatches.entries()) {
-    pressed(btn,livery===i);
-    btn.classList.toggle('in-game',raceLivery===i);
+  for(const [i,btn] of swatches.entries()) {
+    if(!finishes[id]) break;
     const [,paint,trim,accent]=finishes[id].options[i];
     btn.style.setProperty('--paint',paint);
     btn.style.setProperty('--trim',trim);
     btn.style.setProperty('--accent',accent);
-    btn.title=paintName(i,id)+(i===baseLivery?' (base)':'')+(raceLivery===i?', in game':'');
+    pressed(btn,livery===i);
+    btn.classList.toggle('in-game',raceLivery===i);
+    btn.title=paintName(i,id)+(i===defaultLivery(id)?' (base)':'')+(raceLivery===i?', in game':'');
     btn.setAttribute('aria-label',btn.title);
   }
   for(const [i,btn] of cards.entries()) {
@@ -166,7 +167,7 @@ function render() {
   const view=url.searchParams.get('view');
   url.search='?car='+vehicleSlug(id);
   if(index===PREVIOUS) url.searchParams.set('version','previous');
-  if(paint || (comparing && hasLiveries(id,CURRENT))) url.searchParams.set('livery',livery+1);
+  if(finishes[id] && (paint || comparing)) url.searchParams.set('livery',livery+1);
   if(comparing) url.searchParams.set('compare','1');
   if(view) url.searchParams.set('view',view);
   history.replaceState(null,'',url);
@@ -177,7 +178,7 @@ function select(car,i,choice) {
   if(!lineup[car].date && i!==CURRENT) return;
   if(!lineup[car].date) comparing=false;
   if(id!==car) raceLivery=readLivery(car);
-  choice ??= id===car?livery:raceLivery;
+  choice??=id===car?livery:raceLivery;
   if(pinning) placePin(false);
   if(id===car && i===index && choice===livery) return;
   id=car; index=i; livery=choice;
@@ -319,7 +320,7 @@ function renderNotes() {
   for(const n of list) {
     const row=el('article',''); row.dataset.type=n.type;
     if(all) row.append(el('small',designName(n.car,n.index)+' · '),el('br',''));
-    const paint=hasLiveries(n.car,n.index)?finishIndex(n.livery):null;
+    const paint=hasLiveries(n.car,n.index)?validLivery(n.car,n.livery):null;
     if(paint!=null) row.append(el('small',paintName(paint,n.car)),el('br',''));
     row.append(el('b',n.type+'  ·  '+n.part),el('p',n.text));
     const visit=el('button',''), edit=el('button','Edit'), remove=el('button','Delete');

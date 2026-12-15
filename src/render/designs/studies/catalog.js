@@ -14,11 +14,11 @@ export const STUDIES={
     ['Anthracite and papaya','#292e39','#0c1018','#ff7300'],
     ['Azure and sunset','#20b8dd','#102339','#ff4b1b'],
   ]),
-  ashford:study('Ashford','Ashford Vanguard GT',95,[
-    ['Green and bronze','#0a564c','#141c21','#dfc28b'],
-    ['Slate and gold','#60777a','#141c21','#f6dc9e'],
-    ['Deep green and bronze','#022b29','#141c21','#cb9f61'],
-    ['Racing green and bronze','#003e36','#141c21','#fec566'],
+  ashford:study('Aston Martin','Aston Martin Vantage GT3',95,[
+    ['Silver and racing green','#c3cccd','#122629','#008578'],
+    ['Carbon and copper','#18232c','#0a1217','#ffa359'],
+    ['Aston Martin Racing','#007f79','#10171c','#d4fa37'],
+    ['Spa green and lime','#005347','#11181b','#ddff26'],
   ]),
 };
 // The prototype runs a single homologated body in all four finishes.
@@ -49,33 +49,36 @@ export const mercedes={...study('AMG','Mercedes-AMG GT3 Evo',47,[
   ['Obsidian black and gold','#171920','#ba904b','#ffdf8c'],
   ['Polar white and red','#f8f7f3','#b61225','#111623'],
 ]),preferred:1};
-export const finishes = {falke:STUDIES.falke, marlow:STUDIES.marlow, volante:ferrari, proto2:oreca, mercedes};
+export const finishes={...STUDIES,volante:ferrari,proto2:oreca,mercedes};
 export const liveries=STUDIES.falke.options.map(([name])=>name);
 export const baseLivery=1;
-export const finishIndex=i=>Number.isInteger(i) && i>=0 && i<liveries.length ? i : baseLivery;
-// Keep the named import available to cached showroom modules.
+export const defaultLivery=id=>id==='ashford'?2:baseLivery;
+export function validLivery(id,i) {
+  return Number.isInteger(i) && i>=0 && i<finishes[id]?.options.length ? i : defaultLivery(id);
+}
+// Preserve the original Porsche helpers for cached showroom modules.
+export const finishIndex=i=>validLivery('falke',i);
 export { finishIndex as falkeLivery };
 export function studyLivery(id,index,choice) {
-  return index===finishes[id]?.preferred ? finishIndex(choice) : index;
+  return index===finishes[id]?.preferred ? validLivery(id,choice) : index;
 }
 
-const key='apex-falke-livery-v1';
-try { const old=localStorage.getItem('apex-porsche-livery-v1'); if(old!=null && localStorage.getItem(key)==null) localStorage.setItem(key,old); localStorage.removeItem('apex-porsche-livery-v1'); } catch { /* no storage */ }
-const storageKey=id=>Object.hasOwn(finishes,id) ? `apex-${id}-livery-v1` : key;
+const key=id=>'apex-'+id+'-livery-v1';
+try { const old=localStorage.getItem('apex-porsche-livery-v1'); if(old!=null && localStorage.getItem(key('falke'))==null) localStorage.setItem(key('falke'),old); localStorage.removeItem('apex-porsche-livery-v1'); } catch { /* no storage */ }
 export function readLivery(id='falke') {
   try {
-    const saved=localStorage.getItem(storageKey(id));
-    if(saved!==null) return finishIndex(JSON.parse(saved));
-    if(id!=='falke') return baseLivery;
+    const saved=localStorage.getItem(key(id));
+    if(saved!==null) return validLivery(id,JSON.parse(saved));
+    if(id!=='falke') return defaultLivery(id);
     // Carry over only an explicit finish on the winning body. Previous
     // trial selections can never override a game model.
     const old=JSON.parse(localStorage.getItem('apex-showroom-picks-v6'));
-    return old?.falke===STUDIES.falke.preferred ? finishIndex(old.falkeLivery) : baseLivery;
-  } catch { return baseLivery; }
+    return old?.falke===STUDIES.falke.preferred ? validLivery(id,old.falkeLivery) : baseLivery;
+  } catch { return defaultLivery(id); }
 }
 export function saveLivery(choice,id='falke') {
   try {
-    localStorage.setItem(storageKey(id),JSON.stringify(finishIndex(choice)));
+    localStorage.setItem(key(id),JSON.stringify(validLivery(id,choice)));
     return true;
   } catch { return false; }
 }

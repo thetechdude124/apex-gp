@@ -68,9 +68,10 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   // Here low selects the rival rig on every graphics preset.
   const share = low && team && !clay && !onboard;
   if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team,number);
-  // Keep the simulation's balance and contact points independent of the
-  // homologated visual wheelbase (2660 mm on the 296 GT3).
-  const {a:front,b}=id==='volante' ? {a:1.455,b:1.205} : carParams(id);
+  // Keep the simulation's balance and contact points independent of
+  // visual wheelbases (2660 mm on the Ferrari and 2705 mm on the Aston).
+  const {a:front,b}=id==='volante' ? {a:1.455,b:1.205}
+    : id==='ashford' ? {a:1.3875,b:1.3175} : carParams(id);
   const a=id==='formB' ? F2.wheelbase-b : front;
   const isSF21=id==='formA' && index===car.preferred;
   const radius=isSF21 ? .335 : open ? .36 : family==='prototype' ? .347 : .341;

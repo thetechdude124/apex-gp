@@ -514,9 +514,9 @@ export const VOICES = {
   ashford: [
     evolve(longPipes, 'vanguard-roll', 'Long pipes · Low roll', 'A slow, deep V8 roll with a gentle intake swell on power.', {
       outlet: [6.31, 1120, .56, .58], pipes: [4.49, 5.83], bank: .31, airbox: 298, intake: 1.24, boost: .68, response: .53 }),
-    evolve(longPipes, 'vanguard-bank', 'Long pipes · Gallop', 'A stronger uneven beat that stays low as you run through the gears.', {
+    { onboard: { model: 'vantage', cyclesAtLimit: 60, finalTeeth: 39 }, ...evolve(longPipes, 'vanguard-bank', 'Vantage GT3 · Onboard', 'Stereo twin-turbo V8 with separate overrun, part throttle and full-load cycles and a speed-driven transaxle.', {
       outlet: [5.49, 1470, .65, .77], pipes: [4.03, 5.35], bank: .16, response: .89,
-      peaks: [132, 334, 786, 1680], airbox: 327, returnMs: 3.92, length: .94, level: 1.05 }),
+      peaks: [132, 334, 786, 1680], airbox: 327, returnMs: 3.92, length: .94, level: 1.05 }) },
     evolve(torque8, 'vanguard-thump', 'Cross-plane · Punch', 'The short, heavy V8 hit just after a shift with a quieter top end.', {
       outlet: [4.23, 1670, .48, 1.03], pipes: [3.38, 4.26], bank: .83, airbox: 356, response: 1.24, rasp: .86, boost: .59, level: .94 }),
     evolve(torque8, 'vanguard-lift', 'Cross-plane · Overrun', 'A rolling bass note followed by a long, uneven rumble on the brakes.', {

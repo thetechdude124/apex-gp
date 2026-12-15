@@ -23,7 +23,7 @@ import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
 import { SCUDERIA } from './render/designs/catalog.js';
-import { STUDIES, finishes, readLivery, studyLivery } from './render/designs/studies/catalog.js';
+import { finishes, readLivery, studyLivery } from './render/designs/studies/catalog.js';
 import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
@@ -551,7 +551,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=20`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=21`;
     $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -963,7 +963,7 @@ function startSession(s, inspectionPose) {
       if (paint) team = customTeam(team, paint);
       // Keep the player's selected finish unless they supplied custom
       // colors. The rest of the grid retains each team's colors.
-      const car = finishes[e.vehicle] ?? STUDIES[e.vehicle];
+      const car = finishes[e.vehicle];
       const livery = car && e.isPlayer ? studyLivery(e.vehicle, car.preferred, raceLivery) : undefined;
       if (livery != null && !paint) {
         const [,color,,color2] = car.options[livery];
@@ -1077,7 +1077,7 @@ function drawMfd() {
   const gear = b.gear === -1 ? 'R' : b.gear === 0 ? 'N' : String(b.gear);
   const kmh = Math.round(b.speed() * 3.6), ers = b.p.ersCap ? Math.round(b.ers / b.p.ersCap * 100) : '–';
   const amg = player.vehicle === 'mercedes';
-  const rpm = (amg || player.vehicle === 'volante' || player.vehicle === 'proto2' || player.vehicle === 'formB') ? Math.round(b.rpm / 10) * 10 : null;
+  const rpm = (amg || player.vehicle === 'volante' || player.vehicle === 'ashford' || player.vehicle === 'proto2' || player.vehicle === 'formB') ? Math.round(b.rpm / 10) * 10 : null;
   const key = `${rev}|${gear}|${kmh}|${rpm ?? ers}|${player.pos}|${player.lap}|${b.drsOpen}`;
   if (key === mfd.key) return;
   mfd.key = key;

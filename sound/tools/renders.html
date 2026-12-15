@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCar } from '../../src/render/carmodel.js';
-import { finishes, baseLivery } from '../../src/render/designs/studies/catalog.js';
+import { finishes, defaultLivery } from '../../src/render/designs/studies/catalog.js';
 import { SCUDERIA } from '../../src/render/designs/catalog.js';
 import { TEAMS } from '../../src/teams.js';
 
@@ -41,7 +41,7 @@ for (const [car, index] of Object.entries({ formA: 2, formB: 3, proto1: 4, proto
   if (only && only !== car) continue;
   const team = TEAMS[index];
   // Use the same paint and graphics as the player's default finish.
-  const finish = finishes[car];
+  const finish = finishes[car], baseLivery = defaultLivery(car);
   const [, color, , color2] = finish?.options[baseLivery] ?? [];
   const model = car === 'formA' ? buildCar({...team, ...SCUDERIA},SCUDERIA.number,'#ffd400',car)
     : finish

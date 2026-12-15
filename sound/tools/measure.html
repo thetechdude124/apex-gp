@@ -15,9 +15,10 @@ import { createDrive } from '../drive.js';
 const Q = new URLSearchParams(location.search), car = vehicleId(Q.get('car') || 'falke'), opt = (+Q.get('opt') || 1) - 1, cam = Q.get('cam') || 'COCKPIT';
 const secs = +Q.get('secs') || 16, SR = 48000, steady = Q.get('steady')?.split(',').map(Number);
 const voice = (ROUNDS[+Q.get('round')] || ROUNDS[3])[car][opt], p = carParams(car);
-const ctx = new OfflineAudioContext(2, SR * (steady ? Math.max(2, +Q.get('secs') || 2) : secs), SR);
+const ctx = new OfflineAudioContext(2, SR * (steady ? Math.max(10, secs) : secs), SR);
 const rig = await createRig(ctx, { voice, car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[car] }, out: ctx.destination });
-rig.camera(cam);
+const gearbox = Q.get('gearbox') || 'mix';
+rig.camera(cam, gearbox);
 if (Q.has('solo')) rig.solo(+Q.get('solo'));
 const drive = createDrive(p, { hybrid: p.ersP > 0, drs: p.drsCd > 0, seamless: car === 'formA' });
 drive.onShift = (d) => rig.shift(d);
@@ -64,11 +65,14 @@ if (steady) {
   out.centroid = Math.round(cen / tot); out.bands = Object.fromEntries(e.map((v, b) => [`${bands[b]}-${bands[b + 1]}`, Math.round(100 * v / tot)]));
   {
     const speed = steady[2] ? (steady[0] / p.rpmMax) * p.gears[steady[2] - 1] : 0, wheel = speed / (2 * Math.PI * 0.34);
-    const gearHz = meshHz(voice.trans, steady[2], f1, wheel), finHz = wheel * voice.trans.finalTeeth;
+    const gearHz = meshHz(rig.voice.trans, steady[2], f1, wheel), finHz = wheel * rig.voice.trans.finalTeeth;
     let eng = 0, whine = 0, nz = 0;
     for (let k = 3; k * hz < 10000; k++) {
       const f = k * hz, pw = m[k] * m[k], near = (base) => base > 0 && Math.abs(f / base - Math.round(f / base)) * base < Math.max(3 * hz, f * 0.006) && Math.round(f / base) >= 1;
-      if (near(gearHz) && Math.round(f / gearHz) <= 3 || near(finHz) && Math.round(f / finHz) <= 3) whine += pw; else if (near(f1 / 2)) eng += pw; else nz += pw;
+      const tooth = near(gearHz) && Math.round(f / gearHz) <= 3 || near(finHz) && Math.round(f / finHz) <= 3;
+      if (gearbox !== 'off' && tooth) whine += pw;
+      else if (gearbox !== 'only' && near(f1 / 2)) eng += pw;
+      else nz += pw;
     }
     const t = eng + whine + nz; out.share = { engine: Math.round(100 * eng / t), whine: Math.round(100 * whine / t), noise: Math.round(100 * nz / t) };
     let hi = 0, all = 0; for (let k = 3; k < m.length; k++) { const pw = m[k] * m[k]; all += pw; if (k * hz > 1000 && k * hz < 5000) hi += pw; } out.presence = +(10 * Math.log10(hi / all)).toFixed(1);

@@ -8,6 +8,7 @@
 // The engine worklet hands over exhaust, intake, mechanical, transmission and turbo separately.
 // Where the listener sits decides how much of each arrives and what is in the way: a helmet, a
 // cabin, the car's own bodywork, or a hundred metres of air.
+import { loadVantageBank, vantageRevision } from './vantage-bank.js';
 import { loadAmgBank, amgRevision } from './amg-bank.js';
 import { loadF2Bank, f2Revision } from './f2-bank.js';
 import { loadOnboard, onboardRevision } from './falke-bank.js';
@@ -86,6 +87,7 @@ function loadWorklet(ctx, url) {
 // same processor with independent banks.
 function onboardSource({ model, bank, engine }) {
   if (model === 'sf21') return { name:'sf21', load:loadSF21, revision:sf21Revision };
+  if (model === 'vantage') return { name:'vantage', load:loadVantageBank, revision:vantageRevision };
   if (model === 'f2') return { name:'f2', load:loadF2Bank, revision:f2Revision };
   if (engine === 'm159') return { name:'amg', load:loadAmgBank, revision:amgRevision };
   if (bank === 'marlow') return { name:'marlow', load:loadEvoBank, revision:evoRevision };
@@ -112,6 +114,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   const TABLE = bank || voice.measured ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
+  if (bank && voice.onboard.finalTeeth) v.trans = { ...v.trans, finalTeeth: voice.onboard.finalTeeth };
   // A mid-lap comparison starts at the running engine's speed and load.
   const start = { rpm: initial ? initial.rpm * scale : v.rpmIdle, load: initial?.throttle ?? 0, pitch: initial?.pitch ?? 1 };
   const node = new AudioWorkletNode(ctx, bank ? 'apex-' + source.name : voice.measured ? 'apex-orders' : 'apex-engine', {
@@ -223,7 +226,9 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
       T(tyre.f.frequency, 300 + s.speed * 4, 0.1); T(tyre.g.gain, Math.min(1, s.speed / 60) * 0.012 * g[8], 0.1);
       // distance (trackside): quieter, duller, and somewhere to the left or right
       const d = cam === 'TRACKSIDE' ? Math.max(6, s.dist ?? 12) : 12;
-      const distanceGain = Math.min(1.2, 14 / d);
+      // Reserve headroom for the V8's shift crest during a close pass.
+      const limit = cam === 'TRACKSIDE' && bank && source.name === 'vantage' ? .89 : 1.2;
+      const distanceGain = Math.min(limit, 14 / d);
       T(wet.gain, mix.wet * Math.min(1, Math.sqrt(distanceGain)) * (s.gain ?? 1), 0.05);
       T(dry.gain, (cam === 'TRACKSIDE' ? distanceGain : 1) * (s.gain ?? 1), 0.03);
       if (cam === 'TRACKSIDE') T(allLp.frequency, Math.max(1800, 14000 / (1 + d / 90)), 0.05);

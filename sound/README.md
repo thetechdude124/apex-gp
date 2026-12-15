@@ -27,7 +27,7 @@ Press **1–4** for the original options or **5** for the ORECA onboard in Round
 | Porsche 911 RSR | 4 · Spa onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
 | McLaren 720S GT3 EVO | 1 · 720S GT3 EVO Onboard | 1 · Long primaries Pulse | 2 · Long primaries Bass |
 | Ferrari 296 GT3 | 4 · 296 GT3 Onboard | 1 · Split banks Pulse | 2 · Split banks Low growl |
-| Aston Martin GT3 | 2 · Long pipes Gallop | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
+| Aston Martin Vantage GT3 | 2 · Onboard | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
 
 Use **1st** and **2nd** to rank versions independently for each round. Press a rank again to clear it. Open **Notes** to copy the current round’s results or export all your reviews.
 
@@ -43,7 +43,7 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## What the profiles model
 
-Most profiles use real-time synthesis. The Ferrari SF21, Dallara F2 2024, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. The earlier synthesized variants remain available through their saved IDs.
+Most profiles use real-time synthesis. The Aston Martin Vantage GT3, Ferrari SF21, Dallara F2 2024, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. The earlier synthesized variants remain available through their saved IDs.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
@@ -138,6 +138,16 @@ The loops exclude the rumble near 53.6 seconds and the impact near 82.5 seconds.
 Upshifts in the recording cluster near 78 cycles per second. At 80 cycles per second at the limiter, the game reaches that pitch just before shifting. The lowest clean lift-off passage is 44.81 cycles per second, about 4,760 game rpm. Low revs and idle use slower playback with slight speed variation. The source has no isolated idle.
 
 The game fetches `assets/sound/falke.bin` only when this profile is used. If the bank or its processor fails to load, the previous synthesized flat-six remains available. To rebuild the derived audio from the original, untrimmed M4A, install FFmpeg, NumPy and SciPy, then run `python3 sound/tools/build-falke.py path/to/onboard.m4a`. The source recording is not required for playback.
+
+## Aston Martin Vantage GT3 onboard
+
+Choose [Round 3, option 2 in the cockpit](http://127.0.0.1:8123/sound/?round=3&car=aston&cam=1&opt=2&mode=auto). Try the gearbox on its own and with the engine. Coasting brings out the two main whine lines. The game drives those lines from wheel speed and the shift cut from the actual gearchange. The former synthesized V8 remains the fallback if the bank or processor cannot load.
+
+The [Vantage builder](tools/build-vantage.py) tracks 27 harmonics of the 720° cycle. It resamples clean pulls, part load and overrun into crank angle, measures six cycles at a time, then takes the median at each of twelve speeds. Each stereo waveform keeps the measured order amplitudes, pulse phase and microphone delay. The texture between lines uses new random phases. No recorded time segments or impacts play back. The coherent cycles share a phase reference across all loads and speeds. Paired sidebands introduce small variations in firing time. Only the generated variation changes playback offsets.
+
+The original AAC file has no tachometer, pedal or wheel telemetry. The load groups and gearing are estimates. Below roughly 3,500 rpm the timbre extends the lowest clean cycles to idle. In the original pull starting around 120 seconds the 1.5, 4 and 5.5 crank orders are particularly strong. At 6,000 rpm those are 150, 400 and 550 Hz.
+
+Rebuild with `python3 sound/tools/build-vantage.py /path/to/aston.m4a` using FFmpeg, NumPy and SciPy. Keep the recording outside the repository. Bump `vantageRevision` in `src/sound/vantage-bank.js` when changing the processor or bank. The [steady-state analyser](http://127.0.0.1:8123/sound/tools/measure.html?car=aston&opt=2&steady=6000,1,3&gearbox=off&secs=10) renders the game rig. Run `node --test tests/vantage-sound.test.mjs tests/surfaceSound.test.mjs` for ten-second holds, transition sweeps and separate wheel-contact checks.
 
 ## Development
 

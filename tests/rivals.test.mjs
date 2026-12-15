@@ -85,7 +85,7 @@ test('the new GTs share all three shells while retaining each driver’s colours
     try {
       assert.equal(a.wheels[0].disc.geometry,b.wheels[0].disc.geometry);
       assert.notEqual(a.wheels[0].steer,b.wheels[0].steer);
-      if (id === 'volante') {
+      if (id === 'volante' || id === 'ashford') {
         a.rainLight.material.emissiveIntensity = 9;
         assert.equal(b.rainLight.material.emissiveIntensity,0);
         assert.notEqual(a.rainLight.material,a.rearLight.material);

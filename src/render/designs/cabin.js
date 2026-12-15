@@ -1,3 +1,4 @@
+import { astonMark } from './studies/aston.js';
 import { mix, sin, cos, PI, sides, clamp } from './surfaces.js';
 import { wordmark, ferrariStripes } from './296/paint.js';
 import { amgMark } from './amg/identity.js';
@@ -16,7 +17,7 @@ export function cabin(k,spec,roof,deck) {
   const evo=id==='marlow' && study;
   const roofPaint=evo && (spec.livery===1 || spec.livery===2)?m.trim:m.paint;
   const amg=id==='mercedes';
-  const mid=id==='marlow'||id==='volante', p=id==='falke', rsr=p && study;
+  const mid=id==='marlow'||id==='volante', p=id==='falke', rsr=p && study, am=id==='ashford' && study;
   const crown=proto ? .085 : .056, arch=proto ? .078 : .055;
   const top=(u,t,off=0)=>[
     mix(back-.114*(1-t*t),front+.087*(1-t*t),u),
@@ -46,7 +47,7 @@ export function cabin(k,spec,roof,deck) {
       edge[2]*t,
     ];
   };
-  surface(roofPaint,32,36,(u,v)=>top(u,v*2-1));
+  surface(am?m.carbon:roofPaint,32,36,(u,v)=>top(u,v*2-1));
   const roofStripe=(z,t)=>top(t,z/(cap+.021*sin(PI*t)),.002);
   if(amg && !k.clay) {
     for(const s of sides) for(const [mat,w,d] of [[m.accent,.274,.021],[m.trim,.312,.153]]) {
@@ -111,9 +112,15 @@ export function cabin(k,spec,roof,deck) {
   } else if(proto) {
     surface(m.paint,48,28,rear);
   } else {
-    const sill=amg?.068:study?.231:mid ? .56 : p ? .498:.338;
+    const sill=amg?.068:am?.131:study?.231:mid ? .56 : p ? .498:.338;
     const margin=v=>(amg?.093:mid ? .213:p ? .191:.132)+.036*(1-v)+.066*((v-.63)**4)*14;
     pane(rear,margin,v=>1-margin(v),sill,p?.903:.948,false,.009);
+    if(am) {
+      stripes(k,spec,(z,t)=>window(0,z/width,sill*t,.004),12);
+      // The polycarbonate is heavily smoked. The bulkhead prevents the
+      // flat painted parcel shelf showing through from the chase camera.
+      surface(m.inner,35,13,(u,t)=>window(0,(u-.5)*1.45,.106+.804*t,-.029));
+    }
     // A vented engine cover or a fastback deck continues below the glass.
     if(mid || p) {
       const outlet=(u,t,d=0)=>window(0,u*(mid?.588:.635)*(1-.053*t),
@@ -132,7 +139,7 @@ export function cabin(k,spec,roof,deck) {
     }
   }
   for(const s of sides) {
-    const aft=v=>ferrari ? .175+.046*v+.119*(1-v)**4 : evo ? .261+.054*v+.054*(2*v-1)**4 : amg ? .156+.114*v+.098*(2*v-1)**4 : rsr
+    const aft=v=>ferrari ? .175+.046*v+.119*(1-v)**4 : evo ? .261+.054*v+.054*(2*v-1)**4 : amg ? .156+.114*v+.098*(2*v-1)**4 : am ? .211+.143*v+.072*(2*v-1)**4 : rsr
       ? .187+.075*v+.037*(2*v-1)**4+.105*(1-v)**12
       : (study ? .215 : proto ? .394 : p ? .185 : mid ? .262 : .24)+(proto?.036:.07)*v+.06*(2*v-1)**4;
     const sidePane=pane((u,v)=>side(s,u,v),aft,frontEdge,
@@ -169,6 +176,21 @@ export function cabin(k,spec,roof,deck) {
       const fuel=(u,t,d)=>panel(.667+.183*u-.084*t,.391+.272*t,d);
       aperture(k,fuel,m.inner,m.mesh,.12,1);
       aperture(k,(u,t,d)=>fuel(.743*u,.743*t,.007+d),m.metal,m.chrome,.191,1);
+    } else if(am) {
+      const port=(u,t,d=0)=>{
+        const [x,y,z]=sidePane(.111+.051*u-.059*t,.28+.209*t);
+        return [x,y,z+s*d];
+      };
+      surface(m.carbon,12,22,(u,t)=>{
+        const [x,y,z]=sidePane(.231*u,t);
+        return [x,y,z+s*.005];
+      });
+      aperture(k,(u,t,d)=>port(u,t,d+.009),m.inner,m.black,.148,1);
+      aperture(k,(u,t,d)=>port(.762*u,.762*t,d+.016),m.mesh,m.inner,.12,1);
+      if(!k.low) for(const u of [.031,.19]) for(const t of [.135,.762]) {
+        const [x,y,z]=sidePane(u,t);
+        rod(m.metal,[x,y,z],[x,y,z+.009*s],.004);
+      }
     }
     if((study || ferrari) && !k.low) {
       const glazing=(u,v,d=.007)=>{
@@ -216,6 +238,15 @@ export function cabin(k,spec,roof,deck) {
       tube(m.carbon,Array.from({length:41},(_,i)=>lining(i/40,0)),.015);
     } else if(!k.distant) doorTrim(k,s,side,window,top);
   }
+  if(am && !k.low) {
+    for(const s of sides) {
+      const shoulder=[-.448,1.076,.564*s], foot=[-.522,.34,.653*s];
+      tube(m.paint,[foot,shoulder,[-.452,1.142,.48*s],[-.463,1.17,0]],.023);
+      rod(m.paint,shoulder,[-1.434,.691,-.49*s],.021);
+      tube(m.inner,[shoulder,[-.113,1.119,s*.528],[.162,1.054,s*.60],[.623,.771,s*.699]],.02);
+      rod(m.inner,foot,[.607,.64,s*.641],.023);
+    }
+  }
   if((rsr || evo) && !k.low) {
     // Welded main hoop and rear X brace. Keep the front leg tucked up
     // behind the A pillar, clear of the driver's sightline.
@@ -259,12 +290,13 @@ export function cabin(k,spec,roof,deck) {
       },(u,v)=>window(1,2*u-1,.801+.022*v-.047*(2*u-1)**6,-.004),48,56,4);
     }
   }
-  surface(m.trim,52,8,(u,v)=>window(1,u*2-1,1-(proto?.092:.184+.047*(2*u-1)**6)*(1-v),.004));
+  surface(m.trim,52,8,(u,v)=>window(1,u*2-1,1-(proto?.092:(am?.261:.184)+.047*(2*u-1)**6)*(1-v),.004));
   const logo=proto ? 'A P E X   •   '+spec.tab : 'A P E X    R A C I N G';
   if(ferrari) wordmark(k,(u,t)=>window(1,(.5-u)*.959,.823+.163*t,.012));
   else if(evo) mclarenMark(k,(u,t)=>window(1,(.5-u)*1.198,.819+.176*t,.012));
   else if(amg) amgMark(k,(u,t)=>window(1,(.5-u)*1.491,.81+.175*t,.011),spec.livery===2?k.colors[1]:k.colors[0]);
   else if(rsr) porscheMark(k,(u,t)=>window(1,(.5-u)*1.621,.82+.174*t,.011));
+  else if(am) astonMark(k,(u,t)=>window(1,(.5-u)*1.723,.758+.209*t,.012),true);
   else label(logo,(u,v)=>window(1,(.5-u)*(proto?1.061:1.65),1-(proto?.08:.168)*(1-v)+.002,.01),'#fff',proto?6 : 8.5,.91);
   for(const f of [0,1]) {
     const path=Array.from({length:25},(_,j)=>window(f,j/12-1,0));
@@ -282,10 +314,11 @@ export function cabin(k,spec,roof,deck) {
   else {
     const blade=Array.from({length:14},(_,j)=>ferrari
       ? window(1,-.035+.094*j/13,.071+.657*j/13,.012)
+      : am ? window(1,.012-.039*j/13,.05+.72*j/13,.009)
       : window(1,(evo?-.18:proto?.36:.019)+(evo?.968:.517)*j/13,.028+(evo?.017:proto?.231:.432)*j/13,.008));
     tube(m.inner,blade,.007);
-    const pivot=window(1,proto?.11:-.103,0,.006);
-    const lever=window(1,ferrari?-.053:proto?.429:.098,proto?.064:.113,.016);
+    const pivot=window(1,am?.014:proto?.11:-.103,0,.006);
+    const lever=window(1,am?.046:ferrari?-.053:proto?.429:.098,proto?.064:.113,.016);
     rod(m.black,pivot,lever,.012,.008);
     rod(m.black,lever,blade[7],.008,.006);
     oval(m.inner,pivot,[.026,.023,.027]);
@@ -375,7 +408,7 @@ export function cabin(k,spec,roof,deck) {
       // The binnacle blends into the soft upper dash, just below the driver's sightline.
       loft(m.inner,[[x+.48,.788,.918,.101,z,.57],[x+.503,.775,.927,.122,z,.65],
         [x+.588,.763,.916,.135,z,.7],[x+.685,.756,.826,.178,z,.82]],1,24,32);
-    } else rod(m.carbon,[x+.396,y-.209,z],[xf+.127,y-.218,z],.034,.051,24);
+    } else rod(m.carbon,[x+(am?.416:.396),y-(am?.258:.209),z],[xf+.127,y-(am?.268:.218),z],.034,.051,24);
     for (const s of sides) {
       const z=s*width*.694;
       rod(m.mesh,[xf-.002,upper-.132,z],[xf+.053,upper-.132,z],.046,.048,28);
@@ -400,6 +433,18 @@ export function cabin(k,spec,roof,deck) {
         rod(m.metal,console(u,v,.022),console(u+.042,v+.028,.022),.002);
       }
       amgMark(k,(u,v)=>[xf-.005,.731+.023*v,.176+.167*u],'#c4c9cb');
+    } else if(am && !k.low) {
+      // AMR's square illuminated keypad and red cut-out above the console.
+      k.box(m.carbon,[xf-.017,.687,.074],[.039,.188,.174]);
+      for(let i=0;i<4;i++) for(let j=0;j<4;j++) {
+        const z=.021+.035*j, y=.739-.034*i;
+        k.box(m.mesh,[xf-.041,y,z],[.016,.028,.028]);
+        k.box(m.metal,[xf-.05,y,z],[.004,.022,.022]);
+        k.box(m.inner,[xf-.053,y,z],[.003,.012,.01]);
+        for(const side of sides) k.box(m.metal,[xf-.055,y+.002,side*.002+z],[.002,.003,.0015]);
+      }
+      for(const h of [.596,.775]) rod(m.accent,[xf-.039,h,-.01],[xf-.039,h,.159],.003);
+      rod(m.enamel,[xf-.045,.783,.181],[xf-.054,.779,.251],.013);
     } else if(!k.low && !ferrari) {
       if(evo) {
         // Carbon passenger fascia and a recessed switch bank. Keep the
