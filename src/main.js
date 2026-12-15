@@ -554,7 +554,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=28`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=29`;
     $('carName').textContent = v.name; $('carClass').textContent = id === 'proto1' ? 'Hypercar' : CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -657,7 +657,9 @@ function applyLive() {
   p.assists.tc = s.tc; p.assists.abs = s.abs; p.assists.esc = s.steerAssist; p.body.manual = s.manual;
   s.rotation = cfg.get('diffOpen'); p.body.diff = s.rotation;
   inputFilter.speed = s.steerSpeed;
-  lineOn = on('line'); mirrorOn = on('mirror');
+  lineOn = on('line');
+  if (on('mirror') !== mirrorOn && usesCenterGlass()) extraMirror = on('mirror');
+  mirrorOn = on('mirror');
   if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = pickQuality(s.quality); onResize(); applyWorldQuality(); }
 }
 
@@ -1068,7 +1070,7 @@ function setupPlayerCar() {
   }
   if (sideGlass) for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); }
   const gt296 = ud.vehicle === 'volante' && ud.cockpit;
-  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.oreca || gt296 ? ud.mirrors : null);
+  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.oreca || gt296 || ud.vehicle === 'mercedes' ? ud.mirrors : null);
   const views = [...ud.mirrors];
   if (ud.cockpit?.rightMonitor) views.push({mesh:ud.cockpit.rightMonitor, side:1});
   sideGlass = views.map(({ mesh, side }) => {
@@ -1097,27 +1099,18 @@ function drawMfd() {
   const rev = Math.max(0, Math.min(15, Math.round(((b.rpm / b.p.rpmMax - 0.56) / 0.44) * 15)));
   const gear = b.gear === -1 ? 'R' : b.gear === 0 ? 'N' : String(b.gear);
   const kmh = Math.round(b.speed() * 3.6), ers = b.p.ersCap ? Math.round(b.ers / b.p.ersCap * 100) : '–';
-  const amg = player.vehicle === 'mercedes';
-  const rpm = (amg || player.vehicle === 'volante' || player.vehicle === 'ashford' || player.vehicle === 'proto2' || player.vehicle === 'formB') ? Math.round(b.rpm / 10) * 10 : null;
+  const rpm = (player.vehicle === 'volante' || player.vehicle === 'ashford' || player.vehicle === 'proto2' || player.vehicle === 'formB') ? Math.round(b.rpm / 10) * 10 : null;
   const key = `${rev}|${gear}|${kmh}|${rpm ?? ers}|${player.pos}|${player.lap}|${b.drsOpen}`;
   if (key === mfd.key) return;
   mfd.key = key;
   g.fillStyle = '#04060a'; g.fillRect(0, 0, 256, 128);
   for (let i = 0; i < 15; i++) { g.fillStyle = i >= rev ? '#1a1d24' : i < 5 ? '#00e676' : i < 10 ? '#ff1744' : '#7c4dff'; g.fillRect(10 + i * 16, 6, 12, 9); }
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  if (amg) {
-    g.strokeStyle = '#767e83';
-    for (const x of [3, 173]) {
-      g.strokeRect(x, 24, 80, 63);
-      g.strokeRect(x, 90, 80, 34);
-    }
-    g.strokeRect(87, 24, 82, 100);
-  }
-  g.fillStyle = amg ? '#fff' : '#ffe600'; g.font = '900 78px Arial'; g.fillText(gear, 128, 92);
+  g.fillStyle = '#ffe600'; g.font = '900 78px Arial'; g.fillText(gear, 128, 92);
   g.fillStyle = '#ffffff'; g.font = '800 30px Arial'; g.fillText(String(kmh), 50, 62);
   g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText('KM/H', 50, 80);
-  g.fillStyle = b.deploying ? '#ffe600' : '#7fd4ff'; g.font = '800 30px Arial'; g.fillText(String(rpm ?? ers), amg ? 213 : 206, 62, amg ? 72 : 82);
-  g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText(rpm == null ? 'ERS %' : 'RPM', amg ? 213 : 206, 80);
+  g.fillStyle = b.deploying ? '#ffe600' : '#7fd4ff'; g.font = '800 30px Arial'; g.fillText(String(rpm ?? ers), 206, 62, 82);
+  g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText(rpm == null ? 'ERS %' : 'RPM', 206, 80);
   g.fillStyle = '#ffffff'; g.font = '800 18px Arial';
   g.fillText(race.mode === 'race' ? `P${player.pos}` : 'TT', 50, 116); g.fillText(`L${Math.max(1, player.lap)}`, 206, 116);
   if (b.drsOpen) { g.fillStyle = '#00e676'; g.fillRect(96, 100, 64, 20); g.fillStyle = '#000'; g.font = '900 15px Arial'; g.fillText('DRS', 128, 116); }
@@ -1455,6 +1448,7 @@ function updateCamera(dt) {
     const local = pod ? (podAt ? new THREE.Vector3(...podAt) : new THREE.Vector3(-0.38, roofHeight ? roofHeight + 0.23 : 1.17, 0))
       : new THREE.Vector3(...(eye || m.userData.driverEye || [0.34, 0.80, 0]));
     const instruments = !pod && m.userData.cockpit;
+    const amg = instruments && m.userData.vehicle === 'mercedes';
     const oreca = instruments?.oreca;
     let orecaAim;
     if (oreca) {
@@ -1475,14 +1469,17 @@ function updateCamera(dt) {
     const lateral = local.z;
     wantNear = pod ? (podAt ? 0.12 : 0.5) : 0.12; // the pod's own housing / airbox is clipped out of view
     camera.position.copy(local.applyMatrix4(camRig.matrix));
-    camera.up.set(0, Math.cos(camCamber * 0.55), Math.sin(camCamber * 0.55)).applyQuaternion(yawQ);
-    const targetY = oreca ? orecaAim : gt296 ? eye[1] + (20-eye[0])*Math.tan(instruments.pitch*Math.PI/180) - .13*dive
-      : pod ? -.75 : instruments?.sf21 ? -2.63 : (instruments || m.userData.vehicle === 'mercedes') ? -1.16 : .32;
+    // Use filtered chassis loads for small head movements inside the harness.
+    const roll = camCamber * .55 + (amg ? clamp(b.ayS * .00043, -.013, .013) : 0);
+    const targetY = amg ? eye[1] + (20 - eye[0]) * Math.tan(instruments.pitch * Math.PI/180 + clamp(b.axS * .00039, -.008, .005))
+      : oreca ? orecaAim : gt296 ? eye[1] + (20-eye[0])*Math.tan(instruments.pitch*Math.PI/180) - .13*dive
+      : pod ? -.75 : instruments?.sf21 ? -2.63 : instruments ? -1.16 : .32;
+    camera.up.set(0, Math.cos(roll), Math.sin(roll)).applyQuaternion(yawQ);
     camera.lookAt(new THREE.Vector3(20, targetY, lateral).applyMatrix4(camRig.matrix));
-    fov = instruments?.sf21 ? sf21Fov(view.fov(mode), camera.aspect) : view.fov(mode);
+    fov = instruments?.sf21 ? sf21Fov(view.fov(mode),camera.aspect) : view.fov(mode);
     if (gt296) fov = instruments.fov(camera.aspect, fov);
     if (oreca) fov = seatFov(fov, camera.aspect);
-    fov += clamp(v / 90, 0, 1) * (pod ? 7 : oreca ? 2 : gt296 ? 3 : instruments?.sf21 ? 2.5 : 6);
+    fov += clamp(v / 90, 0, 1) * (pod ? 7 : oreca ? 2 : gt296 || amg ? 3 : instruments?.sf21 ? 2.5 : 6);
   } else if (mode === 'TRACKSIDE') {
     let best = tvSpots[0], bd = 1e9;
     for (const s of tvSpots) {
@@ -1580,6 +1577,13 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0, drs: false, ers: false, shi
 let resultsLive = false, resultsT = 0;
 let recorder = null, snaps = [], snapT = 0, rewind = null, replay = null, holdT = 0;
 
+// The AMG centre glass is in view at the default FOV. An explicit toggle
+// can still bring back the virtual strip without changing saved settings.
+function usesCenterGlass() {
+  const dash = $('hud').classList;
+  return dash.contains('gt296') || (dash.contains('amgDash') && camera.fov >= 62);
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -1606,7 +1610,7 @@ function frame(now) {
     if (hit('help')) { togglePause(true); tutorial.open(); }
     if (hit('mute')) { audio.setMaster(audio.volume > 0 ? 0 : 0.7); hud.toast(audio.volume > 0 ? 'SOUND ON' : 'MUTED'); }
     if (hit('mirror')) {
-      const fitted = $('hud').classList.contains('gt296');
+      const fitted = usesCenterGlass();
       if (fitted) extraMirror = !extraMirror;
       else mirrorOn = !mirrorOn;
       hud.toast(`MIRROR ${(fitted ? extraMirror : mirrorOn) ? 'ON' : 'OFF'}`);
@@ -1628,6 +1632,8 @@ function frame(now) {
   // Keep the HUD readout when the fitted instruments are cropped or too small.
   const onDash = driving && !!playerRig?.cockpit && inCockpit(race.player) && camera.fov >= 54 && camera.fov <= 86;
   $('hud').classList.toggle('onDash', onDash);
+  const amgDash = driving && inCockpit(race.player) && playerRig?.vehicle === 'mercedes';
+  $('hud').classList.toggle('amgDash', amgDash);
   const sf21Dash = onDash && !!playerRig.cockpit.sf21;
   $('hud').classList.toggle('sf21Dash', sf21Dash);
   const orecaDash = driving && !!playerRig?.cockpit?.oreca && inCockpit(race.player);
@@ -1642,10 +1648,11 @@ function frame(now) {
   // A crossed-up glove can mask one side of the panel. Restore the small
   // readout for tight turns, narrow windows and custom camera extremes.
   const turnLimit = $('hud').classList.contains('clearDash') ? .32 : .23;
-  $('hud').classList.toggle('clearDash', gt296Dash && camera.aspect >= 1.32 &&
+  const clearAmg = amgDash && onDash && innerHeight >= 600 && camera.fov <= 76;
+  $('hud').classList.toggle('clearDash', clearAmg || gt296Dash && camera.aspect >= 1.32 &&
     camera.fov >= 62 && innerHeight >= 540 && Math.abs(playerRig.steeringWheel.rotation.x) < turnLimit);
   let mirrorDrew = false;
-  const showMirror = driving && (gt296Dash ? extraMirror : mirrorOn) && mirrorRect && race.entries.length > 1 && !lookBack && CAMS[camMode] !== 'TRACKSIDE';
+  const showMirror = driving && (usesCenterGlass() ? extraMirror : mirrorOn) && mirrorRect && race.entries.length > 1 && !lookBack && CAMS[camMode] !== 'TRACKSIDE';
   $('mirror').style.visibility = showMirror ? 'visible' : 'hidden';
   const inSeat = (driving || replay) && inCockpit(race.player);
   const wings = mirror.wings && (inSeat || (!mirror.hasCenter && (driving || replay) && CAMS[camMode] === 'TV POD' && !lookBack));

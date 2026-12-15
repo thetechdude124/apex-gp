@@ -28,6 +28,8 @@ Try the [911 RSR cockpit at Hallberg](https://thetechdude124.github.io/apex-gp/?
 
 Try the [296 GT3 at Hallberg in the rain](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&vehicle=ferrari&cam=1&wet=1). The fixed Bosch display shows lap time on the left, session information, warnings or lap delta in the middle, and the tyre compound and life remaining on the right. The wiper sweeps automatically in rain and spray. **RIGHT CAM** repeats the live right mirror. Each wing camera looks back from its own housing. In tight turns, a small speed and gear readout returns while your gloves cross the instruments. The mirror shortcut toggles an extra rear strip in a race.
 
+[Drive the Mercedes-AMG GT3 Evo in the rain](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&vehicle=mercedes&cam=1&wx=wet) or [inspect its cockpit in the showroom](https://thetechdude124.github.io/apex-gp/showroom/?car=mercedes&view=cockpit). The fixed display shows elapsed lap time under speed and tyre compound and remaining life under RPM. The red and green bars beside the gear show brake and throttle. **RIGHT CAM** repeats the passenger mirror. Press V to bring up the optional rear-view strip. The wiper starts automatically in rain or heavy spray.
+
 **Graphics** controls how far away rivals and the time-trial ghost keep their detail. Each of the nine cars has three progressively lighter models. Your own car stays at full detail. In the default chase view, the switches happen at these approximate distances from the camera.
 
 | Graphics | Simplified body and wheels | Coarser bodywork | Long-range silhouette |

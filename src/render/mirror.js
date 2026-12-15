@@ -31,7 +31,8 @@ export class Mirror {
     this.wings = mirrors?.filter(m => m.side).map(({mesh, side}) => ({
       side, mesh,
       target: new THREE.WebGLRenderTarget(392, 160, { type: THREE.HalfFloatType }),
-      camera: new THREE.PerspectiveCamera(this.hasCenter ? 26 : 25, 392 / 160, .065, this.cam.far),
+      camera: new THREE.PerspectiveCamera(mesh.parent.userData.vehicle === 'volante' ? 26 : 25, 392 / 160, .065,
+        mesh.parent.userData.vehicle === 'mercedes' ? 195 : this.cam.far),
     }));
   }
 
@@ -41,13 +42,13 @@ export class Mirror {
 
   updateWings(scene, prepare) {
     // Prime both on entry, then stagger renders, leaving room for probe
-    // captures. The GT's three cameras share a 4 / 5 / 6 frame cycle.
-    const period = this.hasCenter ? this.every + 2 : this.every === 2 ? 3 : this.every === 3 ? 4 : 6;
+    // captures. Closed cars with centre glass use updateCabin below.
+    const period = this.every === 2 ? 3 : this.every === 3 ? 4 : 6;
     const tick = this.wingTick++;
     let drew = false;
     for (const wing of this.wings) {
       const {mesh, side, target, camera} = wing;
-      const slot = this.hasCenter ? (side > 0 ? 1 : 2) : (side > 0 ? 0 : Math.floor(period / 2));
+      const slot = side > 0 ? 0 : Math.floor(period / 2);
       if (tick && tick % period !== slot) continue;
       if (camera.far !== this.cam.far) {
         camera.far = this.cam.far;
@@ -60,19 +61,41 @@ export class Mirror {
     return drew;
   }
 
+  // With an inboard mirror, interleave all three views and leave one or
+  // more frames free for probe captures. Prime them together on entry.
+  updateCabin(scene, car, psi, grade, prepare) {
+    const first = this.wingTick === 0;
+    const slot = this.wingTick++ % (this.every + this.wings.length);
+    if (!slot) this.renderRear(scene, car.position, psi, grade, prepare);
+    if (!first && (!slot || slot > this.wings.length)) return !slot;
+
+    const visible = car.visible;
+    car.visible = false;
+    try {
+      for (const [i, wing] of this.wings.entries()) {
+        if (!first && i + 1 !== slot) continue;
+        const {camera, mesh, side, target} = wing;
+        if (mesh.parent.userData.vehicle !== 'mercedes' && camera.far !== this.cam.far) {
+          camera.far = this.cam.far;
+          camera.updateProjectionMatrix();
+        }
+        aimWing(camera, mesh, side, this._v);
+        this.renderView(scene, camera, target, prepare);
+      }
+    } finally {
+      car.visible = visible;
+    }
+    return true;
+  }
+
   // pos: car position (three coords), psi: heading, grade: road gradient
   update(scene, pos, psi, grade = 0, prepare, car) {
-    if (car && this.hasCenter) {
-      // Leave slot zero for the wide rear view. The 296's enclosed body
-      // would obstruct the inboard part of the wing cameras' fields.
-      const center = this.wingTick % (this.every + 2) === 0;
-      const visible = car.visible;
-      car.visible = false;
-      try {
-        const drew = this.updateWings(scene, prepare);
-        if (!center) return drew;
-      } finally { car.visible = visible; }
-    } else if (this.tick++ % this.every && this.ready) return false;
+    if (car && this.hasCenter) return this.updateCabin(scene, car, psi, grade, prepare);
+    if (this.tick++ % this.every && this.ready) return false;
+    return this.renderRear(scene, pos, psi, grade, prepare);
+  }
+
+  renderRear(scene, pos, psi, grade, prepare) {
     const c = this.cam;
     const fx = Math.cos(psi), fz = -Math.sin(psi);
     c.position.set(pos.x - fx * 2.95, pos.y + 0.98 - grade * 2.95, pos.z - fz * 2.95);
@@ -119,7 +142,8 @@ export function aimWing(camera, glass, side, aim = new THREE.Vector3()) {
   glass.getWorldPosition(camera.position);
   const chassis = glass.parent.matrixWorld;
   camera.up.set(0, 1, 0).transformDirection(chassis);
-  const gt296 = glass.parent.userData.vehicle === 'volante';
-  aim.set(-1, gt296 ? -.049 : -.035, (gt296 ? .36 : .28) * side).transformDirection(chassis);
+  const vehicle = glass.parent.userData.vehicle;
+  const toe = vehicle === 'mercedes' ? .425 : vehicle === 'volante' ? .36 : .28;
+  aim.set(-1, vehicle === 'volante' ? -.049 : -.035, toe * side).transformDirection(chassis);
   camera.lookAt(aim.add(camera.position));
 }

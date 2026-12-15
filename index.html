@@ -142,15 +142,15 @@
   #dash { position: absolute; right: 18px; bottom: 18px; width: 330px; padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: end; }
   #hud.wheelOnly #dash { display: none; }
   #hud.sf21Dash:not(.wheelOnly) #minimap { bottom: 55px; }
-  #hud.sf21Dash #tr { width: 205px; padding: 6px 10px; }
-  #hud.sf21Dash #tr .big, #hud.sf21Dash #delta { font-size: 20px; }
-  #hud.sf21Dash #delta { min-height: 0; margin-top: 3px; }
+  #hud:is(.sf21Dash, .amgDash) #tr { width: 205px; padding: 6px 10px; }
+  #hud:is(.sf21Dash, .amgDash) #tr .big, #hud:is(.sf21Dash, .amgDash) #delta { font-size: 20px; }
+  #hud:is(.sf21Dash, .amgDash) #delta { min-height: 0; margin-top: 3px; }
   #hud.sf21Dash #drsbig { bottom: 6px; font-size: 12px; padding: 4px 8px; gap: 6px; }
   #hud.sf21Dash #drsbig b { font-size: 13px; }
   #hud.wheelOnly #drsbig.open { display: none !important; }
   #hud.sf21Dash #minimap { top: auto; bottom: 10px; width: min(166px, 25vh); height: min(137px, 20.65vh); }
   /* Leave the mirror glass clear. Keep the leader and two cars each side. */
-  #hud:is(.sf21Dash,.orecaCabin) #tower .row:not(:first-child, .me, .me + .row, .me + .row + .row, :has(+ .me), :has(+ .row + .me)) { display: none; }
+  #hud:is(.sf21Dash, .orecaCabin, .amgDash) #tower .row:not(:first-child, .me, .me + .row, .me + .row + .row, :has(+ .me), :has(+ .row + .me)) { display: none; }
   /* Compact backup for the digits a glove can cover in a tight corner. */
   #hud.onDash :is(#pedals, #revs) { display: none; }
   #hud.onDash #dash { width: auto; padding: 7px 12px; grid-template-columns: auto auto auto; gap: 10px; align-items: center; }
@@ -178,6 +178,12 @@
     #hud.orecaCabin #tr { transform-origin: right top; transform: scale(.8); }
     #hud.orecaCabin #minimap { top: 128px; width: 20vh; }
   }
+  #hud.amgDash.clearDash #dash { display: none; }
+  #hud.amgDash #tr { width: clamp(146px, 50vw - 45vh - 20px, 205px); }
+  #hud.amgDash #minimap { top: auto; bottom: 70px; width: min(16vw, 19vh); height: auto; }
+  #hud.amgDash.clearDash #minimap { bottom: 12px; }
+  #hud.amgDash #toast { top: 14px; font-size: clamp(13px, 2vh, 19px); padding: 8px 14px; }
+  #hud.amgDash #radio { top: auto; bottom: 14px; right: auto; left: 18px; width: min(29vw, 310px); }
   #hud.onDash #speed { min-width: 39px; font-size: 21px; }
   #hud.onDash #spd small { font-size: 9px; }
   #hud.onDash #gear { width: 18px; font-size: 24px; }

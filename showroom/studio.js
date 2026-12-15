@@ -181,10 +181,11 @@ export class Studio {
   // The SF21 and ORECA mirrors include the car itself. Cache the two views while
   // the parked car is unchanged, using the same glass origins as the game.
   wingViews(car) {
-    const {cockpit}=car.userData;
-    const mirrors=car.userData.mirrors.filter(m=>m.side);
+    const {mirrors,cockpit}=car.userData;
+    const wings=mirrors.filter(m=>m.side);
+    for(const m of mirrors) if(!m.side) m.mesh.material=this.reflections[1];
     const r=this.renderer;
-    this.wingTargets ??= mirrors.map(()=>{
+    this.wingTargets ??= wings.map(()=>{
       const target=new T.WebGLRenderTarget(392,160);
       target.texture.repeat.x=-1; target.texture.offset.x=1;
       return {target,material:new T.MeshBasicMaterial({map:target.texture,toneMapped:false})};
@@ -193,9 +194,9 @@ export class Studio {
     if (cockpit.rightMonitor) glass.push(cockpit.rightMonitor);
     for (const m of glass) m.visible=false;
     const includeBody=cockpit.sf21 || cockpit.oreca;
-    const camera=new T.PerspectiveCamera(includeBody ? 25:26,392/160,.065,490);
+    const camera=new T.PerspectiveCamera(car.userData.vehicle==='volante' ? 26 : 25,392/160,.065,490);
     this.ground.visible=false;
-    mirrors.forEach(({mesh,side},i)=>{
+    wings.forEach(({mesh,side},i)=>{
       const {target,material}=this.wingTargets[i];
       aimWing(camera,mesh,side);
       r.setRenderTarget(target); r.clear(); r.render(this.track,camera);
@@ -232,21 +233,20 @@ export class Studio {
     data.driver.visible=pod;
     const gt296=id==='volante' && data.cockpit;
     const oreca=data.cockpit?.oreca;
-    if(data.cockpit?.sf21 || gt296 || oreca) {
+    if(data.cockpit?.sf21 || gt296 || oreca || id==='mercedes') {
       if(this.wingCar!==mesh) this.wingViews(mesh);
-      if(gt296) data.mirrors.find(m=>m.side===0).mesh.material=this.reflections[1];
     } else {
       for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
       if (data.cockpit?.rightMonitor) data.cockpit.rightMonitor.material=this.reflections[2];
     }
     const position=pod ? data.pod ?? [-.38,(data.roofHeight ?? .94)+.23,0] : data.eye ?? data.driverEye ?? [.34,.80,0];
-    const basePitch=oreca ? seatPitch : gt296 ? gt296.pitch : views.cockpit[1];
+    const basePitch=oreca ? seatPitch : data.cockpit?.pitch ?? views.cockpit[1];
     const yaw=this.yaw*radians, pitch=(this.lift+(pod ? 0 : basePitch-views.cockpit[1]))*radians;
     cam.position.set(...position);
     if(!pod && data.cockpit?.sf21) cam.position.y+=.007;
     cam.aspect=w/h;
     cam.near=pod ? (data.pod ? .123 : .5) : .086;
-    cam.fov=pod ? 58 : oreca ? seatFov(68,cam.aspect) : gt296 ? gt296.fov(cam.aspect) : data.cockpit?.sf21 ? sf21Fov(68,cam.aspect) : 66;
+    cam.fov=pod ? 58 : oreca ? seatFov(68,cam.aspect) : gt296 ? gt296.fov(cam.aspect) : data.cockpit?.sf21 ? sf21Fov(68,cam.aspect) : id==='mercedes' ? 68 : 66;
     cam.zoom=this.zoom;
     cam.lookAt(cam.position.clone().add(new T.Vector3(Math.cos(yaw),Math.tan(pitch),Math.sin(yaw))));
     cam.updateProjectionMatrix();cam.updateMatrixWorld();

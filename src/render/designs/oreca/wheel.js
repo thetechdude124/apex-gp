@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { canvasMap, cos, PI, sections, sides, sin } from '../surfaces.js';
-import { face } from '../porsche/controls.js';
+import { face } from '../cockpit/controls.js';
 import { drawWheel, sample } from './instruments.js';
 
 // Looking into the JOTA 07 at Silverstone. The four lower dials are on

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { canvasMap, cos, mix, PI, sides, signedPow, sin } from '../surfaces.js';
-import { windscreen } from '../porsche/windscreen.js';
+import { windscreen } from '../cockpit/windscreen.js';
 import { aperture } from '../cabin.js';
 import { blend, join, line } from '../studies/skin.js';
 

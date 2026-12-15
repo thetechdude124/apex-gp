@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { canvasMap, PI, cos, sin, sides } from '../surfaces.js';
-import { face } from '../porsche/controls.js';
-import { gloves } from '../porsche/wheel.js';
+import { face } from '../cockpit/controls.js';
+import { gloves } from '../cockpit/gloves.js';
 import { badge } from './paint.js';
 
 // Measured from the front-on wheel photo in Ferrari's 296 GT3 interior tour.

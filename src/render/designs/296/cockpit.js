@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { workshop, canvasMap, PI, sides, sin, cos } from '../surfaces.js';
-import { fittings, face } from '../porsche/controls.js';
+import { fittings, face } from '../cockpit/controls.js';
 import { steering, pushButton } from './wheel.js';
 import { drawDisplay, telemetry } from './instruments.js';
 

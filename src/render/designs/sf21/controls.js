@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { canvasMap, PI, cos, sin, sides } from '../surfaces.js';
-import { face } from '../porsche/controls.js';
+import { face } from '../cockpit/controls.js';
 import { horse } from './markings.js';
 import { gauntlets, shiftMechanism } from './gloves.js';
 

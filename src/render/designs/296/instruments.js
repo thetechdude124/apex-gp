@@ -1,6 +1,6 @@
 import { COMPOUNDS } from '../../../sim/physics.js';
 import { overPitLimit } from '../../../sim/pit.js';
-import { readings } from '../porsche/instruments.js';
+import { readings } from '../cockpit/readings.js';
 
 // Only use channels provided by the session. Replay frames carry the compound
 // and the pedals, but have no lap clock, tyre wear, wheel lock or slip flags.

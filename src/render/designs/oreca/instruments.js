@@ -1,5 +1,5 @@
 import { COMPOUNDS } from '../../../sim/physics.js';
-import { readings } from '../porsche/instruments.js';
+import { readings } from '../cockpit/readings.js';
 
 // The multifunction display is part of the quick-release wheel on the 07.
 // Use the same pedal, gearbox, pit limiter and timing sources as the RSR.

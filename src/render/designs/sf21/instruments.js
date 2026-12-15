@@ -1,5 +1,5 @@
 import { COMPOUNDS } from '../../../sim/physics.js';
-import { readings } from '../porsche/instruments.js';
+import { readings } from '../cockpit/readings.js';
 import { clamp } from '../surfaces.js';
 
 // Only expose signals actually present in the recording when reviewing a lap.

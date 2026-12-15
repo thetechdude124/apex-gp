@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { workshop, canvasMap, PI, sides } from '../surfaces.js';
-import { fittings, face } from './controls.js';
+import { fittings, face } from '../cockpit/controls.js';
 import { drawInstruments, readings, sample } from './instruments.js';
 import { racingWheel } from './wheel.js';
 
