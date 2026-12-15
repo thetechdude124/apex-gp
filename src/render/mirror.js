@@ -22,8 +22,7 @@ export class Mirror {
     this._v = new THREE.Vector3();
   }
 
-  // Two physical wing cameras. The extra display samples the same right
-  // texture as the glass, so it costs no additional pass or frame of lag.
+  // Each physical mirror has its own camera at the glass origin.
   setWings(mirrors) {
     for (const wing of this.wings || []) wing.target.dispose();
     this.wingTick = this.tick = 0;

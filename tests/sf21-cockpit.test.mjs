@@ -92,13 +92,17 @@ test('SF21 screen moves with the grips, shifts actuate the correct finger and pa
   } finally { dispose(); }
 });
 
-test('RIGHT CAM stays fixed and unobstructed at the default FOV under steering, braking and lateral loads',()=>{
+test('both enlarged SF21 mirrors stay in frame and clear of the driver under steering and braking',()=>{
   const car=player();
-  const {cockpit,steeringWheel,driver,dispose}=car.userData;
-  const monitor=cockpit.rightMonitor;
-  monitor.geometry.computeBoundingBox();
-  const monitorCenter=()=>monitor.localToWorld(monitor.geometry.boundingBox.getCenter(new Vector3()));
-  const origin=monitorCenter();
+  const {cockpit,mirrors,steeringWheel,driver,dispose}=car.userData;
+  assert.equal(cockpit.rightMonitor,undefined);
+  assert.equal(mirrors.length,2);
+  for (const {mesh} of mirrors) {
+    mesh.geometry.computeBoundingBox();
+    const size=mesh.geometry.boundingBox.getSize(new Vector3());
+    assert.ok(Math.abs(size.x-.193*1.1)<1e-6);
+    assert.ok(Math.abs(size.y-.079*1.1)<1e-6);
+  }
   const ray=new Raycaster();
   driver.visible=false;
   try {
@@ -109,22 +113,27 @@ test('RIGHT CAM stays fixed and unobstructed at the default FOV under steering, 
       car.traverseVisible(o=>{
         if(o.isMesh) { o.onBeforeRender(); parts.push(o); }
       });
-      assert.ok(origin.distanceTo(monitorCenter())<1e-8);
       for (const [aspect,x,y,z] of [[16/9,.306,.819,0],[16/10,.318,.815,-.014],[4/3,.3,.821,.014]]) {
         const cam=new PerspectiveCamera(sf21Fov(68,aspect),aspect,.12,700);
         cam.position.set(x,y,z);
         cam.lookAt(20,-2.63,z);
         cam.updateMatrixWorld();
-        const pos=monitor.geometry.attributes.position;
-        for (let i=0;i<pos.count;i++) {
-          const pt=new Vector3().fromBufferAttribute(pos,i).applyMatrix4(monitor.matrixWorld).lerp(origin,.025);
-          const p=pt.clone().project(cam);
-          const reason=[angle,aspect,i,p.x,p.y].join(', ');
-          assert.ok(p.x>0 && p.x<1 && p.y<-.12 && p.y>-.75,reason);
-          ray.set(cam.position,pt.sub(cam.position).normalize());
-          ray.near=cam.near;
-          const first=ray.intersectObjects(parts,false)[0];
-          assert.ok(first?.object===monitor,'obstruction at '+reason+' depth '+first?.distance);
+        for (const {mesh,side} of mirrors) {
+          const pos=mesh.geometry.attributes.position;
+          const reason=[angle,aspect,side].join(', ');
+          for (let i=0;i<pos.count;i++) {
+            const p=new Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld).project(cam);
+            assert.ok(p.x*side>0 && p.x*side<1 && Math.abs(p.y)<.25,reason);
+          }
+          // Aim inside triangles to avoid rounding errors at shared vertices.
+          const {x:w,y:h}=mesh.geometry.boundingBox.getSize(new Vector3());
+          for (const [u,v] of [[.01,.01],[-.38,-.37],[-.38,.37],[.38,-.37],[.38,.37]]) {
+            const pt=new Vector3(w*u,h*v,0).applyMatrix4(mesh.matrixWorld);
+            ray.set(cam.position,pt.sub(cam.position).normalize());
+            ray.near=cam.near;
+            const first=ray.intersectObjects(parts,false)[0];
+            assert.ok(first?.object===mesh,'obstruction at '+reason+' depth '+first?.distance);
+          }
         }
       }
     }
@@ -174,7 +183,8 @@ test('SF21 showroom uses the same instruments without adding cockpit costs to ri
       assert.equal(!!data.cockpit?.sf21,version===CURRENT);
       if(version===CURRENT) {
         assert.ok(data.cockpit.screen.material.map.isCanvasTexture);
-        assert.ok(data.cockpit.rightMonitor.isMesh);
+        assert.equal(data.cockpit.rightMonitor,undefined);
+        assert.equal(data.mirrors.length,2);
       }
     } finally {data.dispose();}
   }

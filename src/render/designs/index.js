@@ -131,13 +131,14 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     const [x,y,z]=spec.mirror;
     const g=spec.curvedMirrors ? new T.PlaneGeometry(.193,.079,16,8) : new T.PlaneGeometry(.165,.064);
     if(spec.curvedMirrors) {
-      // Round the corners and bow the glass towards the driver. Retain the
-      // complete UV range for each half of the live mirror render target.
+      // Round the corners and bow the glass towards the driver. Scaling
+      // the finished surface preserves the full camera image.
       const pos=g.attributes.position;
       for(let j=0;j<pos.count;j++) {
         const u=pos.getX(j)/.0965, v=pos.getY(j)/.0395;
         pos.setXYZ(j,pos.getX(j)*(1-.075*v**6),pos.getY(j)*(1-.16*u**6),.005*(1-u*u));
       }
+      if(spec.mirrorScale) g.scale(spec.mirrorScale,spec.mirrorScale,1);
       g.computeVertexNormals();
     }
     k.own.add(g);

@@ -188,7 +188,8 @@ export class Studio {
       target.texture.repeat.x=-1; target.texture.offset.x=1;
       return {target,material:new T.MeshBasicMaterial({map:target.texture,toneMapped:false})};
     });
-    const glass=[...mirrors.map(m=>m.mesh),cockpit.rightMonitor];
+    const glass=mirrors.map(m=>m.mesh);
+    if (cockpit.rightMonitor) glass.push(cockpit.rightMonitor);
     for (const m of glass) m.visible=false;
     const camera=new T.PerspectiveCamera(cockpit.sf21 ? 25:26,392/160,.065,490);
     this.ground.visible=false;
@@ -198,7 +199,7 @@ export class Studio {
       r.setRenderTarget(target); r.clear(); r.render(this.track,camera);
       if(cockpit.sf21) r.render(this.scene,camera);
       mesh.material=material;
-      if (side>0) cockpit.rightMonitor.material=material;
+      if (side>0 && cockpit.rightMonitor) cockpit.rightMonitor.material=material;
     });
     r.setRenderTarget(null);
     for (const m of glass) m.visible=true;

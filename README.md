@@ -20,7 +20,7 @@ Press W, the up arrow, or the controller trigger after lights-out to launch. A n
 
 A/D or the arrow keys steer. S brakes. Space opens DRS on the SF21 and Formula 2 in eligible zones. Shift deploys electric boost on the SF21 and the Cadillac V-Series.R. C changes camera and H opens the driving guide.
 
-Drive the [SF21 at Hallberg](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&vehicle=f1&cam=1) from the cockpit. The red bar shows braking and the green bar shows throttle. **E** shows remaining battery charge and turns green during deployment. **RIGHT CAM** repeats the live right mirror below the glass. In tight turns a small speed and gear display appears while the wheel is tilted. Rain beads on the helmet visor.
+Drive the [SF21 at Hallberg](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&vehicle=f1&cam=1) from the cockpit. The red bar shows braking and the green bar shows throttle. **E** shows remaining battery charge and turns green during deployment. Both wing mirrors show live views from their own positions. In tight turns a small speed and gear display appears while the wheel is tilted. Rain beads on the helmet visor.
 
 Try the [911 RSR cockpit at Hallberg](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&vehicle=porsche&cam=1). The display stays level as you steer. The red bar shows braking, the green bar shows throttle and the lights across the top turn blue when it's time to shift up. To see the earlier [911 GT3 R cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&view=cockpit&version=previous), choose **Porsche**, **Previous** and **Cockpit** in the showroom.
 

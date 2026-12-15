@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { workshop, PI, sides, canvasMap } from '../surfaces.js';
-import { fittings, face } from '../porsche/controls.js';
+import { fittings } from '../porsche/controls.js';
 import { demo, ferrariReadings, paintDisplay } from './instruments.js';
 import { raceSleeve } from './gloves.js';
 import { sf21Wheel } from './controls.js';
@@ -34,7 +34,6 @@ export function sf21Cockpit(body, spin, team) {
   const dash=assembly(body);
   dash.position.set(...body.userData.driverEye);
   coaming(k,dash,hardware,team.color);
-  const rightMonitor=monitor(k,dash,hardware);
   const wheel=assembly(spin);
   const shift=sf21Wheel(k,wheel,hardware);
   k.box(m.black,[0,47,11.9],[124,90,1.6]);
@@ -48,7 +47,7 @@ export function sf21Cockpit(body, spin, team) {
   const ctx=map.image.getContext('2d');
   let elapsed=0, last, gear;
   return {
-    sf21:true, screen, rightMonitor, sleeve:raceSleeve(k,team.color), dispose:k.dispose,
+    sf21:true, screen, sleeve:raceSleeve(k,team.color), dispose:k.dispose,
     update(race,entry,replay,night,dt) {
       const next=entry.body.gear;
       shift(next,!replay && (race.state==='lights' || !!entry.launchPending),dt);
@@ -98,29 +97,5 @@ function coaming(k,dash,{bolt},color) {
   // Footwell ventilation slot on the left, set into the cockpit lip.
   box(m.black,[-163,-194,-457],[70,23,5]);
   for(let j=0;j<7;j++) box(m.mesh,[-190+j*9,-194,-453],[2.2,22,5],-.23);
-  // An articulated mount follows the rim outboard, below the mirror stay.
-  rod(m.mesh,[231,-171,-368],[276,-149,-364],9,7);
-  rod(m.metal,[276,-149,-364],[302,-127,-340],6.6);
-  rod(m.rubber,[265,-154,-366],[285,-145,-362],11);
-  box(m.rubber,[297,-160,-342],[83,9,19]);
-  box(m.carbon,[297,-166,-349],[93,5,23]);
   k.flush(dash);
-}
-
-function monitor(k,dash,{bolt}) {
-  const mount=new T.Group();
-  dash.add(mount);
-  mount.position.set(302,-127,-336);
-  mount.scale.setScalar(.73);
-  mount.rotation.set(-.23,-.085,0,'YXZ');
-  const outline=[[-76,-31],[-71,-36],[71,-36],[76,-31],[76,35],[71,40],[-71,40],[-76,35]];
-  k.plate(k.m.rubber,outline,-6,12,2.2);
-  face(k,outline,2.4,({label})=>label('RIGHT CAM',0,33.5,8.4));
-  for (const s of sides) for (const t of sides) bolt(71*s,29*t,2.5);
-  k.rod(k.m.indicator,[35,33.5,2.4],[35,33.5,3.1],2,2);
-  k.box(k.m.black,[0,-2,2.9],[136,58,.9]);
-  // Installed by setupPlayerCar. Use exactly the same UVs as the glass.
-  const lcd=new T.MeshBasicMaterial({color:0x171b20});
-  k.add(lcd,new T.PlaneGeometry(132,54).translate(0,-2,3.5));
-  return k.flush(mount).get(lcd);
 }

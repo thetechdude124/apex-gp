@@ -115,12 +115,15 @@ function cockpit(k,spec,decal) {
       rod(m.metal,[.126,.727,.26*s],[.126,.736,.26*s],.007,.007,6);
     }
     // Twin thin stays tied into both the survival cell and the pod lip.
-    const z=.604, y=.712, x=.994;
-    spec.mirror=[x-.042,y,z]; spec.curvedMirrors=true;
-    loft(m.paint,[[x-.037,y-.047,y+.047,.106,z,.34],[x-.01,y-.052,y+.052,.11,z,.43],
-      [x+.039,y-.047,y+.048,.107,z,.55],[x+.062,y-.033,y+.042,.098,z-.008,.62],
-      [x+.075,y-.004,y+.019,.065,z-.014,.76]],s,20,28);
-    const edge=line(38,t=>[x-.038,y+.043*power(cos(2*PI*t),.38),s*(z+.1*power(sin(2*PI*t),.38))]);
+    // Grow the glass and pod together, keeping the outboard edge and
+    // the lower mounting face in place so the stays still meet the shell.
+    const scale=1.1, z=.604-.11*(scale-1), y=.712+.052*(scale-1), x=.994;
+    spec.mirror=[x-.042,y,z]; spec.curvedMirrors=true; spec.mirrorScale=scale;
+    const pod=[[x-.037,-.047,.047,.106,z,.34],[x-.01,-.052,.052,.11,z,.43],
+      [x+.039,-.047,.048,.107,z,.55],[x+.062,-.033,.042,.098,z-.008,.62],
+      [x+.075,-.004,.019,.065,z-.014,.76]];
+    loft(m.paint,pod.map(([at,lo,hi,w,c,e])=>[at,y+lo*scale,y+hi*scale,w*scale,c,e]),s,20,28);
+    const edge=line(38,t=>[x-.038,y+.043*scale*power(cos(2*PI*t),.38),s*(z+.1*scale*power(sin(2*PI*t),.38))]);
     tube(m.inner,edge,.003);
     tube(m.paint,[[.853,.595,.241*s],[.902,.666,.29*s],[.946,.669,.38*s],[.994,.67,.577*s]],.009);
     tube(m.paint,[[.718,.61,.665*s],[.812,.644,.674*s],[.98,.664,.67*s],[1.002,.69,.666*s]],.007);
