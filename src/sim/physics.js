@@ -214,7 +214,7 @@ export class CarBody {
     const gTop = this.gear >= 1 ? p.gears[this.gear - 1] : p.gears[0] * 0.6;
     const rpmTarget = clamp((vabs / gTop) * p.rpmMax, p.rpmIdle, p.rpmMax);
     // wheelspin revs
-    const spinRev = this.spinR ? 1800 * inp.throttle : 0;
+    const spinRev = this.spinR ? (p.spinRpm ?? 1800) * inp.throttle : 0;
     this.rpm += (Math.min(p.rpmMax, rpmTarget + spinRev) - this.rpm) * Math.min(1, dt * 25);
 
     // aero

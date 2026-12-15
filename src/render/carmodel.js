@@ -5,6 +5,7 @@
 // Everything is built for the car's right-hand side (z >= 0) and mirrored, so the livery
 // texture (projected from the side) reads correctly on both flanks.
 import * as THREE from 'three';
+import { ferrariWheel } from './designs/296/cockpit.js';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign } from './designs/index.js';
 import { fitRival } from './rivals.js';
@@ -866,6 +867,7 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   group.add(driver);
 
   // steering wheel (rotates with the front wheels)
+  const ferrari = !rival && sport?.vehicle==='volante' && sport.design != null;
   const sw = new THREE.Group();
   if (closed && sport.design != null) sw.position.set(sport.eye[0] + .404, sport.eye[1] - .209, sport.eye[2]);
   else if (closed) sw.position.set(sport.eye[0] + 0.42, sport.eye[1] - 0.235, sport.eye[2]);
@@ -878,10 +880,10 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   if (rival) swSpin.add(new THREE.Mesh(G.wheelBody, S.wheelBody));
   else {
     swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
-    [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
+    if (!ferrari) [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
       for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
     });
-    for (const z of [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
+    if (!ferrari) for (const z of [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
     for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
     gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x1d1e22).lerp(new THREE.Color(team.color), 0.14), roughness: 0.78, metalness: 0, emissive: 0x050506 }); // (race gloves: dark suede with a hint of the team colour)
     own.push(gloveMat);
@@ -893,6 +895,7 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   }
   const scr = new THREE.Mesh(G.display, S.screen);
   scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);
+  if (ferrari) ferrariWheel(swSpin,sw,scr,G,S,own);
   group.add(sw);
   // Arms: shoulder to elbow to glove, re-posed as each frame is drawn so they follow the hands
   // round the wheel instead of being frozen to the body.

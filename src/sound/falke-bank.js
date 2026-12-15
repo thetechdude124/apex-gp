@@ -1,21 +1,27 @@
-// The stereo bank is needed only for the 911 RSR onboard. Share the download
-// across the player, rivals and Engine Lab A/B comparisons. Version the
-// recordings and their crossfade tuning together in the browser cache.
-export const onboardRevision = 2;
-let pending;
-export function loadFalkeBank() {
-  return pending ??= fetch(new URL('../../assets/sound/falke.bin?v=' + onboardRevision, import.meta.url))
-    .then(response => {
-      if (!response.ok) throw new Error('911 RSR audio HTTP ' + response.status);
+// Both cars use the same stereo angle-domain format. Fetch only the selected
+// car and share the promise across the race grid and Engine Lab.
+export const onboardRevision = 3;
+const pending = new Map();
+export function loadOnboard(model = 'falke') {
+  if (!pending.has(model)) {
+    const url = new URL('../../assets/sound/' + model + '.bin?v=' + onboardRevision, import.meta.url);
+    const request = fetch(url).then(response => {
+      if (!response.ok) throw new Error(model + ' onboard HTTP ' + response.status);
       return response.arrayBuffer();
     }).then(decodeFalkeBank).catch(error => {
-      pending = null;
+      pending.delete(model);
       throw error;
     });
+    pending.set(model, request);
+  }
+  return pending.get(model);
 }
 
+// Cached Build 12 rigs still import the original Porsche entry point.
+export const loadFalkeBank = () => loadOnboard();
+
 export function decodeFalkeBank(buffer) {
-  const invalid = () => { throw new Error('Invalid 911 RSR audio bank'); };
+  const invalid = () => { throw new Error('Invalid stereo audio bank'); };
   if (buffer.byteLength < 8 || buffer.byteLength % 2) invalid();
   const words = new Uint16Array(buffer);
   const [version, period, on, off] = words;

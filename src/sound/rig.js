@@ -8,7 +8,7 @@
 // The engine worklet hands over exhaust, intake, mechanical, transmission and turbo separately.
 // Where the listener sits decides how much of each arrives and what is in the way: a helmet, a
 // cabin, the car's own bodywork, or a hundred metres of air.
-import { loadFalkeBank, onboardRevision } from './falke-bank.js';
+import { loadOnboard, onboardRevision } from './falke-bank.js';
 
 const WHEEL_R = 0.34;
 
@@ -82,12 +82,12 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   if (voice.onboard) {
     try {
       [bank] = await Promise.all([
-        loadFalkeBank(),
+        loadOnboard(voice.onboard.model),
         loadWorklet(ctx, new URL('./falke-worklet.js?v=' + onboardRevision, workletUrl)),
       ]);
     } catch (error) {
       // A missing recording or processor must not silence the entire grid.
-      console.warn('911 RSR onboard unavailable, using synthesized flat-six', error);
+      console.warn('Onboard unavailable, using synthesized engine', error);
       voice = { ...voice, onboard: false };
     }
   }

@@ -1,4 +1,4 @@
-// Stereo flat-six on channels 0/1, transmission on 3. Each recording is
+// Stereo engine on channels 0/1, transmission on 3. Each recording is
 // indexed by crank angle so even a fast blip stays in phase across bands.
 const TAU = 2 * Math.PI;
 const GAIN = 2.31;
@@ -22,13 +22,13 @@ function cubic(pcm, i, a, b, c, f) {
   return y + .5 * f * (z - x + f * (2*x - 5*y + 4*z - w + f * (3*(y - z) + w - x)));
 }
 
-function weights(rows, hz, level) {
+function weights(rows, hz, level, correlation = .56) {
   let i = 0;
   while (i < rows.length - 2 && rows[i + 1].hz < hz) i++;
   const lo = rows[i], hi = rows[i + 1];
   const angle = clamp((hz - lo.hz) / (hi.hz - lo.hz)) * Math.PI / 2;
   // Neighbouring RPM bands share about 56% of their power after alignment.
-  const gain = level / Math.sqrt(1 + .56 * Math.sin(2 * angle));
+  const gain = level / Math.sqrt(1 + correlation * Math.sin(2 * angle));
   lo.target = hz < hi.hz ? gain * Math.cos(angle) : 0;
   hi.target = gain * Math.sin(angle);
 }
@@ -36,7 +36,7 @@ function weights(rows, hz, level) {
 // Whole-cycle offsets in one recording are more correlated than adjacent
 // RPM bands. Compensate only for the uncorrelated part of the linear fade,
 // or every random change of read position gives the bass a short boost.
-const fadeGain = t => 1 / Math.sqrt(1 - 2 * (1 - .69) * t * (1 - t));
+const fadeGain = (t, correlation) => 1 / Math.sqrt(1 - 2 * (1 - correlation) * t * (1 - t));
 
 class Falke extends AudioWorkletProcessor {
   static get parameterDescriptors() {
@@ -47,6 +47,9 @@ class Falke extends AudioWorkletProcessor {
   constructor({ processorOptions: { bank, voice, start, seed } }) {
     super();
     this.bank = bank;
+    this.v6 = voice.onboard.model === '296';
+    this.coherence = this.v6 ? .82 : .69;
+    this.gain = this.v6 ? 2.06 : GAIN;
     this.seed = seed;
     const prepare = row => ({
       ...row, weight: 0, target: 0, fade: 0, skip: 0,
@@ -56,8 +59,7 @@ class Falke extends AudioWorkletProcessor {
     this.pull = bank.pull.map(prepare);
     this.lift = bank.lift.map(prepare);
     this.bands = [...this.pull, ...this.lift];
-    // The recorded upshifts cluster around 78 cycles/s. Match them to
-    // the game's shift point (96.5–97.5% of its own rev limit).
+    // The 296 shifts around 66 cycles/s and the RSR around 78.
     this.hzPerRpm = voice.onboard.cyclesAtLimit / voice.rpmMax;
     this.hz = start.rpm * this.hzPerRpm;
     this.angle = this.mesh = this.final = this.gearHz = this.finalHz = 0;
@@ -105,20 +107,33 @@ class Falke extends AudioWorkletProcessor {
     const gear = p.gearHz[0] * pitch, final = p.finalHz[0] * pitch;
     const moving = clamp(gear / 350) * clamp(final / 420);
     const drive = moving * (.25 + .75 * clamp(Math.abs(p.drive[0])));
-    const target = drive * resonance(p.finalHz[0]) * (.58 + .42 * load);
+    // In the 296 the coasting 1.36/2.72/4.09 kHz triplet follows
+    // the wheels. The much louder 875 Hz peak follows the engine.
+    const target = this.v6
+      ? drive * (.006 + .004 * Math.exp(-(((p.finalHz[0] - 1360) / 195) ** 2))) * (1.2 - .46 * load)
+      : drive * resonance(p.finalHz[0]) * (.58 + .42 * load);
     const step = this.bank.period * pitch / sampleRate;
     const dh = (hz - this.hz) / n, df = (final - this.finalHz) / n;
     const dg = (gear - this.gearHz) / n, dl = (target - this.level) / n;
     const dt = (drive - this.torque) / n;
     for (const row of this.bands) row.target = 0;
-    weights(this.pull, hz, Math.sqrt(load));
-    weights(this.lift, hz, Math.sqrt(1 - load));
+    // The V6 banks share phase even across throttle states. Compensate
+    // for that common component, particularly at half throttle.
+    if (this.v6) {
+      const angle = load * Math.PI / 2;
+      const gain = 1 / Math.sqrt(1 + .56 * Math.sin(2 * angle));
+      weights(this.pull, hz, gain * Math.sin(angle), .64);
+      weights(this.lift, hz, load === 1 ? 0 : gain * Math.cos(angle), .67);
+    } else {
+      weights(this.pull, hz, Math.sqrt(load));
+      weights(this.lift, hz, Math.sqrt(1 - load));
+    }
     const idle = clamp((46 - hz) / 19) * (1 - load);
     // Keep the idle slightly uneven. The speed of the transaxle is unaffected.
     this.ripple += (this.random() * 2 - 1 - this.ripple) * .055;
     const rate = step * (1 + this.ripple * (.0018 + idle * .064));
     const advance = rate * n * (this.hz + .5 * (n - 1) * dh);
-    const scale = GAIN / 32768;
+    const scale = this.gain / 32768;
     for (const row of this.bands) {
       if (!row.weight && !row.target) continue;
       // At a sustained RPM the engine texture would repeat every few tenths
@@ -133,8 +148,8 @@ class Falke extends AudioWorkletProcessor {
           row.skip = Math.round((.2 + .6 * this.random()) * row.frames / period) * period;
         }
         const a = row.fade, b = Math.min(1, a + n / (.079 * sampleRate));
-        const from = row.weight * fadeGain(a);
-        const to = row.target * fadeGain(b);
+        const from = row.weight * fadeGain(a, this.coherence);
+        const to = row.target * fadeGain(b, this.coherence);
         const next = (row.offset + row.skip) % row.frames;
         this.read(row, row.offset, from * (1-a), to * (1-b), rate, dh, left, right);
         this.read(row, next, from * a, to * b, rate, dh, left, right);
@@ -177,6 +192,12 @@ class Falke extends AudioWorkletProcessor {
       const a = this.final * TAU;
       const whine = this.level * (1 + this.ripple * .65) * Math.sin(a);
       this.torque += dt;
+      if (this.v6) {
+        const teeth = this.level * (.77 * Math.sin(2*a + .32) + .48 * Math.sin(3*a + .7)
+          + .31 * Math.sin(this.mesh * TAU));
+        gears[i] = this.gain * (whine + teeth) * (1 - .82 * this.cut);
+        continue;
+      }
       const teeth = this.torque * (.009 * Math.sin(2*a + .7) + .005 * Math.sin(3*a + .4)
         + .0035 * Math.sin(4*a) + .004 * Math.sin(this.mesh * TAU));
       gears[i] = GAIN * (whine + teeth) * (1 - .81 * this.cut);

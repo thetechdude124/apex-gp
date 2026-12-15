@@ -452,9 +452,10 @@ export const VOICES = {
       peaks: [217, 571, 1260, 2470], response: 1.14, length: .9, intake: 1.14 }),
     evolve(bass6, 'split-resonance', 'Low V6 · Long pipes', 'A fuller low note through the upper gears with very little turbo rush.', {
       outlet: [4.83, 1260, .68, .49], pipes: [3.78, 4.66], bank: .73, body: 1.08, boost: .57, rasp: .85, returnMs: 3.79 }),
-    evolve(bass6, 'split-lift', 'Low V6 · Braking', 'A heavy pulse under load and a rough bark between downshifts.', {
+    { onboard: { model: '296', cyclesAtLimit: 68 }, ...evolve(bass6, 'split-lift', '296 GT3 · Onboard', 'Twin-turbo V6 under load, on trailing throttle and through the six-speed sequential gearbox.', {
+      straight: { gain: .031, caseHz: 1360, edge: .19, coast: 1.45, final: .98 },
       outlet: [4.19, 1770, .58, .91], pipes: [3.07, 4.48], bank: .89, length: .92, lift: 1.81,
-      response: 1.24, airbox: 421, peaks: [179, 447, 1070, 2070], level: 1.06 }),
+      response: 1.24, airbox: 421, peaks: [179, 447, 1070, 2070], level: 1.06 }) },
   ],
   ashford: [
     evolve(longPipes, 'vanguard-roll', 'Long pipes · Low roll', 'A slow, deep V8 roll with a gentle intake swell on power.', {

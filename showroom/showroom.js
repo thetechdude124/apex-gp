@@ -1,5 +1,5 @@
 import { carParams, vehicleSlug } from '../src/sim/vehicles.js';
-import { STUDIES, baseLivery, liveries, falkeLivery, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
+import { finishes, baseLivery, liveries, finishIndex, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
 import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries, previewName, parseSelection } from './catalog.js';
 import { controls } from './controls.js';
 import { icon } from './icons.js';
@@ -12,10 +12,10 @@ for(const target of document.querySelectorAll('[data-icon]')) target.outerHTML=i
 
 const query=new URLSearchParams(location.search);
 const review=readReview();
-let raceLivery=readLivery();
+let raceLivery=readLivery(parseSelection(query).id);
 let {id,index,comparing,livery}=parseSelection(query,raceLivery);
 let neutral=false, all=false, editing=null, type='Note';
-const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp';
+const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=13';
 const draftKey=()=>draftId(id,index,livery);
 const visibleVersions=()=>comparing?[index,1-index]:[index];
 let toastTimer;
@@ -84,10 +84,14 @@ const cards=versions.map((name,i)=>{
   return btn;
 });
 function renderCards() {
-  for(const [i,btn] of swatches.entries()) {
+  if(hasLiveries(id,index)) for(const [i,btn] of swatches.entries()) {
     pressed(btn,livery===i);
     btn.classList.toggle('in-game',raceLivery===i);
-    btn.title=paintName(i)+(i===baseLivery?' (base)':'')+(raceLivery===i?', in game':'');
+    const [,paint,trim,accent]=finishes[id].options[i];
+    btn.style.setProperty('--paint',paint);
+    btn.style.setProperty('--trim',trim);
+    btn.style.setProperty('--accent',accent);
+    btn.title=paintName(i,id)+(i===baseLivery?' (base)':'')+(raceLivery===i?', in game':'');
     btn.setAttribute('aria-label',btn.title);
   }
   for(const [i,btn] of cards.entries()) {
@@ -120,10 +124,6 @@ function comparison() {
 
 const swatches=liveries.map((_,i)=>{
   const btn=el('button','');
-  const [,paint,trim,accent]=STUDIES.falke.options[i];
-  btn.style.setProperty('--paint',paint);
-  btn.style.setProperty('--trim',trim);
-  btn.style.setProperty('--accent',accent);
   btn.onclick=()=>{
     if(neutral) {
       neutral=false; pressed($('clay'),false);
@@ -150,27 +150,29 @@ function render() {
   $('designId').textContent=car.family==='gt'?'GT':car.family==='formula'?'Open wheel':'Prototype';
   $('name').textContent=index===CURRENT?'Current':versionDetail(id,index);
   $('paint').hidden=!paint;
-  $('liveryName').textContent=liveries[livery];
+  $('liveryName').textContent=finishes[id]?.options[livery][0] ?? '';
   $('specs').hidden=paint;
   const params=index===PREVIOUS && car.predecessor ? {mass:1030,L:3.14,gears:7} : carParams(id);
   $('mass').textContent=params.mass.toLocaleString('en-US')+' kg';
   $('wheelbase').textContent=params.L.toFixed(2)+' m';
   $('gears').textContent=params.gears.length ?? params.gears;
-  $('for').textContent=designName(id,index)+(paint?' · '+paintName(livery):'');
+  $('for').textContent=designName(id,index)+(paint?' · '+paintName(livery,id):'');
   for(const btn of $('cars').children) pressed(btn,btn.dataset.car===id);
   // Keep one canonical URL, including when arriving from a retired review.
   const url=new URL(location.href);
   const view=url.searchParams.get('view');
   url.search='?car='+vehicleSlug(id);
   if(index===PREVIOUS) url.searchParams.set('version','previous');
-  if(id==='falke' && (paint || comparing)) url.searchParams.set('livery',livery+1);
+  if(paint || (comparing && hasLiveries(id,CURRENT))) url.searchParams.set('livery',livery+1);
   if(comparing) url.searchParams.set('compare','1');
   if(view) url.searchParams.set('view',view);
   history.replaceState(null,'',url);
   document.title=name+' · '+(comparing?'Comparison':versions[index])+' — Apex GP Showroom';
   comparison(); renderCards(); renderNotes(); display();
 }
-function select(car,i,choice=livery) {
+function select(car,i,choice) {
+  if(id!==car) raceLivery=readLivery(car);
+  choice ??= id===car?livery:raceLivery;
   if(pinning) placePin(false);
   if(id===car && i===index && choice===livery) return;
   id=car; index=i; livery=choice;
@@ -186,7 +188,7 @@ for(const [car,data] of Object.entries(lineup)) {
   $('cars').append(btn);
 }
 $('pick').onclick=()=>{
-  if(!saveLivery(livery)) return toast('Could not save this livery. Browser storage is unavailable.');
+  if(!saveLivery(livery,id)) return toast('Could not save this livery. Browser storage is unavailable.');
   raceLivery=livery;
   renderCards();
   toast('Livery saved for races. Custom colors take priority.');
@@ -312,8 +314,8 @@ function renderNotes() {
   for(const n of list) {
     const row=el('article',''); row.dataset.type=n.type;
     if(all) row.append(el('small',designName(n.car,n.index)+' · '),el('br',''));
-    const paint=hasLiveries(n.car,n.index)?falkeLivery(n.livery):null;
-    if(paint!=null) row.append(el('small',paintName(paint)),el('br',''));
+    const paint=hasLiveries(n.car,n.index)?finishIndex(n.livery):null;
+    if(paint!=null) row.append(el('small',paintName(paint,n.car)),el('br',''));
     row.append(el('b',n.type+'  ·  '+n.part),el('p',n.text));
     const visit=el('button',''), edit=el('button','Edit'), remove=el('button','Delete');
     visit.innerHTML=icon(n.pin?'pin':'camera')+(n.pin?'View pin':'View'); remove.className='remove';

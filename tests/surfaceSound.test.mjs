@@ -89,6 +89,20 @@ function render(state) {
   return l;
 }
 
+test('296 GT3 kerb sound needs real tyre contact and vanishes on clean asphalt', () => {
+  const r = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, vehicle: 'volante' }] });
+  const contacts = d => {
+    r.place(r.player, 1749, d, 40);
+    return tyreContacts(r, r.player, 'COCKPIT');
+  };
+  assert.equal(contacts(0), null);
+  assert.equal(rms(render(null)), 0);
+  const state = contacts(6.15);
+  assert.deepEqual(state.wheels.map(w => w?.material), ['kerb', undefined, 'kerb', undefined]);
+  assert.ok(rms(render(state)) > .02);
+  assert.equal(contacts(0), null);
+});
+
 test('kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
   // Left kerbs, in lap metres. Vallmar and Hallberg use the sound profile's spacing.
   const passes = {

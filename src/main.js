@@ -22,7 +22,7 @@ import { Options, view, cfg, resolveSessionTime } from './options.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
-import { STUDIES, readLivery, studyLivery } from './render/designs/studies/catalog.js';
+import { STUDIES, finishes, readLivery, studyLivery } from './render/designs/studies/catalog.js';
 import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
@@ -544,7 +544,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=13`;
     $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -933,14 +933,14 @@ function startSession(s, inspectionPose) {
       return;
     }
     effects.setSmokeColor(T.def.scenery === 'desert' || T.def.scenery === 'sakhir' ? 0xd9c4a0 : 0xd8d8d8);
-    const raceLivery = readLivery();
+    const raceLivery = readLivery(player.vehicle);
     for (const e of race.entries) {
       let team = TEAMS.find((t) => t.name === e.team);
       const paint = race.opts.grid[e.id].custom; // a driver's own colours (the player's, or a friend's online)
       if (paint) team = customTeam(team, paint);
       // Keep the player's selected finish unless they supplied custom
       // colors. The rest of the grid retains each team's colors.
-      const car = STUDIES[e.vehicle];
+      const car = finishes[e.vehicle] ?? STUDIES[e.vehicle];
       const livery = car && e.isPlayer ? studyLivery(e.vehicle, car.preferred, raceLivery) : undefined;
       if (livery != null && !paint) {
         const [,color,,color2] = car.options[livery];
@@ -1047,7 +1047,8 @@ function drawMfd() {
   const rev = Math.max(0, Math.min(15, Math.round(((b.rpm / b.p.rpmMax - 0.56) / 0.44) * 15)));
   const gear = b.gear === -1 ? 'R' : b.gear === 0 ? 'N' : String(b.gear);
   const kmh = Math.round(b.speed() * 3.6), ers = b.p.ersCap ? Math.round(b.ers / b.p.ersCap * 100) : '–';
-  const key = `${rev}|${gear}|${kmh}|${ers}|${player.pos}|${player.lap}|${b.drsOpen}`;
+  const rpm = player.vehicle === 'volante' ? Math.round(b.rpm / 10) * 10 : null;
+  const key = `${rev}|${gear}|${kmh}|${rpm ?? ers}|${player.pos}|${player.lap}|${b.drsOpen}`;
   if (key === mfd.key) return;
   mfd.key = key;
   g.fillStyle = '#04060a'; g.fillRect(0, 0, 256, 128);
@@ -1056,8 +1057,8 @@ function drawMfd() {
   g.fillStyle = '#ffe600'; g.font = '900 78px Arial'; g.fillText(gear, 128, 92);
   g.fillStyle = '#ffffff'; g.font = '800 30px Arial'; g.fillText(String(kmh), 50, 62);
   g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText('KM/H', 50, 80);
-  g.fillStyle = b.deploying ? '#ffe600' : '#7fd4ff'; g.font = '800 30px Arial'; g.fillText(String(ers), 206, 62);
-  g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText('ERS %', 206, 80);
+  g.fillStyle = b.deploying ? '#ffe600' : '#7fd4ff'; g.font = '800 30px Arial'; g.fillText(String(rpm ?? ers), 206, 62, 82);
+  g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText(rpm == null ? 'ERS %' : 'RPM', 206, 80);
   g.fillStyle = '#ffffff'; g.font = '800 18px Arial';
   g.fillText(race.mode === 'race' ? `P${player.pos}` : 'TT', 50, 116); g.fillText(`L${Math.max(1, player.lap)}`, 206, 116);
   if (b.drsOpen) { g.fillStyle = '#00e676'; g.fillRect(96, 100, 64, 20); g.fillStyle = '#000'; g.font = '900 15px Arial'; g.fillText('DRS', 128, 116); }
@@ -1147,8 +1148,11 @@ function syncCars(dt) {
     // DRS flap (pivots about its trailing edge: the leading edge lifts to open the slot)
     const target = b.drsOpen ? 0.46 : 0;
     if (ud.flapPivot) ud.flapPivot.rotation.z += (target - ud.flapPivot.rotation.z) * Math.min(1, dt * 14);
-    // rear light blinks while harvesting
-    ud.rearLight.material.emissiveIntensity = (ud.eye ? (e.input?.brake || 0) > 0.12 : b.harvest > 0.2 && blink) ? 5 : world.night ? 1.5 : 0.4;
+    // GT brake strips, harvesting blink and a separate rain lamp where fitted.
+    const bright = ud.eye ? (e.input?.brake || 0) > 0.12 : b.harvest > 0.2 && blink;
+    const runningLight = ud.rainLight ? (world.night ? 2.4 : 0.9) : (world.night ? 1.5 : 0.4);
+    ud.rearLight.material.emissiveIntensity = bright ? 5 : runningLight;
+    if (ud.rainLight) ud.rainLight.material.emissiveIntensity = race.rain > 0.02 || race.wetness > 0.3 ? 9 : 0;
     // brake glow
     c.brakeHeat = clamp(c.brakeHeat + ((e.input?.brake || 0) * b.speed() * 0.02 - 0.35) * dt, 0, 1);
     // A tyre change overrides the driving pose, so set it before pitAnim.

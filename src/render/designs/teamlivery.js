@@ -202,7 +202,7 @@ export function applyLivery(mat, team, number, frame, { shell = false } = {}) {
     livStyle: { value: style < 0 ? 99 : style },
     livFrame: { value: new T.Vector4(-frame.b, wb, frame.y0, h) },
     livHalf: { value: frame.half },
-    livDecal: { value: decalTexture(v.partner, v.font, v.spacing, number) },
+    livDecal: { value: decalTexture(frame.make ?? v.partner, v.font, v.spacing, number) },
     livWord: { value: new T.Vector4(...lay.word) },
     livNum: { value: new T.Vector4(...lay.num) },
     livTop: { value: new T.Vector3(...lay.top) },

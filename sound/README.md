@@ -25,7 +25,7 @@ Press **1–4** for the new versions, **A** for the first pick from the previous
 | LMP2 | 4 · V8 Flat-plane (Round 1) | 2 · V8 Endurance | 3 · V8 Low end |
 | Porsche 911 RSR | 4 · Spa onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
 | McLaren | 1 · Long primaries Rhythm | 1 · Long primaries Pulse | 2 · Long primaries Bass |
-| Ferrari | 4 · Low V6 Braking | 1 · Split banks Pulse | 2 · Split banks Low growl |
+| Ferrari 296 GT3 | 4 · 296 GT3 Onboard | 1 · Split banks Pulse | 2 · Split banks Low growl |
 | Aston Martin GT3 | 2 · Long pipes Gallop | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
 
 Use **1st** and **2nd** to rank versions independently for each round. Press a rank again to clear it. Open **Notes** to copy the current round’s results or export all your reviews.
@@ -42,13 +42,25 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## What the profiles model
 
-Most profiles use real-time synthesis. The Porsche 911 RSR race default combines recorded engine cycles with a synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
+Most profiles use real-time synthesis. The Porsche 911 RSR and Ferrari 296 GT3 race defaults use separate recordings and synthesized transmissions. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
 LMP1 pairs a seven-speed sequential gearbox with electric boost. Round 3 compares its twin-turbo V6 and V8 sounds. All three LMP2 rounds use a naturally aspirated 4.2 L V8 with a six-speed sequential gearbox. Each GT3 retains its own layout across all four profiles. The Spa profile maps the recorded shift pitch to the game’s rev range.
 
 Round 3 adds a reflected pressure wave from the exhaust collector and varies its response when power returns. The 911 RSR models a six-speed straight-cut transaxle with separate gear and final-drive tones. Each depends on wheel speed, load and the direction of torque. Gear tooth counts and housing resonances are approximations for the game.
+
+## Ferrari 296 GT3 onboard
+
+[Round 3, option 4](http://127.0.0.1:8123/sound/?round=3&car=ferrari&cam=1&opt=4&mode=auto) is the default for the 2,992 cc, 120° twin-turbo V6. Start in **Cockpit**. The scripted lap goes through a standing start, upshifts, braking, downshifts, coasting and a partial-throttle exit. Use **Gears only** to isolate the transmission. A saved selection for another profile still takes precedence.
+
+The supplied stereo `ferrari.m4a` changes character around 156 seconds. The [extraction script](tools/build-296.py) uses 17 loaded and 12 trailing-throttle excerpts from the opening section. It tracks harmonic spacing every 5 ms and resamples into 720° cycles. Six firing pulses per cycle put the main firing order at 350 Hz around 7,000 rpm. The 15th harmonic of the same cycle reaches 875 Hz there. The falling and rising lines near 1.36, 2.72 and 4.09 kHz informed the separate speed-driven whine.
+
+Loud outlier windows are discarded. Median order energy above the local background and interchannel phase guide the stereo reconstruction. The sidebands and engagement ticks are generated so no full-band snippets of the lap play back. The worklet blends adjacent pitches and loads in phase and varies the texture at whole-cycle offsets. The surface renderer handles kerbs independently. The stereo bank loads only for the onboard voice, with a synthesized V6 fallback if the download fails.
+
+RPM, shift points and tooth counts are estimates from sound. The lowest clean lift and pull sections start near 4,270 and 4,730 rpm. Playback below them and above the last recorded bands uses the nearest spectrum. The tachometer spans the recorded upshifts near 7,900 rpm with an 8,160 rpm limit. Gear speeds and normalized power delivery are unchanged. Part throttle interpolates between the measured load states.
+
+To rebuild `assets/sound/296.bin`, run `python3 sound/tools/build-296.py path/to/ferrari.m4a` with FFmpeg, SciPy and NumPy installed. The source recording is private. Run `node --test tests/ferrari-sound.test.mjs tests/surfaceSound.test.mjs` to check ten-second steady holds, texture repetition, shifts and actual kerb contacts.
 
 ## Porsche 911 RSR onboard
 
@@ -69,4 +81,4 @@ The game fetches `assets/sound/falke.bin` only when this profile is used. If the
 - `sound/drive.js` exercises the engines with the game’s gear ratios, power, mass and drag. No race physics changes are needed.
 - `sound/tools/renders.html` creates the static car art from the game models. Click a car to save its WebP into `sound/cars/`.
 
-Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.
+Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.

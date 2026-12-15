@@ -5,7 +5,7 @@ import { hasLiveries } from './catalog.js';
 import { circuit, instruments } from './circuit.js';
 import { fitShowroomDriver } from '../src/render/carmodel.js';
 import { CARS } from '../src/render/designs/catalog.js';
-import { falkeLivery } from '../src/render/designs/studies/catalog.js';
+import { finishIndex } from '../src/render/designs/studies/catalog.js';
 
 const radians=Math.PI/180;
 // Close-ups orbit a point on the car. Store the minimum field width and
@@ -206,7 +206,7 @@ export class Studio {
   }
   load(id,versions,clay=false,choice) {
     const next=versions.map(i=>{
-      const livery=hasLiveries(id,i)?falkeLivery(choice):undefined;
+      const livery=hasLiveries(id,i)?finishIndex(choice):undefined;
       return this.models.find(c=>c.id===id && c.i===i && c.clay===clay && c.livery===livery) ||
         {id,i,clay,livery,mesh:showModel(id,i,{clay,livery,onboard:this.onboard}),onboard:this.onboard};
     });

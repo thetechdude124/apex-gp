@@ -1,11 +1,11 @@
-import { liveries, falkeLivery, readLivery } from '../src/render/designs/studies/catalog.js';
+import { baseLivery, finishes, liveries, finishIndex, readLivery } from '../src/render/designs/studies/catalog.js';
 import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries } from './catalog.js';
 
 export const revision=10;
 const key='apex-showroom-review-v7';
 export const designName=(id,i)=>lineup[id].name+' · '+versions[i]+(i===PREVIOUS?' · '+versionDetail(id,i):'');
-export const paintName=i=>'Livery '+(i+1)+' · '+liveries[i];
-export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+falkeLivery(choice):'');
+export const paintName=(i,id='falke')=>'Livery '+(i+1)+' · '+finishes[id].options[i][0];
+export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+finishIndex(choice):'');
 
 function read(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -26,7 +26,14 @@ export function readReview() {
   const notes=Array.isArray(stored?.notes) ? stored.notes.filter(n =>
     n && Object.hasOwn(lineup,n.car) && (n.index===CURRENT || n.index===PREVIOUS)
       && typeof n.text==='string' && typeof n.part==='string') : [];
-  return {notes,drafts:stored?.drafts || {}};
+  const drafts=stored?.drafts || {};
+  // Reviews saved before the 296 had a finish picker used one draft.
+  const old='volante-'+CURRENT, key296=draftId('volante',CURRENT,baseLivery);
+  if(drafts[old] && !drafts[key296]) {
+    drafts[key296]={...drafts[old],livery:baseLivery};
+    delete drafts[old];
+  }
+  return {notes,drafts};
 }
 export function writeReview({notes,drafts}) {
   try {
@@ -44,7 +51,7 @@ export function report({notes,drafts}) {
       const draft=drafts[draftId(id,index)];
       const paintDrafts=paint?liveries.map((_,i)=>drafts[draftId(id,index,i)]).filter(d=>d?.text?.trim()):undefined;
       return { index, name, inGame:index===CURRENT, model:index===CURRENT?car.name:car.previousName,
-        date:index===PREVIOUS?car.date:undefined, livery:paint?readLivery():undefined,
+        date:index===PREVIOUS?car.date:undefined, livery:paint?readLivery(id):undefined,
         comments, draft:!paint && draft?.text?.trim()?draft:undefined, paintDrafts };
     });
     cars.push({id,name:car.name,designs});
@@ -52,15 +59,15 @@ export function report({notes,drafts}) {
     lines.push('',car.name);
     for(const d of results) {
       const paint=hasLiveries(id,d.index);
-      lines.push(d.name+' · '+versionDetail(id,d.index)+(paint?' · '+paintName(d.livery):''));
+      lines.push(d.name+' · '+versionDetail(id,d.index)+(paint?' · '+paintName(d.livery,id):''));
       for(const note of d.comments) {
         const view=note.camera ? ' ('+(note.camera.view || 'custom view')+')' : '';
         const pin=note.pin ? ' [pin '+note.pin.join(', ')+']' : '';
-        const finish=paint?' · '+paintName(falkeLivery(note.livery)):'';
+        const finish=paint?' · '+paintName(finishIndex(note.livery),id):'';
         lines.push('  '+note.type+' · '+note.part+finish+view+pin+' — '+note.text);
       }
       if(d.draft) lines.push('  Draft · '+d.draft.part+' — '+d.draft.text);
-      for(const draft of d.paintDrafts || []) lines.push('  Draft · '+draft.part+' · '+paintName(draft.livery)+' — '+draft.text);
+      for(const draft of d.paintDrafts || []) lines.push('  Draft · '+draft.part+' · '+paintName(draft.livery,id)+' — '+draft.text);
     }
   }
   return { summary:lines.join('\n'), json:{ revision, created:new Date().toISOString(), cars, previousRound:previousReview() } };

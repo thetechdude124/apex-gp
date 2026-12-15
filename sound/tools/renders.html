@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCar } from '../../src/render/carmodel.js';
-import { STUDIES, baseLivery } from '../../src/render/designs/studies/catalog.js';
+import { finishes, baseLivery } from '../../src/render/designs/studies/catalog.js';
 import { TEAMS } from '../../src/teams.js';
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
@@ -37,10 +37,10 @@ cam.updateMatrixWorld();
 const box = new THREE.Box3(), point = new THREE.Vector3();
 for (const [car, index] of Object.entries({ formA: 2, formB: 3, proto1: 4, proto2: 4, falke: 5, marlow: 2, volante: 8, ashford: 0 })) {
   const team = TEAMS[index];
-  // Use the same paint and graphics as the player's default 911 RSR.
-  const [, color, , color2] = STUDIES.falke.options[baseLivery];
-  const model = car === 'falke'
-    ? buildCar({ ...team, color, color2 }, STUDIES.falke.number, '#ffd400', car, false, baseLivery)
+  // Use the same paint and graphics as the player's default finish.
+  const [, color, , color2] = (finishes[car] ?? finishes.falke).options[baseLivery];
+  const model = finishes[car]
+    ? buildCar({ ...team, color, color2 }, finishes[car].number, '#ffd400', car, false, baseLivery)
     : buildCar(team, team.drivers[0][2], '#ffd400', car);
   if (model.userData.blob) model.userData.blob.visible = false;
   scene.add(model);

@@ -15,28 +15,42 @@ export const STUDIES={
     ['Racing green and bronze','#003e36','#141c21','#fec566'],
   ]),
 };
+// The 296 uses its own body, with the same finish picker as the RSR.
+export const ferrari = {
+  tab:'Ferrari', name:'Ferrari 296 GT3', family:'gt', number:51, preferred:1, source:3,
+  options:[
+    ['Giallo Modena','#ffbe00','#15161c','#f5f6fa'],
+    ['Rosso Corsa','#df1017','#13151b','#f4f5f6'],
+    ['Blu Tour de France','#103a82','#10131a','#ffc21b'],
+    ['Bianco Italia','#eeeeea','#138551','#e61626'],
+  ],
+};
+export const finishes = {falke:STUDIES.falke, volante:ferrari};
 export const liveries=STUDIES.falke.options.map(([name])=>name);
 export const baseLivery=1;
-export const falkeLivery=i=>Number.isInteger(i) && i>=0 && i<liveries.length ? i : baseLivery;
+export const finishIndex=i=>Number.isInteger(i) && i>=0 && i<liveries.length ? i : baseLivery;
+// Keep the named import available to cached showroom modules.
+export { finishIndex as falkeLivery };
 export function studyLivery(id,index,choice) {
-  return id==='falke' && index===STUDIES.falke.preferred ? falkeLivery(choice) : index;
+  return index===finishes[id]?.preferred ? finishIndex(choice) : index;
 }
 
 const key='apex-falke-livery-v1';
 try { const old=localStorage.getItem('apex-porsche-livery-v1'); if(old!=null && localStorage.getItem(key)==null) localStorage.setItem(key,old); localStorage.removeItem('apex-porsche-livery-v1'); } catch { /* no storage */ }
-export function readLivery() {
+export function readLivery(id='falke') {
   try {
-    const saved=localStorage.getItem(key);
-    if(saved!==null) return falkeLivery(JSON.parse(saved));
+    const saved=localStorage.getItem(id==='volante'?'apex-volante-livery-v1':key);
+    if(saved!==null) return finishIndex(JSON.parse(saved));
+    if(id==='volante') return baseLivery;
     // Carry over only an explicit finish on the winning body. Previous
     // trial selections can never override a game model.
     const old=JSON.parse(localStorage.getItem('apex-showroom-picks-v6'));
-    return old?.falke===STUDIES.falke.preferred ? falkeLivery(old.falkeLivery) : baseLivery;
+    return old?.falke===STUDIES.falke.preferred ? finishIndex(old.falkeLivery) : baseLivery;
   } catch { return baseLivery; }
 }
-export function saveLivery(choice) {
+export function saveLivery(choice,id='falke') {
   try {
-    localStorage.setItem(key,JSON.stringify(falkeLivery(choice)));
+    localStorage.setItem(id==='volante'?'apex-volante-livery-v1':key,JSON.stringify(finishIndex(choice)));
     return true;
   } catch { return false; }
 }

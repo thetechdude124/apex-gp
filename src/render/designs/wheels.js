@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { canvasMap, arc, PI, sin, cos, sides } from './surfaces.js';
 
-function lettering(color, open) {
+function lettering(color, open, ferrari=false) {
   return canvasMap(1024,1024,g=>{
     g.translate(512,512);
     function line(radius, width, ink, length = PI) {
@@ -18,14 +18,14 @@ function lettering(color, open) {
     const gold = open ? color : '#ffd154';
     line(449, 2, '#4a494b'); line(364, 3, '#333438');
     for (let i=0;i<2;i++) {
-      word(i ? 'RACING' : 'TYREX',408,53,.092,gold);
+      word(ferrari ? (i ? 'P ZERO' : 'PIRELLI') : i ? 'RACING' : 'TYREX',408,53,.092,gold);
       if (!i) {
         g.save(); g.rotate(.059); line(429,6,gold,.27); g.restore();
       }
       g.rotate(PI/2);
       line(411,open ? 8 : 5,gold,.89);
       line(426,2,'#767779',.86);
-      word(i ? 'ROTATION   >>>' : '305/720  R18',389,15,.031,'#a9aaae');
+      word(i ? 'ROTATION   >>>' : ferrari ? 'GT3  R18' : '305/720  R18',389,15,.031,'#a9aaae');
       g.rotate(PI/2);
     }
   });
@@ -49,6 +49,7 @@ function treadMap() {
 }
 
 export function tireHalfWidth({open,id}, front) {
+  if (id==='volante') return front ? .15 : .155;
   if (!open) return front ? (id==='proto2' ? .136 : .15) : .163;
   return front ? .153 : id==='formA' ? .201 : .185;
 }
@@ -56,7 +57,7 @@ export function tireHalfWidth({open,id}, front) {
 function alloyColor({id,index,study,livery}) {
   if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
-  return id==='volante' ? 0x696e79 : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
+  return id==='volante' ? [0x54545d,0x93969d,0xb8974f,0x55575a][livery] : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
 }
 
 // Fixed wheels for the middle distances. Keep the axle positions and
@@ -114,19 +115,21 @@ function studyRim(k,alloy,half,index,band,rsr) {
 
 export function wheels(k, spec, color) {
   const {m, body, low, add, surface, rod, plate, flush, own, count} = k;
-  const {open, id, index, a, b, radius:r, track} = spec;
+  const {open, id, index, a, b, track} = spec;
+  const ferrari = id==='volante';
   const formA = id==='formA';
   const rubber = new T.MeshStandardMaterial({color:0x18181a,roughness:.76,metalness:.04,side:T.DoubleSide});
   const tread = low ? rubber : new T.MeshStandardMaterial({map:treadMap(),roughness:.78,side:T.DoubleSide});
   const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
-  const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open),transparent:true,depthWrite:false,roughness:.69});
+  const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open,ferrari),transparent:true,depthWrite:false,roughness:.69});
   const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
   const caliper = new T.MeshStandardMaterial({color:0xde2815,metalness:.35,roughness:.28});
   const result = [];
   // Build one complete wheel for each axle, including its own upright.
   for (const front of [true,false]) {
     const half = tireHalfWidth(spec,front);
-    const z = track-half, n = count(96);
+    const r = ferrari ? (front ? .34 : .355) : spec.radius;
+    const z = ferrari ? (front ? .863 : .855) : track-half, n = count(96);
     const shoulder = r-.034;
     const profile = [[.223,-half+.012],[.239,-half],[shoulder-.024,-half-.003],[shoulder,-half],
       [r-.019,-half+.005],[r-.008,-half+.015],[r-.002,-half+.025],[r,-half+.045],
@@ -156,10 +159,11 @@ export function wheels(k, spec, color) {
         band(m.rubber,.254,.002,-half);
       }
     }
-    disk(discMat,.187,half-.077,.024);
+    const discR = ferrari ? (front ? .2 : .166) : .187;
+    disk(discMat,discR,half-.077,ferrari ? (front ? .036 : .032) : .024);
     disk(m.inner,.089,half-.065,.033,24);
     if (!low) {
-      band(m.metal,.188,.002,half-.067);
+      band(m.metal,discR,.002,half-.067);
       for(let i=0;i<24;i++) {
         const t=arc(i,24);
         for(const d of [.109,.134,.16]) {
@@ -190,6 +194,18 @@ export function wheels(k, spec, color) {
           if(i%3===0) rod(m.metal,[.097*cos(t),.097*sin(t),half-.009],
             [.097*cos(t),.097*sin(t),half-.003],.003,.003,6);
         }
+      }
+    } else if(ferrari && !low) {
+      // Seven paired forged spokes, with a raised outer rib and a deep hub.
+      band(alloy,.215,.005,half-.007);
+      band(m.chrome,.228,.0017,half+.004);
+      for(let j=0;j<7;j++) for(const s of sides) {
+        const a=arc(j,7);
+        surface(alloy,17,12,(u,t)=>{
+          const x=.043+.178*u, y=s*(.009+.005*u)+(.008-.002*sin(PI*u))*cos(2*PI*t);
+          return [x*cos(a)-y*sin(a),x*sin(a)+y*cos(a),
+            half-.037+.029*sin(PI*.749*u)+.011*sin(2*PI*t)];
+        });
       }
     } else if(spec.study && !low) {
       studyRim(k,alloy,half,index,band,id==='falke');

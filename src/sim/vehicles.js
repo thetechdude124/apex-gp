@@ -45,8 +45,11 @@ export const VEHICLES = {
     ...gtc, a: 1.52, b: 1.18, h: 0.37, Iz: 1490, CdA: 1.15, rpmMax: 7950,
     P: 365e3, driveGrip: 0.815,
   } },
-  volante: { name: 'Volante V6 GT', classId: 'gtc', params: {
-    ...gtc, a: 1.48, b: 1.23, Iz: 1450, ClA: 2.19, aeroBal: 0.45, rpmMax: 7400,
+  volante: { name: 'Ferrari 296 GT3', classId: 'gtc', params: {
+    ...gtc, a: 1.48, b: 1.23, Iz: 1450, ClA: 2.19, aeroBal: 0.45,
+    // The onboard shifts near 7,900 rpm. Scale the tachometer together
+    // with idle, keeping the normalised torque curve and gear speeds.
+    rpmMax: 8160, rpmIdle: gtc.rpmIdle * 8160 / 7400, spinRpm: 1800 * 8160 / 7400,
     P: 370e3, driveGrip: 0.84, brakeGrip: 0.95,
   } },
   ashford: { name: 'Ashford Vanguard GT', classId: 'gtc', params: {
@@ -65,7 +68,7 @@ export function vehicleId(id) {
 }
 
 // Public links use the make, while saved liveries, rooms and lap times keep their original keys.
-export const vehicleSlug = id => id === 'falke' ? 'porsche' : id;
+export const vehicleSlug = id => id === 'falke' ? 'porsche' : id === 'volante' ? 'ferrari' : id;
 
 // A class lock still allows different models within the host's class (e.g. two GT makes).
 export function roomVehicle(requested, hostVehicle, fieldType) {

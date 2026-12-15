@@ -79,12 +79,17 @@ test('the 911 RSR light bar spans both quarters at every viewing distance', () =
 });
 
 test('the new GTs share all three shells while retaining each driver’s colours and braking', () => {
-  for (const id of ['falke','ashford']) {
+  for (const id of ['falke','ashford','volante']) {
     const a = buildDesign(id,defaultDesign[id],{low:true,team}).userData;
     const b = buildDesign(id,defaultDesign[id],{low:true,team:{color:'#128bcd',color2:'#aabbcc'}}).userData;
     try {
       assert.equal(a.wheels[0].disc.geometry,b.wheels[0].disc.geometry);
       assert.notEqual(a.wheels[0].steer,b.wheels[0].steer);
+      if (id === 'volante') {
+        a.rainLight.material.emissiveIntensity = 9;
+        assert.equal(b.rainLight.material.emissiveIntensity,0);
+        assert.notEqual(a.rainLight.material,a.rearLight.material);
+      }
       a.rearLight.material.emissiveIntensity = 5;
       for (const level of ['mid','far','tiny']) {
         const [body,lights] = distantDesign(a,level).children;
