@@ -6,8 +6,38 @@ import { buildTrack } from '../src/sim/trackgen.js';
 import { cutTerrain } from '../src/render/styria/landscape.js';
 
 register('./three-loader.mjs', import.meta.url);
+const THREE = await import('three');
+const { buildPerimeter } = await import('../src/render/styria/perimeter.js');
+const { buildStyriaVenue } = await import('../src/render/styria/venue.js');
 const { ribbon, ribbonWall, profileStrip } = await import('../src/render/ribbons.js');
 const T = buildTrack(TRACKS.find(t => t.id === 'styria'));
+
+test('Styria keeps the outer barriers and grandstands around the open meadow', t => {
+  const pixels = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+  const ctx = new Proxy({ createImageData: pixels, getImageData: (x, y, w, h) => pixels(w, h) },
+    { get: (obj, key) => obj[key] ?? (() => ctx) });
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  t.after(() => { delete globalThis.document; });
+  const root = new THREE.Group();
+  buildPerimeter(root, T);
+  const ray = new THREE.Raycaster();
+  ray.far = 4;
+  for (const s of [2370, 2450, 2552, 2584, 2740, 2900, 3020]) {
+    const i = Math.round(s / T.ds);
+    for (const side of [1, -1]) {
+      const p = T.pit.pos(i * T.ds, side * (T.edges[side].wall[i] - 2));
+      ray.ray.direction.set(side * T.nx[i], 0, -side * T.ny[i]);
+      for (const h of [.7, 2.5]) {
+        ray.ray.origin.set(p.x, p.h + h, -p.y);
+        const hit = ray.intersectObjects(root.children).length > 0;
+        assert.equal(hit, side < 0 || s < 2398 || s >= 2996, `barrier at ${s}, side ${side}, height ${h}`);
+      }
+    }
+  }
+  buildStyriaVenue(root, T, () => ({ h: 0 }));
+  assert.equal(root.getObjectByName('Mitte'), undefined);
+  for (const name of ['Start-Ziel', 'T4 West', 'T4 Ost', 'T9', 'T10']) assert.ok(root.getObjectByName(name));
+});
 
 function checkCompact(build) {
   const full = build(false), compact = build(true);

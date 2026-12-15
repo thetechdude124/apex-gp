@@ -47,6 +47,23 @@ test('Styria road, shoulder and collision strips remain ordered through the enti
   }
 });
 
+test('the Styria meadow is open only on the inside of Turns 6 and 7', () => {
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }] });
+  const e = race.player;
+  function correction(s, side) {
+    const i = at(s);
+    race.place(e, i * T.ds, side * T.edges[side].wall[i]);
+    const { X, Y } = e.body;
+    race.walls(e, e.pr, 0);
+    return Math.hypot(e.body.X - X, e.body.Y - Y);
+  }
+  for (const s of [2430, 2552, 2584, 2740, 2900, 2992]) {
+    assert.equal(correction(s, 1), 0, 'infield at ' + s);
+    assert.ok(correction(s, -1) > .9, 'outside barrier at ' + s);
+  }
+  for (const s of [2396, 3000]) assert.ok(correction(s, 1) > .9, 'gravel bed at ' + s);
+});
+
 test('the full pit-entry road clears both ends of the main circuit fence', () => {
   const { entryGap, bypass: bp, pos } = T.pit;
   const lane = Array.from({ length: bp.M * 4 + 1 }, (_, n) => bp.sample(n / (bp.M * 4)));

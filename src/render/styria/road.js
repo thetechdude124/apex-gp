@@ -160,7 +160,7 @@ function apronPaint(asp) {
 }
 
 function shoulders(root, T, side, mats) {
-  const { paved, apron, paint, kerb, bands } = T.edges[side];
+  const { paved, apron, paint, kerb, bands, wall, open } = T.edges[side];
   const w = T.halfWidth;
   // Split at the bank limit so the flat runoff never cuts through a
   // kerb or floats above the inside edge of a gravel bed.
@@ -202,6 +202,20 @@ function shoulders(root, T, side, mats) {
     if (mat === mats.gravel) g.setAttribute('aRake', new THREE.Float32BufferAttribute(style, 1));
     for (let k = 0; k < uv.count; k++) uv.setXY(k, position.getX(k) / scale, -position.getZ(k) / scale);
     add(root, g, mat);
+  }
+  if (open) {
+    // The terrain grid sits below the verge. Roll the exposed turf edge
+    // down into the meadow, keeping the same grass coordinates and light.
+    const skirt = ribbon(T, {
+      d0: i => side * wall[i], d1: i => side * (wall[i] + 4), cols: 4, compact: true,
+      mask: i => open[i] && open[i - 1], y: (i, t) => -0.009 - 2.7 * t ** 3,
+    });
+    const { uv, position, normal } = skirt.attributes;
+    for (let k = 0; k < uv.count; k++) {
+      uv.setXY(k, position.getX(k) / 20, -position.getZ(k) / 20);
+      normal.setXYZ(k, 0, 1, 0);
+    }
+    add(root, skirt, mats.verge);
   }
   const drained = i => !kerb[i] && !(side === T.pit.side && T.pit.zone[i]) && paved[i] - w[i] < 3;
   add(root, ribbon(T, {

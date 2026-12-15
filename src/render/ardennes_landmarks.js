@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import * as TX from './textures.js';
 import { Batch, lin } from './batch.js';
+import { buildBrakingBoards } from './brakingBoards.js';
 import { buildStand, getVenue, venueFlush } from './grandstand.js';
 import { trussZ } from './furniture.js';
 import { addPerson } from './figures.js';
@@ -65,6 +66,7 @@ export function buildArdennesLandmarks(root, T, { heightAt, night = false } = {}
   const clearZones = []; // { x, y, r } in sim coords so trees stay clear of landmarks
   const mats = getVenue(root).mats;
   for (const mat of [mats.steel, mats.paint, mats.glow]) mat.userData.noUV = true;
+  buildBrakingBoards(root, T, mats, night);
   let standSeed = 0;
   const idxAt = (m) => Math.round((((m % T.length) + T.length) % T.length) / T.ds) % T.N;
   const minTrackDist = (x, y) => {

@@ -106,9 +106,7 @@ function stands(root, T, mats, heightAt) {
   deck('T3 Nord', -823, 775, 70, -0.08 + Math.PI, 99, 24);
   deck('T4 West', 74, 652, 39, -1.20 + Math.PI, 61, 20, true);
   deck('T4 Ost', 90, 582, 36, -1.49 + Math.PI, 76, 20, true);
-  // Aim the covered infield seats at the downhill run, clear of the bull.
-  const i = station(T, 2740), p = T.pit.pos(2740, 42);
-  deck('Mitte', p.x, p.y, p.h, Math.atan2(T.ty[i], T.tx[i]) + Math.PI, 92, 18, true);
+  seed++; // Preserve the T9 and T10 crowd and flag patterns after removing the infield stand.
   deck('T9', 469, 299, 19, Math.PI / 2, 126, 19);
   deck('T10', 468, 145, 7, Math.PI / 2, 106, 21);
 }

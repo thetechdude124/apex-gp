@@ -2,8 +2,7 @@
 // Keep the pit campus level and leave open sightlines at the hairpin.
 import * as THREE from 'three';
 import { Batch, lin } from './batch.js';
-import { boardNumber } from './textures.js';
-import { camberY } from './ribbons.js';
+import { buildBrakingBoards } from './brakingBoards.js';
 import { floodlightBatch } from './floodlights.js';
 import { getVenue, venueFlush } from './grandstand.js';
 import { cnv, canvasTex } from './scenery_textures.js';
@@ -33,49 +32,6 @@ export const waldring = {
 
 const green = lin('#113f39'), cream = lin('#f0eee4'), timber = lin('#975736');
 const charcoal = lin('#283132'), concrete = lin('#c7c4b8'), red = lin('#ce3829');
-
-function brakingBoard(n) {
-  const [canvas, g] = cnv(640, 400);
-  g.fillStyle = '#fafaf8'; g.fillRect(0, 0, 640, 400);
-  g.strokeStyle = '#151619'; g.lineWidth = 14; g.strokeRect(0, 0, 640, 400);
-  g.fillStyle = '#151619'; g.textAlign = 'center'; g.font = '900 290px Arial';
-  g.fillText(n, 320, 244, 585);
-  g.fillRect(0, 268, 640, 5);
-  g.font = 'italic 900 74px Arial';
-  g.fillText('TYREX', 320, 361, 576);
-  return canvasTex(canvas);
-}
-
-function brakingBoards(root, T, m, night) {
-  const B = new Batch(), faces = new Map();
-  function place(s, side, n, branded = false) {
-    const key = branded ? 'B' + n : n;
-    if (!faces.has(key)) {
-      const map = branded ? brakingBoard(n) : boardNumber(String(n));
-      const face = new THREE.MeshStandardMaterial({ map, vertexColors: true });
-      if (night) {
-        face.emissiveMap = map;
-        face.emissive.setHex(0xaaaaa4);
-      }
-      faces.set(key, face);
-    }
-    const i = Math.round(s / T.ds), wall = side === 1 ? T.wallL[i] : T.wallR[i];
-    const d = side * Math.min(T.width / 2 + (branded ? 5.5 : 4), wall - 1.2);
-    // On the linked bends the driver approaches from around the previous corner.
-    const o = T.pit.pos(s, d), approach = T.pit.pos(s - 40, 0);
-    const yaw = Math.atan2(approach.x - o.x, o.y - approach.y);
-    B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(o.x, o.h + camberY(T, i, d), -o.y));
-    const w = branded ? 1.28 : .76, h = branded ? .8 : .64;
-    for (const x of [-w * .63, w * .63]) B.box(m.steel, .06, 1.3, .06, x, .5, -.09, { color: concrete });
-    B.box(m.paint, 2*w, 2*h, .09, 0, 1.4, -.045, { color: charcoal, skip: 'f' });
-    B.quad(faces.get(key), [-w, 1.4-h, 0], [w, 1.4-h, 0], [w, 1.4+h, 0], [-w, 1.4+h, 0]);
-  }
-  for (const { at, side, max, bridgestone } of T.def.brakingBoards) {
-    for (let n = 50; n <= max; n += 50) place(at - n, side, n);
-    for (const n of bridgestone ?? []) place(at - n, -side, n, true);
-  }
-  B.flush(root, venueFlush(m));
-}
 
 function floodlights(root, T, m) {
   const B = new Batch(), lamps = floodlightBatch(B, m, true);
@@ -291,7 +247,7 @@ function responseVan(B, m) {
 export function buildHallbergVenue(root, T, options) {
   const venue = getVenue(root), m = venue.mats, board = circuitBoard();
   venue.pitVerge = options.surfaces.verge;
-  brakingBoards(root, T, m, options.night);
+  buildBrakingBoards(root, T, m, options.night);
   if (options.night) nightLighting(root, T, venue, board, options);
   // Build in local frames so existing tree, marshal and camera placement
   // can use the building footprints, including balcony and roof overhangs.

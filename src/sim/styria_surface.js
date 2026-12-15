@@ -384,6 +384,9 @@ export function finishRoad(T) {
     const s = i * T.ds;
     return Math.max(0, Math.min(1, (s - 236) / 36, (374 - s) / 24)) * (P.wallD - w - ridgeWidth);
   });
+  // Open the meadow inside Turns 6–7 between the two gravel beds. Keep
+  // the surveyed verge edge for the turf, but no fence or collision there.
+  T.edges[1].open = new Uint8Array(T.N).fill(1, Math.round(2398 / T.ds), Math.round(2996 / T.ds));
   for (const side of [1, -1]) {
     const edge = T.edges[side], wall = side > 0 ? T.wallL : T.wallR;
     const { kerb, paved, strip, apron, gravel, paint, distance, taper } = edge;

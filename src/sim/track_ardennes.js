@@ -238,6 +238,22 @@ export const ardennes = {
   elev: SPA_ELEVATION, elevSmooth: 1, kerbZones: [], wallCurvCap: true,
   sectorMetres: [2687 - start, 5493 - start],
   drsMetres: [{ detect: 668, start: 1515, end: 2220 }, { detect: 6455, start: 6745, end: 195 }],
+  // Count down to turn-in in lap metres. Linked bends share an approach.
+  // Stay left of both pit exits on the descent and the entry at the chicane.
+  brakingBoards: [
+    { turn: 1, at: 240, side: 1, max: 200 },    // La Source
+    { turn: 3, at: 960, side: 1, max: 100 },    // Eau Rouge / Raidillon
+    { turn: 5, at: 2270, side: 1, max: 200 },   // Les Combes
+    { turn: 7, at: 2510, side: 1, max: 50 },    // Malmedy
+    { turn: 8, at: 2860, side: 1, max: 150 },   // Bruxelles
+    { turn: 9, at: 3160, side: -1, max: 100 },
+    { turn: 10, at: 3660, side: -1, max: 150 }, // Pouhon
+    { turn: 12, at: 4340, side: 1, max: 150 },  // Fagnes
+    { turn: 14, at: 4790, side: 1, max: 150 },  // Stavelot
+    { turn: 15, at: 5000, side: 1, max: 50 },
+    { turn: 17, at: 6030, side: -1, max: 100, setback: 8 }, // beyond the paved runoff at Blanchimont
+    { turn: 18, at: 6610, side: 1, max: 200 },  // Bus Stop
+  ],
   pitSpec: {
     side: -1, e0: 192 - start, e1: 252 - start, nose0: 262 - start, nose1: 740 - start,
     lim0: -175, lim1: 912 - start, x0: 912 - start, x1: 1020 - start, exitLaneD: 13.25,

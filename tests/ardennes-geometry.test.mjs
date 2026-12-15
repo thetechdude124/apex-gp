@@ -7,6 +7,7 @@ import { buildTrack } from '../src/sim/trackgen.js';
 register('./three-loader.mjs', import.meta.url);
 const THREE = await import('three');
 const { buildBarriers } = await import('../src/render/barriers.js');
+const { buildBrakingBoards } = await import('../src/render/brakingBoards.js');
 const { getVenue } = await import('../src/render/grandstand.js');
 const { buildArdennesRoad } = await import('../src/render/ardennes/road.js');
 
@@ -43,6 +44,38 @@ function checkSections(root) {
 const track = buildTrack(ardennes);
 for (const T of [track, track.forGrid(['falke'])]) {
   const long = T.ardennes.exit.long, layout = long ? 'endurance' : 'GP';
+  test(`Ardennes ${layout} brake boards face approaching cars and count down outside the kerbs`, t => {
+    const root = new THREE.Group(), { mats } = getVenue(root);
+    // Read the number actually printed on each material's canvas.
+    t.mock.method(document, 'createElement', () => ({
+      getContext() { return { fillRect() {}, strokeRect() {}, fillText: n => { this.metres = Number(n); } }; },
+    }));
+    buildBrakingBoards(root, T, mats, long);
+    const faces = root.children.filter(m => m.material.map);
+    assert.deepEqual(faces.map(m => m.material.map.image.metres), [50, 100, 150, 200]);
+    assert.deepEqual(T.def.brakingBoards.map(b => b.turn), [1, 3, 5, 7, 8, 9, 10, 12, 14, 15, 17, 18]);
+    for (const { material, geometry } of faces) {
+      if (long) assert.equal(material.emissiveMap, material.map);
+      const n = material.map.image.metres, zones = T.def.brakingBoards.filter(b => b.max >= n);
+      const { position, normal } = geometry.attributes;
+      assert.equal(position.count, zones.length * 4);
+      zones.forEach(({ at, side, turn }, k) => {
+        const s = at - n, i = s / T.ds, label = 'T' + turn + ' at ' + n;
+        const centre = new THREE.Vector3().fromBufferAttribute(position, 4 * k)
+          .lerp(new THREE.Vector3().fromBufferAttribute(position, 4 * k + 2), .5);
+        const dx = centre.x - T.x[i], dy = -centre.z - T.y[i];
+        const d = dx * T.nx[i] + dy * T.ny[i];
+        assert.ok(Math.abs(dx * T.tx[i] + dy * T.ty[i]) < .001, label);
+        assert.ok(side * d > T.halfWidth[i] + 2 && side * d < T.edges[side].wall[i] - 1, label);
+        assert.ok(!T.pit.zone[i] || side !== T.pit.side, label);
+        const ground = T.pit.pos(s, d).h + T.contactHeight(T, i, 0, d);
+        assert.ok(Math.abs(centre.y - ground - 1.4) < .001, label);
+        const p = T.pit.pos(s - 40, 0), view = new THREE.Vector3(p.x, centre.y, -p.y).sub(centre).normalize();
+        assert.ok(view.dot(new THREE.Vector3().fromBufferAttribute(normal, 4 * k)) > .99, label);
+      });
+    }
+  });
+
   // Face counts from the original unpartitioned survey, including the pit openings.
   test(`Ardennes ${layout} barriers retain all faces and share the venue textures`, () => {
     const root = new THREE.Group();

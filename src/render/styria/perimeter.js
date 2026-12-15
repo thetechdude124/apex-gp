@@ -128,10 +128,9 @@ export function buildPerimeter(root, T) {
   }
   B.flush(root);
   for (const side of [1, -1]) {
-    const { wall, gravel, paved, paint } = T.edges[side];
+    const { wall, gravel, paved, paint, open } = T.edges[side];
     const rail = side > 0 ? T.armcoL : T.armcoR;
-    // Break both walls and catch fencing at the two ends of the bypass.
-    const closed = i => side !== T.pit.side || !T.pit.entryGap[i];
+    const closed = i => !open?.[i] && (side !== T.pit.side || !T.pit.entryGap[i]);
     const impact = i => closed(i) && !(side === T.pit.side && T.pit.zone[i])
       && (gravel[i] > paved[i] + 1 || paint[i] > 0.1 || (side === 1 && wall[i] >= 20));
     const beam = i => closed(i) && rail[i] && !impact(i);
@@ -146,7 +145,8 @@ export function buildPerimeter(root, T) {
     sweep(zinc, beam, 4, true, ...rails);
     sweep(net, closed, 1.22, false, catchNet);
     sweep(metal, closed, 3, false, cap, [[-0.16, 4.34, 0], [-0.16, 4.4, 1]]);
-    add(ribbon(T, { d0: i => side * wall[i], d1: i => side * (wall[i] - 0.88), mask: closed, compact: true, y: () => 0.005 }), shade);
+    add(ribbon(T, { d0: i => side * wall[i], d1: i => side * (wall[i] - 0.88),
+      mask: i => closed(i) && !open?.[i - 1], compact: true, y: () => 0.005 }), shade);
     for (const [ad, zones] of adverts) {
       const active = i => closed(i) && !(side === -1 && T.pit.zone[i])
         && !(side === -1 && i * T.ds > 1222 && i * T.ds < 1314)
@@ -161,17 +161,30 @@ export function buildPerimeter(root, T) {
       const d = side * wall[i];
       return [T.x[i] + T.nx[i] * d, T.h[i] + camberY(T, i, d), -T.y[i] - T.ny[i] * d];
     };
+    const upright = at => {
+      B.beam(posts, at(0.55, -0.2), at(0.55, 3.65), 0.1, { color: post });
+      B.beam(posts, at(0.55, 3.65), at(-0.14, 4.4), 0.095, { color: post });
+    };
     for (let i = 0; i < T.N; i++) {
       if (i % 350 === 0) B.flush(root, () => ({ cast: false }));
       if (!closed(i)) { remaining = 0; continue; }
       const j = (i + 1) % T.N, a = base(i), b = base(j);
+      // Cap the tyre stacks at the meadow. The run after the opening
+      // starts with a post, so only the upstream end needs an extra one.
+      if (open?.[i - 1] || open?.[j]) {
+        const k = open[j] ? j : i, [x, y, z] = open[j] ? b : a;
+        const end = (d, h) => [x + side * d * T.nx[k], y + h, z - side * d * T.ny[k]];
+        for (const [lo, hi, top] of [[0, 0.85, 1.1], [0.85, 1.62, 1.38]]) {
+          B.quad(posts, end(lo, -1), end(hi, -1), end(hi, top), end(lo, top), { color: lin('#2d3034') });
+        }
+        if (open[j]) upright(end);
+      }
       const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
       for (; remaining < len; remaining += 4.8) {
         const f = remaining / len, mix = (a, b) => a + (b - a) * f;
         const at = (d, h) => [mix(a[0], b[0]) + side * d * mix(T.nx[i], T.nx[j]),
           mix(a[1], b[1]) + h, mix(a[2], b[2]) - side * d * mix(T.ny[i], T.ny[j])];
-        B.beam(posts, at(0.55, -0.2), at(0.55, 3.65), 0.1, { color: post });
-        B.beam(posts, at(0.55, 3.65), at(-0.14, 4.4), 0.095, { color: post });
+        upright(at);
         if (beam(i)) B.beam(posts, at(0.14, -0.2), at(0.14, 1.14), 0.17, { color: post });
         if (++count % 6 === 0) B.box(posts, 0.14, 0.34, 0.14, ...at(0.46, 1.68), { color: orange });
       }
