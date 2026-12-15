@@ -81,7 +81,7 @@ function coaming(k,dash,{bolt},color) {
     rod(m.metal,[143*s,-258,-412],[143*s,-258,-408],7,6,12);
     rod(m.black,[143*s,-258,-408],[143*s,-258,-407],3.6,3.6,6);
   }
-  // The column runs forward into the front bulkhead, below the halo foot.
+  // The column runs forward into the front bulkhead.
   rod(m.carbon,[0,-234,-508],[0,-206,-400],39,25,24);
   for (const s of sides) {
     const seam=[[211,-149,-110],[214,-154,-215],[209,-158,-317],[185,-162,-394],[128,-169,-472]];

@@ -65,7 +65,7 @@ export function f2Cockpit(body, spin, team, eye, fine) {
 function surround(k,{bolt,button},parked) {
   const {m,rod,tube,plate,body,box,oval}=k;
   // Quick release, padded upper edge and the seam around the removable
-  // head surround. The Dallara's halo and rear roll hoop are on the shell.
+  // head surround. The rear roll hoop is part of the shell.
   rod(m.metal,[0,-247,-508],[0,-211,-434],31,27,24);
   rod(m.gold,[0,-223,-457],[0,-214,-439],34,34,32);
   // Close the footwell behind the column and line the inside of the

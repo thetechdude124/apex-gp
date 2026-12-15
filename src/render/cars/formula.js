@@ -516,15 +516,11 @@ export function formulaCar(P, q = 1) {
   paintR.push(new THREE.SphereGeometry(1, seg(18), seg(10), 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2).scale(0.085, 0.047, 0.1).translate(0.996, 0.735, 0.63));
   blackR.push(block(0.012, 0.09, 0.196, 0.999, 0.735, 0.63), block(0.004, 0.072, 0.178, 0.9915, 0.735, 0.63));
 
-  // ---- halo: its own mesh so the cockpit view can fade it
-  const hoop = tubeAlong(P.halo.hoop, P.halo.r, seg(34), seg(12));
-  const strut = arm(P.halo.strut[0], P.halo.strut[1], P.halo.strutChord ?? 0.06, P.halo.strutThick ?? 0.035, 12);
-
   // ---- DRS flap in its own frame: trailing edge on the pivot at (-2.585, 1.005)
   const flapZ = P.rearWing.flapSpan;
   const flap = foil(flapZ.map((z) => ({ z, x: 0.185, y: -0.105, c: 0.215, a: 30, t: 0.1 })), 8, 0.08);
 
-  return { paintR, carbonR, carbonC, blackR, blackC, chromeR, suitR, suitC, haloR: [hoop], haloC: [strut], flap, tubTop };
+  return { paintR, carbonR, carbonC, blackR, blackC, chromeR, suitR, suitC, flap, tubTop };
 }
 const smooth = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 

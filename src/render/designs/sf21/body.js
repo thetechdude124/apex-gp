@@ -1,8 +1,7 @@
 // Scuderia Ferrari SF21, 2021 launch specification. X increases towards
 // the front of the car. All stations use the game's 3.60 m axle spacing.
 import {PI,cos,sin,mix,clamp,abs,sections,sides,signedPow} from '../surfaces.js';
-import * as T from 'three';
-import {markings,haloFinish} from './markings.js';
+import {markings} from './markings.js';
 import {noseWing,rearWing} from './wings.js';
 import {floor,gear} from './floor.js';
 
@@ -88,7 +87,6 @@ function cockpit(k,spec,decal) {
   loft(m.inner,[[-.136,.46,.734,.141],[-.012,.416,.762,.197],[.118,.458,.742,.19],[.187,.454,.562,.148]],1,24,24);
   loft(m.inner,[[.751,.36,.62,.158],[.813,.379,.635,.227],[.858,.431,.62,.202]],1,16,20);
   rod(m.carbon,[.71,.63,0],[.83,.567,0],.032,.041);
-  const rails=[];
   if(!k.racing && !k.onboard){
     plate(m.carbon,[[.703,.573],[.735,.572],[.752,.695],[.722,.694]],0,.28);
     for(const s of sides) oval(m.rubber,[.725,.634,s*.128],[.027,.073,.023]);
@@ -102,18 +100,6 @@ function cockpit(k,spec,decal) {
     loft(m.inner,[[.042,.41,.713,.048,.17],[.243,.368,.678,.031,.204],
       [.61,.382,.651,.023,.213],[.753,.414,.638,.042,.177],[.818,.453,.634,.058,.128]],s,34,20);
     tube(m.inner,[[.041,.718,.169*s],[.194,.681,.207*s],[.45,.656,.216*s],[.633,.639,.214*s],[.8,.63,.122*s]],.017);
-    // Halo uprights curve in towards the two rear mounting pads. A
-    // separate tapered centre fairing keeps the driver's sight line narrow.
-    const hoop=[[.896,.939,0],[.851,.937,.145*s],[.722,.916,.239*s],[.54,.89,.273*s],
-      [.279,.84,.268*s],[.14,.819,.251*s],[.095,.789,.246*s]];
-    if(k.low || k.clay) tube(m.carbon,hoop,.029,false,38);
-    else rails.push(hoop);
-    tube(m.paint,[hoop[5],hoop[6],[.074,.757,.246*s],[.042,.693,.247*s]],.034,false,16);
-    oval(m.paint,[.06,.709,.246*s],[.101,.042,.051]);
-    if(!k.low) {
-      tube(m.mesh,hoop.map(([x,y,z])=>[x+.004,y+.026,z]),.003);
-      rod(m.metal,[.126,.727,.26*s],[.126,.736,.26*s],.007,.007,6);
-    }
     // Twin thin stays tied into both the survival cell and the pod lip.
     // Grow the glass and pod together, keeping the outboard edge and
     // the lower mounting face in place so the stays still meet the shell.
@@ -131,24 +117,6 @@ function cockpit(k,spec,decal) {
       s*(.267+.323*v)]);
     decal('mission',(u,v)=>[x+.072,y+.006+.046*(v-.5),s*z+.16*(.5-u)]);
   }
-  if(rails.length) {
-    const pts=[...rails[0].reverse(),...rails[1].slice(1)];
-    const path=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
-    const frames=new Map();
-    k.surface(haloFinish(),96,24,(u,v)=>{
-      if(!frames.has(u)) {
-        const t=path.getTangentAt(u), inward=new T.Vector3(-t.z,0,t.x).normalize();
-        frames.set(u,[path.getPointAt(u),inward,inward.clone().cross(t)]);
-      }
-      const [p,n,up]=frames.get(u), a=2*PI*(v-.25);
-      return p.clone().addScaledVector(n,.029*cos(a)).addScaledVector(up,.029*sin(a)).toArray();
-    });
-  }
-  k.surface(m.carbon,27,20,(u,v)=>{
-    const swell=u**9, a=2*PI*v;
-    return [.933-.036*u+(.027+.018*swell)*cos(a),.65+.292*u,(.009+.021*swell)*sin(a)];
-  });
-  loft(m.paint,[[.867,.614,.65,.036],[.927,.619,.691,.029],[.985,.619,.658,.021]],1,18,16);
   spec.driverEye=[.306,.812,0]; spec.pod=[-.036,1.158,0];
 }
 

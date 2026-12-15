@@ -50,7 +50,7 @@ The [driver view](https://thetechdude124.github.io/apex-gp/showroom/?car=f2&view
 
 In the race, the left bar shows brake input and the right bar shows throttle. Blue shift lights prompt an upshift. The lower row shows tyre compound and set life alongside lap delta, DRS or a priority warning. A compact backup readout appears in tight turns and at small display sizes. With this open cockpit, rain beads on the helmet visor, with more detailed water trails on Medium and Ultra. There is no windscreen to wipe.
 
-The car has a halo, exposed wheels and a single rear rain light. The game retains its night lighting for visibility on dark circuits. Inspect the [front wing](http://127.0.0.1:8127/showroom/?car=f2&view=splitter), [diffuser](http://127.0.0.1:8127/showroom/?car=f2&view=diffuser) and [cockpit](http://127.0.0.1:8127/showroom/?car=f2&view=cockpit). Review exports keep pins from the retired body in the previous round.
+The F2 has exposed wheels and a single rear rain light. Both open-wheel classes have unobstructed cockpits in the game and in both showroom versions. The game retains its night lighting for visibility on dark circuits. Inspect the [front wing](http://127.0.0.1:8127/showroom/?car=f2&view=splitter), [diffuser](http://127.0.0.1:8127/showroom/?car=f2&view=diffuser) and [cockpit](http://127.0.0.1:8127/showroom/?car=f2&view=cockpit). Review exports keep pins from the retired body in the previous round.
 
 ## Controls and feedback
 

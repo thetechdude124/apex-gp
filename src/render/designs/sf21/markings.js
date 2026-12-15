@@ -113,28 +113,3 @@ export function markings(k) {
     return material;
   };
 }
-
-// Wrap the halo with a continuous carbon weave. The inside wall faces
-// the driver's eye at v=.25 and rolls over the top at v=.5 for the TV pod.
-export function haloFinish() {
-  const map=canvasMap(2048,192,(g,w,h)=>{
-    g.fillStyle='#15171b';g.fillRect(0,0,w,h);
-    for(let i=0;i<w;i+=4) for(let j=0;j<h;j+=4) {
-      g.fillStyle=(i+j)%16<8 ? '#292b30':'#1c1f24';
-      g.fillRect(i,j,4,3);
-    }
-    g.save();g.translate(881,106);g.scale(.32,.32);shell(g);g.restore();
-    g.save();g.translate(979,104);g.scale(.9,.32);
-    g.font='bold italic 92px "Brush Script MT",cursive';
-    g.fillStyle=white;g.textAlign='center';g.fillText('Riva',50,79,88);
-    g.strokeStyle=white;g.lineWidth=3;g.beginPath();g.moveTo(5,88);g.lineTo(98,80);g.stroke();g.restore();
-    g.fillStyle='#101010';g.strokeStyle=white;g.lineWidth=1.5;
-    g.beginPath();g.arc(1150,121,17,0,2*Math.PI);g.fill();g.stroke();
-    lettering(g,'Estrella',1150,118,29,10,'bold');
-    lettering(g,'Galicia',1150,127,26,8,'bold');
-    lettering(g,'#WeRaceAsOne',667,117,155,19,'bold');
-    lettering(g,'RICHARD MILLE',1381,117,152,18,'bold');
-  });
-  return new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.14,
-    side:T.DoubleSide,metalness:.18,roughness:.47});
-}

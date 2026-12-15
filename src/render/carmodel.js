@@ -95,10 +95,8 @@ const FORMULA = { formA, formB };
 function buildGeometry(vehicle, rival = false) {
   const key = vehicle + (rival ? '/rival' : '');
   if (formulaGeometry.has(key)) return formulaGeometry.get(key);
-  const { paintR, carbonR, carbonC, blackR, blackC, chromeR, suitR, suitC, haloR, haloC, flap, tubTop } = FORMULA[vehicle](rival ? 0.6 : 1);
+  const { paintR, carbonR, carbonC, blackR, blackC, chromeR, suitR, suitC, flap, tubTop } = FORMULA[vehicle](rival ? 0.6 : 1);
   for (const g of paintR) if (g.userData.slot) slot(g, g.userData.slot);
-  const hR = haloR.map(finalize);
-  const halo = mergeGeometries([...hR, ...hR.map((g) => mirrored(g, false)), ...haloC.map(finalize)]);
 
   const paint = paintR.map((g) => projectUV(finalize(g), 1));
   const paintAll = mergeGeometries([...paint, ...paint.map((g) => mirrored(g, true))]);
@@ -126,7 +124,7 @@ function buildGeometry(vehicle, rival = false) {
   const fp = far.paintR.map((g) => projectUV(finalize(g), 1)), fc = far.carbonR.map(finalize);
   const farPaint = mergeGeometries([...fp, ...fp.map((g) => mirrored(g, true))]);
   const farCarbon = mergeGeometries([...fc, ...fc.map((g) => mirrored(g, false)), ...far.carbonC.map(finalize)]);
-  const geometry = { paint: paintAll, carbon, black, chrome, suit, nose, flap: flapG, halo, farPaint, farCarbon };
+  const geometry = { paint: paintAll, carbon, black, chrome, suit, nose, flap: flapG, farPaint, farCarbon };
   formulaGeometry.set(key, geometry);
   return geometry;
 }
@@ -838,7 +836,6 @@ function makeFarCar(vehicle, bodyGeo, paint, axles, own) {
       if (bodyGeo.glass) add(bodyGeo.glass, 0x304454); add(bodyGeo.lamps, 0xf3f8ff); add(bodyGeo.rear, 0xb81a20);
       if (bodyGeo.window) add(bodyGeo.window, 0x10161c);
     } else {
-      add(bodyGeo.halo, 0x222428);
       add(bodyGeo.flap.clone().translate(-2.585, 1.005, 0), 0x303239);
       add(new THREE.SphereGeometry(0.14, 10, 6).translate(0.3, 0.805, 0), 0xb0a9a0);
     }
@@ -1087,7 +1084,7 @@ export function buildClassicCar(team, number, compoundColor, vehicle, lodDistanc
   const bodyGeo = closed ? sport.geometry : buildGeometry(vehicle, rival);
   const paint = new THREE.MeshPhysicalMaterial(FINISH[L.finish] || FINISH.gloss);
   own.push(paint);
-  let halo = null, suitMat = null;
+  let suitMat = null;
   if (closed) {
     if (!clay && bodyGeo.paint.attributes.uv) { // bodies built with the kit carry livery UVs: stripes, numbers and partner names come from one texture
       const p = shell?.params ?? VEHICLES[vehicle].params;
@@ -1122,7 +1119,6 @@ export function buildClassicCar(team, number, compoundColor, vehicle, lodDistanc
       paint.map = livery.tex; own.push({ dispose: livery.release });
     }
     add(bodyGeo.black, S.black, false); add(bodyGeo.chrome, S.chrome, false);
-    halo = add(bodyGeo.halo, S.carbon);
     if (bodyGeo.suit) { // the driver's overalls
       suitMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(0.55), roughness: 0.92 });
       own.push(suitMat); add(bodyGeo.suit, suitMat, false);
@@ -1289,7 +1285,7 @@ export function buildClassicCar(team, number, compoundColor, vehicle, lodDistanc
   group.userData = {
     lampAt,
     eye: sport?.eye, roofHeight: sport?.roofHeight, pod: sport?.pod, vehicle,
-    wheels, flapPivot, rearLight: rl, driver, helmet, steeringWheel: swSpin, cockpit, blob, paint, halo, mirrors, screen: scr,
+    wheels, flapPivot, rearLight: rl, driver, helmet, steeringWheel: swSpin, cockpit, blob, paint, mirrors, screen: scr,
     dispose() { for (const o of own) o.dispose(); },
   };
   return group;
