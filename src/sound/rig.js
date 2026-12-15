@@ -12,6 +12,7 @@ import { loadAmgBank, amgRevision } from './amg-bank.js';
 import { loadF2Bank, f2Revision } from './f2-bank.js';
 import { loadOnboard, onboardRevision } from './falke-bank.js';
 import { loadEvoBank, evoRevision } from './marlow-bank.js';
+import { loadSF21, sf21Revision } from './sf21-bank.js';
 import { loadGibsonBank, gibsonRevision } from './gibson-bank.js';
 
 const WHEEL_R = 0.34;
@@ -84,6 +85,7 @@ function loadWorklet(ctx, url) {
 // Select the bank and its processor together. The 296 and 911 use the
 // same processor with independent banks.
 function onboardSource({ model, bank, engine }) {
+  if (model === 'sf21') return { name:'sf21', load:loadSF21, revision:sf21Revision };
   if (model === 'f2') return { name:'f2', load:loadF2Bank, revision:f2Revision };
   if (engine === 'm159') return { name:'amg', load:loadAmgBank, revision:amgRevision };
   if (bank === 'marlow') return { name:'marlow', load:loadEvoBank, revision:evoRevision };

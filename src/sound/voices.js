@@ -387,6 +387,12 @@ function evolve(parent, id, name, note, { outlet, straight, ...changes }) {
 }
 
 const [amgPulse, hard8] = REFERENCES[2].mercedes;
+
+// Keep the original selectable by its saved ID and as the no-bank fallback.
+const sweep = evolve(longInlet, 'cu-sweep', 'Customer V6 · Long sweep', 'A soft V6 beat that opens into a fuller roar through the upper gears.', {
+  outlet: [4.27, 1670, .51, .62], pipes: [2.86, 3.34], bank: .61, airbox: 451, response: .56, boost: .72,
+});
+
 export const VOICES = {
   mercedes: [
     evolve(amgPulse, 'm159-deep', 'V8 · Deep', 'Longer side pipes with a bass-heavy exhaust note.', {
@@ -400,8 +406,9 @@ export const VOICES = {
       straight: { gain: .049, caseHz: 1150, edge: .3, coast: .72, final: .75 } }) },
   ],
   formA: [
-    evolve(longInlet, 'cu-sweep', 'Customer V6 · Long sweep', 'A soft V6 beat that opens into a fuller roar through the upper gears.', {
-      outlet: [4.27, 1670, .51, .62], pipes: [2.86, 3.34], bank: .61, airbox: 451, response: .56, boost: .72 }),
+    { ...sweep, id:'sf21-onboard', name:'Ferrari SF21 · Onboard',
+      note:'Recorded V6 firing cycles, a short ignition cut and a rising final drive that continues across shifts.',
+      trans:{ ...sweep.trans, finalTeeth:6.2 }, onboard:{ model:'sf21', cyclesAtLimit:12500/120 } },
     evolve(longInlet, 'cu-swell', 'Customer V6 · Deep inlet', 'Longer intake pulses, with the low exhaust note lingering as you lift.', {
       outlet: [5.45, 1150, .65, .39], pipes: [3.45, 4.09], bank: .4, airbox: 354, returnMs: 4.15,
       body: 1.18, intake: 1.26, peaks: [172, 431, 957, 1920], level: .91 }),
@@ -522,7 +529,7 @@ export const ROUNDS = { 1: ORIGINALS, 2: roundTwo, 3: VOICES };
 // Race selections. Use stable profile IDs so reordering the lab or
 // adding a round won't change the sound of an existing car.
 export const PICKS = {
-  formA: 'cu-sweep',
+  formA: 'sf21-onboard',
   formB: 'fb-punch',
   proto1: 'proto6-stint',
   proto2: 'gk428-onboard',
@@ -536,6 +543,7 @@ export const PICKS = {
 export const CLOSED = { proto1: true, proto2: true, falke: true, marlow: true, volante: true, ashford: true, mercedes: true };
 const available = Object.fromEntries(Object.keys(VOICES).map(car =>
   [car, Object.values(ROUNDS).flatMap(set => set[car])]));
+available.formA.push(sweep);
 export const PICK_KEY = 'apex-engine-picks-v2';
 export function readPicks() {
   try {

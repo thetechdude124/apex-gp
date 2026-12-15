@@ -35,7 +35,7 @@ function formula(k, spec) {
   box(m.carbon,[tail+.53,.168,0],[1.06,.145,1.11],-.11);
   box(m.inner,[tail+.14,.307,0],[.27,.24,.18]);
   for(const x of [-b,a]) box(m.carbon,[x,.38,0],[.11,.061,1.6]);
-  box(m.carbon,[tip-.26,.12,0],[.55,.08,span*2],-.18);
+  box(m.carbon,[tip-(spec.sf21?.14:.26),.12,0],[.55,.08,span*2],-.18);
   box(m.paint,[tip-.47,.212,0],[.22,.06,span*2],-.23);
   add(m.accent,new SphereGeometry(.14,6,4).translate(driverEye[0]-.024,driverEye[1]-.022,0));
   if(junior) {
@@ -45,7 +45,8 @@ function formula(k, spec) {
       box(m.paint,[tail+.205,.53,.51*s],[.347,.466,.028],.068);
       box(m.carbon,[tail+.407,.578,.098*s],[.064,.602,.031]);
     }
-  } else wing(k,tail,top-.08,.616,.41,.24,.085,true);
+  } else wing(k,tail,top-.08,spec.sf21?.519:.616,.41,.24,.085,true);
+  if(spec.sf21) for(const s of sides) box(m.red,[tail-.012,.825,.519*s],[.025,.16,.019]);
   box(m.red,[tail,.262,0],[.025,.098,.078]);
 }
 
@@ -190,6 +191,6 @@ export function silhouette(k,spec,profile,wheels) {
   for(const w of wheels) {
     const {x,y:r,z} = w.steer.position, half = tireHalfWidth(spec,w.front);
     k.add(k.m.rubber,new CylinderGeometry(r,r,2*half,8).rotateX(PI/2).translate(x,r,z));
-    k.add(k.m.carbon,new CircleGeometry(.22,8).translate(x,r,z+Math.sign(z)*(half+.003)));
+    k.add(k.m.carbon,new CircleGeometry(spec.sf21?.17:.22,8).translate(x,r,z+Math.sign(z)*(half+.003)));
   }
 }

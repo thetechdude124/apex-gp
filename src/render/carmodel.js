@@ -6,6 +6,7 @@
 // texture (projected from the side) reads correctly on both flanks.
 import * as THREE from 'three';
 import { ferrariWheel } from './designs/296/cockpit.js';
+import { wheelLabels } from './designs/sf21/controls.js';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign } from './designs/index.js';
 import { fitRival } from './rivals.js';
@@ -853,9 +854,11 @@ function makeFarCar(vehicle, bodyGeo, paint, axles, own) {
 function mountDriver(group, team, sport, suitMat, rival, own) {
   const G = wheelGeometry(), S = shared(), closed = !!sport;
   const openEye = group.userData.driverEye;
+  const sf21 = group.userData.vehicle === 'formA' && !!openEye;
   // driver
   const driver = new THREE.Group();
-  const hTex = helmetTexture(team);
+  const hTex = helmetTexture(sf21
+    ? { ...team, name:'Ferrari', livery:{ ...team.livery, partner:'Shell' } } : team);
   const hMat = new THREE.MeshPhysicalMaterial({ map: hTex, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 });
   own.push(hTex, hMat);
   const helmet = new THREE.Mesh(G.helmet, hMat);
@@ -882,6 +885,7 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   if (rival) swSpin.add(new THREE.Mesh(G.wheelBody, S.wheelBody));
   else {
     swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
+    if (sf21) wheelLabels(swSpin, own);
     if (!ferrari) [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
       for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
     });
@@ -894,7 +898,12 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   for (const s of [-1, 1]) {
     const grip = new THREE.Mesh(G.grip, rival ? S.wheelBody : S.wheelGrip); grip.position.set(0, -0.005, s * 0.135); if (!rival) grip.scale.set(1.15, 1.1, 1.15); swSpin.add(grip);
     if (rival) { const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(1.5, 1, 0.9); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove); }
-    else swSpin.add(new THREE.Mesh(handGeometry(s), gloveMat));
+    else {
+      const hand = new THREE.Mesh(handGeometry(s), gloveMat);
+      // Give the SF21 button caps clearance inside the curled fingertips.
+      if (sf21) hand.position.z = .012 * s;
+      swSpin.add(hand);
+    }
   }
   const scr = new THREE.Mesh(G.display, S.screen);
   scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);

@@ -7,6 +7,7 @@ import { workshop, sides } from './surfaces.js';
 import { rearview } from './rearview.js';
 import { fixedWheels, wheels } from './wheels.js';
 import { dallara, F2 } from './f2.js';
+import { sf21 } from './sf21/body.js';
 import { formula } from './formula.js';
 import { prototype } from './prototype.js';
 import { buildAMG } from './amg/body.js';
@@ -68,12 +69,13 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   const share = low && team && !clay && !onboard;
   if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team,number);
   // Keep the simulation's balance and contact points independent of the
-  // homologated visual wheelbase (2660 mm on the Ferrari).
+  // homologated visual wheelbase (2660 mm on the 296 GT3).
   const {a:front,b}=id==='volante' ? {a:1.455,b:1.205} : carParams(id);
   const a=id==='formB' ? F2.wheelbase-b : front;
-  const radius=open ? .36 : family==='prototype' ? .347 : .341;
-  const track=open ? (id==='formB' ? F2.width/2-.006 : .984) : family==='prototype' ? .947 : .976;
-  const spec={ id, study, index:study ? index : car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
+  const isSF21=id==='formA' && index===car.preferred;
+  const radius=isSF21 ? .335 : open ? .36 : family==='prototype' ? .347 : .341;
+  const track=isSF21 ? .996 : open ? (id==='formB' ? F2.width/2-.006 : .984) : family==='prototype' ? .947 : .976;
+  const spec={ id, sf21:isSF21, study, index:study ? index : car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
   spec.livery=finish;
   const colors=car.options[spec.livery].slice(1,4);
   if (team) {
@@ -82,6 +84,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   }
   const k=workshop(colors,low,number ?? car.number,team?.livery?.partner || 'APEX',0,low ? 1 : fine);
   k.racing=!!team;
+  k.teamPaint=!!team?.livery;
   k.clay=clay;
   k.onboard=onboard;
   const {body,m}=k;
@@ -91,11 +94,22 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   for(const material of [m.trim,m.accent]) {
     material.polygonOffset=true; material.polygonOffsetFactor=-1; material.polygonOffsetUnits=-1;
   }
-  const build = id==='mercedes' ? buildAMG : id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : id==='formB' ? dallara
+  const build = isSF21 ? sf21 : id==='mercedes' ? buildAMG : id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : id==='formB' ? dallara
     : open ? formula : family==='prototype' ? prototype : grandTourer;
   const profile = build(k,spec);
 
   const meshes=k.flush();
+  // Rosso Corsa fades into burgundy over the engine cover and tail.
+  if(isSF21 && !clay && !low && !team?.livery) {
+    const g=meshes.get(m.paint).geometry, pos=g.attributes.position;
+    const colors=new Float32Array(pos.count*3);
+    for(let i=0;i<pos.count;i++) {
+      const t=T.MathUtils.smoothstep(-pos.getX(i)-.22*pos.getY(i),.28,1.53);
+      colors.set([1-.77*t,1-.71*t,1-.31*t],3*i);
+    }
+    m.paint.vertexColors=true;
+    g.setAttribute('color',new T.BufferAttribute(colors,3));
+  }
   let flapPivot=null;
   if(spec.flap) {
     flapPivot=new T.Group(); flapPivot.position.set(...spec.flapAt);
@@ -127,10 +141,11 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   if(family==='gt' && !low) mirrors.push(rearview(body,spec.eye,m.inner,m.chrome,g=>k.own.add(g),spec.mirrorMount));
   body.name=car.name;
   body.userData={vehicle:id,design:index,livery:spec.livery,modelKey,mirrors,flapPivot,
-    paint:m.paint,rearLight:meshes.get(m.red),rainLight:meshes.get(m.rain),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
+    tyreRadius:radius,paint:m.paint,rearLight:meshes.get(m.red),rainLight:meshes.get(m.rain),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
   // Every team car wears its team's livery; the player's chosen finish keeps its own graphics.
-  const frame = liveryFrame(body, m.paint, spec.a, spec.b, spec.p2 ? 'oreca' : id==='formB' ? 'f2' : family);
+  const frame = liveryFrame(body, m.paint, spec.a, spec.b, isSF21 ? 'sf21' : spec.p2 ? 'oreca' : id==='formB' ? 'f2' : family);
+  if (isSF21) frame.make='FERRARI';
   if (id==='mercedes') frame.make='AMG';
   if (id==='volante') frame.make='Ferrari';
   if (spec.p2) frame.make='ORECA';

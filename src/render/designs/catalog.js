@@ -8,9 +8,11 @@ function series(tab,name,family,number,source,preferred,colors) {
   return {tab,name,family,number,source,preferred,options};
 }
 
+export const SCUDERIA = { color:'#e4202a', color2:'#fffaf2', helmet:'#f12234', livery:null, number:16 };
+
 export const CARS = {
-  formA: series('FA','Formula A','formula',16,0,2,
-    ['#e41926','#14151b','#ffebeb','#ba1020','#fd3942']),
+  formA: series('F1','Ferrari SF21 (2021)','formula',SCUDERIA.number,0,2,
+    ['#e41926','#14151b',SCUDERIA.color2,SCUDERIA.color,'#fd3942']),
   formB: series('F2','Dallara F2 2024','formula',8,3,1,
     ['#163474','#0a1022','#22baff','#b60d23','#f1d329']),
   proto1: series('P1','Prototype Hybrid','prototype',7,3,2,

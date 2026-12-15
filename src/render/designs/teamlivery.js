@@ -21,6 +21,7 @@ const FINISH = {
 // [x centre (share of wheelbase), across the car (m), along the car (m)].
 const LAYOUT = {
   f2: { word: [.408, .317, .765, .168], num: [-.168, .552, .248, .17], top: [1.165, .218, -.236] },
+  sf21: { word: [.456,.39,.73,.155], num: [.056,.72,.32,.163], top: [1.05,.219,.169] },
   formula: { word: [.45, .40, .9, .22], num: [.12, .5, .5, .25], top: [.86, .3, .16] },
   gt: { word: [.58, .22, .76, .19], num: [.58, .42, .52, .26], top: [1.13, .5, .25] },
   oreca: { word: [.21, .42, .62, .155], num: [.77, .28, .41, .205], top: [1.04, .32, .16] },
@@ -194,7 +195,9 @@ export function applyLivery(mat, team, number, frame, { shell = false } = {}) {
   const v = team?.livery;
   if (!v || !frame || !mat) return null;
   const style = STYLES.indexOf(v.style);
-  const lay = LAYOUT[frame.family] || LAYOUT.gt;
+  // Full-detail SF21 markings are fitted directly to its body panels.
+  const lay = frame.family==='sf21' && !shell && mat.isMeshPhysicalMaterial
+    ? {word:[0,0,0,0],num:[0,0,0,0],top:[0,0,0]} : LAYOUT[frame.family] || LAYOUT.gt;
   const wb = frame.a + frame.b, h = Math.max(.2, frame.y1 - frame.y0);
   const col = (hex, d) => new T.Color(hex || d);
   mat.userData.livery = {

@@ -19,7 +19,7 @@ Press **1–4** for the original options or **5** for the ORECA onboard in Round
 
 | Car | Race default (Round 3 unless marked) | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- | --- |
-| F1 | 1 · Aston Martin Long sweep | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
+| Ferrari SF21 | 1 · Onboard | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
 | F2 | 2 · Mecachrome Onboard | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
 | LMP1 | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
 | LMP2 | 5 · Gibson GK428 onboard | 2 · V8 Endurance | 3 · V8 Low end |
@@ -43,13 +43,21 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## What the profiles model
 
-Most profiles use real-time synthesis. The Dallara F2 2024, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
+Most profiles use real-time synthesis. The Ferrari SF21, Dallara F2 2024, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. The earlier synthesized variants remain available through their saved IDs.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
 LMP1 pairs a seven-speed sequential gearbox with electric boost. Round 3 compares its twin-turbo V6 and V8 sounds. All three LMP2 rounds use a naturally aspirated 4.2 L V8 with a six-speed sequential gearbox. Each GT3 retains its own layout across all four profiles. The Spa profile maps the recorded shift pitch to the game’s rev range.
 
 Round 3 adds a reflected pressure wave from the exhaust collector and varies its response when power returns. The 911 RSR models a six-speed straight-cut transaxle with separate gear and final-drive tones. Each depends on wheel speed, load and the direction of torque. Gear tooth counts and housing resonances are approximations for the game.
+
+## Ferrari SF21 onboard
+
+[Round 3, option 1](http://127.0.0.1:8123/sound/?round=3&car=f1&cam=1&opt=1&mode=auto) uses the supplied 489-second `f1.m4a`. There is no telemetry or confirmed chassis ID in the source. RPM and load are estimates. The game retains its existing 4,000–12,500 rpm range, ratios and simulation. The earlier `cu-sweep` selection still works.
+
+The [builder](tools/build-sf21.py) follows the harmonic peaks in selected pull, part-load and lift passages. It resamples in crank angle, measures integer orders over eight cycles and subtracts the local inter-order floor. Only phase-aligned cycles are stored, with eight measured phase patterns for each of 15 RPM points and three loads. The game interpolates them on a continuous crank clock. This keeps the timing of speech, road impacts and kerbs out of the asset. Tyre contacts still come from `src/sound/contacts.js`. The transmission, pressure noise, shifts and spool are modeled separately. A clear low idle was unavailable, so the lowest measured spectrum is extended below about 6,000 rpm. High partial throttle blends the two load extremes above 11,640 rpm.
+
+To rebuild locally, install NumPy and put FFmpeg on PATH. Run `python3 sound/tools/build-sf21.py /path/to/f1.m4a` with the untrimmed source, then bump `sf21Revision` in `src/sound/sf21-bank.js` if the bank changes. The original audio stays outside this repository. The worklet falls back to the existing V6 generator if the bank cannot load.
 
 ## Mercedes-AMG GT3 Evo onboard
 
@@ -138,4 +146,4 @@ The game fetches `assets/sound/falke.bin` only when this profile is used. If the
 - `sound/drive.js` exercises the engines with the game’s gear ratios, power, mass and drag. No race physics changes are needed.
 - `sound/tools/renders.html` creates the static car art from the game models. Click a car to save its WebP into `sound/cars/`.
 
-Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/marlow-sound.test.mjs tests/gibson-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.
+Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/marlow-sound.test.mjs tests/gibson-sound.test.mjs tests/sf21-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.

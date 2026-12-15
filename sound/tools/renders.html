@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildCar } from '../../src/render/carmodel.js';
 import { finishes, baseLivery } from '../../src/render/designs/studies/catalog.js';
+import { SCUDERIA } from '../../src/render/designs/catalog.js';
 import { TEAMS } from '../../src/teams.js';
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
@@ -42,7 +43,8 @@ for (const [car, index] of Object.entries({ formA: 2, formB: 3, proto1: 4, proto
   // Use the same paint and graphics as the player's default finish.
   const finish = finishes[car];
   const [, color, , color2] = finish?.options[baseLivery] ?? [];
-  const model = finish
+  const model = car === 'formA' ? buildCar({...team, ...SCUDERIA},SCUDERIA.number,'#ffd400',car)
+    : finish
     ? buildCar({ ...team, color, color2 }, finish.number, '#ffd400', car, false, baseLivery)
     : buildCar(team, team.drivers[0][2], '#ffd400', car);
   if (model.userData.blob) model.userData.blob.visible = false;

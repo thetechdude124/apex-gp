@@ -86,11 +86,11 @@ const PAGES = [
   {
     title: 'DRS and ERS: how to overtake',
     body: `${drsSvg}
-      <p>Formula A and Formula 2 have <b>DRS</b>. It opens a flap in the rear wing for more top speed. You get it when you cross a <b>detection line</b> less than
+      <p>The Ferrari SF21 and Formula 2 have <b>DRS</b>. It opens a flap in the rear wing for more top speed. You get it when you cross a <b>detection line</b> less than
       <b>one second</b> behind another car (from lap 2). The HUD then shows <b class="g">DRS READY</b>; when you reach the zone it flashes
       <b class="g">DRS AVAILABLE</b>: press ${key('SPACE', 'w')} once. It closes by itself when you brake.
       Boards beside the track and green "DRS" paint on the road mark each zone. In time trial you can use it every lap.</p>
-      <p>Formula A and the Prototype Hybrid have <b>ERS</b>. Hold ${key('SHIFT', 'w')} at full throttle for an extra 160 hp in Formula A or 275 hp in the Prototype Hybrid.
+      <p>The Ferrari SF21 and the Prototype Hybrid have <b>ERS</b>. Hold ${key('SHIFT', 'w')} at full throttle for an extra 160 hp in the Ferrari SF21 or 275 hp in the Prototype Hybrid.
       The battery recharges under braking. Save some boost for attacking or defending on the straights.</p>
       <p class="tnote">Sit in the slipstream behind a car to gain speed, then pull out and brake later on the inside.</p>`,
   },

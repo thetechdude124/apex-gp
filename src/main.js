@@ -22,6 +22,7 @@ import { Options, view, cfg, resolveSessionTime } from './options.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
+import { SCUDERIA } from './render/designs/catalog.js';
 import { STUDIES, finishes, readLivery, studyLivery } from './render/designs/studies/catalog.js';
 import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
@@ -544,7 +545,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=17`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=18`;
     $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -611,7 +612,16 @@ function renderHelp() {
   const t = (id) => `<b>${bindings.text(id)}</b>`;
   $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${bindings.text('left')} · ${bindings.text('right')}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
     + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.<br>'
-    + 'Cars, teams, drivers and sponsors are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT).';
+    + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT).';
+}
+// A factory SF21 travels through the existing two-colour multiplayer
+// profile. Keep saved team paint and the driver's chosen number intact.
+function driverPaint(vehicle, car) {
+  if (vehicle !== 'formA' || car.custom || cfg.get('sf21Paint') !== 'factory') return car;
+  return { custom:true, color:SCUDERIA.color, color2:SCUDERIA.color2, number:car.number || SCUDERIA.number };
+}
+function isScuderia(paint) {
+  return paint?.color === SCUDERIA.color && paint.color2 === SCUDERIA.color2;
 }
 function readSettings() {
   const on = (k) => cfg.get(k) === 'on';
@@ -658,7 +668,11 @@ function toMenu() {
 // ---------------------------------------------------------------- online
 // (see net/session.js for how a race is shared between machines)
 const net = new Net();
-const netProfile = () => ({ ...driverProfile(), vehicle: vehicleId($('vehicle').value), downforce: $('downforce').value, team: +$('team').value, car: { custom: cfg.get('livery') === 'custom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 } });
+const netProfile = () => {
+  const vehicle = vehicleId($('vehicle').value);
+  const car = driverPaint(vehicle, { custom: cfg.get('livery') === 'custom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 });
+  return { ...driverProfile(), vehicle, downforce: $('downforce').value, team: +$('team').value, car };
+};
 const lobby = new Lobby({
   net, tracks: TRACKS, teams: TEAMS, vehicleOptions, profile: netProfile, audio: () => audio.init(),
   setName(v) { prefs.set('driverName', String(v).trim()); },
@@ -689,8 +703,10 @@ function netStart() {
     if (t < 0) continue;
     seats[t][seat] = p.id;
     const vehicle = roomVehicle(p.vehicle, hostCar, c.fieldType);
+    const factory = p.vehicle === 'formA' && isScuderia(p.car);
+    const car = factory && vehicle !== 'formA' ? { number:p.car.number === SCUDERIA.number ? 0 : p.car.number } : p.car;
     grid.push({ vehicle, downforce: p.downforce, o: p.id, ai: 0, team: t, seat, takeover: aiParams(c.diff, TEAMS[t].pace, seat),
-      name: p.name, short: p.short, num: p.car.number || TEAMS[t].drivers[seat][2], custom: p.car.custom ? { color: p.car.color, color2: p.car.color2 } : null });
+      name: p.name, short: p.short, num: car.number || TEAMS[t].drivers[seat][2], custom: car.custom ? { color: car.color, color2: car.color2 } : null });
   }
   if (c.ai !== 'none') TEAMS.forEach((team, t) => team.drivers.forEach((d, seat) => {
     if (seats[t][seat] == null) grid.push({ vehicle: rivalVehicle(opponent++, hostCar, mixed), o: 0, ai: 1, team: t, seat, ...aiParams(c.diff, team.pace, seat), c: ['S', 'S', 'M', 'M', 'M', 'H'][Math.floor(Math.random() * 6)] });
@@ -789,7 +805,7 @@ function customTeam(team, car) {
 function playerEntry(s, compound = s.tyres) {
   const team = TEAMS[s.team];
   const d = s.driver || { name: 'You', short: 'YOU' };
-  const car = s.car || {};
+  const car = driverPaint(s.vehicle, s.car || {});
   return { vehicle: s.vehicle, name: d.name, short: d.short, number: car.number || team.drivers[1][2], team: team.name, color: car.custom ? car.color : team.color, color2: car.custom ? car.color2 : team.color2, teamObj: team, isPlayer: true,
     custom: car.custom ? { color: car.color, color2: car.color2 } : null, compound, assists: { tc: s.tc, abs: s.abs, esc: s.steerAssist }, manual: s.manual, setup: { downforce: s.downforce, diff: s.rotation } };
 }
@@ -945,6 +961,9 @@ function startSession(s, inspectionPose) {
       if (livery != null && !paint) {
         const [,color,,color2] = car.options[livery];
         team = customTeam(team, {color,color2});
+      }
+      if (e.vehicle === 'formA' && isScuderia(paint)) {
+        team = { ...team, ...SCUDERIA };
       }
       const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
       scene.add(mesh);
@@ -1105,9 +1124,12 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quatern
 // simulation keeps advancing wheel angles and brake heat at every distance.
 function poseWheels({mesh, e, brakeHeat}) {
   const ud = mesh.userData, b = e.body;
+  // Convert the simulated rolling distance to the SF21's 670 mm tyres.
+  // Leave physics, telemetry and replay angles in their existing units.
+  const scale = ud.vehicle === 'formA' ? b.p.wheelR / ud.tyreRadius : 1;
   for (const w of ud.wheels) {
     if (w.front) w.steer.rotation.y = b.delta;
-    w.spin.rotation.z = -(w.front ? b.frontWheelAng || 0 : b.wheelAng);
+    w.spin.rotation.z = -scale * (w.front ? b.frontWheelAng || 0 : b.wheelAng);
     w.disc.material.emissiveIntensity = brakeHeat * 2.5;
   }
   ud.steeringWheel.rotation.x = -b.delta * 5.5;
@@ -1158,8 +1180,9 @@ function syncCars(dt) {
     const target = b.drsOpen ? 0.46 : 0;
     if (ud.flapPivot) ud.flapPivot.rotation.z += (target - ud.flapPivot.rotation.z) * Math.min(1, dt * 14);
     // GT brake strips, harvesting blink and a separate rain lamp where fitted.
-    // The non-hybrid F2 blinks its single rear LED in the wet.
-    const warning = ud.vehicle === 'formB' ? race.rain > .02 || race.wetness > .3 : b.harvest > .2;
+    // Both open-wheel cars warn in spray. The SF21 also flashes when harvesting.
+    const spray = race.rain > .02 || race.wetness > .3;
+    const warning = ud.vehicle === 'formB' ? spray : b.harvest > .2 || (ud.vehicle === 'formA' && spray);
     const bright = ud.eye ? (e.input?.brake || 0) > 0.12 : warning && blink;
     const runningLight = ud.rainLight ? (world.night ? 2.4 : 0.9) : (world.night ? 1.5 : 0.4);
     ud.rearLight.material.emissiveIntensity = bright ? 5 : runningLight;

@@ -41,7 +41,9 @@ export function buildHeadlights(scene, cars, { pool = 4, floodlit = false } = {}
     const at = c.mesh.userData.lampAt || [2.3, 0.6, 0.6];
     const closed = !!c.mesh.userData.eye;
     const mat = new THREE.SpriteMaterial({ map: flareTexture(), color: new THREE.Color(0xdde9ff).multiplyScalar(closed ? 5 : 3.5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
-    const sprites = [-1, 1].map((s) => {
+    // Keep the night driving light on unlit circuits without putting
+    // a pair of headlamps on the SF21 nose.
+    const sprites = c.mesh.userData.vehicle === 'formA' ? [] : [-1, 1].map((s) => {
       const sp = new THREE.Sprite(mat);
       sp.position.set(at[0] + 0.03, at[1], s * at[2]);
       sp.renderOrder = 6;

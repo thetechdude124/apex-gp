@@ -11,7 +11,7 @@ export function showModel(id,version,{clay,onboard,livery}={}) {
   if(!Object.hasOwn(lineup,id) || !Number.isInteger(version) || !versions[version] || (version!==CURRENT && !lineup[id].date))
     throw new RangeError('Unknown showroom model');
   if(version===CURRENT && defaultDesign[id]!=null) {
-    return buildDesign(id,defaultDesign[id],{clay,onboard,livery});
+    return buildDesign(id,defaultDesign[id],{clay,onboard,livery,compound:id==='formA'?'#ffda25':undefined});
   }
   const {number,predecessor}=lineup[id];
   // Keep archived paint schemes independent of current race colours.
