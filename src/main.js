@@ -1057,7 +1057,9 @@ function setupPlayerCar() {
     ud.screen.material = mfd.mat;
   }
   if (sideGlass) for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); }
-  sideGlass = ud.mirrors.map(({ mesh, side }) => {
+  const views = [...ud.mirrors];
+  if (ud.cockpit?.rightMonitor) views.push({mesh:ud.cockpit.rightMonitor, side:1});
+  sideGlass = views.map(({ mesh, side }) => {
     // each mirror shows its own side of the wide rear view: the far edge of the glass looks furthest out
     const geo = mesh.geometry.clone(), uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i++) {

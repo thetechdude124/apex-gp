@@ -21,12 +21,12 @@ export function porscheCockpit(body, spin, team, car) {
   const gt3 = car.design == null;
   driverDoor(k,gt3);
   k.flush();
-  fascia(k, hardware, gt3);
+  const rightMonitor = fascia(k, hardware, gt3);
   const screen = cluster(k, hardware);
   const shift = racingWheel(k, spin, hardware, accent);
   let last;
   return {
-    screen, dispose:k.dispose,
+    screen, rightMonitor, dispose:k.dispose,
     update(race,entry,replay,night,dt) {
       shift(entry.body.gear,dt);
       const data = readings(race, entry, replay);
@@ -95,7 +95,7 @@ function cluster(k, {bolt}) {
   return k.flush(pod).get(lcd);
 }
 
-function fascia(k, {bolt,button,dial}, gt3) {
+function fascia(k, {bolt}, gt3) {
   const {m,rod,box,plate,body,tube} = k;
   const panel = new T.Group();
   panel.position.set(0,-238,-459);
@@ -126,31 +126,26 @@ function fascia(k, {bolt,button,dial}, gt3) {
   tube(m.trim,top.map(([x,y,z])=>[x,y-2,z+5]),1.6,false,58);
   k.flush(panel);
 
-  // Driver-facing master switch bank and raised ignition guard.
-  const bank = new T.Group();
-  bank.position.set(371,-250,-406);
-  bank.rotation.order='YXZ';
-  bank.rotation.set(-.44,-.45,0);
-  body.add(bank);
-  const surround=[[-100,57],[-91,68],[83,68],[98,54],[98,-95],[-100,-95]];
-  plate(m.rubber,surround,-43,80,4);
-  plate(m.mesh,surround,-2,3,1);
-  const keys=[[-65,3,'START','#ff2525'],[-22,3,'LIGHT','#00bfea'],[21,3,'RAIN','#ffb412'],[64,3,'FAN','#27f59a']];
-  face(k,surround,1,({ctx,label,ring,scale})=>{
-    ctx.fillStyle='#0b1016'; ctx.fillRect(-95,-62,188,29);
-    label('911',-56,47,25);
-    label(gt3?'GT3 R':'RSR',8,47,25,'#ff3542');
-    for(const x of [53,65,77]) { ctx.fillStyle='#d4232a'; ctx.fillRect(x,-55,7,16); }
-    for(const [x,y,name,ink] of keys) {
-      ring(x,y,12,ink,1.5); label(name,x,y+19,8);
-    }
-    for(const [x,ink] of [[-59,'#ff3826'],[0,'#e9f7ff'],[59,'#27b3ff']]) scale(x,-50,ink);
+  // Angle the screen towards the driver. Match the right mirror's crop
+  // (46% of the width and 76% of the height of the 4:1 rear camera).
+  const monitor = new T.Group();
+  monitor.position.set(288,-163,-391);
+  monitor.rotation.set(-.3,-.36,.092,'YXZ');
+  monitor.scale.setScalar(.84);
+  body.add(monitor);
+  const bezel=[[-108,49],[-100,57],[100,57],[108,49],[108,-49],[100,-57],[-100,-57],[-108,-49]];
+  plate(m.rubber,bezel,-41,76,3);
+  plate(m.mesh,bezel,-2,3,1);
+  face(k,bezel,1,({ctx,label})=>{
+    ctx.fillStyle='#06080b';
+    ctx.fillRect(-104,-39,208,92);
+    label(gt3?'911 GT3 R':'911 RSR',-65,47,12);
+    label('RIGHT CAM',55,47,11,'#eaf4ff');
+    ctx.fillStyle='#36efae';
+    ctx.fillRect(91,-50,6,6);
   });
-  for(const [x,y,,ink] of keys) button(x,y,0,ink);
-  for(const x of [-89,87]) for(const y of [27,-27,-77]) bolt(x,y,1);
-  for(const x of [-81,-49]) tube(m.trim,[[x,-10,0],[x,-9,12],[x,12,12],[x,14,0]],2.7,false,12);
-  dial(-59,-50,0,'#ff3826',.16);
-  dial(0,-50,0,'#e9f7ff',1);
-  dial(59,-50,0,'#27b3ff',-.5);
-  k.flush(bank);
+  for(const x of [-101,101]) bolt(x,46,1);
+  const lcd = new T.MeshBasicMaterial({color:0x06080b});
+  k.add(lcd,new T.PlaneGeometry(202,83.5).translate(0,-7,2));
+  return k.flush(monitor).get(lcd);
 }

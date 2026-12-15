@@ -198,6 +198,7 @@ export class Studio {
       data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},display);
     } else if(data.screen && !data.cockpit) data.screen.material=display;
     for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
+    if (data.cockpit?.rightMonitor) data.cockpit.rightMonitor.material=this.reflections[2];
     data.driver.visible=pod;
     const position=pod ? data.pod ?? [-.38,(data.roofHeight ?? .94)+.23,0] : data.eye ?? data.driverEye ?? [.34,.80,0];
     const yaw=this.yaw*radians, pitch=this.lift*radians;

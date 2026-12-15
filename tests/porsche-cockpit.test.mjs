@@ -10,7 +10,7 @@ const { readings } = await import('../src/render/designs/porsche/instruments.js'
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
 const { CURRENT, PREVIOUS } = await import('../showroom/catalog.js');
-const { DynamicDrawUsage, Quaternion, Vector3 } = await import('three');
+const { DynamicDrawUsage, PerspectiveCamera, Quaternion, Vector3 } = await import('three');
 
 // Exercise real meshes and texture uploads with the same canvas stub as livery.test.
 const ctx = new Proxy({ createImageData(w,h) { return {data:new Uint8ClampedArray(w*h*4)}; } },
@@ -82,11 +82,27 @@ test('the player screen stays on the column and only uploads changed readings',(
   const car=buildCar(TEAMS[0],92,'#fff','falke',false,1,.5);
   const {cockpit,screen,steeringWheel,wiper,dispose}=car.userData;
   try {
+    // The right mirror itself is beyond the default camera. Check that the
+    // whole monitor fits inside a laptop view and stays fixed under steering.
+    const monitor=cockpit.rightMonitor;
+    const eye=new Vector3(...car.userData.eye);
+    const camera=new PerspectiveCamera(68,16/10,.12,700);
+    camera.position.copy(eye);
+    camera.lookAt(20,-1.16,eye.z);
+    camera.updateMatrixWorld();
+    monitor.updateWorldMatrix(true,false);
+    const center=monitor.getWorldPosition(new Vector3());
+    const corners=monitor.geometry.attributes.position;
+    for(let i=0;i<corners.count;i++) {
+      const point=new Vector3().fromBufferAttribute(corners,i).applyMatrix4(monitor.matrixWorld).project(camera);
+      assert.ok(point.x>0 && point.x<1 && point.y<0 && point.y>-.8,point.toArray().join(','));
+    }
     const initial=screen.getWorldPosition(new Vector3());
     const orientation=screen.getWorldQuaternion(new Quaternion());
     steeringWheel.rotation.x=1.1;
     assert.ok(initial.distanceTo(screen.getWorldPosition(new Vector3()))<1e-8);
     assert.ok(orientation.angleTo(screen.getWorldQuaternion(new Quaternion()))<1e-6);
+    assert.ok(center.distanceTo(monitor.getWorldPosition(new Vector3()))<1e-8);
     assert.equal(screen,cockpit.screen);
     const {race,entry,body}=drive();
     cockpit.update(race,entry,false,false,1/60);
@@ -117,6 +133,7 @@ test('the showroom fits both 911s with a sampled display and three mirrors',()=>
     try {
       if(!data.driver) fitShowroomDriver(car,TEAMS[0],null);
       assert.ok(data.cockpit.screen.material.map.isCanvasTexture);
+      assert.ok(data.cockpit.rightMonitor.isMesh);
       assert.equal(data.mirrors.length,3);
       car.traverse(part=>{
         if(part.geometry) assert.ok(part.geometry.attributes.position.array.every(Number.isFinite));
