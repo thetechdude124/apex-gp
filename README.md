@@ -38,6 +38,8 @@ Choose low, medium or high downforce before a session. In **Advanced settings â†
 
 **Time Trial** starts on the approach to the final turns. At Ardennes you start 100 m before the first apex of the final chicane. Cross the timing line to start your first flying lap.
 
+The temporary Hallberg layouts start at the end of sector 2. [Blue](https://thetechdude124.github.io/apex-gp/?auto=hallberg-blue&mode=trial) links T14 and T15 in one sweep. [Red](https://thetechdude124.github.io/apex-gp/?auto=hallberg-red&mode=trial) takes a wider arc and bends right onto the straight. For either layout, take the left fork **before T14** to enter the pits.
+
 Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. Stop in your box to open the garage. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and wait for green. The clock restarts when you finish the out lap. Your best time and ghost carry over.
 
 Enter your driver name and choose a random or custom starting position. With Random weather selected, check the forecasts to include in the draw.

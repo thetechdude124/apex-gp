@@ -296,7 +296,7 @@ export function buildHallbergVenue(root, T, options) {
     B.flush(g, venueFlush(m));
     root.add(g);
   };
-  place(T.pit.lim0 + 40, 1, T.pit.laneD + 9.5, B => pitPost(B, m));
+  place(T.pit.apron.inPost ?? T.pit.lim0 + 40, 1, T.pit.laneD + 9.5, B => pitPost(B, m));
   place(T.pit.lim1 - 14, 1, T.pit.laneD + 9.5, B => pitPost(B, m));
   for (const { r, d } of T.pit.apron.bays) place(r, 1, d, B => responseVan(B, m));
   place(bridgeMetres, 1, 0, B => footbridge(B, m, board, 40));

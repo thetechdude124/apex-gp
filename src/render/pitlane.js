@@ -225,8 +225,9 @@ function pitApron(root, T, add, venue, outer) {
   const apron = P.apron;
   if (apron) {
     // Share the seam right through the curve and taper back into the verge.
-    add(strip(T, P.e0, P.x1, () => apron.verge - .04, apron.asphalt, -.009, 1), laneMat);
-    add(strip(T, P.e0, P.x1, apron.asphalt, apron.concrete, -.009, 1, 1 / 5), paddockMat);
+    const start = P.bypass ? P.e1 : P.e0;
+    add(strip(T, start, P.x1, () => apron.verge - .04, apron.asphalt, -.009, 1), laneMat);
+    add(strip(T, start, P.x1, apron.asphalt, apron.concrete, -.009, 1, 1 / 5), paddockMat);
   } else {
     const lim = r => Math.max(w2 + 1.6, Math.min(outer(r) - .25, P.garageD + 1.5));
     const start = P.exitPath ? P.nose0 : P.bypass ? P.e1 + 4 : P.e0 + 20;
@@ -241,7 +242,9 @@ function pitApron(root, T, add, venue, outer) {
     if (end > start + 10) add(strip(T, start, end, lim, r => Math.max(lim(r), outer(r) - .25), P.exitPath ? .009 : -.014, 2, 1 / 5), paddockMat);
   }
   // peel-off apron at the bypass pit entry opening (blends smoothly from track edge into the bypass road)
-  if (P.bypass && P.entryEnd != null && !P.entryGuide) {
+  if (apron?.forkEnd != null) {
+    add(strip(T, P.e0, apron.forkEnd, () => apron.verge - .04, apron.concrete, -.012, 1), laneMat);
+  } else if (P.bypass && P.entryEnd != null && !P.entryGuide) {
     add(strip(T, P.e0 - 24, P.entryEnd + 8, () => w2 + 0.1, (r) => Math.max(w2 + 1.6, outer(r) - 0.2), -0.012), laneMat);
   }
   return laneMat;
@@ -380,6 +383,7 @@ function buildPitStructures(root, T, teams, limited) {
   const barrelTex = !aerodrome && canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
   const barrelMat = barrelTex && new THREE.MeshStandardMaterial({ map: barrelTex, roughness: 0.6 });
   const noses = aerodrome ? [] : [[P.nose0, -1, P.wallD], [P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]];
+  if (apron && P.bypass) noses.shift(); // divider continues from the track barrier
   if (P.entryNose != null) noses.push([P.entryNose * T.ds, -1, wallArr[P.entryNose] + 0.25]);
   for (const [r, dir, d] of noses) {
     for (let k = 0; k < 3; k++) {
@@ -433,30 +437,26 @@ function buildPitStructures(root, T, teams, limited) {
       g.computeVertexNormals();
       return g;
     };
-    // paved bypass roadway (-4.5 m to +4.8 m around bypass centerline)
-    add(bStrip(0, 1, () => -4.5, () => 4.8, -0.008, 1 / 7), laneMat);
+    // Let the shared apron carry the first few metres of the fork.
+    const { outerStart = .06, split, halfW } = bp;
+    add(bStrip(.055, 1, u => -halfW * THREE.MathUtils.smoothstep(u, .055, .14), () => halfW + .3, -.008), laneMat);
     // crisp white edge lines along both edges of the bypass road
     const bpLineMat = new THREE.MeshStandardMaterial({ color: 0xefefef, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    add(bStrip(0.06, 0.99, () => -3.55, () => -3.35, 0.006, 1), bpLineMat);
-    add(bStrip(0.04, 0.99, () => 3.35, () => 3.55, 0.006, 1), bpLineMat);
-    // concrete walls along both sides of the bypass road (inner wall starts past the Turn 9 peel-off)
-    const uSplit = bp.split;
-    const bpWalls = [
-      // outer bypass wall (pit-side outside, runs almost the full bypass length)
-      bWall(0.06, 0.99, () => 4.5, -1.2, 1.05), bWall(0.06, 0.99, () => 5.0, -1.2, 1.05),
-      bStrip(0.06, 0.99, () => 4.5, () => 5.0, 1.05, 1),
-      // inner bypass wall (island side separating pit entry from Turn 10, meeting the pit straight cleanly)
-      bWall(uSplit, 1.0, () => -4.5, -1.2, 1.05), bWall(uSplit, 1.0, () => -5.0, -1.2, 1.05),
-      bStrip(uSplit, 1.0, () => -5.0, () => -4.5, 1.05, 1),
-    ];
-    add(mergeGeometries(bpWalls), wallMat).castShadow = true;
-    // Austrian red-white stripe along both bypass walls
+    const bpWalls = [];
     const stripeMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, side: THREE.DoubleSide });
-    add(bWall(0.06, 0.99, () => 4.48, 0.72, 1.02, 3), stripeMat);
-    add(bWall(uSplit, 1.0, () => -4.48, 0.72, 1.02, 3), stripeMat);
-    // crash barrels guarding the split nose between Turn 10 and the pit entry bypass
+    for (const sign of [-1, 1]) {
+      const paint = u => sign < 0 || !apron ? sign * P.laneHalf
+        : THREE.MathUtils.lerp(apron.edge - P.edgeD, P.laneHalf, THREE.MathUtils.smoothstep(u, 0, .07));
+      add(bStrip(sign < 0 ? 33.3 / bp.len : 0, 1, u => paint(u) - .11, u => paint(u) + .11, .008, 1), bpLineMat);
+      const from = sign < 0 ? split : outerStart;
+      const face = () => sign * halfW, back = () => sign * (halfW + .5);
+      bpWalls.push(bWall(from, 1, face, -1.2, 1.05), bWall(from, 1, back, -1.2, 1.05), bStrip(from, 1, face, back, 1.05, 1));
+      add(bWall(from, 1, () => sign * (halfW - .02), .72, 1.02, 3), stripeMat);
+    }
+    add(mergeGeometries(bpWalls), wallMat).castShadow = true;
+    // Protect the island at the fork.
     for (let k = 0; k < 3; k++) {
-      bp.sample(Math.max(0.05, uSplit - (0.004 + k * 0.005)), -4.75, o);
+      bp.sample(split - (.6 + k * .95) / bp.len, -halfW - .25, o);
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.4 - k * 0.05, 0.4 - k * 0.05, 1.0, 14), barrelMat);
       b.position.set(o.x, o.h + 0.52, -o.y); b.castShadow = true; root.add(b);
     }

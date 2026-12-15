@@ -76,6 +76,7 @@ function render(state) {
 test('kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
   // Left kerbs, in lap metres. Vallmar and Hallberg use the sound profile's spacing.
   const passes = {
+    'hallberg-blue': [575, undefined], 'hallberg-red': [575, undefined],
     vallmar: [735, undefined], hallberg: [575, undefined], styria: [357, .5], valles: [792, 1],
     santerno: [1324, .6], ardennes: [2375, 1], dunes: [1455, .5], aerodrome: [479, .55],
   };

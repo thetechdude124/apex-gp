@@ -152,11 +152,12 @@ export class Race {
       this.entries.push(e);
       // grid slot
       const rolling = this.mode === 'trial';
-      const back = rolling ? (opts.rollBack ?? T.def.trialRollBack ?? 60) : 12 + k * 8;
       const runUp = this.isTimeTrial && opts.rollBack == null;
-      const side = runUp ? T.rl.alpha[Math.round((T.length - back) / T.ds)]
+      const back = rolling ? (opts.rollBack ?? T.def.trialRollBack ?? 60) : 12 + k * 8;
+      e.gridS = runUp && T.def.trialSector ? T.sectors[T.def.trialSector - 1] * T.ds : T.length - back;
+      const side = runUp ? T.rl.alpha[Math.round(e.gridS / T.ds)]
         : rolling ? 0 : (k % 2 === 0 ? 1 : -1) * 2.7 * this.poleSide();
-      e.gridS = T.length - back; e.gridD = side;
+      e.gridD = side;
       this.place(e, e.gridS, side, rolling ? (opts.rollV ?? (runUp && this.wet ? 34 : 40)) : 0);
       // Some approaches (Ardennes, Santerno) start just past the DRS detection line.
       if (runUp && body.p.drsCd) {

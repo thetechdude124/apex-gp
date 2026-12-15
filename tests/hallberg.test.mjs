@@ -10,6 +10,7 @@ import { AIDriver } from '../src/sim/ai.js';
 import { resolveSessionTime } from '../src/options.js';
 
 const circuit = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
+const variants = ['hallberg-blue', 'hallberg-red'].map(id => buildTrack(TRACKS.find(t => t.id === id)));
 
 test('Hallberg keeps the roadside forest, clears the inner meadow and retains the high ridge', () => {
   for (const lat of [-1, 1]) {
@@ -48,14 +49,36 @@ test('the terrain keeps the original roadside grid and the outer sample heights 
   assert.equal(sample(x0 - 1, -y0), null);
 });
 
-test('the circuit picker has one Hallberg with the selected route, timing and overcast weather', () => {
-  assert.deepEqual(TRACKS.filter(t => /hallberg/i.test(t.name)).map(t => t.id), ['hallberg']);
+test('the circuit picker keeps the original Hallberg alongside its two test layouts', () => {
+  assert.deepEqual(TRACKS.filter(t => /hallberg/i.test(t.name)).map(t => t.id), ['hallberg', 'hallberg-blue', 'hallberg-red']);
   const T = circuit;
   assert.equal(T.name, 'Hallberg Waldring');
   assert.ok(Math.abs(T.length - 4911.3) < .1);
   assert.equal(T.width, 12.5);
   assert.equal(T.def.time, 'overcast');
   assert.deepEqual(T.sectors, [0, 1416, 2982].map(s => Math.round(s / T.ds)));
+});
+
+test('both T14 arcs open up around the same pit shortcut and retain the original exit', () => {
+  const [blue, red] = variants;
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const curvature = (T, s) => T.kappa[Math.round(s / T.ds)];
+  for (const T of variants) {
+    for (let s = 4300; s < 4440; s += 2) {
+      assert.ok(curvature(T, s) > 0 && curvature(T, s) < 1 / 50);
+    }
+    const P = T.pit;
+    assert.equal(T.length + P.e0, 4232);
+    assert.ok(P.e1 < P.lim0 && P.lim0 < P.boxes[0]);
+    for (let s = P.lim1; s <= P.x1; s++) {
+      assert.ok(distance(P.lanePos(s), circuit.pit.lanePos(s)) < .25);
+    }
+  }
+  assert.ok(blue.length < circuit.length && red.length > circuit.length);
+  assert.ok(curvature(blue, 4660) > -1 / 1000 && curvature(red, 4660) < -1 / 80);
+  for (let i = 0; i <= 100; i++) {
+    assert.ok(distance(blue.pit.bypass.sample(i / 100), red.pit.bypass.sample(i / 100)) < .25);
+  }
 });
 
 test('Hallberg keeps its overcast default and remembers night lighting through rain', () => {
@@ -204,6 +227,44 @@ test('Hallberg kerbs keep the asphalt clear, with flat fast apexes and three rai
 });
 
 const idle = { steer: 0, throttle: 0, brake: 0 };
+
+test('players can steer through both Hallberg shortcuts, visit the garage and merge cleanly', t => {
+  t.mock.method(Math, 'random', () => .5);
+  for (const T of variants) for (const [weather, vehicle] of [['dry', 'formA'], ['wet', 'falke']]) {
+    const race = new Race(T, { mode: 'trial', weather, grid: [{ isPlayer: true, vehicle }] });
+    const e = race.player, b = e.body, P = T.pit;
+    race.place(e, P.e0 - 18, P.edgeD, 24);
+    let shortcut = false, garage = false, released = false;
+    for (let i = 0; i < 80 * 60; i++) {
+      if (race.inGarage) {
+        garage = true;
+        race.leaveGarage('balanced');
+      }
+      if (e.pit) {
+        race.update(1 / 60, idle);
+        continue;
+      }
+      const r = P.rel(e.s);
+      if (e.pitExit && !released) {
+        assert.ok(Math.abs(r - P.lim1) < .5);
+        released = true;
+      }
+      if (released && r >= P.x1) break;
+      // Follow the painted road using steering and throttle on both sides of pit assist.
+      if (e.bypassU != null) shortcut = true;
+      const s = e.bypassU == null ? r : P.e0 + e.bypassU * (P.e1 - P.e0);
+      const p = P.lanePos(s + (r < P.e1 ? 11 : 10));
+      const dx = p.x - b.X, dy = p.y - b.Y, v = b.speed();
+      const k = 2 * (dy * Math.cos(b.psi) - dx * Math.sin(b.psi)) / (dx * dx + dy * dy);
+      const steer = Math.atan(k * (b.p.L + v * v * .00045)) / b.p.steerMax;
+      race.update(1 / 60, { steer, throttle: v < (released ? 35 : 24) ? .6 : 0, brake: 0 });
+      if (e.pit) assert.ok(e.pit.limiter && Math.abs(e.pit.r - P.lim0) < .5);
+      assert.ok(!e.impact && !e.dmg && !race.recoveries);
+    }
+    assert.ok(shortcut && garage && released && e.stops === 1, T.id + ' ' + weather);
+    assert.ok(Math.abs(e.s - P.x1) < 1 && Math.abs(e.d) < T.width / 2 - 1);
+  }
+});
 
 function pitRace(vehicle = 'formA', weather = 'dry') {
   const race = new Race(circuit, { mode: 'race', laps: 5, pits: 'required', weather,

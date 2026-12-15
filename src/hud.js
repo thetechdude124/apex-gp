@@ -152,7 +152,7 @@ export class HUD {
     this.pitPath = new Path2D();
     const P = T.pit, o = {};
     for (let r = P.e0; r <= P.x1; r += 8) {
-      P.lanePos(r, P.exitPath || (P.bypass && r < P.e1) ? 0 : 22, o);
+      P.lanePos(r, P.exitPath || P.apron?.forkEnd != null || (P.bypass && r < P.e1) ? 0 : 22, o);
       if (r === P.e0) this.pitPath.moveTo(this.mx(o.x), this.my(o.y)); else this.pitPath.lineTo(this.mx(o.x), this.my(o.y));
     }
     this.drsShown = this.pitHtml = this.bannerHtml = null;

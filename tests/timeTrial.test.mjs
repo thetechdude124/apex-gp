@@ -16,15 +16,19 @@ function advance(race, done) {
   assert.ok(done(), `${race.T.id} timed out at ${race.player.s} m`);
 }
 
-test('short rolling approaches lead into the last turns and a flying start on every circuit', t => {
+test('rolling approaches lead into the last turns and a flying start on every circuit', t => {
   t.mock.method(Math, 'random', () => 0.5);
   // Approximate distance from the first apex of the final sequence to the line.
   const apex = { vallmar: 740, hallberg: 532, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486 };
   for (const track of circuits) for (const weather of ['dry', 'wet']) {
     const race = new Race(track, { mode: 'trial', grid, weather });
     const { player: e, T } = race;
-    const run = T.length - e.s - apex[T.id];
-    assert.ok(run >= 95 && run <= (T.id === 'aerodrome' ? 300 : 125), T.id);
+    if (T.id === 'hallberg-blue' || T.id === 'hallberg-red') {
+      assert.ok(Math.abs(e.s - T.sectors[2] * T.ds) < .01 && Math.abs(e.s - 2982) < 1, T.id);
+    } else {
+      const run = T.length - e.s - apex[T.id];
+      assert.ok(run >= 95 && run <= (T.id === 'aerodrome' ? 300 : 125), T.id);
+    }
     assert.ok(T.pit.rel(e.s) < T.pit.e0, T.id);
     assert.ok(Math.abs(T.kappa[e.idx]) < 1 / 500 && Math.abs(e.d - T.rl.alpha[e.idx]) < 0.3, T.id);
     assert.ok(e.body.speed() > 30 && !e.launchPending && e.lapStart == null);
