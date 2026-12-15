@@ -22,22 +22,59 @@ export class Mirror {
     this._v = new THREE.Vector3();
   }
 
+  // Two physical wing cameras. The extra display samples the same right
+  // texture as the glass, so it costs no additional pass or frame of lag.
+  setWings(mirrors) {
+    for (const wing of this.wings || []) wing.target.dispose();
+    this.wingTick = 0;
+    this.wings = mirrors?.map(({mesh, side}) => ({
+      side, mesh,
+      target: new THREE.WebGLRenderTarget(392, 160, { type: THREE.HalfFloatType }),
+      camera: new THREE.PerspectiveCamera(25, 392 / 160, .065, this.cam.far),
+    }));
+  }
+
+  updateWings(scene, prepare) {
+    // Prime both on entry, then stagger renders, leaving room for probe
+    // captures. At 60 Hz each mirror runs at 20 / 15 / 10 Hz.
+    const period = this.every === 2 ? 3 : this.every === 3 ? 4 : 6;
+    const tick = this.wingTick++;
+    let drew = false;
+    for (const wing of this.wings) {
+      const {mesh, side, target, camera} = wing;
+      if (tick && tick % period !== (side > 0 ? 0 : Math.floor(period / 2))) continue;
+      if (camera.far !== this.cam.far) {
+        camera.far = this.cam.far;
+        camera.updateProjectionMatrix();
+      }
+      aimWing(camera, mesh, side, this._v);
+      this.renderView(scene, camera, target, prepare);
+      drew = true;
+    }
+    return drew;
+  }
+
   // pos: car position (three coords), psi: heading, grade: road gradient
   update(scene, pos, psi, grade = 0, prepare) {
     if (this.tick++ % this.every && this.ready) return;
-    const r = this.renderer, c = this.cam;
+    const c = this.cam;
     const fx = Math.cos(psi), fz = -Math.sin(psi);
     c.position.set(pos.x - fx * 2.95, pos.y + 0.98 - grade * 2.95, pos.z - fz * 2.95);
     c.lookAt(this._v.set(pos.x - fx * 40, pos.y + 0.55 - grade * 40, pos.z - fz * 40));
+    this.renderView(scene, c, this.rt, prepare);
+    this.ready = true;
+  }
+
+  renderView(scene, c, target, prepare) {
+    const r = this.renderer, previous = r.getRenderTarget();
     prepare?.(c);
     const auto = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false; // reuse this frame's shadow map
-    r.setRenderTarget(this.rt);
+    r.setRenderTarget(target);
     r.clear();
     r.render(scene, c);
-    r.setRenderTarget(null);
+    r.setRenderTarget(previous);
     r.shadowMap.autoUpdate = auto;
-    this.ready = true;
   }
 
   // rect in CSS pixels from the top-left of the canvas
@@ -54,4 +91,14 @@ export class Mirror {
     r.setViewport(0, 0, viewW, viewH);
     r.autoClear = ac;
   }
+}
+
+// Use the actual glass origin and the sprung chassis' axes. Toe out just
+// enough to retain a common view down the centreline behind the rear wing.
+export function aimWing(camera, glass, side, aim = new THREE.Vector3()) {
+  glass.getWorldPosition(camera.position);
+  const chassis = glass.parent.matrixWorld;
+  camera.up.set(0, 1, 0).transformDirection(chassis);
+  aim.set(-1, -.035, .28 * side).transformDirection(chassis);
+  camera.lookAt(aim.add(camera.position));
 }

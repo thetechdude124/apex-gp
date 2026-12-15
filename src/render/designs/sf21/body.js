@@ -1,7 +1,8 @@
 // Scuderia Ferrari SF21, 2021 launch specification. X increases towards
 // the front of the car. All stations use the game's 3.60 m axle spacing.
 import {PI,cos,sin,mix,clamp,abs,sections,sides,signedPow} from '../surfaces.js';
-import {markings} from './markings.js';
+import * as T from 'three';
+import {markings,haloFinish} from './markings.js';
 import {noseWing,rearWing} from './wings.js';
 import {floor,gear} from './floor.js';
 
@@ -87,6 +88,7 @@ function cockpit(k,spec,decal) {
   loft(m.inner,[[-.136,.46,.734,.141],[-.012,.416,.762,.197],[.118,.458,.742,.19],[.187,.454,.562,.148]],1,24,24);
   loft(m.inner,[[.751,.36,.62,.158],[.813,.379,.635,.227],[.858,.431,.62,.202]],1,16,20);
   rod(m.carbon,[.71,.63,0],[.83,.567,0],.032,.041);
+  const rails=[];
   if(!k.racing && !k.onboard){
     plate(m.carbon,[[.703,.573],[.735,.572],[.752,.695],[.722,.694]],0,.28);
     for(const s of sides) oval(m.rubber,[.725,.634,s*.128],[.027,.073,.023]);
@@ -104,7 +106,8 @@ function cockpit(k,spec,decal) {
     // separate tapered centre fairing keeps the driver's sight line narrow.
     const hoop=[[.896,.939,0],[.851,.937,.145*s],[.722,.916,.239*s],[.54,.89,.273*s],
       [.279,.84,.268*s],[.14,.819,.251*s],[.095,.789,.246*s]];
-    tube(m.carbon,hoop,.029,false,38);
+    if(k.low || k.clay) tube(m.carbon,hoop,.029,false,38);
+    else rails.push(hoop);
     tube(m.paint,[hoop[5],hoop[6],[.074,.757,.246*s],[.042,.693,.247*s]],.034,false,16);
     oval(m.paint,[.06,.709,.246*s],[.101,.042,.051]);
     if(!k.low) {
@@ -124,6 +127,19 @@ function cockpit(k,spec,decal) {
     k.surface(m.paint,19,10,(u,v)=>[.897+.104*u+.035*v,.665+.007*sin(PI*u)+.014*(1-v)**3,
       s*(.267+.323*v)]);
     decal('mission',(u,v)=>[x+.072,y+.006+.046*(v-.5),s*z+.16*(.5-u)]);
+  }
+  if(rails.length) {
+    const pts=[...rails[0].reverse(),...rails[1].slice(1)];
+    const path=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
+    const frames=new Map();
+    k.surface(haloFinish(),96,24,(u,v)=>{
+      if(!frames.has(u)) {
+        const t=path.getTangentAt(u), inward=new T.Vector3(-t.z,0,t.x).normalize();
+        frames.set(u,[path.getPointAt(u),inward,inward.clone().cross(t)]);
+      }
+      const [p,n,up]=frames.get(u), a=2*PI*(v-.25);
+      return p.clone().addScaledVector(n,.029*cos(a)).addScaledVector(up,.029*sin(a)).toArray();
+    });
   }
   k.surface(m.carbon,27,20,(u,v)=>{
     const swell=u**9, a=2*PI*v;

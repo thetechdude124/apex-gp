@@ -140,7 +140,7 @@ const LensShader = {
     tRefl: { value: null }, reflK: { value: 0 }, frame: { value: 0 },
     heat: { value: Array.from({ length: MAXC }, () => new THREE.Vector4()) }, heatN: { value: 0 },
     upView: { value: new THREE.Vector3(0, 1, 0) }, shimmer: { value: 0 },
-    rain: { value: 0 }, rainFlow: { value: new THREE.Vector2(0, -1) },
+    rain: { value: 0 }, visor: { value: false }, rainFlow: { value: new THREE.Vector2(0, -1) },
     exposure: { value: 1 }, ca: { value: 0 }, sat: { value: 1 }, con: { value: 1.1 },
     tintLo: { value: new THREE.Vector3(1, 1, 1) }, tintHi: { value: new THREE.Vector3(1, 1, 1) },
   },
@@ -152,7 +152,7 @@ const LensShader = {
     uniform vec3 carC[${MAXC}]; uniform vec3 carF[${MAXC}]; uniform vec3 carU[${MAXC}]; uniform int carN;
     uniform sampler2D tRefl; uniform float reflK; uniform float frame;
     uniform vec4 heat[${MAXC}]; uniform int heatN; uniform vec3 upView; uniform float shimmer;
-    uniform float rain; uniform vec2 rainFlow;
+    uniform float rain; uniform bool visor; uniform vec2 rainFlow;
     uniform float exposure; uniform float ca; uniform float sat; uniform float con; uniform vec3 tintLo; uniform vec3 tintHi;
     varying vec2 vUv;
     ${SAFE}
@@ -176,7 +176,6 @@ const LensShader = {
       return m;
     }
     float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-    #ifdef RAIN_LENS
     // Water on the glass, in units of one grid cell: xy is how far the view through the drop is
     // displaced (a drop is a tiny lens: it shows the scene upside down), z how much water there is.
     vec3 h23(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -191,6 +190,7 @@ const LensShader = {
       float m = (1.0 - smoothstep(rad * 0.25, rad, length(d)));
       return vec3(-d / max(rad, 1e-3) * m * rad * 1.6, m) / vec3(scale, scale, 1.0);
     }
+    #ifdef RAIN_LENS
     // runners: heavier drops dragged across the glass by gravity or by the airflow, with a thin trail
     vec3 runners(vec2 p, float scale, float amount){
       vec2 s = vec2(dot(p, vec2(-rainFlow.y, rainFlow.x)), dot(p, rainFlow)) * scale;
@@ -224,15 +224,24 @@ const LensShader = {
       vec2 uv = vUv;
       vec2 c = uv - 0.5;
       float wetLens = 0.0;
+      // A helmet visor curves away from the airstream under the eyes.
+      // Keep droplets out of the wheel display. Low uses one bead layer.
       #ifdef RAIN_LENS
       if (rain > 0.0) {
+      #else
+      if (rain > 0.0 && visor) {
+      #endif
         vec2 asp = vec2(px.y / px.x, 1.0), p = uv * asp;
         float amt = min(1.0, rain * 1.5);
-        vec3 w = beads(p, 26.0, 0.5 * amt) + beads(p + 7.3, 54.0, 0.6 * amt) + runners(p, 15.0, 0.38 * amt) + runners(p + 3.1, 27.0, 0.3 * amt);
-        uv += w.xy / asp;
-        wetLens = min(1.0, w.z) * amt;
+        float mask = visor ? smoothstep(.40, .61, uv.y) : 1.0;
+        if (visor) p.x += .16 * c.x * c.x * c.x;
+        vec3 w = beads(p, visor ? 34.0 : 26.0, 0.5 * amt);
+        #ifdef RAIN_LENS
+        w += beads(p + 7.3, 54.0, 0.6 * amt) + runners(p, 15.0, 0.38 * amt) + runners(p + 3.1, 27.0, 0.3 * amt);
+        #endif
+        uv += w.xy * mask / asp;
+        wetLens = min(1.0, w.z) * amt * mask;
       }
-      #endif
       float d0 = texture2D(tDepth, uv).x;
       vec3 vp = viewPos(uv, d0);
       #ifdef HEAT_HAZE
@@ -575,6 +584,7 @@ export function createPipeline(renderer, scene, camera, preset) {
       u.upView.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
       u.shimmer.value = f.shimmer ?? 0;
       u.rain.value = f.rain ?? 0;
+      u.visor.value = !!f.visor;
       wetNow = f.wet ?? 0;
       if (refl) {
         const r = refl.uniforms;

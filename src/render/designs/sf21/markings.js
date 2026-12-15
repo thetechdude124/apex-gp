@@ -25,6 +25,10 @@ function shell(g) {
   }
   g.fillRect(27,72,46,4);
 }
+export function horse(g) {
+  g.fillStyle=black;
+  g.fill(new Path2D('M31 35 L39 25 39 19 44 23 Q57 19 61 34 L56 30 62 40 57 38 Q55 49 64 53 Q73 57 76 43 L75 34 82 42 Q84 56 69 60 L66 68 61 72 68 81 62 82 54 72 58 65 48 63 43 70 50 78 46 82 36 71 45 55 40 47 26 47 23 58 18 58 21 43 37 39 26 37 22 46 18 46 22 33 44 39 46 30 42 29 35 38 Z'));
+}
 function shield(g) {
   const crest=new Path2D('M8 8 Q50 -2 92 8 L87 54 Q83 80 50 98 Q17 80 13 54 Z');
   g.fillStyle='#ffde18'; g.strokeStyle=black; g.lineWidth=4; g.fill(crest); g.stroke(crest);
@@ -32,8 +36,7 @@ function shield(g) {
     g.strokeStyle=c; g.lineWidth=3;
     const y=11+i*3;g.beginPath();g.moveTo(11,y);g.quadraticCurveTo(50,y-9,89,y);g.stroke();
   }
-  g.fillStyle=black;
-  g.fill(new Path2D('M31 35 L39 25 39 19 44 23 Q57 19 61 34 L56 30 62 40 57 38 Q55 49 64 53 Q73 57 76 43 L75 34 82 42 Q84 56 69 60 L66 68 61 72 68 81 62 82 54 72 58 65 48 63 43 70 50 78 46 82 36 71 45 55 40 47 26 47 23 58 18 58 21 43 37 39 26 37 22 46 18 46 22 33 44 39 46 30 42 29 35 38 Z'));
+  horse(g);
   lettering(g,'S F',50,82,31,12,'italic 900',black);
 }
 function wings(g,green=false) {
@@ -109,4 +112,29 @@ export function markings(k) {
     for(let i=0;i<uv.count;i++) uv.setXY(i,(x+w*uv.getX(i))/width,1-(y+h*(1-uv.getY(i)))/height);
     return material;
   };
+}
+
+// Wrap the halo with a continuous carbon weave. The inside wall faces
+// the driver's eye at v=.25 and rolls over the top at v=.5 for the TV pod.
+export function haloFinish() {
+  const map=canvasMap(2048,192,(g,w,h)=>{
+    g.fillStyle='#15171b';g.fillRect(0,0,w,h);
+    for(let i=0;i<w;i+=4) for(let j=0;j<h;j+=4) {
+      g.fillStyle=(i+j)%16<8 ? '#292b30':'#1c1f24';
+      g.fillRect(i,j,4,3);
+    }
+    g.save();g.translate(881,106);g.scale(.32,.32);shell(g);g.restore();
+    g.save();g.translate(979,104);g.scale(.9,.32);
+    g.font='bold italic 92px "Brush Script MT",cursive';
+    g.fillStyle=white;g.textAlign='center';g.fillText('Riva',50,79,88);
+    g.strokeStyle=white;g.lineWidth=3;g.beginPath();g.moveTo(5,88);g.lineTo(98,80);g.stroke();g.restore();
+    g.fillStyle='#101010';g.strokeStyle=white;g.lineWidth=1.5;
+    g.beginPath();g.arc(1150,121,17,0,2*Math.PI);g.fill();g.stroke();
+    lettering(g,'Estrella',1150,118,29,10,'bold');
+    lettering(g,'Galicia',1150,127,26,8,'bold');
+    lettering(g,'#WeRaceAsOne',667,117,155,19,'bold');
+    lettering(g,'RICHARD MILLE',1381,117,152,18,'bold');
+  });
+  return new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.14,
+    side:T.DoubleSide,metalness:.18,roughness:.47});
 }

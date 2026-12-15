@@ -6,7 +6,7 @@
 // texture (projected from the side) reads correctly on both flanks.
 import * as THREE from 'three';
 import { ferrariWheel } from './designs/296/cockpit.js';
-import { wheelLabels } from './designs/sf21/controls.js';
+import { sf21Cockpit } from './designs/sf21/cockpit.js';
 import { wings } from './designs/studies/aston.js';
 import { canvasMap } from './designs/surfaces.js';
 import { porscheCockpit } from './designs/porsche/cockpit.js';
@@ -966,6 +966,12 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
     cockpit = porscheCockpit(group, swSpin, team, sport);
     own.push(cockpit);
     scr = cockpit.screen;
+  } else if (!rival && sf21) {
+    sw.position.set(.677, .621, 0);
+    swTilt.rotation.z = -.414;
+    cockpit = sf21Cockpit(group, swSpin, team);
+    own.push(cockpit);
+    scr = cockpit.screen;
   } else {
     const S = shared();
     // the driver's own car has the wheel he looks at all race: plate, grips, buttons, rotaries, paddles
@@ -975,8 +981,7 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
       if (vantage) vantageControls(swSpin, G, S, own);
       else {
         swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
-        if (sf21) wheelLabels(swSpin, own);
-        else if (group.userData.vehicle === 'proto1') {
+        if (group.userData.vehicle === 'proto1') {
           // One transparent stencil on the wheel face. Leave the live screen
           // and physical switchgear in front of it, rotating with the column.
           const c = document.createElement('canvas');
@@ -1019,8 +1024,6 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
       if (rival) { const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(1.5, 1, 0.9); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove); }
       else {
         const hand = new THREE.Mesh(handGeometry(s), gloveMat);
-        // Give the SF21 button caps clearance inside the curled fingertips.
-        if (sf21) hand.position.z = .012 * s;
         swSpin.add(hand);
       }
     }
@@ -1095,9 +1098,10 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   if (suitMat) {
     const at = closed ? [sport.eye[0] - 0.1, sport.eye[1] - 0.31, sport.eye[2], 0.2] : [0.31, openEye ? .609 : .665, 0, 0.15];
     for (const s of [-1, 1]) {
-      let foreMat = suitMat;
-      if (!rival) { foreMat = suitMat.clone(); foreMat.map = sleeveTexture(); foreMat.color.copy(suitMat.color).multiplyScalar(1.25); own.push(foreMat); }
-      const upper = new THREE.Mesh(ARM, suitMat), fore = new THREE.Mesh(rival ? ARM : FOREARM, foreMat), joint = new THREE.Mesh(G.glove, suitMat);
+      const sleeve = cockpit?.sleeve;
+      let foreMat = sleeve?.material ?? suitMat;
+      if (!rival && !sleeve) { foreMat = suitMat.clone(); foreMat.map = sleeveTexture(); foreMat.color.copy(suitMat.color).multiplyScalar(1.25); own.push(foreMat); }
+      const upper = new THREE.Mesh(ARM, suitMat), fore = new THREE.Mesh(rival ? ARM : sleeve?.geometry ?? FOREARM, foreMat), joint = new THREE.Mesh(G.glove, suitMat);
       const shoulder = new THREE.Vector3(at[0], at[1], at[2] + s * at[3]), elbow = new THREE.Vector3(), hand = new THREE.Vector3();
       const inv = new THREE.Matrix4(), dir = new THREE.Vector3();
       const place = (mesh) => { mesh.updateMatrix(); mesh.matrixWorld.multiplyMatrices(mesh.parent.matrixWorld, mesh.matrix); };
@@ -1109,7 +1113,13 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
       };
       upper.onBeforeRender = () => {
         (rival ? hand.set(-0.03, 0, s * 0.14) : hand.set(...WRIST(s))).applyMatrix4(swSpin.matrixWorld).applyMatrix4(inv.copy(upper.parent.matrixWorld).invert());
-        elbow.lerpVectors(shoulder, hand, 0.54); elbow.y -= 0.085; elbow.z += s * 0.075; // elbows hang down and out
+        elbow.lerpVectors(shoulder, hand, .54);
+        // The SF21's tub is just over 40 cm wide here. Keep the elbows
+        // inside the padding, especially when the outer wrist rises.
+        if (cockpit?.sf21) {
+          elbow.y -= .104;
+          elbow.z = s * Math.min(.158, s * elbow.z + .016);
+        } else { elbow.y -= .085; elbow.z += s * .075; }
         span(upper, shoulder, elbow, 1.15); span(fore, elbow, hand, 0.9);
         joint.position.copy(elbow); joint.scale.setScalar(1.45); place(joint);
       };

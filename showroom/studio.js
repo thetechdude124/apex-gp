@@ -3,6 +3,8 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { showModel } from './models.js';
 import { hasLiveries } from './catalog.js';
 import { circuit, instruments } from './circuit.js';
+import { sf21Fov } from '../src/render/designs/sf21/cockpit.js';
+import { aimWing } from '../src/render/mirror.js';
 import { fitShowroomDriver } from '../src/render/carmodel.js';
 import { CARS } from '../src/render/designs/catalog.js';
 import { validLivery } from '../src/render/designs/studies/catalog.js';
@@ -175,6 +177,32 @@ export class Studio {
     this.zoom=1; this.pan=[0,0];
   }
   get onboard() { return this.view==='cockpit' || this.view==='pod'; }
+  // The SF21 mirrors include the car itself. Cache the two views while
+  // the parked car is unchanged, using the same glass origins as the game.
+  wingViews(car) {
+    const {mirrors,cockpit}=car.userData;
+    const r=this.renderer;
+    this.wingTargets ??= mirrors.map(()=>{
+      const target=new T.WebGLRenderTarget(392,160);
+      target.texture.repeat.x=-1; target.texture.offset.x=1;
+      return {target,material:new T.MeshBasicMaterial({map:target.texture,toneMapped:false})};
+    });
+    const glass=[...mirrors.map(m=>m.mesh),cockpit.rightMonitor];
+    for (const m of glass) m.visible=false;
+    const camera=new T.PerspectiveCamera(25,392/160,.065,490);
+    this.ground.visible=false;
+    mirrors.forEach(({mesh,side},i)=>{
+      const {target,material}=this.wingTargets[i];
+      aimWing(camera,mesh,side);
+      r.setRenderTarget(target); r.clear(); r.render(this.track,camera);
+      r.render(this.scene,camera);
+      mesh.material=material;
+      if (side>0) cockpit.rightMonitor.material=material;
+    });
+    r.setRenderTarget(null);
+    for (const m of glass) m.visible=true;
+    this.wingCar=car;
+  }
   driverView(mesh,id,w,h) {
     const data=mesh.userData, cam=this.driverCamera;
     const pod=this.view==='pod';
@@ -197,15 +225,20 @@ export class Studio {
       const [,color,,color2]=CARS[id].options[data.livery];
       data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},display);
     } else if(data.screen && !data.cockpit) data.screen.material=display;
-    for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
-    if (data.cockpit?.rightMonitor) data.cockpit.rightMonitor.material=this.reflections[2];
     data.driver.visible=pod;
+    if(data.cockpit?.sf21) {
+      if(this.wingCar!==mesh) this.wingViews(mesh);
+    } else {
+      for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
+      if (data.cockpit?.rightMonitor) data.cockpit.rightMonitor.material=this.reflections[2];
+    }
     const position=pod ? data.pod ?? [-.38,(data.roofHeight ?? .94)+.23,0] : data.eye ?? data.driverEye ?? [.34,.80,0];
     const yaw=this.yaw*radians, pitch=this.lift*radians;
     cam.position.set(...position);
+    if(!pod && data.cockpit?.sf21) cam.position.y+=.007;
     cam.aspect=w/h;
     cam.near=pod ? (data.pod ? .123 : .5) : .086;
-    cam.fov=pod ? 58 : 66;
+    cam.fov=pod ? 58 : data.cockpit?.sf21 ? sf21Fov(68,cam.aspect) : 66;
     cam.zoom=this.zoom;
     cam.lookAt(cam.position.clone().add(new T.Vector3(Math.cos(yaw),Math.tan(pitch),Math.sin(yaw))));
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
@@ -218,6 +251,7 @@ export class Studio {
         {id,i,clay,livery,mesh:showModel(id,i,{clay,livery,onboard:this.onboard}),onboard:this.onboard};
     });
     for(const c of this.models) if(!next.includes(c)) c.mesh.userData.dispose();
+    if (!next.some(c=>c.mesh===this.wingCar)) this.wingCar=null;
     this.models=next;
   }
   size(width,height,ratio=Math.min(Math.max(1.45,devicePixelRatio),2)) {
@@ -327,6 +361,7 @@ export class Studio {
     for (const [j,model] of models.entries()) {
       const {id,i,clay}=model;
       if (model.onboard!==this.onboard) {
+        if(model.mesh===this.wingCar) this.wingCar=null;
         model.mesh.userData.dispose();
         model.onboard=this.onboard;
         model.mesh=showModel(id,i,{clay,livery:model.livery,onboard:this.onboard});
