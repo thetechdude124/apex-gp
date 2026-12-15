@@ -103,3 +103,15 @@ export function face(k, outline, z, draw) {
   k.add(material,g.translate(0,0,z));
   return material;
 }
+
+export function shiftPaddles(paddles, travel=.28) {
+  let lastGear;
+  return (gear,dt) => {
+    for(const paddle of paddles) paddle.rotation.y *= Math.exp(-dt*21);
+    if (gear > 0 && lastGear > 0 && gear !== lastGear) {
+      const up = gear > lastGear;
+      paddles[up ? 1 : 0].rotation.y = up ? -travel : travel;
+    }
+    lastGear = gear;
+  };
+}

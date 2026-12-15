@@ -159,17 +159,17 @@
   /* Compact backup for the digits a glove can cover in a tight corner. */
   #hud.onDash :is(#pedals, #revs) { display: none; }
   #hud.onDash #dash { width: auto; padding: 7px 12px; grid-template-columns: auto auto auto; gap: 10px; align-items: center; }
-  #hud.gt296.clearDash :is(#dash, #curlap) { display: none; }
-  #hud.gt296:not(.clearDash) #revs { display: flex; height: 5px; gap: 2px; }
+  #hud.fittedGT.clearDash :is(#dash, #curlap) { display: none; }
+  #hud.fittedGT:not(.clearDash) #revs { display: flex; height: 5px; gap: 2px; }
   /* Keep the left glass clear of the standings in a full field. */
-  #hud.gt296 #tower .row { height: 18px; }
-  #hud.gt296 #tower:has(.me) .row:not(:first-child, .me, .me + *, .me + * + *, :has(+ .me), :has(+ * + .me)) { display: none; }
-  #hud.gt296 #toast:not(.go) { top: 2vh; padding: 6px 13px; font-size: clamp(12px, 1.7vh, 18px); }
-  #hud.gt296 #tr { width: min(202px, 22vw); padding: 7px 10px; }
-  #hud.gt296 #delta { font-size: 20px; min-height: 0; margin-top: 4px; }
-  #hud.gt296 #minimap { top: min(152px, 24vh); width: min(166px, 24vh); height: auto; }
-  #hud.gt296 #radio { top: auto; bottom: 12px; width: min(300px, 26vw); }
-  #hud.gt296:not(.clearDash) #radio { bottom: 72px; }
+  #hud.fittedGT #tower .row { height: 18px; }
+  #hud.fittedGT #tower:has(.me) .row:not(:first-child, .me, .me + *, .me + * + *, :has(+ .me), :has(+ * + .me)) { display: none; }
+  #hud.fittedGT #toast:not(.go) { top: 2vh; padding: 6px 13px; font-size: clamp(12px, 1.7vh, 18px); }
+  #hud.fittedGT #tr { width: min(202px, 22vw); padding: 7px 10px; }
+  #hud.fittedGT #delta { font-size: 20px; min-height: 0; margin-top: 4px; }
+  #hud.fittedGT #minimap { top: min(152px, 24vh); width: min(166px, 24vh); height: auto; }
+  #hud.fittedGT #radio { top: auto; bottom: 12px; width: min(300px, 26vw); }
+  #hud.fittedGT:not(.clearDash) #radio { bottom: 72px; }
   /* Leave the ORECA's mirrors and the view down the straight clear. */
   #hud.orecaCabin.onDash #curlap, #hud.orecaCabin #delta:empty { display: none; }
   #hud.orecaCabin #delta { font-size: 20px; min-height: 0; }
@@ -214,6 +214,15 @@
   #hud.fullDash #tower:has(.me) .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
   #hud.fullDash #radio { top: auto; bottom: 16px; width: min(30vw, 300px); }
   #hud.fullDash #toast:not(.go, .warn, .pen, .finish) { top: 12px; font-size: 15px; padding: 8px 15px; max-width: 40vw; white-space: normal; }
+  #hud.evoView #minimap { top: 21vh; width: min(22vh, 19vw); }
+  #hud.evoView #tr { top: 10px; right: 12px; }
+  #hud.evoView #tr .big { font-size: 19px; }
+  #hud.evoView #tl { transform-origin: top left; transform: scale(.82); }
+  @media (max-height: 700px) {
+    #hud.evoView #tr, #hud.evoView #tl { transform: scale(.68); }
+    #hud.evoView #tr { transform-origin: top right; }
+    #hud.evoView #minimap { top: 24vh; }
+  }
   #revs { grid-column: 1 / -1; display: flex; gap: 4px; height: 12px; }
   #revs i { flex: 1; border-radius: 6px; background: #22252d; }
   #revs i.g { background: #00e676; box-shadow: 0 0 8px #00e676; } #revs i.r { background: #ff1744; box-shadow: 0 0 8px #ff1744; } #revs i.p { background: #7c4dff; box-shadow: 0 0 10px #7c4dff; }

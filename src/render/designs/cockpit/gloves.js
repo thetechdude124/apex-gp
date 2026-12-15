@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { sides, PI, sin, cos, sections, canvasMap } from '../surfaces.js';
 
-export function gloves(k, accent, {cuff=186, freeIndex=false, patch}={}) {
+export function gloves(k, accent, {cuff=186, freeIndex=false, patch, decorate}={}) {
   const {m, surface,tube,oval}=k;
   // The glove back wraps from the fingertips to the same cuff position
   // used by the articulated forearm. Cross sections are [depth, x, y, rx, ry].
@@ -20,6 +20,7 @@ export function gloves(k, accent, {cuff=186, freeIndex=false, patch}={}) {
     g.fillStyle='#0b0f13'; g.fillRect(0,0,w,90);
     g.fillStyle=accent; g.fillRect(0,61,w,16);
     g.fillStyle='#dee3e9'; g.fillRect(0,45,w,8);
+    decorate?.(g,accent);
   });
   const cloth=new T.MeshStandardMaterial({map:fabric,side:T.DoubleSide,roughness:.96,
     emissiveMap:fabric,emissive:0xffffff,emissiveIntensity:.23});

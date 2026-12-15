@@ -554,7 +554,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=33`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=34`;
     $('carName').textContent = v.name; $('carClass').textContent = id === 'proto1' ? 'Hypercar' : CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -1070,7 +1070,7 @@ function setupPlayerCar() {
   }
   if (sideGlass) for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); }
   const gt296 = ud.vehicle === 'volante' && ud.cockpit;
-  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.f2 || ud.cockpit?.oreca || ud.cockpit?.cadillac || gt296 || ud.cockpit?.vantage || ud.vehicle === 'mercedes' ? ud.mirrors : null);
+  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.f2 || ud.cockpit?.oreca || ud.cockpit?.cadillac || ud.cockpit?.evo || gt296 || ud.cockpit?.vantage || ud.vehicle === 'mercedes' ? ud.mirrors : null);
   const views = [...ud.mirrors];
   if (ud.cockpit?.rightMonitor) views.push({mesh:ud.cockpit.rightMonitor, side:1});
   sideGlass = views.map(({ mesh, side }) => {
@@ -1470,7 +1470,7 @@ function updateCamera(dt) {
     // Keep the horizon stable over kerbs and limit travel under braking.
     const dive = customSeat ? clamp(-b.axS / 17, -.5, 1) : 0;
     local.y -= .005 * dive;
-    const lateral = local.z;
+    const lateral = local.z - (instruments?.evo ? clamp(b.ayS * .015, -.28, .28) : 0);
     wantNear = pod ? (podAt ? 0.12 : 0.5) : 0.12; // the pod's own housing / airbox is clipped out of view
     camera.position.copy(local).applyMatrix4(camRig.matrix);
     // Use filtered chassis loads for small head movements inside the harness.
@@ -1487,10 +1487,10 @@ function updateCamera(dt) {
     if (instruments?.f2) {
       camera.rotateZ(clamp(b.ayS * .00036, -.014, .014));
       fov = Math.min(112, fov + instruments.fovOffset(camera.aspect) + 2 * clamp(v / 90, 0, 1));
-    } else fov += clamp(v / 90, 0, 1) * (pod ? 7 : oreca ? 2 : customSeat || amg ? 3 : instruments?.sf21 ? 2.5 : 6);
+    } else fov += clamp(v / 90, 0, 1) * (pod ? 7 : oreca || instruments?.evo ? 2 : customSeat || amg ? 3 : instruments?.sf21 ? 2.5 : 6);
     // Cut directly to the fitted lens after the grid flyby or a pit stop.
     // Interpolating from the broadcast lens temporarily crops both monitors.
-    if ((instruments?.cadillac || instruments?.vantage) && Math.abs(camera.fov - fov) > 5) camera.fov = fov;
+    if ((instruments?.cadillac || instruments?.vantage || instruments?.evo) && Math.abs(camera.fov - fov) > 5) camera.fov = fov;
   } else if (mode === 'TRACKSIDE') {
     let best = tvSpots[0], bd = 1e9;
     for (const s of tvSpots) {
@@ -1592,7 +1592,7 @@ let recorder = null, snaps = [], snapT = 0, rewind = null, replay = null, holdT 
 // can still bring back the virtual strip without changing saved settings.
 function usesCenterGlass() {
   const dash = $('hud').classList;
-  return dash.contains('gt296') || dash.contains('fullDash') || dash.contains('cadillacDash') || (dash.contains('amgDash') && camera.fov >= 62);
+  return dash.contains('fittedGT') || dash.contains('fullDash') || dash.contains('cadillacDash') || (dash.contains('amgDash') && camera.fov >= 62);
 }
 
 function frame(now) {
@@ -1660,14 +1660,17 @@ function frame(now) {
     || (onDash && f2View && innerHeight >= 640 && camera.fov <= 76 && turn < .72)
     || (cadillacDash && innerHeight >= 600 && camera.aspect >= 1.3 && camera.fov >= 60 && turn < 1)
     || (onDash && orecaDash && innerHeight >= 540 && camera.fov >= 62 && turn < .65));
-  const gt296Dash = onDash && playerRig.vehicle === 'volante';
-  $('hud').classList.toggle('gt296', gt296Dash);
+  const fittedGT = onDash && (playerRig.vehicle === 'volante' || !!playerRig.cockpit.evo);
+  const evo = fittedGT && playerRig.cockpit.evo;
+  $('hud').classList.toggle('fittedGT', fittedGT);
+  $('hud').classList.toggle('evoView', !!evo);
   // A crossed-up glove can mask one side of the panel. Restore the small
   // readout for tight turns, narrow windows and custom camera extremes.
-  const turnLimit = $('hud').classList.contains('clearDash') ? .32 : .23;
+  const clear = $('hud').classList.contains('clearDash');
+  const turnLimit = evo ? (clear ? .52 : .42) : (clear ? .32 : .23);
   const clearAmg = amgDash && onDash && innerHeight >= 600 && camera.fov <= 76;
-  $('hud').classList.toggle('clearDash', clearAmg || gt296Dash && camera.aspect >= 1.32 &&
-    camera.fov >= 62 && innerHeight >= 540 && Math.abs(playerRig.steeringWheel.rotation.x) < turnLimit);
+  $('hud').classList.toggle('clearDash', clearAmg || fittedGT && camera.aspect >= 1.32 &&
+    camera.fov >= 62 && innerHeight >= 540 && turn < turnLimit);
   // Use the saved FOV for this decision. Speed-dependent widening must
   // not toggle the HUD on a straight, particularly on narrower displays.
   const fullDash = onDash && playerRig.cockpit.vantage && innerHeight >= 600 && camera.aspect >= 1.3

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { sides, PI } from '../surfaces.js';
 import { drawPorscheMark } from '../studies/markings.js';
-import { face } from '../cockpit/controls.js';
+import { face, shiftPaddles } from '../cockpit/controls.js';
 import { gloves } from '../cockpit/gloves.js';
 export { gloves };
 
@@ -65,13 +65,5 @@ export function racingWheel(k, spin, hardware, accent) {
   gloves(k, accent);
   k.flush(wheel);
 
-  let lastGear;
-  return (gear,dt) => {
-    for(const paddle of paddles) paddle.rotation.y *= Math.exp(-dt*21);
-    if (gear > 0 && lastGear > 0 && gear !== lastGear) {
-      const up = gear > lastGear;
-      paddles[up ? 1 : 0].rotation.y = up ? -.28 : .28;
-    }
-    lastGear = gear;
-  };
+  return shiftPaddles(paddles);
 }

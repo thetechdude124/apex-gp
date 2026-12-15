@@ -81,7 +81,7 @@ export function cabin(k,spec,roof,deck) {
   if(ferrari) ferrariStripes(k,spec.livery,roofStripe,32);
   surface(m.glass,44,20,(u,v)=>window(1,u*2-1,v),true);
   if(!proto && !k.low) {
-    const mount=(u,v)=>window(1,-.324+.044*u,(rsr?.839:amg?.791:am?.78:.708)+.034*v,-.004);
+    const mount=(u,v)=>window(1,-.324+.044*u,(rsr || evo ? .839 : amg ? .791 : am ? .78 : .708)+.034*v,-.004);
     surface(m.inner,8,6,mount);
     spec.mirrorMount=mount(.5,.5);
   }
@@ -235,9 +235,10 @@ export function cabin(k,spec,roof,deck) {
       const slidePoint=(u,v)=>glazing(ferrari ? u-.051 : u,v);
       tube(m.mesh,slide.map(([u,v])=>slidePoint(u,v)),.003,true,35);
       rod(m.inner,slidePoint(.572,.29),slidePoint(.572,.467),.0065);
-      const fastenerY=rsr || ferrari ? .016 : amg ? .017 : .067;
+      const fastenerY=rsr || ferrari || evo ? .016 : amg ? .017 : .067;
+      if(evo) tube(m.rubber,Array.from({length:28},(_,j)=>glazing(j/27,fastenerY,-.003)),.0065,false,34);
       for(const u of [.046,.136,.289,.484,.666,.815,.948]) {
-        rod(m.metal,glazing(u,fastenerY,-.012),glazing(u,fastenerY,.005),.0045,.0045,8);
+        rod(m.metal,glazing(u,fastenerY,evo ? -.01 : -.012),glazing(u,fastenerY,.005),.0045,.0045,8);
       }
     }
     if(cad) {
@@ -340,7 +341,15 @@ export function cabin(k,spec,roof,deck) {
         const shoulder=[-.32,1.033,s*.511];
         tube(m.inner,[[-.431,.277,s*.655],shoulder,[-.32,1.119,0]],.024);
         rod(m.inner,shoulder,[-.324,.384,-s*.545],.021);
-        tube(m.inner,[shoulder,[.15,1.066,s*.482],[.39,1.013,s*.57],[.915,.725,s*.704]],.022);
+        const leg=t=>[.39+.525*t,1.013-.288*t,s*(.57+.134*t)];
+        tube(m.inner,[shoulder,[.15,1.066,s*.482],leg(0),leg(1)],.022);
+        rod(m.rubber,leg(.034),leg(.94),.027,.027,24);
+        for(const t of [.15,.77]) {
+          rod(m.mesh,leg(t),leg(t+.044),.028,.028,24);
+          rod(m.inner,leg(t+.009),leg(t+.035),.0286,.0286,24);
+        }
+        rod(m.inner,[-.41,.37,s*.632],[.874,.719,s*.681],.022);
+        rod(m.inner,[-.25,.702,s*.624],[.698,.366,s*.684],.022);
         continue;
       }
       const shoulder=[-.217,1.066,.551*s], foot=[-.335,.34,.674*s];
@@ -365,7 +374,7 @@ export function cabin(k,spec,roof,deck) {
     // Continue the headliner into the screen header instead of ending
     // the sun strip with a sharp corner in the side view.
     surface(m.rubber,52,7,(u,t)=>window(1,u*2-1,1-(.071+.146*(2*u-1)**8)*(1-t),-.008));
-    if ((rsr || ferrari || am) && !k.low) {
+    if ((rsr || ferrari || am || evo) && !k.low) {
       // A narrow ceramic frit along the lower edge of the sunstrip.
       k.graphic((g,w,h)=>{
         g.fillStyle='#101216';
@@ -409,7 +418,7 @@ export function cabin(k,spec,roof,deck) {
   // The distant shell has opaque glazing. Omit the wiper, aerial and interior.
   if (k.distant) return;
   // The Vantage, 296 and Cadillac park their blades on the centreline.
-  if ((rsr || cad || ferrari || amg || am) && !k.low) spec.wiper = windscreen(k, window, rsr || amg ? 0 : .25, false, am ? .739 : .816);
+  if ((rsr || cad || ferrari || amg || am || evo) && !k.low) spec.wiper = windscreen(k, window, rsr || amg || evo ? 0 : .25, false, am ? .739 : .816);
   else if(cad) {
     const pivot=window(1,0,0,.012);
     const blade=Array.from({length:25},(_,j)=>window(1,.014,.036+.803*j/24,.012));
@@ -441,7 +450,7 @@ export function cabin(k,spec,roof,deck) {
   // Move the driver's seat and column together to open the sightline
   // to the left mirror. Rival rigs retain their compact driver pose.
   const seatX = !k.low && (rsr || am) ? front-(am?.201:.154) : front+.006;
-  spec.eye=cad && !k.low ? [.194,.84,-.147] : amg && !k.low ? [front-.195,height-.218,-.332] : ferrari ? (k.low ? [.153,.913,-.304] : [.047,.904,-.334]) : proto ? [front-.122,cad ? .835:.852,-.121] : [seatX,height-(am && !k.low ? .253 : .236),-.283];
+  spec.eye=evo && !k.low ? [.069,.94,-.303] : cad && !k.low ? [.194,.84,-.147] : amg && !k.low ? [front-.195,height-.218,-.332] : ferrari ? (k.low ? [.153,.913,-.304] : [.047,.904,-.334]) : proto ? [front-.122,cad ? .835:.852,-.121] : [seatX,height-(am && !k.low ? .253 : .236),-.283];
   spec.roofHeight=height;
   spec.pod=ferrari ? [.321,height+.159,0] : proto ? [front+.031,height+.151,0] : [front+.156,height+.149,0];
   const [x,y,z]=spec.eye;
@@ -515,7 +524,7 @@ export function cabin(k,spec,roof,deck) {
       [baseFront+.231,belt-.108,belt+.014,width*.481,0,.64],
     ],1,40,52,ferrari ? (a,b,c)=>b-.04*clamp(2-Math.abs(c-z)/.14)*clamp((xf+.2-a)/.09) : null);
     // These rigs provide their own column, vents and switchgear.
-    if ((rsr || ferrari || cad || am) && !k.low && (k.racing || k.onboard)) return;
+    if ((rsr || ferrari || cad || am || evo) && !k.low && (k.racing || k.onboard)) return;
     if(amg) {
       rod(m.carbon,[x+.414,y-.261,z],[xf+.127,y-.284,z],.025,.038,24);
       // The binnacle blends into the soft upper dash, just below the driver's sightline.

@@ -31,7 +31,7 @@ export class Mirror {
     this.wings = mirrors?.filter(m => m.side).map(({mesh, side, aspect = 392 / 160}) => ({
       side, mesh,
       target: new THREE.WebGLRenderTarget(392, 160, { type: THREE.HalfFloatType }),
-      camera: new THREE.PerspectiveCamera(mesh.parent.userData.vehicle === 'volante' ? 26 : 25, aspect, .065,
+      camera: new THREE.PerspectiveCamera(mesh.parent.userData.vehicle === 'volante' || mesh.parent.userData.cockpit?.evo ? 26 : 25, aspect, .065,
         mesh.parent.userData.vehicle === 'mercedes' ? 195 : this.cam.far),
     }));
   }
@@ -70,8 +70,8 @@ export class Mirror {
     if (!first && (!slot || slot > this.wings.length)) return !slot;
 
     const visible = car.visible;
-    // Keep the Vantage shoulder and rear wing tip as distance cues.
-    if (!car.userData?.cockpit?.vantage) car.visible = false;
+    // Keep the Vantage and EVO rear bodywork as a distance cue.
+    if (!car.userData?.cockpit?.vantage && !car.userData?.cockpit?.evo) car.visible = false;
     try {
       for (const [i, wing] of this.wings.entries()) {
         if (!first && i + 1 !== slot) continue;
@@ -144,7 +144,7 @@ export function aimWing(camera, glass, side, aim = new THREE.Vector3()) {
   const chassis = glass.parent.matrixWorld;
   camera.up.set(0, 1, 0).transformDirection(chassis);
   const vehicle = glass.parent.userData.vehicle;
-  const toe = vehicle === 'mercedes' ? .425 : vehicle === 'volante' ? .36 : .28;
+  const toe = glass.parent.userData.cockpit?.wingToe ?? (vehicle === 'mercedes' ? .425 : vehicle === 'volante' ? .36 : .28);
   aim.set(-1, vehicle === 'volante' ? -.049 : -.035, toe * side).transformDirection(chassis);
   camera.lookAt(aim.add(camera.position));
 }

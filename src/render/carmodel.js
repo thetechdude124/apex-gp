@@ -10,6 +10,7 @@ import { sf21Cockpit } from './designs/sf21/cockpit.js';
 import { orecaDriver } from './designs/oreca/driver.js';
 import { amgCockpit } from './designs/amg/cockpit.js';
 import { f2Cockpit, column as f2Column } from './designs/f2/cockpit.js';
+import { evoCockpit } from './designs/mclaren/cockpit.js';
 import { cadillacCockpit } from './designs/cadillac/cockpit.js';
 import { vantageCockpit } from './designs/vantage/cockpit.js';
 import { porscheCockpit } from './designs/porsche/cockpit.js';
@@ -885,7 +886,12 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
   const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
   const swSpin = new THREE.Group(); swTilt.add(swSpin);
   let cockpit, scr;
-  if (!rival && sport?.vehicle === 'proto1' && sport.design != null) {
+  const evo = !rival && sport?.vehicle === 'marlow' && sport.design != null;
+  if (evo) {
+    sw.position.set(sport.eye[0] + .381, sport.eye[1] - .254, sport.eye[2]);
+    swTilt.rotation.z = -.31;
+    cockpit = evoCockpit(group, swSpin, team, sport, fine);
+  } else if (!rival && sport?.vehicle === 'proto1' && sport.design != null) {
     sw.position.set(sport.eye[0] + .39, sport.eye[1] - .19, sport.eye[2]);
     swTilt.rotation.z = -.36;
     cockpit = cadillacCockpit(group, swSpin, team, sport, fine);
@@ -988,6 +994,10 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
           elbow.z += s * .038;
           // Raise the elbow as the hand crosses the column at full lock.
           if (hand.y > shoulder.y) elbow.y += Math.max(0, .058 - s * (hand.z - at[2])) * .96;
+        } else if (evo) {
+          // Rest the elbows inside the door bar and centre console.
+          elbow.y -= .113;
+          elbow.z += s * .027;
         } else if (cockpit?.f2) {
           // The raised arm pivots at the outside of the tub. Open the
           // elbow on the way up so the sleeve clears the rotating LCD.
