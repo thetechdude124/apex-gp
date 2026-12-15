@@ -6,7 +6,7 @@ import { cos, sin, PI } from '../surfaces.js';
 const rest = .105, sweep = PI - 2*rest, aspect = .89, inner = .085, outer = .902;
 const bladeAngle = cycle => rest + sweep * (.5 - .5*cos(2*PI*cycle));
 
-export function windscreen(k, pane, park = 0) {
+export function windscreen(k, pane, park = 0, parallel = false) {
   const {body,m,own,oval} = k;
   const point = (u,v,d) => pane(1,u,v*aspect,d);
   oval(m.inner,point(0,0,.007),[.028,.021,.027]);
@@ -22,6 +22,19 @@ export function windscreen(k, pane, park = 0) {
   strip(inner,outer,24,.008,.006,0);
   strip(0,.49,12,.011,.015,.039);
   strip(.461,.52,2,.019,.018,0);
+  if (parallel) {
+    // Offset the second pivot along the scuttle, independently of blade
+    // rotation. Both ends of the short carrier follow the curved pane.
+    const offset=.046, first=vertices.length;
+    oval(m.inner,point(offset,0,.008),[.015,.014,.015]);
+    strip(0,.49,12,.005,.014,.012);
+    for(let i=first;i<vertices.length;i++) vertices[i][3]=offset;
+    const n=vertices.length;
+    for(const dx of [0,offset]) {
+      vertices.push([.466,0,.018,dx],[.493,0,.018,dx]);
+    }
+    indices.push(n,n+1,n+2,n+2,n+1,n+3);
+  }
   const geom = new T.BufferGeometry();
   const pos = new T.BufferAttribute(new Float32Array(vertices.length*3),3).setUsage(T.DynamicDrawUsage);
   geom.setAttribute('position',pos);
@@ -32,7 +45,7 @@ export function windscreen(k, pane, park = 0) {
   own.add(geom);
   function pose(cycle) {
     const angle=bladeAngle(cycle), x=cos(angle), y=sin(angle);
-    vertices.forEach(([r,w,h],i)=>pos.setXYZ(i,...point(x*r-y*w,y*r+x*w,h)));
+    vertices.forEach(([r,w,h,dx=0],i)=>pos.setXYZ(i,...point(x*r-y*w+dx,y*r+x*w,h)));
     pos.needsUpdate=true;
     geom.computeVertexNormals();
   }

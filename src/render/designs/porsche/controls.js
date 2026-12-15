@@ -98,6 +98,8 @@ export function face(k, outline, z, draw) {
     };
     draw({ctx,label,ring,scale});
   });
-  k.add(new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.34,
-    metalness:.18,roughness:.58}),g.translate(0,0,z));
+  const material=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.34,
+    metalness:.18,roughness:.58});
+  k.add(material,g.translate(0,0,z));
+  return material;
 }

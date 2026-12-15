@@ -167,7 +167,7 @@ function sidepod(k,s) {
 
 export function oreca(k,spec) {
   Object.assign(spec,dimensions,{p2:true,lampAt:[2.239,.535,.785],mirror:[1.046,.759,.773],curvedMirrors:true,
-    eye:[.38,.787,-.151],pod:[.447,1.119,0],roofHeight:.971});
+    eye:[.404,.773,-.148],pod:[.447,1.119,0],roofHeight:.971});
   const {a,b,radius,rearRadius}=spec, {m}=k;
   m.carbon.color.setHex(0x32363e); m.carbon.roughness=.395;
   m.glass.opacity=.72; m.glass.metalness=.4; m.glass.roughness=.137;

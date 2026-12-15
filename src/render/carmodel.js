@@ -9,6 +9,7 @@ import { ferrariCockpit } from './designs/296/cockpit.js';
 import { sf21Cockpit } from './designs/sf21/cockpit.js';
 import { wings } from './designs/studies/aston.js';
 import { canvasMap } from './designs/surfaces.js';
+import { orecaDriver } from './designs/oreca/driver.js';
 import { porscheCockpit } from './designs/porsche/cockpit.js';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign } from './designs/index.js';
@@ -960,7 +961,13 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
   const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
   const swSpin = new THREE.Group(); swTilt.add(swSpin);
   let cockpit, scr;
-  if (ferrari || (!rival && sport?.vehicle === 'falke')) {
+  if (!rival && sport?.vehicle === 'proto2' && sport.design != null) {
+    sw.position.set(sport.eye[0]+.416,sport.eye[1]-.214,sport.eye[2]);
+    swTilt.rotation.z=-.36;
+    cockpit=orecaDriver(group,swSpin,team,sport,fine);
+    own.push(cockpit);
+    scr=cockpit.screen;
+  } else if (ferrari || (!rival && sport?.vehicle === 'falke')) {
     sw.position.set(sport.eye[0] + (ferrari ? .412 : .383), sport.eye[1] - (ferrari ? .262 : .226), sport.eye[2]);
     swTilt.rotation.z = ferrari ? -.36 : -.31;
     cockpit = ferrari ? ferrariCockpit(group, swSpin, team, sport, fine)
@@ -1096,6 +1103,11 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
   // Arms: shoulder to elbow to glove, re-posed as each frame is drawn so they follow the hands
   // round the wheel instead of being frozen to the body.
   if (suitMat) {
+    const oreca = cockpit?.oreca;
+    if (oreca) {
+      suitMat.color.setHex(0x212531);
+      suitMat.emissive.setHex(0x0c1017);
+    }
     const at = closed ? [sport.eye[0] - 0.1, sport.eye[1] - 0.31, sport.eye[2], 0.2] : [0.31, openEye ? .609 : .665, 0, 0.15];
     for (const s of [-1, 1]) {
       const sleeve = cockpit?.sleeve;
@@ -1112,16 +1124,24 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
         place(mesh);
       };
       upper.onBeforeRender = () => {
-        (rival ? hand.set(-0.03, 0, s * 0.14) : hand.set(...WRIST(s))).applyMatrix4(swSpin.matrixWorld).applyMatrix4(inv.copy(upper.parent.matrixWorld).invert());
+        if (rival) hand.set(-.03, 0, s * .14);
+        else if (oreca) hand.set(-.079, -.009, s * .164);
+        else hand.set(...WRIST(s));
+        hand.applyMatrix4(swSpin.matrixWorld).applyMatrix4(inv.copy(upper.parent.matrixWorld).invert());
         elbow.lerpVectors(shoulder, hand, .54);
         // The SF21's tub is just over 40 cm wide here. Keep the elbows
         // inside the padding, especially when the outer wrist rises.
         if (cockpit?.sf21) {
           elbow.y -= .104;
           elbow.z = s * Math.min(.158, s * elbow.z + .016);
+        } else if (oreca) {
+          elbow.y -= .085;
+          elbow.z += s * .038;
+          // Raise the elbow as the hand crosses the column at full lock.
+          if (hand.y > shoulder.y) elbow.y += Math.max(0, .058 - s * (hand.z - at[2])) * .96;
         } else { elbow.y -= .085; elbow.z += s * .075; }
-        span(upper, shoulder, elbow, 1.15); span(fore, elbow, hand, 0.9);
-        joint.position.copy(elbow); joint.scale.setScalar(1.45); place(joint);
+        span(upper, shoulder, elbow, oreca ? .91 : 1.15); span(fore, elbow, hand, oreca ? .81 : .9);
+        joint.position.copy(elbow); joint.scale.setScalar(oreca ? 1.05 : 1.45); place(joint);
       };
       for (const m of [upper, fore, joint]) { m.frustumCulled = false; group.add(m); }
     }

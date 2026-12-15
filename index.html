@@ -150,7 +150,7 @@
   #hud.wheelOnly #drsbig.open { display: none !important; }
   #hud.sf21Dash #minimap { top: auto; bottom: 10px; width: min(166px, 25vh); height: min(137px, 20.65vh); }
   /* Leave the mirror glass clear. Keep the leader and two cars each side. */
-  #hud.sf21Dash #tower .row:not(:first-child, .me, .me + .row, .me + .row + .row, :has(+ .me), :has(+ .row + .me)) { display: none; }
+  #hud:is(.sf21Dash,.orecaCabin) #tower .row:not(:first-child, .me, .me + .row, .me + .row + .row, :has(+ .me), :has(+ .row + .me)) { display: none; }
   /* Compact backup for the digits a glove can cover in a tight corner. */
   #hud.onDash :is(#pedals, #revs) { display: none; }
   #hud.onDash #dash { width: auto; padding: 7px 12px; grid-template-columns: auto auto auto; gap: 10px; align-items: center; }
@@ -165,6 +165,19 @@
   #hud.gt296 #minimap { top: min(152px, 24vh); width: min(166px, 24vh); height: auto; }
   #hud.gt296 #radio { top: auto; bottom: 12px; width: min(300px, 26vw); }
   #hud.gt296:not(.clearDash) #radio { bottom: 72px; }
+  /* Leave the ORECA's mirrors and the view down the straight clear. */
+  #hud.orecaCabin.onDash #curlap, #hud.orecaCabin #delta:empty { display: none; }
+  #hud.orecaCabin #delta { font-size: 20px; min-height: 0; }
+  #hud.orecaCabin #minimap { top: 160px; width: min(210px, 25vh); height: auto; }
+  #hud.orecaCabin #tower .row { height: clamp(15px, 2.4vh, 21px); }
+  #hud.orecaCabin #radio { top: auto; right: auto; left: 18px; bottom: 36px; width: min(26vw, 310px); }
+  #hud.orecaCabin:has(#pitbox[style*="block"], #pitbox[style*="flex"]) #radio { bottom: 150px; }
+  #hud.orecaCabin #dmg { bottom: 78px; }
+  #hud.orecaCabin:not(:has(#pitnow.entry, #flag[style*="block"], #banner[style*="block"])) #toast { top: var(--entry-top); font-size: 16px; padding: 7px 14px; }
+  @media (max-height: 610px) {
+    #hud.orecaCabin #tr { transform-origin: right top; transform: scale(.8); }
+    #hud.orecaCabin #minimap { top: 128px; width: 20vh; }
+  }
   #hud.onDash #speed { min-width: 39px; font-size: 21px; }
   #hud.onDash #spd small { font-size: 9px; }
   #hud.onDash #gear { width: 18px; font-size: 24px; }

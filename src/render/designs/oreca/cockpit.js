@@ -1,4 +1,6 @@
-import { cos, mix, PI, sides, signedPow, sin } from '../surfaces.js';
+import * as T from 'three';
+import { canvasMap, cos, mix, PI, sides, signedPow, sin } from '../surfaces.js';
+import { windscreen } from '../porsche/windscreen.js';
 import { aperture } from '../cabin.js';
 import { blend, join, line } from '../studies/skin.js';
 
@@ -96,7 +98,7 @@ export function cockpit(k,spec,deck) {
     tube(m.paint,line(28,v=>screen(s,v)),.014);
     tube(m.paint,line(36,u=>side(s,u,1)),.008);
     surface(m.inner,8,24,(u,v)=>blend(screen(s*(1-.048*u),v,-.011),side(s,.962+.038*u,v,-.013),1-u));
-    tube(m.inner,line(36,v=>screen(s*.976,v,-.014)),.018);
+    tube(m.inner,line(36,v=>screen(s*.976,.839*v,-.014)),.018);
     if(k.distant) continue;
     // Door seam and fuel filler. Keep the brace behind the driver's eyes.
     tube(m.inner,line(23,v=>side(s,.273-.033*v,v,.003)),.002);
@@ -123,14 +125,14 @@ export function cockpit(k,spec,deck) {
   airbox(k);
   mirrors(k,spec,deck);
   if(k.distant) return;
-  surface(m.inner,28,26,(u,v)=>roof(u,v*2-1,-.012));
-  surface(m.inner,40,7,(u,v)=>screen(2*u-1,.861+.139*v,-.007));
-  // Single central wiper with an offset crank and parallel link.
-  const blade=t=>screen(.044+.046*t,.055+.776*t,.008);
-  tube(m.rubber,line(22,blade),.006);
-  for(const t of [-.071,-.026]) {
-    tube(m.inner,[screen(t,0,.006),screen(.026+t,.078,.014),screen(.049+t,.311,.025),blade(.56)],.004);
-    rod(m.mesh,screen(t,0,.004),screen(t,0,.018),.014);
+  const interior=k.low ? m.inner : lining(k);
+  surface(interior,28,26,(u,v)=>roof(u,v*2-1,-.012));
+  surface(interior,40,7,(u,v)=>screen(2*u-1,.818+.182*v,-.007));
+  if(k.low) {
+    tube(m.rubber,line(16,t=>screen(.048+.036*t,.062+.739*t,.008)),.006);
+  } else {
+    // Park just to the right of the driver's line of sight on the compound curve.
+    spec.wiper=windscreen(k,(_,u,v,d)=>screen(u,Math.max(0,v),d),.24,true);
   }
   const [x,y,z]=spec.eye;
   box(m.inner,[.379,.243,0],[1.39,.068,.835]);
@@ -138,32 +140,99 @@ export function cockpit(k,spec,deck) {
   k.oval(m.black,[x-.161,y-.152,z],[.11,.295,.185],.18);
   const dash=(t,v)=>{
     const [a,b,c]=screen(t,.025);
-    return [mix(x+.456,a-.006,v),mix(.594+.032*Math.exp(-(((c-z)/.165)**4)),b-.006,v)
+    return [mix(x+.525+.03*Math.tanh(c*12),a-.006,v),mix(.594+.032*Math.exp(-(((c-z)/.165)**4)),b-.006,v)
       +.01*sin(PI*v),c*(.92+.08*v)];
   };
-  surface(m.carbon,52,12,(u,v)=>dash(2*u-1,v));
+  surface(k.low ? m.carbon : dashCloth(),52,12,(u,v)=>dash(2*u-1,v));
   tube(m.rubber,line(42,t=>dash(2*t-1,1)),.012);
   surface(m.rubber,48,6,(u,v)=>{
     const [a,b,c]=dash(2*u-1,0);
     return [a+.019*v,b-.292*v,c];
   });
-  rod(m.carbon,[x+.418,y-.209,z],[x+.558,y-.221,z],.031,.049);
-  if(!k.low) {
-    // Backlit switch panel and rotary selectors beside the live wheel display.
-    box(m.carbon,[x+.453,.482,.175],[.047,.199,.277]);
-    for(let i=0;i<5;i++) for(const j of [0,1]) {
-      const pos=(t)=>[x+t,.49-.061*j,.077+.049*i];
-      rod(m.inner,pos(.422),pos(.429),.019,.022,16);
-      rod([m.accent,m.metal,m.gold,m.mesh,m.trim][(i+j)%5],pos(.404),pos(.424),.011,.014,16);
-      rod(m.chrome,pos(.403),pos(.404),.004);
+  if(!k.low) detailing(k, dash, interior);
+}
+
+// Carbon tub, roof bows and door surrounds. Give the twill some reflected
+// skylight in the shadow of the roof without lighting the outside of the car.
+function lining(k) {
+  const map=k.m.carbon.map.clone();
+  map.repeat.set(59,45);
+  return new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0x1e2229,
+    color:0x2e3137,metalness:.24,roughness:.69,side:T.DoubleSide});
+}
+
+function dashCloth() {
+  const map=canvasMap(1024,512,(g,w,h)=>{
+    const shade=g.createLinearGradient(0,0,0,h);
+    shade.addColorStop(0,'#12161d');shade.addColorStop(.5,'#31343b');
+    shade.addColorStop(.95,'#42454c');shade.addColorStop(1,'#161920');
+    g.fillStyle=shade;g.fillRect(0,0,w,h);
+    for(let i=0;i<28000;i++) {
+      g.fillStyle=i%2 ? '#00040c38' : '#96999f28';
+      g.fillRect((i*879.274)%w,(i*i*15.971)%h,1.4,2);
     }
-    label('ORECA',(u,v)=>[x+.426,.527+.041*v,.074+.204*u],'white',5);
-    // Switch legends are on the actual fascia, recessed under its lip.
-    k.graphic((g,w,h)=>{
-      g.fillStyle='#dbe2ea';
-      g.font='bold 48px Arial';g.textAlign='center';
-      for(const [i,text] of ['IGN','FUEL','RAIN','FAN','MAP'].entries()) g.fillText(text,(i+.5)*w/5,h*.76);
-    },(u,v)=>[x+.422,.453+.017*v,.053+.245*u],13,6,2);
-    for(let i=0;i<6;i++) surface(m.inner,14,2,(u,v)=>dash(.158+.364*u,.331+.064*i+.026*v).map((p,j)=>p+(j===1?.002:0)));
+    g.fillStyle='#a4a9b3';
+    for(let x=0;x<w;x+=9) g.fillRect(x,h-34,5,1.9);
+  });
+  return new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.105,
+    roughness:.96,metalness:0,side:T.DoubleSide});
+}
+
+function detailing(k,dash,interior) {
+  const {m,rod,tube,box,surface}=k;
+  const seam=(t,d=.002)=>dash(t,.03).map((p,i)=>p+(i===1?d:0));
+  tube(m.rubber,line(43,t=>seam(2*t-1,.003)),.005);
+  const header=(t,v)=>screen(t,.825+.162*v,-.015);
+  tube(m.rubber,line(48,t=>header(2*t-1,0)),.008);
+  tube(interior,line(48,t=>header(2*t-1,.78)),.014);
+  for(const t of [-.94,-.73,-.36,0,.36,.73,.94]) {
+    const pin=d=>screen(t,.889,d);
+    rod(m.black,pin(-.012),pin(-.018),.0075);
+    rod(m.metal,pin(-.018),pin(-.019),.0058);
+    rod(m.inner,pin(-.019),pin(-.02),.0028,.0028,6);
   }
+  for(const s of sides) {
+    const frame=v=>screen(s*.968,v,-.02);
+    tube(interior,line(30,t=>frame(.83*t)),.0195);
+    const boss=frame(.821);
+    k.oval(m.rubber,boss,[.049,.037,.035]);
+    const bolt=d=>[boss[0]+d,boss[1],boss[2]-s*.025];
+    rod(m.mesh,bolt(-.022),bolt(-.043),.015,.012);
+    rod(m.metal,bolt(-.043),bolt(-.046),.008,.008,6);
+    for(const v of [.048,.141,.671,.705]) rod(m.mesh,frame(v),frame(v+.017),.021,.021,16);
+    surface(interior,24,6,(u,v)=>side(s,u,.827+.173*v,-.012));
+    tube(m.inner,line(32,u=>side(s,u,.827,-.015)),.019);
+    tube(m.rubber,line(32,u=>side(s,u,.143,-.024)),.009);
+    rod(m.black,side(s,.27,0,-.044),side(s,.42,.86,-.011),.027);
+  }
+  // Door release on the driver's left jamb, including the two hinge
+  // fasteners, lock pin and the yellow direction marker on the bracket.
+  const pin=(y,z,x=.939)=>[x,y,z];
+  box(interior,pin(.604,-.369,.999),[.122,.115,.037]);
+  box(m.black,pin(.604,-.369),[.008,.116,.038]);
+  for(const height of [.555,.652]) {
+    rod(m.mesh,pin(height,-.369),pin(height,-.369,.929),.0085);
+    rod(m.metal,pin(height,-.369,.929),pin(height,-.369,.927),.006,.006,6);
+  }
+  const anodized=new T.MeshStandardMaterial({color:0xb70e19,roughness:.42,metalness:.41,emissive:0x500309});
+  rod(m.mesh,pin(.608,-.369),pin(.608,-.369,.918),.014);
+  rod(anodized,pin(.608,-.369,.918),pin(.608,-.369,.902),.012);
+  rod(m.metal,pin(.608,-.369,.902),pin(.608,-.369,.899),.005,.005,6);
+  // Bring the lever around the scuttle lip before it drops down the
+  // side of the tub. Both the joint and fingertip pad sit aft of the dash.
+  tube(anodized,[pin(.61,-.369,.91),pin(.606,-.369,.885),pin(.567,-.359,.883),pin(.562,-.359,.875)],.006,false,16);
+  k.oval(anodized,pin(.562,-.359,.875),[.008,.008,.009]);
+  const yellow=new T.MeshBasicMaterial({color:0xfada26,side:T.DoubleSide});
+  surface(yellow,2,2,(u,v)=>pin(.623+.01*v,-.373+.008*u,.933));
+  surface(yellow,2,2,(u,v)=>pin(.633+.01*v,-.369+.010*(2*u-1)*(1-v),.933));
+  const plenum=(u,v)=>dash(.142+.31*u,.3+.204*v).map((p,j)=>p+(j===1?.004:0));
+  surface(m.black,12,4,plenum);
+  for(let i=0;i<8;i++) rod(m.mesh,plenum(.05+.119*i,.08),plenum(.11+.119*i,.91),.002);
+  for(const t of [-.63,-.51,-.33,-.19,.08,.52]) {
+    const stud=d=>dash(t,.13).map((p,j)=>p+(j===1 ? d : 0));
+    rod(m.black,stud(-.003),stud(.003),.0075);
+    rod(m.metal,stud(.003),stud(.004),.005);
+    rod(m.inner,stud(.004),stud(.005),.0028,.0028,6);
+  }
+  for(const t of [-.73,.155,.61]) tube(m.black,line(16,u=>dash(t,u)),.0025);
 }
