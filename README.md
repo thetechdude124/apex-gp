@@ -20,6 +20,8 @@ Press W, the up arrow, or the controller trigger after lights-out to launch. A n
 
 A/D or the arrow keys steer. S brakes. Space opens DRS on the SF21 and Formula 2 in eligible zones. Shift deploys electric boost on the SF21 and the Prototype Hybrid. C changes camera and H opens the driving guide.
 
+Try the [911 RSR cockpit at Hallberg](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&vehicle=porsche&cam=1). The display stays level as you steer. The red bar shows braking, the green bar shows throttle and the lights across the top turn blue when it's time to shift up. To see the earlier [911 GT3 R cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&view=cockpit&version=previous), choose **Porsche**, **Previous** and **Cockpit** in the showroom.
+
 **Graphics** controls how far away rivals and the time-trial ghost keep their detail. Each of the nine cars has three progressively lighter models. Your own car stays at full detail. In the default chase view, the switches happen at these approximate distances from the camera.
 
 | Graphics | Simplified body and wheels | Coarser bodywork | Long-range silhouette |

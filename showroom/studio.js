@@ -194,7 +194,7 @@ export class Studio {
     if(!data.driver) {
       const [,color,,color2]=CARS[id].options[data.livery];
       data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},this.display);
-    } else if(data.screen) data.screen.material=this.display;
+    } else if(data.screen && !data.cockpit) data.screen.material=this.display;
     for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
     data.driver.visible=pod;
     const position=pod ? data.pod ?? [-.38,(data.roofHeight ?? .94)+.23,0] : data.eye ?? data.driverEye ?? [.34,.80,0];

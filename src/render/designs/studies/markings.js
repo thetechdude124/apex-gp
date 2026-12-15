@@ -25,37 +25,41 @@ export function stripes(k,{id,livery:v},project,steps=42) {
 // Draw the counters into the vinyl so they show the panel underneath.
 export function porscheMark(k,at,ink='#f5f7f9') {
   if(k.low || k.clay) return;
-  k.graphic((g,w,h)=>{
-    g.fillStyle=ink;
-    g.scale(w/786,h/66);
-    g.translate(0,8);
-    const next=()=>{
-      g.fill('evenodd');
-      g.translate(114,0);
-      g.beginPath();
-    };
-    const bowl=()=>{
-      g.roundRect(0,0,100,31,[0,11,11,0]);
-      g.roundRect(14,10,72,11,[0,3,3,0]);
-      g.rect(0,31,14,19);
-    };
+  k.graphic((g,w,h)=>drawPorscheMark(g,w,h,ink),at,12,52,6);
+}
+
+export function drawPorscheMark(g,w,h,ink='#f5f7f9') {
+  g.save();
+  g.fillStyle=ink;
+  g.scale(w/786,h/66);
+  g.translate(0,8);
+  const next=()=>{
+    g.fill('evenodd');
+    g.translate(114,0);
     g.beginPath();
-    bowl(); next();
-    g.roundRect(0,0,100,50,15); g.roundRect(14,10,72,30,4); next();
-    bowl();
-    g.moveTo(71,31); g.lineTo(87,31); g.lineTo(101,50); g.lineTo(84,50); next();
-    g.moveTo(100,0); g.lineTo(100,10); g.lineTo(17,10);
-    g.bezierCurveTo(13,10,13,20,17,20); g.lineTo(87,20);
-    g.quadraticCurveTo(100,20,100,32); g.lineTo(100,38); g.quadraticCurveTo(100,50,87,50);
-    g.lineTo(0,50); g.lineTo(0,40); g.lineTo(83,40);
-    g.bezierCurveTo(87,40,87,30,83,30); g.lineTo(13,30);
-    g.quadraticCurveTo(0,30,0,18); g.lineTo(0,12); g.quadraticCurveTo(0,0,13,0); next();
-    g.roundRect(0,0,100,50,[15,0,0,15]); g.roundRect(14,10,86,30,[4,0,0,4]); next();
-    g.rect(0,0,14,50); g.rect(14,20,72,10); g.rect(86,0,14,50); next();
-    g.rect(0,0,14,50);
-    for(const y of [0,20,40]) g.rect(14,y,86,10);
-    next();
-  },at,12,52,6);
+  };
+  const bowl=()=>{
+    g.roundRect(0,0,100,31,[0,11,11,0]);
+    g.roundRect(14,10,72,11,[0,3,3,0]);
+    g.rect(0,31,14,19);
+  };
+  g.beginPath();
+  bowl(); next();
+  g.roundRect(0,0,100,50,15); g.roundRect(14,10,72,30,4); next();
+  bowl();
+  g.moveTo(71,31); g.lineTo(87,31); g.lineTo(101,50); g.lineTo(84,50); next();
+  g.moveTo(100,0); g.lineTo(100,10); g.lineTo(17,10);
+  g.bezierCurveTo(13,10,13,20,17,20); g.lineTo(87,20);
+  g.quadraticCurveTo(100,20,100,32); g.lineTo(100,38); g.quadraticCurveTo(100,50,87,50);
+  g.lineTo(0,50); g.lineTo(0,40); g.lineTo(83,40);
+  g.bezierCurveTo(87,40,87,30,83,30); g.lineTo(13,30);
+  g.quadraticCurveTo(0,30,0,18); g.lineTo(0,12); g.quadraticCurveTo(0,0,13,0); next();
+  g.roundRect(0,0,100,50,[15,0,0,15]); g.roundRect(14,10,86,30,[4,0,0,4]); next();
+  g.rect(0,0,14,50); g.rect(14,20,72,10); g.rect(86,0,14,50); next();
+  g.rect(0,0,14,50);
+  for(const y of [0,20,40]) g.rect(14,y,86,10);
+  next();
+  g.restore();
 }
 
 function number(k,at,rsr) {

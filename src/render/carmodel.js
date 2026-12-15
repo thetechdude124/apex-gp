@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { ferrariWheel } from './designs/296/cockpit.js';
 import { wheelLabels } from './designs/sf21/controls.js';
+import { porscheCockpit } from './designs/porsche/cockpit.js';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign } from './designs/index.js';
 import { fitRival } from './rivals.js';
@@ -850,9 +851,9 @@ function makeFarCar(vehicle, bodyGeo, paint, axles, own) {
   return far;
 }
 
-// Both generations use the same live steering wheel, driver and animation rig.
+// Both generations share the driver and steering animation rig.
 function mountDriver(group, team, sport, suitMat, rival, own) {
-  const G = wheelGeometry(), S = shared(), closed = !!sport;
+  const G = wheelGeometry(), closed = !!sport;
   const openEye = group.userData.driverEye;
   const sf21 = group.userData.vehicle === 'formA' && !!openEye;
   // driver
@@ -880,83 +881,93 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   if (amg) sw.position.y -= .038;
   const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
   const swSpin = new THREE.Group(); swTilt.add(swSpin);
-  // the driver's own car has the wheel he looks at all race: plate, grips, buttons, rotaries, paddles
-  let gloveMat = S.glove;
-  if (rival) swSpin.add(new THREE.Mesh(G.wheelBody, S.wheelBody));
-  else {
-    swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
-    if (sf21) wheelLabels(swSpin, own);
-    if (!ferrari) [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
-      for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
-    });
-    if (!ferrari) for (const z of amg ? [-.071,.071] : [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
-    for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
-    gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x1d1e22).lerp(new THREE.Color(team.color), 0.14), roughness: 0.78, metalness: 0, emissive: 0x050506 }); // (race gloves: dark suede with a hint of the team colour)
-    if (amg) gloveMat.color.set(0x292d34);
-    own.push(gloveMat);
-  }
-  for (const s of [-1, 1]) {
-    const grip = new THREE.Mesh(G.grip, rival ? S.wheelBody : S.wheelGrip); grip.position.set(0, -0.005, s * 0.135); if (!rival) grip.scale.set(1.15, 1.1, 1.15); swSpin.add(grip);
-    if (rival) { const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(1.5, 1, 0.9); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove); }
+  let cockpit, scr;
+  if (!rival && sport?.vehicle === 'falke') {
+    sw.position.set(sport.eye[0] + .383, sport.eye[1] - .226, sport.eye[2]);
+    swTilt.rotation.z = -.31;
+    cockpit = porscheCockpit(group, swSpin, team, sport);
+    own.push(cockpit);
+    scr = cockpit.screen;
+  } else {
+    const S = shared();
+    // the driver's own car has the wheel he looks at all race: plate, grips, buttons, rotaries, paddles
+    let gloveMat = S.glove;
+    if (rival) swSpin.add(new THREE.Mesh(G.wheelBody, S.wheelBody));
     else {
-      const hand = new THREE.Mesh(handGeometry(s), gloveMat);
-      // Give the SF21 button caps clearance inside the curled fingertips.
-      if (sf21) hand.position.z = .012 * s;
-      swSpin.add(hand);
+      swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
+      if (sf21) wheelLabels(swSpin, own);
+      if (!ferrari) [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
+        for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
+      });
+      if (!ferrari) for (const z of amg ? [-.071,.071] : [-0.05, 0, 0.05]) { const k = new THREE.Mesh(G.wheelKnob, S.wheelKnob); k.position.set(-0.02, z ? -0.04 : -0.046, z); swSpin.add(k); }
+      for (const s of [-1, 1]) { const pd = new THREE.Mesh(G.wheelPaddle, S.carbon); pd.position.set(0.03, 0.0, s * 0.105); swSpin.add(pd); }
+      gloveMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x1d1e22).lerp(new THREE.Color(team.color), 0.14), roughness: 0.78, metalness: 0, emissive: 0x050506 }); // (race gloves: dark suede with a hint of the team colour)
+      if (amg) gloveMat.color.set(0x292d34);
+      own.push(gloveMat);
     }
-  }
-  const scr = new THREE.Mesh(G.display, S.screen);
-  scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);
-  if (ferrari) ferrariWheel(swSpin,sw,scr,G,S,own);
-  if (amg) {
-    // The AMG logger stays on the dash as the wheel rotates. Reparent
-    // the game's live display so timing and shift lights still update.
-    const pod = new THREE.Group();
-    pod.position.set(sport.eye[0]+.461, sport.eye[1]-.146, sport.eye[2]);
-    pod.rotation.z=-.16;
-    const housing=new THREE.Mesh(new THREE.BoxGeometry(.076,.105,.171),S.carbon);
-    own.push(housing.geometry);
-    housing.position.x=.041;
-    pod.add(housing,scr);
-    scr.position.set(-.001,0,0);
-    scr.scale.set(1.44,1.56,1);
-    group.add(pod);
-    // The fasteners, button surrounds and centre badge share one decal.
-    // Keep the grips, thumb buttons, rotaries and paddles three-dimensional.
-    const [c,g]=cnv(1024,512);
-    g.translate(512,256);
-    const disc=(x,y,r,color)=>{
-      g.beginPath(); g.arc(x,y,r,0,2*Math.PI);
-      g.fillStyle=color; g.fill();
-    };
-    for (const sign of [-1,1]) {
-      for (const [x,y] of [[.10,.036],[.104,.008],[.10,-.02]]) {
-        disc(sign*x*4200,-y*4200,49,'#abb2bb');
-        disc(sign*x*4200,-y*4200,44,'#080a0e');
-      }
-      for (const [x,y] of [[.045,.042],[.079,.013],[.047,-.031]]) {
-        disc(sign*x*4200,-y*4200,14,'#777f86');
-        disc(sign*x*4200,-y*4200,8,'#080a0e');
-      }
-      for(let i=0;i<=10;i++) {
-        const a=(i-5)*.367;
-        disc(sign*.071*4200+95*Math.sin(a),168-95*Math.cos(a),7,i===5?'#ff6030':'#e6e8ec');
+    for (const s of [-1, 1]) {
+      const grip = new THREE.Mesh(G.grip, rival ? S.wheelBody : S.wheelGrip); grip.position.set(0, -0.005, s * 0.135); if (!rival) grip.scale.set(1.15, 1.1, 1.15); swSpin.add(grip);
+      if (rival) { const glove = new THREE.Mesh(G.glove, gloveMat); glove.scale.set(1.5, 1, 0.9); glove.position.set(-0.03, 0.0, s * 0.14); swSpin.add(glove); }
+      else {
+        const hand = new THREE.Mesh(handGeometry(s), gloveMat);
+        // Give the SF21 button caps clearance inside the curled fingertips.
+        if (sf21) hand.position.z = .012 * s;
+        swSpin.add(hand);
       }
     }
-    disc(0,0,137,'#060709');
-    disc(0,0,126,'#b9bec3');
-    disc(0,0,116,'#181a1f');
-    for(let i=0;i<3;i++) {
-      g.beginPath(); g.moveTo(-19,11); g.lineTo(0,-117); g.lineTo(19,11);
-      g.fillStyle='#e1e4eb'; g.fill();
-      g.beginPath(); g.moveTo(0,0); g.lineTo(0,-117); g.lineTo(19,11); g.fillStyle='#848991'; g.fill();
-      g.rotate(2*Math.PI/3);
+    scr = new THREE.Mesh(G.display, S.screen);
+    scr.rotation.y = -Math.PI / 2; scr.position.set(rival ? -0.019 : -0.0155, rival ? 0.012 : 0.02, 0); if (!rival) scr.scale.set(1.3, 1.3, 1); swSpin.add(scr);
+    if (ferrari) ferrariWheel(swSpin,sw,scr,G,S,own);
+    if (amg) {
+      // The AMG logger stays on the dash as the wheel rotates. Reparent
+      // the game's live display so timing and shift lights still update.
+      const pod = new THREE.Group();
+      pod.position.set(sport.eye[0]+.461, sport.eye[1]-.146, sport.eye[2]);
+      pod.rotation.z=-.16;
+      const housing=new THREE.Mesh(new THREE.BoxGeometry(.076,.105,.171),S.carbon);
+      own.push(housing.geometry);
+      housing.position.x=.041;
+      pod.add(housing,scr);
+      scr.position.set(-.001,0,0);
+      scr.scale.set(1.44,1.56,1);
+      group.add(pod);
+      // The fasteners, button surrounds and centre badge share one decal.
+      // Keep the grips, thumb buttons, rotaries and paddles three-dimensional.
+      const [c,g]=cnv(1024,512);
+      g.translate(512,256);
+      const disc=(x,y,r,color)=>{
+        g.beginPath(); g.arc(x,y,r,0,2*Math.PI);
+        g.fillStyle=color; g.fill();
+      };
+      for (const sign of [-1,1]) {
+        for (const [x,y] of [[.10,.036],[.104,.008],[.10,-.02]]) {
+          disc(sign*x*4200,-y*4200,49,'#abb2bb');
+          disc(sign*x*4200,-y*4200,44,'#080a0e');
+        }
+        for (const [x,y] of [[.045,.042],[.079,.013],[.047,-.031]]) {
+          disc(sign*x*4200,-y*4200,14,'#777f86');
+          disc(sign*x*4200,-y*4200,8,'#080a0e');
+        }
+        for(let i=0;i<=10;i++) {
+          const a=(i-5)*.367;
+          disc(sign*.071*4200+95*Math.sin(a),168-95*Math.cos(a),7,i===5?'#ff6030':'#e6e8ec');
+        }
+      }
+      disc(0,0,137,'#060709');
+      disc(0,0,126,'#b9bec3');
+      disc(0,0,116,'#181a1f');
+      for(let i=0;i<3;i++) {
+        g.beginPath(); g.moveTo(-19,11); g.lineTo(0,-117); g.lineTo(19,11);
+        g.fillStyle='#e1e4eb'; g.fill();
+        g.beginPath(); g.moveTo(0,0); g.lineTo(0,-117); g.lineTo(19,11); g.fillStyle='#848991'; g.fill();
+        g.rotate(2*Math.PI/3);
+      }
+      const badge=new THREE.Mesh(new THREE.PlaneGeometry(.244,.122),
+        new THREE.MeshStandardMaterial({map:mkTex(c),alphaTest:.42,roughness:.34}));
+      badge.rotation.y=-Math.PI/2; badge.position.set(-.015,0,0);
+      swSpin.add(badge);
+      own.push(badge.geometry,badge.material,badge.material.map);
     }
-    const badge=new THREE.Mesh(new THREE.PlaneGeometry(.244,.122),
-      new THREE.MeshStandardMaterial({map:mkTex(c),alphaTest:.42,roughness:.34}));
-    badge.rotation.y=-Math.PI/2; badge.position.set(-.015,0,0);
-    swSpin.add(badge);
-    own.push(badge.geometry,badge.material,badge.material.map);
   }
   group.add(sw);
   // Arms: shoulder to elbow to glove, re-posed as each frame is drawn so they follow the hands
@@ -986,7 +997,7 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
     }
   }
 
-  return { driver, helmet, swSpin, scr };
+  return { driver, helmet, swSpin, scr, cockpit };
 }
 
 // Park the actual race rig in the showroom. The display is a static sample
@@ -994,7 +1005,19 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
 export function fitShowroomDriver(group, team, display) {
   const data=group.userData, own=[];
   const suit=new THREE.MeshStandardMaterial({ color:new THREE.Color(team.color).multiplyScalar(.45), roughness:.88 });
-  const {driver,scr,swSpin}=mountDriver(group,team,data.eye?data:null,suit,false,own);
+  const {driver,scr,swSpin,cockpit}=mountDriver(group,team,data.eye?data:null,suit,false,own);
+  if (cockpit) data.cockpit = cockpit;
+  else {
+    showroomGloves(swSpin, team, own);
+    scr.material=display;
+  }
+  driver.visible=false;
+  const release=data.dispose;
+  data.dispose=()=>{ release(); suit.dispose(); for(const resource of own) resource.dispose(); };
+  return driver;
+}
+
+function showroomGloves(swSpin, team, own) {
   // Gloves are dark through the knuckles with a seam across the back.
   const G=wheelGeometry();
   const fabric=new THREE.MeshStandardMaterial({color:0x26282e,roughness:.85});
@@ -1015,11 +1038,6 @@ export function fitShowroomDriver(group, team, display) {
       swSpin.add(knuckle);
     }
   }
-  scr.material=display;
-  driver.visible=false;
-  const release=data.dispose;
-  data.dispose=()=>{ release(); suit.dispose(); for(const resource of own) resource.dispose(); };
-  return driver;
 }
 
 // All race cars use the current design and the same camera-aware detail selection.
@@ -1029,7 +1047,7 @@ export function buildCar(team, number, compound = '#ffd400', vehicle = 'formA', 
   const data = group.userData;
   const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(team.color).multiplyScalar(.55), roughness: .92 });
   own.push(suit);
-  const { driver, helmet, swSpin, scr } = mountDriver(group, team, data.eye ? data : null, suit, rival, own);
+  const { driver, helmet, swSpin, scr, cockpit } = mountDriver(group, team, data.eye ? data : null, suit, rival, own);
   const blob = new THREE.Mesh(wheelGeometry().blob, shared().blob);
   blob.rotation.x = -Math.PI / 2;
   blob.position.set(.16,.016,0);
@@ -1040,7 +1058,7 @@ export function buildCar(team, number, compound = '#ffd400', vehicle = 'formA', 
     data.rival.group.add(blob);
   } else group.add(blob);
   const release = data.dispose;
-  Object.assign(data, { driver, helmet, steeringWheel: swSpin, screen: scr, blob,
+  Object.assign(data, { driver, helmet, steeringWheel: swSpin, cockpit, screen: scr, blob,
     dispose() { release(); for (const resource of own) resource.dispose(); },
   });
   return group;
@@ -1111,7 +1129,10 @@ export function buildClassicCar(team, number, compoundColor, vehicle, lodDistanc
     return { mesh: m, side };
   });
 
-  if (!archive && !lodDistance && VEHICLES[vehicle].classId === 'gtc') {
+  const gt3 = archive && vehicle === 'falke';
+  if (gt3) {
+    mirrors.push(rearview(group, sport.eye, S.black, S.chrome, g => own.push(g), [.394, 1.15, -.198]));
+  } else if (!archive && !lodDistance && VEHICLES[vehicle].classId === 'gtc') {
     mirrors.push(rearview(group, sport.eye, S.black, S.chrome, g => own.push(g)));
   }
 
@@ -1174,7 +1195,7 @@ export function buildClassicCar(team, number, compoundColor, vehicle, lodDistanc
     }
   }
 
-  const { driver, helmet, swSpin, scr } = mountDriver(group, team, sport, suitMat, rival, own);
+  const { driver, helmet, swSpin, scr, cockpit } = mountDriver(group, team, gt3 ? {...sport, vehicle} : sport, suitMat, rival, own);
 
   // rain light
   const lightMat = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1010, emissiveIntensity: 0.4 });
@@ -1256,7 +1277,7 @@ export function buildClassicCar(team, number, compoundColor, vehicle, lodDistanc
   group.userData = {
     lampAt,
     eye: sport?.eye, roofHeight: sport?.roofHeight, pod: sport?.pod, vehicle,
-    wheels, flapPivot, rearLight: rl, driver, helmet, steeringWheel: swSpin, blob, paint, halo, mirrors, screen: scr,
+    wheels, flapPivot, rearLight: rl, driver, helmet, steeringWheel: swSpin, cockpit, blob, paint, halo, mirrors, screen: scr,
     dispose() { for (const o of own) o.dispose(); },
   };
   return group;

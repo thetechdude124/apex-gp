@@ -132,7 +132,8 @@ export function falke(vehicle, quality = 1) {
   for (const g of housing.shell.flatMap(both)) add.paint(g);
   for (const g of housing.back.flatMap(both)) add.black(g);
   for (const g of both(rod([mirrorX + 0.05, mirrorY - 0.03, 0.9], [mirrorX + 0.07, 0.87, 0.76], 0.013))) add.black(g);
-  add.black(tube([[cowl + 0.0, 0.815, 0.05], [cowl - 0.3, 1.0, 0.24], [cowl - 0.36, 1.035, 0.3]], 0.006, 5));
+  add.black(tube([[cowl, 0.815, 0.04], [cowl - 0.088, 0.872, 0.19], [cowl - 0.082, 0.864, 0.32]], 0.008, 8));
+  add.black(tube([[cowl - 0.05, 0.841, 0.07], [cowl - 0.082, 0.864, 0.32], [cowl - 0.113, 0.883, 0.57]], 0.006, 8));
   add.black(body.line([[0.0, V('rail', 'top', 0.3)], [0.0, V('rail', 'top', 0.95)], [-0.38, V('rail', 'top', 0.95)], [-0.38, V('rail', 'top', 0.3)], [0.0, V('rail', 'top', 0.3)]], 0.005));
   add.black(rod([-0.5, 1.26, 0.2], [-0.57, 1.42, 0.2], 0.004, 5));
   add.trim(box(nose - 0.005, 0.26, 0.4, 0.04, 0.05, 0.014), box(tail + 0.0, 0.5, -0.52, 0.04, 0.05, 0.014));

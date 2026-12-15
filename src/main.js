@@ -199,6 +199,11 @@ const _sunDir = new THREE.Vector3(), _sunView = new THREE.Vector3(), _flow = new
 const GRADE = { sat: 1.0, con: 1.12, tintLo: [0.975, 0.99, 1.03], tintHi: [1.02, 1.0, 0.975], ca: 0.0012, sharp: 0.45, vig: 0.2, grain: 0.011 };
 const fxFake = +FXQ.get('fxspeed') || 0; // test hook: motion blur as if travelling at this speed (m/s) while standing still
 const fxDemo = FXQ.get('fxdemo'); // test hook: ?fxdemo=smoke|dust|sparks|spray keeps the player's car emitting that effect
+// Falling rain or spray off a wet road, shared by the lens and windscreen.
+function waterOnGlass(speed) {
+  return race.rain > 0.02 ? race.rain : race.wetness > 0.3 && speed > 20 ? race.wetness * 0.3 : 0;
+}
+
 function updatePost(now) {
   prepareRivals(rivalCars, camera, quality.rivals, false, replay ? player : null);
   const v = player.body.speed();
@@ -215,7 +220,8 @@ function updatePost(now) {
     fxCars.push({ mesh: c.mesh, d: c.e === player ? -1 : d, heat: dry && !frozen ? (1 - clamp(cv / 50, 0, 1)) * (0.45 + 0.55 * (c.e.input?.throttle ?? 0)) : 0 });
   }
   fxCars.sort((a, b) => a.d - b.d);
-  const rain = race.rain > 0.02 ? race.rain : race.wetness > 0.3 && v > 20 ? race.wetness * 0.3 : 0; // falling rain, or spray off a wet road
+  const rain = waterOnGlass(v);
+  const behindGlass = playerRig?.wiper && inCockpit(race.player);
   const ang = -Math.PI / 2 + Math.PI * clamp((v - 4) / 22, 0, 1); // drops run down the glass at rest, up and over at speed
   _sunDir.copy(world.sun.position).sub(world.sun.target.position).normalize();
   const sunShare = clamp(world.sun.intensity / 4.6, 0.12, 0.8);
@@ -243,7 +249,7 @@ function updatePost(now) {
     cars: fxCars,
     sunDir: _sunDir, contact: sunShare > 0.3 ? 1 : 0.5, sunShare,
     shimmer: dry && world.sun.intensity > 2.5 ? 0.8 : 0,
-    rain: flight ? 0 : frozen ? rain * 0.6 : rain * (onboard ? 1 : mode === 'TRACKSIDE' ? 0.45 : 0.3),
+    rain: flight || behindGlass ? 0 : frozen ? rain * 0.6 : rain * (onboard ? 1 : mode === 'TRACKSIDE' ? 0.45 : 0.3),
     rainFlow: _flow.set(Math.cos(ang) * 0.5, Math.sin(ang)),
     wet: race.wetness,
     grade: GRADE,
@@ -362,7 +368,7 @@ const rivalCars = [];
 let pitFx = null, lineGrip = 1, drsWas = '', lineOn = true;
 let podium = null, podiumT = 0, pitCam = false;
 let boosting = false, bottoming = 0;
-let mfd = null, sideGlass = null;
+let playerRig = null, mfd = null, sideGlass = null;
 const mirror = new Mirror(renderer);
 const prepareMirror = cam => prepareRivals(rivalCars, cam, quality.rivals, true);
 const probe = new EnvProbe(renderer, scene);
@@ -545,7 +551,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=19`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=20`;
     $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -895,6 +901,7 @@ function startSession(s, inspectionPose) {
     if (world) world.dispose();
     flagFx?.dispose(); flagFx = null; scCar?.dispose(); scCar = null;
     for (const c of cars) { scene.remove(c.mesh); c.mesh.userData.dispose?.(); }
+    playerRig = null;
     if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
     effects.clear();
     cars = [];
@@ -1040,11 +1047,14 @@ function startSession(s, inspectionPose) {
 // The display and mirror glass share the current race instruments and rear camera.
 function setupPlayerCar() {
   const ud = cars.find((c) => c.e === player).mesh.userData;
-  if (mfd) { mfd.tex.dispose(); mfd.mat.dispose(); }
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  mfd = { cv, g: cv.getContext('2d'), tex, mat: new THREE.MeshBasicMaterial({ map: tex }), key: '' };
-  ud.screen.material = mfd.mat;
+  playerRig = ud;
+  if (mfd) { mfd.tex.dispose(); mfd.mat.dispose(); mfd = null; }
+  if (!ud.cockpit) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    mfd = { cv, g: cv.getContext('2d'), tex, mat: new THREE.MeshBasicMaterial({ map: tex }), key: '' };
+    ud.screen.material = mfd.mat;
+  }
   if (sideGlass) for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); }
   sideGlass = ud.mirrors.map(({ mesh, side }) => {
     // each mirror shows its own side of the wide rear view: the far edge of the glass looks furthest out
@@ -1135,6 +1145,11 @@ function poseWheels({mesh, e, brakeHeat}) {
   ud.steeringWheel.rotation.x = -b.delta * 5.5;
 }
 
+function inCockpit(entry) {
+  return entry === player && CAMS[camMode] === 'COCKPIT' && !lookBack && !flight
+    && !pitCam && (!podium || !!replay) && !showroom && introT <= 0;
+}
+
 function syncCars(dt) {
   const T = race.T, now = performance.now();
   const blink = Math.floor(now / 120) % 2 === 0;
@@ -1193,8 +1208,10 @@ function syncCars(dt) {
     if (ud.rival && !e.pit && !c.pitAnim) c.poseDetail = poseWheels;
     else poseWheels(c);
     // hide own helmet in cockpit cam
-    const inCockpit = !flight && e === player && CAMS[camMode] === 'COCKPIT' && !lookBack && !pitCam && !podium;
-    ud.driver.visible = !inCockpit;
+    const inside = inCockpit(e);
+    ud.driver.visible = !inside;
+    if (inside) ud.cockpit?.update(race, e, !!replay, world.night, dt);
+    ud.wiper?.(dt, waterOnGlass(b.speed()), inside);
     if (!!e.crashed !== !!c.wrecked) { // a wreck has lost a front corner (and gets it back if a flashback undoes the crash)
       c.wrecked = !!e.crashed; const pick = (front) => { const k = ud.wheels.map((w, i) => (w.front === front ? i : -1)).filter((i) => i >= 0); return k[Math.floor(Math.random() * k.length)]; };
       c.lost = c.wrecked ? [pick(true), Math.random() < 0.4 ? pick(false) : -1] : [];
@@ -1414,11 +1431,18 @@ function updateCamera(dt) {
     // closed cars carry the camera on the front of the roof; open-wheel cars on the airbox
     const local = pod ? (podAt ? new THREE.Vector3(...podAt) : new THREE.Vector3(-0.38, roofHeight ? roofHeight + 0.23 : 1.17, 0))
       : new THREE.Vector3(...(eye || m.userData.driverEye || [0.34, 0.80, 0]));
+    const instruments = !pod && m.userData.cockpit;
+    if (instruments) {
+      // A few mm of harness travel under load. Keep the view down the
+      // road even when crossing up the steering to catch a slide.
+      local.x -= clamp(b.axS * .00055, -.012, .006);
+      local.z += clamp(b.ayS * .00065, -.014, .014);
+    }
     const lateral = local.z;
     wantNear = pod ? (podAt ? 0.12 : 0.5) : 0.12; // the pod's own housing / airbox is clipped out of view
     camera.position.copy(local.applyMatrix4(camRig.matrix));
     camera.up.set(0, Math.cos(camCamber * 0.55), Math.sin(camCamber * 0.55)).applyQuaternion(yawQ);
-    camera.lookAt(new THREE.Vector3(20, pod ? -0.75 : m.userData.vehicle === 'mercedes' ? -1.16 : 0.32, lateral).applyMatrix4(camRig.matrix));
+    camera.lookAt(new THREE.Vector3(20, pod ? -0.75 : (instruments || m.userData.vehicle === 'mercedes') ? -1.16 : 0.32, lateral).applyMatrix4(camRig.matrix));
     fov = view.fov(mode) + clamp(v / 90, 0, 1) * (pod ? 7 : 6);
   } else if (mode === 'TRACKSIDE') {
     let best = tvSpots[0], bd = 1e9;
@@ -1557,10 +1581,13 @@ function frame(now) {
   } else redrawStatic = true;
   // rear-view image: the strip at the top of the screen and the player's mirrors
   const driving = !podium && !replay && !showroom && introT <= 0 && !pitCam && !race.quali?.done;
+  // Keep the HUD readout when the fitted instruments are cropped or too small.
+  const onDash = driving && !!playerRig?.cockpit && inCockpit(race.player) && camera.fov >= 54 && camera.fov <= 86;
+  $('hud').classList.toggle('onDash', onDash);
   let mirrorDrew = false;
   const showMirror = driving && mirrorOn && mirrorRect && race.entries.length > 1 && !lookBack && CAMS[camMode] !== 'TRACKSIDE';
   $('mirror').style.visibility = showMirror ? 'visible' : 'hidden';
-  if ((showMirror || (driving && CAMS[camMode] === 'COCKPIT')) && !paused) {
+  if ((showMirror || ((driving || replay) && inCockpit(race.player))) && !paused) {
     const pm = cars.find((c) => c.e === race.player).mesh;
     mirrorDrew = !mirror.ready || mirror.tick % mirror.every === 0;
     for (const g of sideGlass) g.mesh.visible = false; // never draw the mirror into itself

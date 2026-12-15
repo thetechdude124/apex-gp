@@ -19,7 +19,8 @@ export class Recorder {
       a[o] = e.rX ?? b.X; a[o + 1] = e.rY ?? b.Y; a[o + 2] = e.rH ?? e.h ?? 0; a[o + 3] = e.rPsi ?? b.psi;
       a[o + 4] = b.vx; a[o + 5] = b.delta; a[o + 6] = e.idx; a[o + 7] = e.d; a[o + 8] = e.grade || 0;
       a[o + 9] = b.rpm; a[o + 10] = e.input?.throttle || 0; a[o + 11] = e.input?.brake || 0;
-      a[o + 12] = (b.drsOpen ? 1 : 0) + 2 * Math.max(0, CODES.indexOf(b.compound)) + (e.pit ? 16 : 0);
+      // Bits 0–4 hold DRS, compound and pit status. Encode reverse as zero.
+      a[o + 12] = (b.drsOpen ? 1 : 0) + 2 * Math.max(0, CODES.indexOf(b.compound)) + (e.pit ? 16 : 0) + ((b.gear + 1) << 5);
     });
     this.times[this.count++] = race.time;
   }
@@ -46,7 +47,8 @@ export class Recorder {
       b.vx = L(4); b.vy = 0; b.r = 0; b.delta = L(5); e.idx = Math.round(A[p + 6]); e.d = L(7); e.grade = L(8);
       b.rpm = L(9); b.axS = 0; b.ayS = 0; b.harvest = 0; b.lockF = false; b.spinR = false; b.slideF = 0; b.slideR = 0;
       e.input = { throttle: L(10), brake: L(11), steer: 0 };
-      const fl = Math.round(A[p + 12]);
+      const fl = Math.round(f === 1 ? B[q + 12] : A[p + 12]);
+      b.gear = (fl >> 5) - 1;
       b.drsOpen = !!(fl & 1); e.replayCompound = CODES[(fl >> 1) & 3]; e.replayPit = !!(fl & 16);
       b.wheelAng += (b.vx / b.p.wheelR) * dt; b.frontWheelAng = (b.frontWheelAng || 0) + (b.vx / b.p.wheelR) * dt;
       e.ghost = 0; e.pit = null; e.s = e.idx * race.T.ds;

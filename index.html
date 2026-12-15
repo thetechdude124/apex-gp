@@ -140,6 +140,13 @@
   #delta.faster { color: #39ff6a; } #delta.slower { color: #ff5252; }
   #minimap { position: absolute; right: 18px; top: 216px; width: 230px; height: 190px; }
   #dash { position: absolute; right: 18px; bottom: 18px; width: 330px; padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: end; }
+  /* Compact backup for the digits a glove can cover in a tight corner. */
+  #hud.onDash :is(#pedals, #revs) { display: none; }
+  #hud.onDash #dash { width: auto; padding: 7px 12px; grid-template-columns: auto auto auto; gap: 10px; align-items: center; }
+  #hud.onDash #speed { min-width: 39px; font-size: 21px; }
+  #hud.onDash #spd small { font-size: 9px; }
+  #hud.onDash #gear { width: 18px; font-size: 24px; }
+  #hud.onDash .bars { display: block; grid-column: auto; border-left: 1px solid #555965; padding-left: 10px; }
   #revs { grid-column: 1 / -1; display: flex; gap: 4px; height: 12px; }
   #revs i { flex: 1; border-radius: 6px; background: #22252d; }
   #revs i.g { background: #00e676; box-shadow: 0 0 8px #00e676; } #revs i.r { background: #ff1744; box-shadow: 0 0 8px #ff1744; } #revs i.p { background: #7c4dff; box-shadow: 0 0 10px #7c4dff; }
