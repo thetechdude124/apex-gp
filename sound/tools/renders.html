@@ -38,9 +38,10 @@ const box = new THREE.Box3(), point = new THREE.Vector3();
 for (const [car, index] of Object.entries({ formA: 2, formB: 3, proto1: 4, proto2: 4, falke: 5, marlow: 2, volante: 8, ashford: 0 })) {
   const team = TEAMS[index];
   // Use the same paint and graphics as the player's default finish.
-  const [, color, , color2] = (finishes[car] ?? finishes.falke).options[baseLivery];
-  const model = finishes[car]
-    ? buildCar({ ...team, color, color2 }, finishes[car].number, '#ffd400', car, false, baseLivery)
+  const finish = finishes[car];
+  const [, color, , color2] = finish?.options[baseLivery] ?? [];
+  const model = finish
+    ? buildCar({ ...team, color, color2 }, finish.number, '#ffd400', car, false, baseLivery)
     : buildCar(team, team.drivers[0][2], '#ffd400', car);
   if (model.userData.blob) model.userData.blob.visible = false;
   scene.add(model);

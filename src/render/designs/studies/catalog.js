@@ -21,6 +21,16 @@ export const STUDIES={
     ['Racing green and bronze','#003e36','#141c21','#fec566'],
   ]),
 };
+// The prototype runs a single homologated body in all four finishes.
+export const oreca={
+  tab:'ORECA', name:'ORECA 07 Gibson', number:37, family:'prototype', source:2, preferred:1,
+  options:[
+    ['Sapphire and red','#142955','#edf2fa','#ed2135'],
+    ['Sun yellow and green','#ffce09','#102025','#00b878'],
+    ['Glacier and blue','#e6edf4','#062450','#0081e9'],
+    ['Carbon and gold','#202328','#f2efe8','#cf9c3e'],
+  ],
+};
 // The 296 uses its own body, with the same finish picker as the RSR.
 export const ferrari = {
   tab:'Ferrari', name:'Ferrari 296 GT3', family:'gt', number:51, preferred:1, source:3,
@@ -31,7 +41,7 @@ export const ferrari = {
     ['Bianco Italia','#eeeeea','#138551','#e61626'],
   ],
 };
-export const finishes = {falke:STUDIES.falke, marlow:STUDIES.marlow, volante:ferrari};
+export const finishes = {falke:STUDIES.falke, marlow:STUDIES.marlow, volante:ferrari, proto2:oreca};
 export const liveries=STUDIES.falke.options.map(([name])=>name);
 export const baseLivery=1;
 export const finishIndex=i=>Number.isInteger(i) && i>=0 && i<liveries.length ? i : baseLivery;
@@ -42,13 +52,13 @@ export function studyLivery(id,index,choice) {
 }
 
 const key='apex-falke-livery-v1';
-const liveryKey=id=>id==='volante' || id==='marlow' ? `apex-${id}-livery-v1` : key;
 try { const old=localStorage.getItem('apex-porsche-livery-v1'); if(old!=null && localStorage.getItem(key)==null) localStorage.setItem(key,old); localStorage.removeItem('apex-porsche-livery-v1'); } catch { /* no storage */ }
+const storageKey=id=>Object.hasOwn(finishes,id) ? `apex-${id}-livery-v1` : key;
 export function readLivery(id='falke') {
   try {
-    const saved=localStorage.getItem(liveryKey(id));
+    const saved=localStorage.getItem(storageKey(id));
     if(saved!==null) return finishIndex(JSON.parse(saved));
-    if(id==='volante' || id==='marlow') return baseLivery;
+    if(id!=='falke') return baseLivery;
     // Carry over only an explicit finish on the winning body. Previous
     // trial selections can never override a game model.
     const old=JSON.parse(localStorage.getItem('apex-showroom-picks-v6'));
@@ -57,7 +67,7 @@ export function readLivery(id='falke') {
 }
 export function saveLivery(choice,id='falke') {
   try {
-    localStorage.setItem(liveryKey(id),JSON.stringify(finishIndex(choice)));
+    localStorage.setItem(storageKey(id),JSON.stringify(finishIndex(choice)));
     return true;
   } catch { return false; }
 }

@@ -8,7 +8,7 @@ const cars = {
   formA: ['Formula A', '1.6 L turbo V6 hybrid'],
   formB: ['Formula B', '3.4 L V6  ·  Single turbo'],
   proto1: ['Prototype Hybrid', 'Hybrid  ·  7-speed sequential'],
-  proto2: ['Prototype V8', '4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
+  proto2: [VEHICLES.proto2.name, 'LMP2  ·  Gibson GK428  ·  4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
   falke: [VEHICLES.falke.name, 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
   marlow: [VEHICLES.marlow.name, 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
   volante: [VEHICLES.volante.name, 'GT  ·  3.0 L twin-turbo V6'],
@@ -54,7 +54,7 @@ function persist(key, obj) {
 }
 
 $('tabs').innerHTML = Object.entries(cars).map(([id, [name]]) =>
-  `<button data-car="${id}"><img src="./cars/${id}.webp?v=14" alt="">${name}</button>`).join('');
+  `<button data-car="${id}"><img src="./cars/${id}.webp?v=15" alt="">${name}</button>`).join('');
 $('cams').innerHTML = cameras.map((name, i) => `<button data-cam="${i}">${name}</button>`).join('');
 
 function profiles() { return ROUNDS[round][carId]; }
@@ -100,7 +100,7 @@ function render() {
   $('cams').firstElementChild.textContent = CLOSED[carId] ? 'Roof cam' : 'T-cam';
   for (const btn of $('cams').children) btn.setAttribute('aria-pressed', CAMS[btn.dataset.cam] === cam);
   for (const btn of $('modes').children) btn.setAttribute('aria-pressed', btn.dataset.mode === mode);
-  $('gearMix').hidden = carId !== 'falke' && carId !== 'volante' && carId !== 'marlow';
+  $('gearMix').hidden = !['falke', 'volante', 'marlow', 'proto2'].includes(carId);
   for (const btn of $('gearMix').children) btn.setAttribute('aria-pressed', btn.dataset.mix === gearbox);
   $('gearHint').hidden = gearbox !== 'only' || !['manual', 'rev'].includes(mode);
   $('gearHint').textContent = mode === 'rev' ? 'Select a driving mode to engage the gears.' : 'Press W or Throttle to get moving.';
@@ -146,7 +146,7 @@ function changeCar(id, option, reference) {
   $('speed').max = params.rpmMax;
   $('speed').value = params.rpmMax * .8;
   $('title').textContent = VEHICLES[id].name;
-  $('car').src = './cars/' + id + '.webp?v=14';
+  $('car').src = './cars/' + id + '.webp?v=15';
   reset();
   showRound(round, option, reference);
 }
@@ -364,7 +364,7 @@ addEventListener('keydown', e => {
     e.preventDefault();
     if (!e.repeat) $('start').click();
   } else if (!e.repeat) {
-    if (/^[1-4]$/.test(key)) select(+key - 1);
+    if (/^[1-5]$/.test(key)) select(+key - 1);
     if (key === 'a' || key === 'b') compare(key === 'a' ? 0 : 1);
     if (key === 'c') setCam(CAMS[(CAMS.indexOf(cam) + 1) % CAMS.length]);
     if (key === 'm') $('mute').click();

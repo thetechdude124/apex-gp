@@ -10,6 +10,7 @@
 // cabin, the car's own bodywork, or a hundred metres of air.
 import { loadOnboard, onboardRevision } from './falke-bank.js';
 import { loadEvoBank, evoRevision } from './marlow-bank.js';
+import { loadGibsonBank, gibsonRevision } from './gibson-bank.js';
 
 const WHEEL_R = 0.34;
 
@@ -81,11 +82,14 @@ function loadWorklet(ctx, url) {
 export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
   let bank = null;
   const evo = voice.onboard?.bank === 'marlow';
+  const gibson = voice.onboard?.model === 'gibson';
+  const model = evo ? 'marlow' : gibson ? 'gibson' : 'falke';
   if (voice.onboard) {
     try {
+      const revision = evo ? evoRevision : gibson ? gibsonRevision : onboardRevision;
       [bank] = await Promise.all([
-        evo ? loadEvoBank() : loadOnboard(voice.onboard.model),
-        loadWorklet(ctx, new URL(evo ? './marlow-worklet.js?v=' + evoRevision : './falke-worklet.js?v=' + onboardRevision, workletUrl)),
+        evo ? loadEvoBank() : gibson ? loadGibsonBank() : loadOnboard(voice.onboard.model),
+        loadWorklet(ctx, new URL(`./${model}-worklet.js?v=${revision}`, workletUrl)),
       ]);
     } catch (error) {
       // A missing recording or processor must not silence the entire grid.
@@ -99,7 +103,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
   // A mid-lap comparison starts at the running engine's speed and load.
   const start = { rpm: initial ? initial.rpm * scale : v.rpmIdle, load: initial?.throttle ?? 0, pitch: initial?.pitch ?? 1 };
-  const node = new AudioWorkletNode(ctx, bank ? (evo ? 'apex-marlow' : 'apex-falke') : voice.measured ? 'apex-orders' : 'apex-engine', {
+  const node = new AudioWorkletNode(ctx, bank ? 'apex-' + model : voice.measured ? 'apex-orders' : 'apex-engine', {
     numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], parameterData: start,
     processorOptions: { voice: v, bank, seed: Math.floor(Math.random() * 2 ** 32), start },
   });

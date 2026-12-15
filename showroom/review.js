@@ -26,12 +26,14 @@ export function readReview() {
   const notes=Array.isArray(stored?.notes) ? stored.notes.filter(n =>
     n && Object.hasOwn(lineup,n.car) && (n.index===CURRENT || n.index===PREVIOUS)
       && typeof n.text==='string' && typeof n.part==='string') : [];
-  const drafts=stored?.drafts || {};
-  // Reviews saved before the 296 had a finish picker used one draft.
-  const old='volante-'+CURRENT, key296=draftId('volante',CURRENT,baseLivery);
-  if(drafts[old] && !drafts[key296]) {
-    drafts[key296]={...drafts[old],livery:baseLivery};
-    delete drafts[old];
+  const drafts={...stored?.drafts};
+  // Preserve the single current-model draft from before each finish picker.
+  for(const id of ['volante','proto2']) {
+    const old=id+'-'+CURRENT, target=draftId(id,CURRENT,baseLivery);
+    if(drafts[old] && !drafts[target]) {
+      drafts[target]={...drafts[old],livery:baseLivery};
+      delete drafts[old];
+    }
   }
   return {notes,drafts};
 }

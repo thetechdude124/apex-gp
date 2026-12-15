@@ -15,14 +15,14 @@ Start with the [Porsche 911 RSR Spa cockpit](http://127.0.0.1:8123/sound/?round=
 | 3 · Overrun | The whine comes forward on lift and under engine braking. |
 | 4 · Spa onboard | Listen for the stereo flat-six opening up on throttle and the final drive climbing through the ignition cut. |
 
-Press **1–4** for the new versions, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
+Press **1–4** for the original options or **5** for the ORECA onboard in Round 3, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
 
 | Car | Race default (Round 3 unless marked) | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- | --- |
 | F1 | 1 · Aston Martin Long sweep | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
 | F2 | 2 · Mecachrome Pickup | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
 | LMP1 | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
-| LMP2 | 4 · V8 Flat-plane (Round 1) | 2 · V8 Endurance | 3 · V8 Low end |
+| LMP2 | 5 · Gibson GK428 onboard | 2 · V8 Endurance | 3 · V8 Low end |
 | Porsche 911 RSR | 4 · Spa onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
 | McLaren 720S GT3 EVO | 1 · 720S GT3 EVO Onboard | 1 · Long primaries Pulse | 2 · Long primaries Bass |
 | Ferrari 296 GT3 | 4 · 296 GT3 Onboard | 1 · Split banks Pulse | 2 · Split banks Low growl |
@@ -33,7 +33,7 @@ Use **1st** and **2nd** to rank versions independently for each round. Press a r
 ## Compare sounds
 
 1. Pick a car and press **Start engine**. Auto lap starts at idle, launches, runs through the gears and brakes.
-2. Press **1–4** or select a profile to switch while the car keeps moving. **Hold RPM** lets you compare at a fixed speed and load. Try lifting the load slider after holding it at 100%.
+2. Press **1–4** (**1–5** for Round 3 LMP2) or select a profile to switch while the car keeps moving. **Hold RPM** lets you compare at a fixed speed and load. Try lifting the load slider after holding it at 100%.
 3. **You drive** uses W / ↑ and S / ↓ for the throttle and brake. **Free rev** puts the car in neutral. Touch controls appear in both modes.
 4. Press **C** to change the microphone, **M** to mute or **Space** to pause. Trackside follows a moving car through a fly-by. Restart returns Auto lap to the same standing start.
 5. **Use in game** saves one choice per car. Load the game in the same browser on the same site and port to hear your choices. Clear a bookmark to return to the race default listed above. Local choices and the hosted game have separate storage.
@@ -42,7 +42,7 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## What the profiles model
 
-Most profiles use real-time synthesis. The Porsche 911 RSR and Ferrari 296 GT3 race defaults use separate recordings and synthesized transmissions. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
+Most profiles use real-time synthesis. The ORECA 07 Gibson, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
@@ -72,6 +72,23 @@ The clean windows span roughly 4,000–7,550 rpm. The end cycles extend in pitch
 
 To rebuild the 246 kB bank from the untrimmed recording, install FFmpeg, NumPy and SciPy and run `python3 sound/tools/build-marlow.py /path/to/mclaren.m4a`. Run `node --test tests/marlow-sound.test.mjs tests/surfaceSound.test.mjs` for ten-second isolated holds, upshifts, downshifts and kerb contacts on all eight circuits.
 
+## ORECA 07 Gibson
+
+[Round 3, option 5](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=oreca&cam=1&opt=5&mode=auto) is the race default. It has a separate ID so all twelve existing LMP2 choices still play. **Hold RPM** sweeps between overrun, part throttle and full power. Try 7,620 and 7,980 RPM to hear the second crank order give way to the higher harmonics. **Gears only** isolates the transmission.
+
+The [builder](tools/build-gibson.py) follows the supplied 101.54-second stereo onboard. A 4,096-sample Hann window and 32 weighted half orders track the speed every 10 ms. In four-stroke terms one cycle is 720 degrees, so the strong fourth harmonic of that cycle is twice the crankshaft frequency. The eighth harmonic is the firing frequency of the V8. No telemetry came with the recording. Load assignments and gear engagement times are inferred.
+
+Each clean span is resampled by crank angle. Eight-cycle windows provide the stereo phase and the energy of each engine order. The builder subtracts the estimated local floor and reconstructs the upper sidebands with fresh phases. The bank contains 16 power, six part-throttle and nine overrun spectra. It stores no timeline, shift clips or residual microphone track. Below the lowest sample and above the highest sample in each load range, the processor extends the nearest spectrum to the game's RPM. The six-speed whine, casing resonances, cuts and shift transients are modeled. The transmission ratios are approximations. The dry and wet contact sounds still come from the game's tyre positions.
+
+Use Python with NumPy, SciPy and ffmpeg to rebuild from the original audio. Only the processed bank ships with the game.
+
+```sh
+python3 sound/tools/build-gibson.py /path/to/lmp2.m4a
+GIBSON_REPORT=1 node --test tests/gibson-sound.test.mjs
+```
+
+The extended test holds each RPM band and midpoint for ten seconds, including the two load blends. It reports peak amplitude and the range of bass and full-band levels in dB over five-cycle windows. Bump `gibsonRevision` in [the loader](../src/sound/gibson-bank.js) whenever either the binary or processor changes. The procedural V8 backs up the onboard if either file fails to load.
+
 ## Porsche 911 RSR onboard
 
 Round 3, option 4 uses the supplied [Le Mans Ultimate Porsche 911 GT3 R (LMGT3) gameplay at Spa](https://www.youtube.com/watch?v=VkwMZ-4gl6g). The visual reference is the RSR-19. The recording determines the sound. The game keeps its 8,500 rpm limiter, existing gear ratios and saved profile IDs.
@@ -91,4 +108,4 @@ The game fetches `assets/sound/falke.bin` only when this profile is used. If the
 - `sound/drive.js` exercises the engines with the game’s gear ratios, power, mass and drag. No race physics changes are needed.
 - `sound/tools/renders.html` creates the static car art from the game models. Click a car to save its WebP into `sound/cars/`.
 
-Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/marlow-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.
+Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/marlow-sound.test.mjs tests/gibson-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.

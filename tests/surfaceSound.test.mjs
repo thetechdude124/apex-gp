@@ -103,7 +103,23 @@ test('296 GT3 kerb sound needs real tyre contact and vanishes on clean asphalt',
   assert.equal(contacts(0), null);
 });
 
-for (const vehicle of ['falke', 'marlow']) test(vehicle + ' kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
+test('ORECA 07 kerb strikes require tyre contact, including in the wet', () => {
+  for (const weather of ['dry', 'wet']) {
+    const session = new Race(T, { mode: 'trial', weather, grid: [{ isPlayer: true, vehicle: 'proto2' }] });
+    const at = offset => {
+      session.place(session.player, 1749, offset, 40);
+      return tyreContacts(session, session.player, 'COCKPIT');
+    };
+    assert.equal(at(0), null);
+    const left = at(6.15);
+    assert.deepEqual(left.wheels.map(w => w?.material), ['kerb', undefined, 'kerb', undefined]);
+    assert.ok(rms(render(left)) > .001);
+    assert.equal(at(0), null);
+    assert.equal(rms(render(null)), 0);
+  }
+});
+
+for (const vehicle of ['falke', 'marlow', 'proto2']) test(vehicle + ' kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
   // Left kerbs, in lap metres. Vallmar and Hallberg use the sound profile's spacing.
   const passes = {
     vallmar: [735, undefined], hallberg: [575, undefined], styria: [357, .5], valles: [792, 1],

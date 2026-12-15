@@ -14,9 +14,10 @@ export function showModel(id,version,{clay,onboard,livery}={}) {
     return buildDesign(id,defaultDesign[id],{clay,onboard,livery});
   }
   const {number,predecessor}=lineup[id];
-  // The archived McLaren keeps the charcoal and lime in its December preview.
+  // Keep both archived paint schemes independent of current race colours.
   const [,primary,,accent]=CARS[id].options[studyLivery(id,defaultDesign[id])];
-  const [color,color2]=id==='marlow'?['#272f3b','#ccff29']:[primary,accent];
+  const [color,color2]=id==='marlow'?['#272f3b','#ccff29']
+    : id==='proto2'?['#fd5613','#fec929']:[primary,accent];
   const team={name:'Apex GP',pace:0,liveryKey:'showroom/'+id,
     color:clay?'#aaa9a7':color,color2:clay?'#aaa9a7':color2};
   if(predecessor) originalHybrid ??= {...hybrid('hybrid'),id:'hybrid',params:{a:1.68,b:1.46}};

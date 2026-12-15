@@ -58,9 +58,12 @@ export function buildHeadlights(scene, cars, { pool = 4, floodlit = false } = {}
         const m = r.c.mesh;
         _f.set(1, 0, 0).applyQuaternion(m.quaternion);
         _c.copy(camera.position).sub(m.position);
-        const dist = _c.length(), facing = _f.dot(_c) / Math.max(dist, 1e-3);
+        const dist = _c.length(), forward = _f.dot(_c), facing = forward / Math.max(dist, 1e-3);
         // the flare is the lamp seen from in front; it grows a little with distance so far cars still read as lights
-        const show = THREE.MathUtils.smoothstep(facing, 0.02, 0.45);
+        // A roof camera or driver may be ahead of the car origin while
+        // still sitting behind the lenses. Keep the actual beam on.
+        const show = THREE.MathUtils.smoothstep(facing, 0.02, 0.45)
+          * THREE.MathUtils.smoothstep(forward, r.at[0], r.at[0] + .35);
         r.mat.opacity = show;
         const size = (r.closed ? 0.42 : 0.3) * (0.7 + 0.6 * show) * (1 + Math.min(dist, 260) * 0.012);
         for (const sp of r.sprites) { sp.visible = show > 0.01; sp.scale.setScalar(size); }

@@ -12,10 +12,10 @@ for(const target of document.querySelectorAll('[data-icon]')) target.outerHTML=i
 
 const query=new URLSearchParams(location.search);
 const review=readReview();
-let raceLivery=readLivery(parseSelection(query).id);
-let {id,index,comparing,livery}=parseSelection(query,raceLivery);
+let {id,index,comparing,livery}=parseSelection(query);
+let raceLivery=readLivery(id);
 let neutral=false, all=false, editing=null, type='Note';
-const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=14';
+const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=15';
 const draftKey=()=>draftId(id,index,livery);
 const visibleVersions=()=>comparing?[index,1-index]:[index];
 let toastTimer;

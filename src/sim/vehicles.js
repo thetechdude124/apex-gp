@@ -31,7 +31,7 @@ export const VEHICLES = {
     driveGrip: 1, brakeGrip: 1, aeroGripX: 1,
     rpmMax: 9400, rpmIdle: 3000, gears: [24, 36, 49, 61, 72, 83, 96],
   } },
-  proto2: { name: 'Prototype V8', classId: 'proto2', params: {
+  proto2: { name: 'ORECA 07 Gibson', classId: 'proto2', params: {
     mass: 955, Iz: 1310, a: 1.61, b: 1.4, h: .33, ClA: 3.14, CdA: 1.07, mu: 1.6,
     P: 421e3, steerP: 407e3, ersP: 0, ersCap: 0, drsCd: 0, drsCl: 0, brakeForce: 39500,
     driveGrip: 0.90, brakeGrip: 0.94, aeroGripX: 0.62,
@@ -59,7 +59,7 @@ export const VEHICLES = {
 };
 
 // Car ids before the cars were renamed, still found in saved settings and shared links.
-export const OLD_IDS = { f1: 'formA', f2: 'formB', lmp1: 'proto1', lmp2: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford' };
+export const OLD_IDS = { f1: 'formA', f2: 'formB', lmp1: 'proto1', lmp2: 'proto2', oreca: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford' };
 export function vehicleId(id) {
   // Old links, saved grids and rooms used the retired prototype ID.
   if (id === 'hybrid') return 'proto1';
@@ -68,7 +68,7 @@ export function vehicleId(id) {
 }
 
 // Public links use the make, while saved liveries, rooms and lap times keep their original keys.
-export const vehicleSlug = id => id === 'falke' ? 'porsche' : id === 'marlow' ? 'mclaren' : id === 'volante' ? 'ferrari' : id;
+export const vehicleSlug = id => id === 'falke' ? 'porsche' : id === 'marlow' ? 'mclaren' : id === 'volante' ? 'ferrari' : id === 'proto2' ? 'oreca' : id;
 
 // A class lock still allows different models within the host's class (e.g. two GT makes).
 export function roomVehicle(requested, hostVehicle, fieldType) {

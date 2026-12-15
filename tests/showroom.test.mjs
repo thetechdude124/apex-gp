@@ -271,6 +271,35 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
     assert.equal(colors.size,4);
     assert.equal(studyLivery('marlow',2),1);
   });
+
+  await t.test('the four ORECA 07 paints keep the same ELMS envelope, wheel centres and camera anchors', async()=>{
+    const { Box3 }=await import('three');
+    const near=(a,b,tol=.0001)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b);
+    const colors=new Set();
+    for(let livery=0;livery<4;livery++) {
+      const car=buildDesign('proto2',defaultDesign.proto2,{low:true,livery});
+      const data=car.userData;
+      try {
+        const {min,max}=new Box3().setFromObject(car,true);
+        near(max.x-min.x,4.745);
+        near(max.z-min.z,1.895,.004); // arch edging and fixings
+        near(min.y,0);
+        near(max.y,1.096,.002); // the camera sits above the 1.045 m body
+        const [fl,fr,rl,rr]=data.wheels.map(w=>w.steer.position);
+        near(fl.x-rl.x,3.005);
+        near(fr.z-fl.z,1.570);
+        near(rr.z-rl.z,1.550);
+        near(fr.y,.335);
+        near(rr.y,.350);
+        assert.ok(data.eye[1]<1 && data.eye[2]<0 && data.pod[1]>max.y);
+        assert.equal(data.mirrors.length,2);
+        assert.equal(data.livery,livery);
+        colors.add(data.paint.color.getHexString());
+      } finally { data.dispose(); }
+    }
+    assert.equal(colors.size,4);
+  });
+
   await t.test('all four 911 finishes share Candidate 3 geometry and retain independent graphics',()=>{
     const body=new Set(), graphics=new Set(), colors=new Set();
     for(let livery=0;livery<4;livery++) {
@@ -309,6 +338,9 @@ test('all playable cars offer only the installed version and a dated historical 
   for(const id of Object.keys(lineup)) {
     assert.equal(parseSelection(new URLSearchParams({car:vehicleSlug(id)})).id,id);
   }
+  assert.equal(lineup.proto2.name,'ORECA 07 Gibson');
+  assert.equal(vehicleSlug('proto2'),'oreca');
+  for(const alias of ['lmp2','proto2','oreca']) assert.equal(vehicleId(alias),'proto2');
   assert.equal(lineup.falke.name,'Porsche 911 RSR');
   assert.equal(lineup.falke.previousName,'Porsche 911 GT3 R');
   const dir=new URL('../showroom/previews/',import.meta.url);
@@ -319,7 +351,7 @@ test('all playable cars offer only the installed version and a dated historical 
     assert.equal(car.previousId,lmp?'hybrid':id);
     assert.equal(car.date,'Dec 8, 2026');
     for (const i of versions.keys()) {
-      assert.equal(hasLiveries(id,i),['falke','marlow','volante'].includes(id) && i===CURRENT);
+      assert.equal(hasLiveries(id,i),['falke','marlow','volante','proto2'].includes(id) && i===CURRENT);
       for (const choice of hasLiveries(id,i)?[0,1,2,3]:[undefined]) {
         const file=previewName(id,i,choice)+'.webp';
         files.push(file);
@@ -364,6 +396,10 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
     if (original) Object.defineProperty(globalThis, 'localStorage', original);
     else delete globalThis.localStorage;
   });
+  const p2Draft={part:'Mirrors',text:'Keep the mirrors'};
+  writeReview({notes:[],drafts:{'proto2-0':p2Draft}});
+  assert.deepEqual(readReview().drafts,{[draftId('proto2',CURRENT,1)]:{...p2Draft,livery:1}});
+  writeReview({notes:[],drafts:{}});
   const previous={'falke':3,'ashford':3,'volante':1,'marlow':2};
   const oldPin={car:'falke',index:3,type:'Change',part:'Rear end',text:'Revise',pin:[-2,.65,.4]};
   data.set('apex-showroom-picks-v1','{"formA":0}');
@@ -384,6 +420,13 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   const review=readReview();
   assert.deepEqual(review,{notes:[],drafts:{}});
   assert.equal(readLivery(),1);
+  assert.equal(readLivery('proto2'),1);
+  assert.equal(saveLivery(3,'proto2'),true);
+  assert.equal(readLivery(),1);
+  assert.equal(readLivery('proto2'),3);
+  assert.equal(parseSelection(new URLSearchParams('car=oreca')).livery,3);
+  assert.equal(parseSelection(new URLSearchParams('car=proto2&livery=1')).livery,0);
+  assert.equal(readLivery('proto2'),3);
   const clean=report(review).json;
   assert.equal(clean.revision,10);
   assert.deepEqual(clean.previousRound.picks,retired);

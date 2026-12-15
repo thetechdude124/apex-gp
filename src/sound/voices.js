@@ -414,6 +414,13 @@ export const VOICES = {
     evolve(lowEndV8, 'proto8-stint', 'V8 · Endurance', 'Long pipes pull the V8 down into a round, continuous growl.', {
       outlet: [5.27, 1270, .65, .46], pipes: [3.63, 4.28], bank: .55, airbox: 358, returnMs: 3.41,
       peaks: [161, 382, 853, 1830], body: 1.21, length: 1.1, level: .89 }),
+    // Append the onboard so existing Lab links, rankings and saved voices
+    // still refer to the same takes. A procedural NA V8 backs up the bank.
+    { onboard: { model: 'gibson' }, ...evolve(enduranceV8, 'gk428-onboard', 'Gibson GK428 · Onboard',
+      'Stereo 4.2 L V8 with distinct lift, part-load and full-power cycles and a six-speed transaxle.', {
+        straight: { gain: .045, caseHz: 1790, edge: .26, coast: 1.18, final: .54 },
+        outlet: [3.85, 2740, .52, .95], pipes: [2.82, 3.41], bank: .7, airbox: 544,
+        peaks: [259, 661, 1240, 1850], returnMs: 2.62, intake: 1.32, lift: .91, level: 1.07 }) },
   ],
   falke: [
     evolve(howl, 'boxer-sequential', 'Straight-cut · Six-speed', 'Long trumpets over a clear gear whine that steps down on every upshift.', {
@@ -479,7 +486,7 @@ export const PICKS = {
   formA: 'cu-sweep',
   formB: 'fb-punch',
   proto1: 'proto6-stint',
-  proto2: 'v8-sprint',
+  proto2: 'gk428-onboard',
   falke: 'boxer-crown',
   marlow: 'long-beat',
   volante: 'split-lift',

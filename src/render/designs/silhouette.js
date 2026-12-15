@@ -53,13 +53,29 @@ function canopy(k, [front,a,b,rear,belt,h,w,cap], paint=k.m.paint) {
   }
 }
 
-function prototype(k, {a,b,nose,tail,p2,index}, {tip,tipH,breadth,roof,finTop,end,peak,wing:foil}) {
+function oreca(k,{a,b,nose,tail}) {
+  const {m,loft,box,plate}=k;
+  loft(m.paint,[[tail,.22,.37,.54],[-b,.1,.625,.53],[.8,.09,.54,.56],
+    [a,.1,.528,.52],[nose-.05,.08,.148,.56]],1,8,8);
+  for(const s of sides) {
+    loft(m.paint,[[tail,.13,.6,.18,.75],[-b,.1,.748,.231,.708],[.53,.12,.482,.216,.71],
+      [a,.1,.723,.192,.75],[2.238,.09,.616,.18,.748]],s,9,8);
+    box(m.accent,[0,.324,s*.918],[1.66,.066,.015]);
+    box(m.red,[tail,.17,s*.784],[.015,.033,.217]);
+  }
+  box(m.carbon,[(nose+tail)/2,.069,0],[nose-tail,.052,1.884]);
+  box(m.inner,[tail+.079,.29,0],[.148,.201,1.847]);
+  plate(m.paint,[[-1.667,.39],[-1.663,1.034],[.673,1.034],[.649,.521]],0);
+  canopy(k,[1.427,.761,.12,-.31,.547,.964,.421,.287]);
+  box(m.carbon,[-1.971,.898,0],[.339,.045,1.835],-.243);
+}
+function prototype(k, {a,b,nose,tail,index}, {tip,tipH,breadth,roof,finTop,end,peak,wing:foil}) {
   const {m,loft,box,plate} = k;
   loft(m.paint,[[tail,.2,.52,.66],[-b,.09,.67,.58],[.8,.09,.54,.59],
     [a,.14,.52,breadth+.1],[tip,.12,tipH,breadth*.68]],1,8,8);
   for(const s of sides) {
     loft(m.paint,[[tail,.17,.52,.24,.69],[-b,.11,.81,.27,.66],
-      [.45,.12,.57,.29,.65],[a,.1,p2 ? .772 : .797,.21,.72],[nose-.04,.12,.32,.15,.76]],s,8,8);
+      [.45,.12,.57,.29,.65],[a,.1,.797,.21,.72],[nose-.04,.12,.32,.15,.76]],s,8,8);
     box(m.accent,[0,.42,s*.934],[1.65,.055,.014]);
     box(m.red,[tail-.03,.46,s*.71],[.025,.034,.38]);
   }
@@ -161,6 +177,7 @@ function gt(k, spec, shell) {
 
 export function silhouette(k,spec,profile,wheels) {
   if (spec.open) formula(k,spec);
+  else if (spec.p2) oreca(k,spec);
   else if (spec.family==='prototype') prototype(k,spec,profile);
   else gt(k,spec,profile);
   for(const w of wheels) {

@@ -227,3 +227,27 @@ test('mirror history does not keep the main view on the coarser model', () => {
   assert.equal(r.mirrorLevel,3);
   assert.equal(r.mainLevel,2);
 });
+
+test('onboard cameras sit behind the headlight flares while the beam stays on', async t => {
+  const { buildHeadlights } = await import('../src/render/headlights.js');
+  const { Scene } = await import('three');
+  // No DOM in the geometry tests. The flare map only needs gradient stops.
+  const gradient = { addColorStop() {} };
+  const ctx = { createRadialGradient: () => gradient, createLinearGradient: () => gradient, fillRect() {} };
+  const old = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  t.after(() => { if (old) globalThis.document = old; else delete globalThis.document; });
+  const scene = new Scene(), camera = new PerspectiveCamera();
+  const mesh = buildDesign('proto2', defaultDesign.proto2, {low:true});
+  const lights = buildHeadlights(scene, [{mesh}], {pool:1});
+  try {
+    const flares = mesh.children.filter(node => node.isSprite);
+    assert.equal(flares.length, 2);
+    for (const at of [mesh.userData.eye, mesh.userData.pod, [-6, 2, 0], [8, 2, 0]]) {
+      camera.position.set(...at);
+      lights.update(camera, mesh);
+      assert.equal(scene.children.find(node => node.isSpotLight).intensity > 0, true);
+      for (const sprite of flares) assert.equal(sprite.visible, at[0] > mesh.userData.lampAt[0]);
+    }
+  } finally { lights.dispose(); mesh.userData.dispose(); }
+});

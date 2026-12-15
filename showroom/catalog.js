@@ -1,6 +1,6 @@
 import { VEHICLES, OLD_IDS } from '../src/sim/vehicles.js';
 import { CARS } from '../src/render/designs/catalog.js';
-import { baseLivery, finishIndex, finishes } from '../src/render/designs/studies/catalog.js';
+import { baseLivery, finishIndex, finishes, readLivery } from '../src/render/designs/studies/catalog.js';
 
 export const CURRENT=0, PREVIOUS=1;
 export const versions=['Current','Previous'];
@@ -35,6 +35,6 @@ export function parseSelection(query, savedLivery) {
   const index=query.get('version')==='previous'?PREVIOUS:CURRENT;
   const comparing=!query.has('design') && query.get('compare')==='1';
   const finish=Number(query.get('livery'))-1;
-  const livery=finishIndex(Object.hasOwn(finishes,id) && finish>=0?finish:savedLivery);
+  const livery=finishIndex(Object.hasOwn(finishes,id) && finish>=0?finish:(savedLivery ?? readLivery(id)));
   return {id,index,comparing,livery};
 }
