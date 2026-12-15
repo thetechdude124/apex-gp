@@ -612,7 +612,8 @@ function setupMenu() {
 // what START will do, in one line under the button
 function goLabel() {
   const def = TRACKS.find((t) => t.id === selTrack), trial = cfg.get('mode') === 'trial';
-  $('goSub').textContent = `${def.name} · ${trial ? 'Time trial' : `${clamp(+$('laps').value || 5, 1, 50)} laps`}`;
+  { const n = clamp(+$('laps').value || 5, 1, 50), laps = `${n} lap${n === 1 ? '' : 's'}`;
+    $('goSub').textContent = `${def.name} · ${trial ? 'Time trial' : $('grid').value === 'quali' ? `one qualifying lap, then ${laps}` : laps}`; }
 }
 
 function driverProfile() {

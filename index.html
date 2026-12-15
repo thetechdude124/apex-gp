@@ -73,11 +73,19 @@
   #go small { display: block; font-size: 11.5px; font-weight: 600; font-style: normal; letter-spacing: .4px; opacity: .9; margin-top: 3px; }
   #mpBtn { background: rgba(20,32,46,.9); border: 1px solid #2b6fb0; color: #fff; border-radius: 8px; padding: 10px; font-weight: 800; letter-spacing: 1.3px; font-size: 13px; } #mpBtn:hover { background: #1b3a5c; border-color: #6db6ff; }
   #mpBtn small { color: #9cc4ea; font-weight: 400; letter-spacing: 0.3px; font-size: 11.5px; margin-left: 8px; }
-  #setup { border-top: 1px solid rgba(255,255,255,.1); padding-top: 9px; }
+  #setup { border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 8px 10px; background: rgba(255,255,255,.04); }
+  #setup:not([open]):hover { border-color: rgba(255,255,255,.4); }
+  #setup summary i { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; color: #fff; border: 1px solid #4a505c; border-radius: 5px; padding: 2px 7px; flex-shrink: 0; }
+  #setup[open] summary i { visibility: hidden; }
+  #setup[open] summary { margin-bottom: 8px; }
+  .step { font-size: 10.5px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #c9ced8; }
+  .carpick .step { position: absolute; top: 8px; left: 10px; z-index: 1; }
+  .tstep { flex-shrink: 0; margin: 0 2px -4px; text-shadow: 0 1px 6px #000; }
+  #mode button small { display: block; font-size: 10px; font-weight: 600; letter-spacing: .2px; text-transform: none; opacity: .75; margin-top: 1px; }
   #setup summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #fff; }
   #setup summary::-webkit-details-marker { display: none; }
   #setup summary::before { content: '▸'; color: var(--red); } #setup[open] summary::before { content: '▾'; }
-  #setup summary span { margin-left: auto; color: #9aa0aa; font-weight: 600; letter-spacing: .3px; text-transform: none; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #setup summary span { margin-left: auto; min-width: 0; color: #9aa0aa; font-weight: 600; letter-spacing: .3px; text-transform: none; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #setup summary:hover span { color: #fff; }
   .setgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px 12px; margin-top: 11px; }
   @media (min-width:861px) and (max-height:960px) { .setgrid { row-gap: 6px; } }
@@ -553,17 +561,18 @@
     </section>
     <section class="settings">
       <div class="carpick full">
+        <span class="step">Your car</span>
         <img id="carPic" alt="" decoding="async">
         <button id="carPrev" aria-label="Previous car">‹</button>
         <div class="carname" aria-live="polite" aria-atomic="true"><b id="carName"></b><small id="carClass"></small></div>
         <button id="carNext" aria-label="Next car">›</button>
       </div>
-      <label class="full" aria-label="Mode"><div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX</button><button data-v="trial">TIME TRIAL</button></div></label>
+      <label class="full" aria-label="Mode"><div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX<small>race 19 rivals</small></button><button data-v="trial">TIME TRIAL<small>you against the clock</small></button></div></label>
       <div id="trialHint" class="full help" hidden>Start before the final turns. Drive into the pits on any lap to change downforce or compare your times.</div>
       <button id="go">RACE ▸<small id="goSub"></small></button>
       <button id="mpBtn" class="full">PLAY WITH FRIENDS<small>online, one invite link</small></button>
       <details class="full" id="setup">
-        <summary>Race setup<span id="setupSum"></span></summary>
+        <summary>Race setup<span id="setupSum"></span><i>Change</i></summary>
         <div class="setgrid">
           <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
           <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
@@ -584,6 +593,7 @@
       </details>
     </section>
   </div>
+  <div class="step tstep">Choose a circuit</div>
   <div class="tracks" id="tracks"></div>
   <footer class="help" id="helpkeys"></footer>
 </div>
