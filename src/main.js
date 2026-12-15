@@ -31,6 +31,7 @@ import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
 import { Audio } from './audio.js';
+import { music } from './music.js';
 import { Radio } from './radio.js';
 import { HUD, fmtTime } from './hud.js';
 import { TrialGarage } from './trialGarage.js';
@@ -479,26 +480,31 @@ function setupMenu() {
     for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
     syncTrackTime(); goLabel(); showHero(def.id);
   };
-  // the circuit's picture behind the menu: two layers, the new one fades in over the old once it has loaded
-  let heroOn = 0, heroId = '';
-  const showHero = (id) => {
-    if (id === heroId) return;
-    heroId = id;
-    const url = `./assets/menu/${id}.webp?v=37`, img = new Image();
+  // The circuit's pictures behind the menu: two frames of a race there, changing every few seconds.
+  // Two layers: the new picture fades in over the old one once it has loaded.
+  let heroOn = 0, heroId = '', heroShot = 0, heroKey = '';
+  const heroUrl = (id, k) => `./assets/menu/${id}${k ? '-2' : ''}.webp?v=38`;
+  const showHero = (id, shot = 0) => {
+    const key = id + ':' + shot;
+    if (key === heroKey) return;
+    heroKey = key; heroId = id; heroShot = shot;
+    const url = heroUrl(id, shot), img = new Image();
     img.onload = () => {
-      if (heroId !== id) return;
+      if (heroKey !== key) return;
       const next = $(heroOn ? 'heroA' : 'heroB'), prev = $(heroOn ? 'heroB' : 'heroA');
       next.style.backgroundImage = `url("${url}")`; next.classList.add('on'); prev.classList.remove('on');
       heroOn = 1 - heroOn;
+      new Image().src = heroUrl(id, 1 - shot); // (the other frame, fetched ahead)
     };
     img.src = url;
   };
+  setInterval(() => { if (!running && !document.hidden && heroId && !$('menu').classList.contains('hidden')) showHero(heroId, 1 - heroShot); }, 7000);
   TRACKS.forEach((def) => {
     const card = document.createElement('button');
     card.className = 'tcard'; card.dataset.id = def.id; card.title = def.name;
     card.innerHTML = `<canvas width="92" height="68"></canvas><h3>${def.name}</h3><div class="meta">&nbsp;</div>`;
     card.onclick = () => { selTrack = def.id; showTrack(); };
-    card.onpointerenter = () => { new Image().src = `./assets/menu/${def.id}.webp?v=37`; }; // (fetched ahead, so the click changes the picture at once)
+    card.onpointerenter = () => { new Image().src = heroUrl(def.id, 0); }; // (fetched ahead, so the click changes the picture at once)
     tracksEl.appendChild(card);
     previews.push(() => {
       const T = trackCache.get(def.id) || buildTrack(def, { lines: false }); // (outline only: not kept, a session builds the full track)
@@ -664,6 +670,7 @@ function applyLive() {
 
 function toMenu() {
   running = false; resultsLive = false;
+  music.play();
   $('pause').style.display = 'none'; paused = false;
   audio.silence();
   hud.show(false);
@@ -886,6 +893,7 @@ function qualiUpdate() {
 }
 
 function startSession(s, inspectionPose) {
+  music.stop();
   settings = s; fifthLightShownAt = greenShownAt = throttleEdgeAt = pauseLaunchAt = null;
   inputFilter.speed = s.steerSpeed || 1;
   inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
@@ -2056,6 +2064,14 @@ function timeTrial() {
 }
 
 setupMenu();
+// menu music: on unless switched off with the button beside Settings (remembered)
+{
+  const btn = $('musicBtn'), show = () => { btn.textContent = music.enabled ? '♪ Music on' : '♪ Music off'; btn.setAttribute('aria-pressed', music.enabled); };
+  music.enabled = prefs.get('music', 1) !== 0;
+  btn.onclick = () => { music.enabled = !music.enabled; prefs.set('music', music.enabled ? 1 : 0); if (music.enabled) music.play(); else music.stop(0.2); show(); };
+  show();
+  if (!AUTO.has('auto') && !AUTO.has('host')) music.arm();
+}
 requestAnimationFrame(frame);
 // an invite link (?room=CODE) opens the join screen with the code filled in
 // (tests: ?host=CODE&players=n creates a room and starts when n drivers are in; ?room=CODE&autojoin=1 joins unasked)

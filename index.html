@@ -150,7 +150,6 @@
   #hud.cadillacDash #tr { width: 200px; padding: 7px 10px; }
   #hud.cadillacDash #tr .big, #hud.cadillacDash #delta { font-size: 19px; }
   #hud.cadillacDash #delta { margin-top: 2px; min-height: 0; }
-  #hud.cadillacDash #tower .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
   #hud.wheelOnly #dash { display: none; }
   #hud.sf21Dash:not(.wheelOnly) #minimap { bottom: 55px; }
   #hud:is(.sf21Dash, .amgDash) #tr { width: 205px; padding: 6px 10px; }
@@ -161,7 +160,6 @@
   #hud.wheelOnly #drsbig.open { display: none !important; }
   #hud.sf21Dash #minimap { top: auto; bottom: 10px; width: min(166px, 25vh); height: min(137px, 20.65vh); }
   /* Leave the mirror glass clear. Keep the leader and two cars each side. */
-  #hud:is(.sf21Dash, .orecaCabin, .amgDash, .f2View) #tower .row:not(:first-child, .me, .me + .row, .me + .row + .row, :has(+ .me), :has(+ .row + .me)) { display: none; }
   /* Compact backup for the digits a glove can cover in a tight corner. */
   #hud.onDash :is(#pedals, #revs) { display: none; }
   #hud.onDash #dash { width: auto; padding: 7px 12px; grid-template-columns: auto auto auto; gap: 10px; align-items: center; }
@@ -169,7 +167,6 @@
   #hud.fittedGT:not(.clearDash) #revs { display: flex; height: 5px; gap: 2px; }
   /* Keep the left glass clear of the standings in a full field. */
   #hud.fittedGT #tower .row { height: 18px; }
-  #hud.fittedGT #tower:has(.me) .row:not(:first-child, .me, .me + *, .me + * + *, :has(+ .me), :has(+ * + .me)) { display: none; }
   #hud.fittedGT #toast:not(.go) { top: 2vh; padding: 6px 13px; font-size: clamp(12px, 1.7vh, 18px); }
   #hud.fittedGT #tr { width: min(202px, 22vw); padding: 7px 10px; }
   #hud.fittedGT #delta { font-size: 20px; min-height: 0; margin-top: 4px; }
@@ -217,9 +214,21 @@
   #hud.fullDash #tr .big { font-size: 22px; }
   #hud.fullDash #delta { font-size: 22px; min-height: 0; margin-top: 4px; }
   #hud.fullDash #minimap { top: 23vh; width: min(27vh, 215px); height: auto; }
-  #hud.fullDash #tower:has(.me) .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
   #hud.fullDash #radio { top: auto; bottom: 16px; width: min(30vw, 300px); }
   #hud.fullDash #toast:not(.go, .warn, .pen, .finish) { top: 12px; font-size: 15px; padding: 8px 15px; max-width: 40vw; white-space: normal; }
+  /* Cockpit views keep the whole timing tower: two short columns of ten in the top-left corner,
+     above the mirrors, instead of one tall column that ran down over the left mirror. */
+  #hud:is(.onDash, .f2View, .amgDash) #tower { display: grid !important; grid-template-rows: repeat(10, auto); grid-auto-flow: column; grid-auto-columns: 184px; column-gap: 2px; width: max-content; font-size: 12px; }
+  #hud:is(.onDash, .f2View, .amgDash) #tower .row { height: 17px; padding: 0 6px; }
+  #hud:is(.onDash, .f2View, .amgDash) #tower:empty { display: none !important; }
+  /* a narrow window has no room for two columns beside the centre mirror: there, the leader and the cars around the driver */
+  @media (max-width: 1099px) {
+    #hud:is(.onDash, .f2View, .amgDash) #tower { display: block !important; width: 210px; }
+    #hud.cadillacDash #tower .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
+    #hud:is(.sf21Dash, .orecaCabin, .amgDash, .f2View) #tower .row:not(:first-child, .me, .me + .row, .me + .row + .row, :has(+ .me), :has(+ .row + .me)) { display: none; }
+    #hud.fittedGT #tower:has(.me) .row:not(:first-child, .me, .me + *, .me + * + *, :has(+ .me), :has(+ * + .me)) { display: none; }
+    #hud.fullDash #tower:has(.me) .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
+  }
   #hud.evoView #minimap { top: 21vh; width: min(22vh, 19vw); }
   #hud.evoView #tr { top: 10px; right: 12px; }
   #hud.evoView #tr .big { font-size: 19px; }
@@ -528,7 +537,7 @@
   <div class="hero" id="heroA"></div><div class="hero" id="heroB"></div><div class="heroShade"></div>
   <header class="mhead">
     <h1>APEX <span>GRAND PRIX</span></h1>
-    <nav><button id="howto">How to play</button><a id="showroom" href="./showroom/">Showroom</a><a id="engineLab" href="./sound/">Engine lab</a><button id="optBtn">⚙ Settings</button></nav>
+    <nav><button id="howto">How to play</button><a id="showroom" href="./showroom/">Showroom</a><a id="engineLab" href="./sound/">Engine lab</a><button id="musicBtn" title="Menu music on or off">♪ Music on</button><button id="optBtn">⚙ Settings</button></nav>
   </header>
   <div class="cols">
     <section class="mleft">
