@@ -4,7 +4,7 @@ const CHUNK = 30 * 60; // samples per block (one minute)
 const CODES = ['S', 'M', 'H', 'W'];
 
 export class Recorder {
-  constructor(n) { this.n = n; this.blocks = []; this.count = 0; this.times = []; this.acc = 0; this.maxSamples = 30 * 60 * 25; }
+  constructor(n) { this.n = n; this.blocks = []; this.dmg = []; /* damage per car per sample, one byte: 0-200 = 0-100 %, 255 = wrecked */ this.count = 0; this.times = []; this.acc = 0; this.maxSamples = 30 * 60 * 25; }
 
   // call once per frame with the frame time; samples at 30 Hz
   sample(race, dt) {
@@ -14,8 +14,10 @@ export class Recorder {
     const bi = Math.floor(this.count / CHUNK), off = (this.count % CHUNK) * this.n * F;
     if (!this.blocks[bi]) this.blocks[bi] = new Float32Array(CHUNK * this.n * F);
     const a = this.blocks[bi];
+    const dm = this.dmg[bi] || (this.dmg[bi] = new Uint8Array(CHUNK * this.n)), dOff = (this.count % CHUNK) * this.n;
     race.entries.forEach((e, k) => {
       const b = e.body, o = off + k * F;
+      dm[dOff + k] = e.crashed ? 255 : Math.round(Math.min(1, e.dmg || 0) * 200);
       a[o] = e.rX ?? b.X; a[o + 1] = e.rY ?? b.Y; a[o + 2] = e.rH ?? e.h ?? 0; a[o + 3] = e.rPsi ?? b.psi;
       a[o + 4] = b.vx; a[o + 5] = b.delta; a[o + 6] = e.idx; a[o + 7] = e.d; a[o + 8] = e.grade || 0;
       a[o + 9] = b.rpm; a[o + 10] = e.input?.throttle || 0; a[o + 11] = e.input?.brake || 0;
@@ -52,6 +54,9 @@ export class Recorder {
       b.drsOpen = !!(fl & 1); e.replayCompound = CODES[(fl >> 1) & 3]; e.replayPit = !!(fl & 16);
       b.wheelAng += (b.vx / b.p.wheelR) * dt; b.frontWheelAng = (b.frontWheelAng || 0) + (b.vx / b.p.wheelR) * dt;
       e.ghost = 0; e.pit = null; e.s = e.idx * race.T.ds;
+      // the car looks as damaged as it was then, not as it is now (the caller's snapshot puts the present back)
+      const dv = this.dmg[Math.floor(lo / CHUNK)]?.[(lo % CHUNK) * this.n + k] ?? 0, wreck = dv === 255;
+      e.dmg = wreck ? 1 : dv / 200; e.crashed = wreck; e.dnf = wreck; if (wreck) e.wreckT ??= t; else e.wreckT = undefined;
     });
   }
 }
