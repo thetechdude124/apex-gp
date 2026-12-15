@@ -33,6 +33,7 @@ const hybrid = { ...prototype, cyl: crossV8, teeth: [7, 8, 10, 11, 12, 14, 15],
 const frs = { cyl: boxer, teeth: gt, bodyHz: 205, width: .16, ms: .17 };
 const m720 = { cyl: flatV8, teeth: gt, turbo: twin, bodyHz: 192, width: .16, ms: .28 };
 const f296 = { cyl: shortV6, teeth: gt, turbo: twin, bodyHz: 220, width: .17, ms: .24 };
+const m159 = { cyl: crossV8, teeth: gt, bodyHz: 155, width: .181, ms: .31 };
 const vanguard = { cyl: crossV8, teeth: gt, turbo: twin, bodyHz: 141, width: .19, ms: .38 };
 
 // Each tune changes the acoustic path, combustion envelope and off-throttle
@@ -62,6 +63,16 @@ function tune(base, id, name, note, {
 }
 
 export const ORIGINALS = {
+  mercedes: [
+    tune(m159, 'm159-banks', 'Side pipes', 'Unequal exhaust paths bring out the cross-plane beat.', {
+      pipes: [3.1, 4.42], bank: .22, peaks: [156, 376, 654, 1620], airbox: 426, bite: .63, body: 1.42, rasp: .92, lift: .65 }),
+    tune(m159, 'm159-short', 'Short primaries', 'A sharp bark at throttle opening and a hard top end.', {
+      pipes: [2.64, 3.13], bank: .58, peaks: [185, 548, 1125, 2750], airbox: 580, bite: .91, body: 1.08, rasp: 1.11, lift: .78 }),
+    tune(m159, 'm159-tract', 'Intake', 'Open throttles with a pronounced induction growl.', {
+      pipes: [3.51, 4.07], bank: .62, peaks: [172, 490, 772, 2140], airbox: 476, bite: .79, body: 1.23, rasp: .88, lift: .53, intake: 1.1 }),
+    tune(m159, 'm159-low', 'Long primaries', 'A deep pulse with gentler harmonics under power.', {
+      pipes: [4.16, 5.17], bank: .31, peaks: [138, 335, 746, 1850], airbox: 317, bite: .47, body: 1.78, rasp: .73, lift: .42 }),
+  ],
   formA: [
     tune(rb, 'wk20', 'Works V6 · Gravel', 'A gravelly bark on boost, with short, broken pulses under braking.', {
       pipes: [2.06, 2.49], bank: .56, peaks: [216, 620, 1390, 2770], airbox: 520,
@@ -182,11 +193,11 @@ export const ORIGINALS = {
 export const RANKINGS = {
   1: {
     formA: [4, 2], formB: [4, 3], proto1: [2, 3], proto2: [2, 3], falke: [4, 2],
-    marlow: [3], volante: [3], ashford: [4, 1],
+    marlow: [3], volante: [3], ashford: [4, 1], mercedes: [1, 2],
   },
   2: {
     formA: [3, 2], formB: [3, 4], proto1: [2, 3], proto2: [2, 3], falke: [4, 1],
-    marlow: [1, 2], volante: [1, 2], ashford: [2, 4],
+    marlow: [1, 2], volante: [1, 2], ashford: [2, 4], mercedes: [1, 3],
   },
 };
 function references(round, profiles) {
@@ -228,7 +239,18 @@ const [primaries] = firstPicks.marlow;
 const [split] = firstPicks.volante;
 const [low, gallop] = firstPicks.ashford;
 
+const [banks, shortPipes] = firstPicks.mercedes;
 const roundTwo = {
+  mercedes: [
+    revise(banks, 'm159-pulse', 'Side pipes · Pulse', 'More low-order energy on the way out of corners.', {
+      returnMs: 3.35, fullness: .81, response: .94, bank: .18, peaks: [150, 423, 678, 1330] }),
+    revise(banks, 'm159-brake', 'Side pipes · Coast', 'A more prominent exhaust note under engine braking.', {
+      returnMs: 3.74, fullness: .67, response: .74, length: 1.06, lift: 1.35, body: 1.12 }),
+    revise(shortPipes, 'm159-hard', 'Short primaries · Attack', 'Resonances near 560 Hz and 1.2 kHz sharpen the bark.', {
+      returnMs: 2.63, fullness: .82, response: 1.12, peaks: [164, 560, 1220, 2470], bank: .29 }),
+    revise(shortPipes, 'm159-open', 'Short primaries · Intake', 'A louder induction note as the throttles open.', {
+      returnMs: 2.8, fullness: .94, response: .83, airbox: 530, intake: 1.38, rasp: .85 }),
+  ],
   formA: [
     revise(air, 'cu-plenum', 'Customer V6 · Plenum', 'A deeper intake pulse as the throttle opens, with a soft puff on lift.', {
       returnMs: 1.28, fullness: .74, response: .62, pipes: [2.31, 3.45], airbox: 563, boost: .78, rasp: .91, level: .96 }),
@@ -364,7 +386,19 @@ function evolve(parent, id, name, note, { outlet, straight, ...changes }) {
   return v;
 }
 
+const [amgPulse, hard8] = REFERENCES[2].mercedes;
 export const VOICES = {
+  mercedes: [
+    evolve(amgPulse, 'm159-deep', 'V8 · Deep', 'Longer side pipes with a bass-heavy exhaust note.', {
+      outlet: [4.72, 1460, .61, .79], pipes: [4.09, 4.94], body: 1.16, length: 1.09 }),
+    evolve(hard8, 'm159-bite', 'V8 · Sprint', 'Short side pipes and brighter upper harmonics.', {
+      outlet: [3.01, 2930, .54, .97], intake: 1.14, response: 1.16, length: .94 }),
+    evolve(hard8, 'm159-overrun', 'V8 · Overrun', 'A pronounced burble when you come off the throttle.', {
+      outlet: [4.03, 2190, .73, .83], bank: .69, lift: 1.31, mesh: 1.33 }),
+    { onboard: { engine: 'm159' }, ...evolve(amgPulse, 'm159-onboard', 'GT3 Evo · Onboard', 'Stereo M159 cycles under power and on overrun, with the six-speed transaxle.', {
+      outlet: [3.63, 1970, .56, .82], peaks: [163, 553, 1180, 2370], bank: .23, intake: 1.19,
+      straight: { gain: .049, caseHz: 1150, edge: .3, coast: .72, final: .75 } }) },
+  ],
   formA: [
     evolve(longInlet, 'cu-sweep', 'Customer V6 · Long sweep', 'A soft V6 beat that opens into a fuller roar through the upper gears.', {
       outlet: [4.27, 1670, .51, .62], pipes: [2.86, 3.34], bank: .61, airbox: 451, response: .56, boost: .72 }),
@@ -491,9 +525,10 @@ export const PICKS = {
   marlow: 'long-beat',
   volante: 'split-lift',
   ashford: 'vanguard-bank',
+  mercedes: 'm159-onboard',
 };
 
-export const CLOSED = { proto1: true, proto2: true, falke: true, marlow: true, volante: true, ashford: true };
+export const CLOSED = { proto1: true, proto2: true, falke: true, marlow: true, volante: true, ashford: true, mercedes: true };
 const available = Object.fromEntries(Object.keys(VOICES).map(car =>
   [car, Object.values(ROUNDS).flatMap(set => set[car])]));
 export const PICK_KEY = 'apex-engine-picks-v2';

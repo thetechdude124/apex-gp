@@ -1,8 +1,8 @@
 import * as T from 'three';
 import { canvasMap, arc, PI, sin, cos, sides } from './surfaces.js';
 
-function lettering(color, open, id) {
-  const pirelli=id==='volante' || id==='marlow', oreca=id==='proto2';
+function lettering(color, open, id, front=true) {
+  const amg=id==='mercedes', pirelli=amg || id==='volante' || id==='marlow', oreca=id==='proto2';
   return canvasMap(1024,1024,g=>{
     g.translate(512,512);
     function line(radius, width, ink, length = PI) {
@@ -26,7 +26,7 @@ function lettering(color, open, id) {
       g.rotate(PI/2);
       line(411,open ? 8 : 5,gold,.89);
       line(426,2,'#767779',.86);
-      word(i ? 'ROTATION   >>>' : oreca ? 'EAGLE   F1' : pirelli ? 'GT3  R18' : '305/720  R18',389,15,.031,'#a9aaae');
+      word(i ? 'ROTATION   >>>' : oreca ? 'EAGLE   F1' : amg ? (front ? '325/680  R18' : '325/705  R18') : pirelli ? 'GT3  R18' : '305/720  R18',389,15,.031,'#a9aaae');
       g.rotate(PI/2);
     }
   });
@@ -50,6 +50,7 @@ function treadMap() {
 }
 
 export function tireHalfWidth({open,id}, front) {
+  if (id==='mercedes') return .1625;
   if (id==='volante' || id==='proto2') return front ? .15 : .155;
   if (!open) return front ? .15 : .163;
   return front ? .153 : id==='formA' ? .201 : .185;
@@ -60,6 +61,7 @@ function alloyColor({id,index,study,livery}) {
   if(id==='proto2') return [0x54565c,0x414349,0x81848b,0xa28a5e][livery];
   if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
+  if(id==='mercedes') return [0x353b41,0x41454c,0x947846,0x53565a][livery];
   return id==='volante' ? [0x54545d,0x93969d,0xb8974f,0x55575a][livery] : [0x45464d,0xb7bdc6,0x28282a,0xbb8948][index];
 }
 
@@ -131,7 +133,9 @@ export function wheels(k, spec, color) {
   // Build one complete wheel for each axle, including its own upright.
   for (const front of [true,false]) {
     const half = tireHalfWidth(spec,front);
-    const r = ferrari ? (front ? .34 : .355) : spec.p2 && !front ? spec.rearRadius : spec.radius;
+    const sidewall = !low && !front && id==='mercedes' ? wall.clone() : wall;
+    if (sidewall !== wall) sidewall.map = lettering(color,open,id,false);
+    const r = ferrari ? (front ? .34 : .355) : front ? spec.radius : spec.rearRadius ?? spec.radius;
     const z = ferrari ? (front ? .863 : .855)
       : id==='marlow' ? (front ? .8725 : .858)
       : spec.p2 ? (front ? spec.frontTrack : spec.rearTrack)/2 : track-half, n = count(96);
@@ -150,7 +154,7 @@ export function wheels(k, spec, color) {
       const ring = new T.RingGeometry(.232,shoulder,n);
       const {position, uv} = ring.attributes;
       for(let i=0;i<position.count;i++) uv.setXY(i,.5+position.getX(i)/(2*r),.5+position.getY(i)/(2*r));
-      add(wall,ring.translate(0,0,half+.0037));
+      add(sidewall,ring.translate(0,0,half+.0037));
     }
     lathe(m.inner,[[.232,half],[.219,half],[.214,half-.023],[.214,-half],[.232,-half],[.232,half]]);
     const band = (mat,radius,thick,depth)=>add(mat,new T.TorusGeometry(radius,thick,low?4 : 8,n).translate(0,0,depth));
@@ -164,11 +168,11 @@ export function wheels(k, spec, color) {
         band(m.rubber,.254,.002,-half);
       }
     }
-    const discR = ferrari ? (front ? .2 : .166) : .187;
+    const discR = id==='mercedes' ? (front ? .195 : .1775) : ferrari ? (front ? .2 : .166) : .187;
     disk(discMat,discR,half-.077,ferrari ? (front ? .036 : .032) : .024);
     disk(m.inner,.089,half-.065,.033,24);
     if (!low) {
-      band(m.metal,discR,.002,half-.067);
+      band(m.metal,id==='mercedes' ? discR+.001 : discR,.002,half-.067);
       for(let i=0;i<24;i++) {
         const t=arc(i,24);
         for(const d of [.109,.134,.16]) {
@@ -223,7 +227,7 @@ export function wheels(k, spec, color) {
         });
       }
     } else if(spec.study && !low) {
-      studyRim(k,alloy,half,index,band,id==='falke'||id==='marlow');
+      studyRim(k,alloy,half,index,band,id==='falke' || id==='marlow' || id==='mercedes');
     } else {
       const num=id==='volante' ? 10 : [10,7,6,8][index];
       for (let i=0;i<num;i++) {
@@ -258,7 +262,7 @@ export function wheels(k, spec, color) {
       const bracket=fixed.clone(); bracket.scale.z=s;
       steer.add(rolling,bracket); body.add(steer);
       const part = mat => rolling.children[spin.children.indexOf(meshes.get(mat))];
-      result.push({steer,spin:rolling,front,disc:part(discMat),walls:low?[]:[part(wall)]});
+      result.push({steer,spin:rolling,front,disc:part(discMat),walls:low?[]:[part(sidewall)]});
     }
   }
   function setCompound(hex) {

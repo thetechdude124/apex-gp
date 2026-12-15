@@ -8,6 +8,7 @@ import { rearview } from './rearview.js';
 import { fixedWheels, wheels } from './wheels.js';
 import { formula } from './formula.js';
 import { prototype } from './prototype.js';
+import { buildAMG } from './amg/body.js';
 import { ferrari296 } from './296/body.js';
 import { grandTourer } from './gt.js';
 import { STUDIES, studyLivery } from './studies/catalog.js';
@@ -59,7 +60,7 @@ function copyRig({body, data, accent, frame}, team, number) {
 
 export function buildDesign(id, index, { low=false, onboard=false, team, number, compound='#f53039', clay=false, livery, fine=1 }={}) {
   if (!validPick(id,index)) throw new RangeError('Unknown car design');
-  const study=Object.hasOwn(STUDIES,id), car=CARS[id], {family}=car, open=family==='formula';
+  const study=Object.hasOwn(STUDIES,id) || id==='mercedes', car=CARS[id], {family}=car, open=family==='formula';
   const finish=studyLivery(id,index,livery);
   const modelKey='race/'+id+'/'+index+'/'+finish;
   // Here low selects the rival rig on every graphics preset.
@@ -88,7 +89,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   for(const material of [m.trim,m.accent]) {
     material.polygonOffset=true; material.polygonOffsetFactor=-1; material.polygonOffsetUnits=-1;
   }
-  const build = id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : open ? formula : family==='prototype' ? prototype : grandTourer;
+  const build = id==='mercedes' ? buildAMG : id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : open ? formula : family==='prototype' ? prototype : grandTourer;
   const profile = build(k,spec);
 
   const meshes=k.flush();
@@ -124,6 +125,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     ...wheels(k,spec,compound),dispose:k.dispose};
   // Every team car wears its team's livery; the player's chosen finish keeps its own graphics.
   const frame = liveryFrame(body, m.paint, spec.a, spec.b, spec.p2 ? 'oreca' : family);
+  if (id==='mercedes') frame.make='AMG';
   if (id==='volante') frame.make='Ferrari';
   if (spec.p2) frame.make='ORECA';
   const teamPaint = team && !clay && !((study || id==='volante' || spec.p2) && livery != null);

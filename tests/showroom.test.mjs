@@ -349,9 +349,10 @@ test('all playable cars offer only the installed version and a dated historical 
     const lmp=id==='proto1' || id==='proto2';
     assert.equal(car.predecessor,lmp);
     assert.equal(car.previousId,lmp?'hybrid':id);
-    assert.equal(car.date,'Dec 8, 2026');
+    assert.equal(car.date,id==='mercedes'?null:'Dec 8, 2026');
     for (const i of versions.keys()) {
-      assert.equal(hasLiveries(id,i),['falke','marlow','volante','proto2'].includes(id) && i===CURRENT);
+      if(id==='mercedes' && i===PREVIOUS) continue;
+      assert.equal(hasLiveries(id,i),['falke','marlow','volante','proto2','mercedes'].includes(id) && i===CURRENT);
       for (const choice of hasLiveries(id,i)?[0,1,2,3]:[undefined]) {
         const file=previewName(id,i,choice)+'.webp';
         files.push(file);
@@ -381,7 +382,7 @@ test('links cannot select retired designs or change bodies through a livery',()=
   for(const id of Object.keys(VEHICLES)) {
     assert.equal(parse('car='+id).id,id);
     assert.equal(parse('car='+id).index,CURRENT);
-    assert.equal(parse('car='+id+'&version=previous').index,PREVIOUS);
+    assert.equal(parse('car='+id+'&version=previous').index,id==='mercedes'?CURRENT:PREVIOUS);
   }
 });
 
@@ -446,8 +447,8 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.deepEqual(round6.previousRound.previousRound.picks,{formA:0});
   assert.deepEqual(clean.cars.map(car=>car.id),Object.keys(lineup));
   for(const car of clean.cars) {
-    assert.deepEqual(car.designs.map(d=>d.inGame),[true,false]);
-    assert.deepEqual(car.designs.map(d=>d.name),versions);
+    assert.deepEqual(car.designs.map(d=>d.inGame),car.id==='mercedes'?[true]:[true,false]);
+    assert.deepEqual(car.designs.map(d=>d.name),car.id==='mercedes'?[versions[0]]:versions);
   }
   const feedback={part:'Headlights',text:'Keep the LED strip'};
   data.set('apex-showroom-review-v7',JSON.stringify({drafts:{'volante-0':feedback}}));
@@ -465,6 +466,9 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.equal(readLivery(),1);
   assert.equal(readLivery('marlow'),1);
   assert.equal(saveLivery(3,'marlow'),true);
+  assert.equal(saveLivery(3,'mercedes'),true);
+  assert.equal(readLivery('mercedes'),3);
+  assert.equal(readLivery(),1);
   assert.equal(saveLivery(0),true);
   assert.equal(readLivery('volante'),1);
   assert.equal(saveLivery(3,'volante'),true);

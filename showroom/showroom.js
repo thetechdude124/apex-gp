@@ -15,7 +15,7 @@ const review=readReview();
 let {id,index,comparing,livery}=parseSelection(query);
 let raceLivery=readLivery(id);
 let neutral=false, all=false, editing=null, type='Note';
-const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=15';
+const preview=(car,i)=>'./previews/'+previewName(car,i,livery)+'.webp?v=16';
 const draftKey=()=>draftId(id,index,livery);
 const visibleVersions=()=>comparing?[index,1-index]:[index];
 let toastTimer;
@@ -95,6 +95,8 @@ function renderCards() {
     btn.setAttribute('aria-label',btn.title);
   }
   for(const [i,btn] of cards.entries()) {
+    btn.hidden=i===PREVIOUS && !lineup[id].date;
+    if(btn.hidden) continue;
     const detail=versionDetail(id,i);
     const target=preview(id,i);
     const img=btn.querySelector('img');
@@ -113,6 +115,7 @@ function renderCards() {
 
 function comparison() {
   document.body.classList.toggle('comparing',comparing);
+  $('compare').hidden=!lineup[id].date;
   pressed($('compare'),comparing);
   $('compare').querySelector('span').textContent=comparing?'Exit compare':'Compare';
   $('pairs').hidden=!comparing;
@@ -171,6 +174,8 @@ function render() {
   comparison(); renderCards(); renderNotes(); display();
 }
 function select(car,i,choice) {
+  if(!lineup[car].date && i!==CURRENT) return;
+  if(!lineup[car].date) comparing=false;
   if(id!==car) raceLivery=readLivery(car);
   choice ??= id===car?livery:raceLivery;
   if(pinning) placePin(false);
@@ -193,7 +198,7 @@ $('pick').onclick=()=>{
   renderCards();
   toast('Livery saved for races. Custom colors take priority.');
 };
-$('compare').onclick=()=>{ comparing=!comparing; render(); };
+$('compare').onclick=()=>{ if(lineup[id].date) { comparing=!comparing; render(); } };
 $('views').onclick=e=>{ if(e.target.dataset.view) camera.preset(e.target.dataset.view); };
 $('in').onclick=()=>camera.zoom(1.2);
 $('out').onclick=()=>camera.zoom(1/1.2);

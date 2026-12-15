@@ -15,7 +15,7 @@ import { createDrive } from '../drive.js';
 const Q = new URLSearchParams(location.search), car = vehicleId(Q.get('car') || 'falke'), opt = (+Q.get('opt') || 1) - 1, cam = Q.get('cam') || 'COCKPIT';
 const secs = +Q.get('secs') || 16, SR = 48000, steady = Q.get('steady')?.split(',').map(Number);
 const voice = (ROUNDS[+Q.get('round')] || ROUNDS[3])[car][opt], p = carParams(car);
-const ctx = new OfflineAudioContext(2, SR * (steady ? 2 : secs), SR);
+const ctx = new OfflineAudioContext(2, SR * (steady ? Math.max(2, +Q.get('secs') || 2) : secs), SR);
 const rig = await createRig(ctx, { voice, car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[car] }, out: ctx.destination });
 rig.camera(cam);
 if (Q.has('solo')) rig.solo(+Q.get('solo'));
@@ -54,7 +54,7 @@ g.fillStyle = '#0b0d10'; g.fillRect(0, 0, W, H);
 if (steady) {
   const n = 32768, m = spectrum(SR * 0.9, n), hz = SR / n;
   // Each onboard bank uses a 720° cycle. One crank revolution is twice that frequency.
-  const f1 = rig.voice.onboard ? 2 * rig.voice.onboard.cyclesAtLimit * steady[0] / p.rpmMax
+  const f1 = rig.voice.onboard?.cyclesAtLimit ? 2 * rig.voice.onboard.cyclesAtLimit * steady[0] / p.rpmMax
     : steady[0] * (voice.rpmScale || 1) / 60;
   const db = (v) => 20 * Math.log10(v + 1e-9);
   out.orders = {};

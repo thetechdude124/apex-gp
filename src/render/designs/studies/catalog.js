@@ -41,7 +41,15 @@ export const ferrari = {
     ['Bianco Italia','#eeeeea','#138551','#e61626'],
   ],
 };
-export const finishes = {falke:STUDIES.falke, marlow:STUDIES.marlow, volante:ferrari, proto2:oreca};
+// The AMG debuted with a single body. Its four finishes are independent
+// of the archived design studies and the selected Porsche paint.
+export const mercedes={...study('AMG','Mercedes-AMG GT3 Evo',47,[
+  ['Iridium silver and aqua','#bdc4ce','#121a23','#00d8c1'],
+  ['Magma orange and graphite','#ff8117','#1f2836','#303942'],
+  ['Obsidian black and gold','#171920','#ba904b','#ffdf8c'],
+  ['Polar white and red','#f8f7f3','#b61225','#111623'],
+]),preferred:1};
+export const finishes = {falke:STUDIES.falke, marlow:STUDIES.marlow, volante:ferrari, proto2:oreca, mercedes};
 export const liveries=STUDIES.falke.options.map(([name])=>name);
 export const baseLivery=1;
 export const finishIndex=i=>Number.isInteger(i) && i>=0 && i<liveries.length ? i : baseLivery;

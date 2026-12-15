@@ -17,6 +17,7 @@ const targets = {
   marlow: [3.5, 9.1, 281, 102],
   volante: [3.4, 9.0, 279, 100],
   ashford:   [3.5, 9.2, 281, 102],
+  mercedes:  [3.6, 8.8, 283, 101],
 };
 const road = { front: SURF.track, rear: SURF.track, abs: true, tc: true, esc: true };
 

@@ -8,6 +8,7 @@
 // The engine worklet hands over exhaust, intake, mechanical, transmission and turbo separately.
 // Where the listener sits decides how much of each arrives and what is in the way: a helmet, a
 // cabin, the car's own bodywork, or a hundred metres of air.
+import { loadAmgBank, amgRevision } from './amg-bank.js';
 import { loadOnboard, onboardRevision } from './falke-bank.js';
 import { loadEvoBank, evoRevision } from './marlow-bank.js';
 import { loadGibsonBank, gibsonRevision } from './gibson-bank.js';
@@ -82,13 +83,14 @@ function loadWorklet(ctx, url) {
 export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
   let bank = null;
   const evo = voice.onboard?.bank === 'marlow';
+  const amg = voice.onboard?.engine === 'm159';
   const gibson = voice.onboard?.model === 'gibson';
-  const model = evo ? 'marlow' : gibson ? 'gibson' : 'falke';
+  const model = amg ? 'amg' : evo ? 'marlow' : gibson ? 'gibson' : 'falke';
   if (voice.onboard) {
     try {
-      const revision = evo ? evoRevision : gibson ? gibsonRevision : onboardRevision;
+      const revision = amg ? amgRevision : evo ? evoRevision : gibson ? gibsonRevision : onboardRevision;
       [bank] = await Promise.all([
-        evo ? loadEvoBank() : gibson ? loadGibsonBank() : loadOnboard(voice.onboard.model),
+        amg ? loadAmgBank() : evo ? loadEvoBank() : gibson ? loadGibsonBank() : loadOnboard(voice.onboard.model),
         loadWorklet(ctx, new URL(`./${model}-worklet.js?v=${revision}`, workletUrl)),
       ]);
     } catch (error) {

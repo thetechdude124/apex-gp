@@ -1,4 +1,4 @@
-import { STUDIES, ferrari, oreca } from './studies/catalog.js';
+import { STUDIES, ferrari, oreca, mercedes } from './studies/catalog.js';
 
 // The original surface and its approved iteration use zero-based indices.
 // Older iterations remain available to the procedural geometry tests.
@@ -20,6 +20,7 @@ export const CARS = {
   marlow: STUDIES.marlow,
   volante: ferrari,
   ashford: STUDIES.ashford,
+  mercedes,
 };
 
 export const defaultDesign = Object.fromEntries(Object.entries(CARS).map(([id,car])=>[id,car.preferred]));

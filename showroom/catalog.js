@@ -11,7 +11,7 @@ export const lineup=Object.fromEntries(Object.entries(VEHICLES).map(([id,vehicle
   const predecessor=car.family==='prototype';
   const previousId=predecessor?'hybrid':id;
   const previousName=id==='falke'?'Porsche 911 GT3 R':id==='marlow'?'McLaren 720S GT3':predecessor?'Hybrid prototype':vehicle.name;
-  const date='Dec 8, 2026';
+  const date=id==='mercedes'?null:'Dec 8, 2026';
   return [id,{
     tab:car.tab, name:vehicle.name, number:car.number,
     family:car.family, previousId, previousName, date, predecessor,
@@ -32,8 +32,8 @@ export function parseSelection(query, savedLivery) {
   const asked=OLD_IDS[query.get('car')] ?? query.get('car'); // (old links still say ?car=<old id>)
   const id=Object.hasOwn(lineup,asked)?asked:'falke';
   // Old design URLs open the installed car. No body index comes from a link.
-  const index=query.get('version')==='previous'?PREVIOUS:CURRENT;
-  const comparing=!query.has('design') && query.get('compare')==='1';
+  const index=lineup[id].date && query.get('version')==='previous'?PREVIOUS:CURRENT;
+  const comparing=!!lineup[id].date && !query.has('design') && query.get('compare')==='1';
   const finish=Number(query.get('livery'))-1;
   const livery=finishIndex(Object.hasOwn(finishes,id) && finish>=0?finish:(savedLivery ?? readLivery(id)));
   return {id,index,comparing,livery};

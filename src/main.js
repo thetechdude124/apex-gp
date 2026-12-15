@@ -544,7 +544,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=15`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=16`;
     $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -1047,18 +1047,27 @@ function drawMfd() {
   const rev = Math.max(0, Math.min(15, Math.round(((b.rpm / b.p.rpmMax - 0.56) / 0.44) * 15)));
   const gear = b.gear === -1 ? 'R' : b.gear === 0 ? 'N' : String(b.gear);
   const kmh = Math.round(b.speed() * 3.6), ers = b.p.ersCap ? Math.round(b.ers / b.p.ersCap * 100) : '–';
-  const rpm = (player.vehicle === 'volante' || player.vehicle === 'proto2') ? Math.round(b.rpm / 10) * 10 : null;
+  const amg = player.vehicle === 'mercedes';
+  const rpm = (amg || player.vehicle === 'volante' || player.vehicle === 'proto2') ? Math.round(b.rpm / 10) * 10 : null;
   const key = `${rev}|${gear}|${kmh}|${rpm ?? ers}|${player.pos}|${player.lap}|${b.drsOpen}`;
   if (key === mfd.key) return;
   mfd.key = key;
   g.fillStyle = '#04060a'; g.fillRect(0, 0, 256, 128);
   for (let i = 0; i < 15; i++) { g.fillStyle = i >= rev ? '#1a1d24' : i < 5 ? '#00e676' : i < 10 ? '#ff1744' : '#7c4dff'; g.fillRect(10 + i * 16, 6, 12, 9); }
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillStyle = '#ffe600'; g.font = '900 78px Arial'; g.fillText(gear, 128, 92);
+  if (amg) {
+    g.strokeStyle = '#767e83';
+    for (const x of [3, 173]) {
+      g.strokeRect(x, 24, 80, 63);
+      g.strokeRect(x, 90, 80, 34);
+    }
+    g.strokeRect(87, 24, 82, 100);
+  }
+  g.fillStyle = amg ? '#fff' : '#ffe600'; g.font = '900 78px Arial'; g.fillText(gear, 128, 92);
   g.fillStyle = '#ffffff'; g.font = '800 30px Arial'; g.fillText(String(kmh), 50, 62);
   g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText('KM/H', 50, 80);
-  g.fillStyle = b.deploying ? '#ffe600' : '#7fd4ff'; g.font = '800 30px Arial'; g.fillText(String(rpm ?? ers), 206, 62, 82);
-  g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText(rpm == null ? 'ERS %' : 'RPM', 206, 80);
+  g.fillStyle = b.deploying ? '#ffe600' : '#7fd4ff'; g.font = '800 30px Arial'; g.fillText(String(rpm ?? ers), amg ? 213 : 206, 62, amg ? 72 : 82);
+  g.fillStyle = '#8a93a0'; g.font = '700 13px Arial'; g.fillText(rpm == null ? 'ERS %' : 'RPM', amg ? 213 : 206, 80);
   g.fillStyle = '#ffffff'; g.font = '800 18px Arial';
   g.fillText(race.mode === 'race' ? `P${player.pos}` : 'TT', 50, 116); g.fillText(`L${Math.max(1, player.lap)}`, 206, 116);
   if (b.drsOpen) { g.fillStyle = '#00e676'; g.fillRect(96, 100, 64, 20); g.fillStyle = '#000'; g.font = '900 15px Arial'; g.fillText('DRS', 128, 116); }
@@ -1384,7 +1393,7 @@ function updateCamera(dt) {
     wantNear = pod ? (podAt ? 0.12 : 0.5) : 0.12; // the pod's own housing / airbox is clipped out of view
     camera.position.copy(local.applyMatrix4(camRig.matrix));
     camera.up.set(0, Math.cos(camCamber * 0.55), Math.sin(camCamber * 0.55)).applyQuaternion(yawQ);
-    camera.lookAt(new THREE.Vector3(20, pod ? -0.75 : 0.32, lateral).applyMatrix4(camRig.matrix));
+    camera.lookAt(new THREE.Vector3(20, pod ? -0.75 : m.userData.vehicle === 'mercedes' ? -1.16 : 0.32, lateral).applyMatrix4(camRig.matrix));
     fov = view.fov(mode) + clamp(v / 90, 0, 1) * (pod ? 7 : 6);
   } else if (mode === 'TRACKSIDE') {
     let best = tvSpots[0], bd = 1e9;

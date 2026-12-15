@@ -107,7 +107,7 @@ function gt(k, spec, shell) {
   for (const [mat,lo,hi] of panels) {
     surface(mat,hi-lo,8,(u,v)=>deck(rows[lo+Math.round(u*(hi-lo))],2*v-1));
   }
-  if(study && !shell.evo) {
+  if(study && !shell.evo && id!=='mercedes') {
     // Project the same livery bands onto the coarse panels.
     stripes(k,spec,(z,u)=>{
       const [x,y]=deck(station(1-4*u/n),0);
@@ -160,11 +160,11 @@ function gt(k, spec, shell) {
     fascia(tail,m.inner,-.73,.73,.071,.249,-.016);
     fascia(tail,m.inner,-.94,.94,.39,.644,-.016);
   }
-  const {span,chord,height,pitch} = shell.evo ? {span:1,chord:.36,height:1.17,pitch:0} : study ? wingPlan(id==='falke',variant)
-    : {span:1.02,chord:.37,height:shell.wing,pitch:0};
-  wing(k,tail-(shell.evo ? .31 : study ? .23 : .16),height+pitch/2,span,chord,.63,.49);
+  const {span,chord,height,pitch} = shell.foil ?? (shell.evo ? {span:1,chord:.36,height:1.17,pitch:0} : study ? wingPlan(id==='falke',variant)
+    : {span:1.02,chord:.37,height:shell.wing,pitch:0});
+  wing(k,tail-(shell.foil?.overhang ?? (shell.evo ? .31 : study ? .23 : .16)),height+pitch/2,span,chord,.63,.49);
   // Follow the rounded rear corners so the lamps stay outside the paint.
-  const bar = id==='ashford' || shell.rsr, lightY = shell.evo ? .723 : shell.rsr ? .687 : bar ? .71 : id==='volante' ? .713 : .55;
+  const bar = id==='ashford' || shell.rsr, lightY = shell.evo ? .723 : id==='mercedes' ? .652 : shell.rsr ? .687 : bar ? .71 : id==='volante' ? .713 : .55;
   for(const s of sides) {
     fascia(tail,m.red,s*(bar?0:.43),s*.91,lightY,lightY+.032,-.032);
     surface(m.lens,1,1,(u,v)=>{

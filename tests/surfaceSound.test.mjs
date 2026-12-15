@@ -210,3 +210,18 @@ test('worklet and fallback agree, fade on pause and stop on stale telemetry', as
     else assert.equal(rms(l) + rms(r), 0);
   }
 });
+
+test('GT3 Evo over the Hallberg kerb excites a separate surface voice only on contact', () => {
+  const session = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, vehicle: 'mercedes' }] });
+  const contact = offset => {
+    session.place(session.player, 1749, offset, 40);
+    return tyreContacts(session, session.player, 'COCKPIT');
+  };
+  const dry = contact(0);
+  assert.equal(dry, null);
+  assert.equal(rms(render(dry)), 0);
+  const kerb = contact(6.15);
+  assert.deepEqual(kerb.wheels.map(w => w?.material), ['kerb', undefined, 'kerb', undefined]);
+  assert.ok(rms(render(kerb)) > .001);
+  assert.equal(contact(0), null);
+});

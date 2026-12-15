@@ -8,7 +8,7 @@ import { CURRENT, lineup, versions } from './catalog.js';
 let originalHybrid;
 
 export function showModel(id,version,{clay,onboard,livery}={}) {
-  if(!Object.hasOwn(lineup,id) || !Number.isInteger(version) || !versions[version])
+  if(!Object.hasOwn(lineup,id) || !Number.isInteger(version) || !versions[version] || (version!==CURRENT && !lineup[id].date))
     throw new RangeError('Unknown showroom model');
   if(version===CURRENT && defaultDesign[id]!=null) {
     return buildDesign(id,defaultDesign[id],{clay,onboard,livery});

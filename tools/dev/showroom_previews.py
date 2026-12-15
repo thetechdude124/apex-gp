@@ -14,6 +14,7 @@ shots = json.loads(subprocess.check_output([
        import { lineup, versions, hasLiveries, previewName } from './showroom/catalog.js';
        const shots=[];
        for(const id of Object.keys(lineup)) for(const i of versions.keys()) {
+         if(i && !lineup[id].date) continue;
          for(const livery of hasLiveries(id,i)?liveries.keys():[0])
            shots.push([id,i,livery,previewName(id,i,livery)]);
        }

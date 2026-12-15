@@ -23,6 +23,7 @@ Press **1–4** for the original options or **5** for the ORECA onboard in Round
 | F2 | 2 · Mecachrome Pickup | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
 | LMP1 | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
 | LMP2 | 5 · Gibson GK428 onboard | 2 · V8 Endurance | 3 · V8 Low end |
+| Mercedes-AMG GT3 Evo | 4 · GT3 Evo onboard | 1 · Side pipes Pulse | 3 · Short primaries Attack |
 | Porsche 911 RSR | 4 · Spa onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
 | McLaren 720S GT3 EVO | 1 · 720S GT3 EVO Onboard | 1 · Long primaries Pulse | 2 · Long primaries Bass |
 | Ferrari 296 GT3 | 4 · 296 GT3 Onboard | 1 · Split banks Pulse | 2 · Split banks Low growl |
@@ -42,13 +43,30 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## What the profiles model
 
-Most profiles use real-time synthesis. The ORECA 07 Gibson, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
+Most profiles use real-time synthesis. The ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. Rounds 2 and 3 develop the Aston Martin profiles.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
 LMP1 pairs a seven-speed sequential gearbox with electric boost. Round 3 compares its twin-turbo V6 and V8 sounds. All three LMP2 rounds use a naturally aspirated 4.2 L V8 with a six-speed sequential gearbox. Each GT3 retains its own layout across all four profiles. The Spa profile maps the recorded shift pitch to the game’s rev range.
 
 Round 3 adds a reflected pressure wave from the exhaust collector and varies its response when power returns. The 911 RSR models a six-speed straight-cut transaxle with separate gear and final-drive tones. Each depends on wheel speed, load and the direction of torque. Gear tooth counts and housing resonances are approximations for the game.
+
+## Mercedes-AMG GT3 Evo onboard
+
+Choose [Round 3, option 4](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=mercedes&cam=1&opt=4&mode=auto). Listen for the prominent 1.5 crank order at part load and the transaxle whine rising above it on a long pull. **Gears only** isolates the transaxle. **Gears off** leaves both engine channels.
+
+The [bank builder](tools/build-amg.py) estimates crank speed from the first 158 seconds of the supplied stereo onboard. It follows a comb of harmonics every 10 ms, then resamples in crank angle. Six-cycle windows separate the repeating engine pressure from energy between the harmonics. Median power over multiple passes, a coherence gate and subtraction of the local noise floor prevent isolated road impacts from becoming repeating events.
+
+The bank contains a shared stereo phase reference, 15 speeds from 2,400 to 7,600 rpm and separate power and overrun tables. The [worklet](../src/sound/amg-worklet.js) interpolates at the same crank angle across all four neighbours. Only the upper frequencies use regenerated texture. The transmission combines measured lines at 10.5 and 21 times crank speed with tones following road speed. Shift messages trigger engagement, and tyre contact drives the separate surface voice. The idle, unloaded extremes, engagement transients and exterior perspectives are modeled. RPM and gear are estimates from audio. No telemetry accompanied the recording.
+
+The race downloads `assets/sound/mercedes.bin` only for this voice. A synthesised cross-plane V8 covers loading failures. To regenerate the bank from the local file, install FFmpeg, NumPy and SciPy and run the following commands from the repository root.
+
+```sh
+python3 sound/tools/build-amg.py /path/to/merc.m4a
+node --test tests/amg-sound.test.mjs tests/surfaceSound.test.mjs
+```
+
+The sustained test measures ten seconds at each band and every adjacent midpoint at both sample rates and three throttle positions. It checks stereo peaks, full-band level and low-frequency level independently of the rest of the mix.
 
 ## Ferrari 296 GT3 onboard
 

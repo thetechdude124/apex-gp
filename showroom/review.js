@@ -4,7 +4,7 @@ import { CURRENT, PREVIOUS, lineup, versions, versionDetail, hasLiveries } from 
 export const revision=10;
 const key='apex-showroom-review-v7';
 export const designName=(id,i)=>lineup[id].name+' · '+versions[i]+(i===PREVIOUS?' · '+versionDetail(id,i):'');
-export const paintName=(i,id='falke')=>'Livery '+(i+1)+' · '+finishes[id].options[i][0];
+export const paintName=(i,id='falke')=>'Livery '+(i+1)+' · '+finishes[id].options[finishIndex(i)][0];
 export const draftId=(id,i,choice)=>id+'-'+i+(hasLiveries(id,i)?'-'+finishIndex(choice):'');
 
 function read(key) {
@@ -47,7 +47,7 @@ export function writeReview({notes,drafts}) {
 export function report({notes,drafts}) {
   const cars=[], lines=['APEX GP  /  Showroom review'];
   for(const [id,car] of Object.entries(lineup)) {
-    const designs=versions.map((name,index)=>{
+    const designs=versions.slice(0,car.date?2:1).map((name,index)=>{
       const comments=notes.filter(n=>n.car===id && n.index===index);
       const paint=hasLiveries(id,index);
       const draft=drafts[draftId(id,index)];

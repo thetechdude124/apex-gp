@@ -6,11 +6,12 @@ import { floor } from './floor.js';
 import { noseDetails } from './nose.js';
 import { tailDetails } from './rear.js';
 
-function mirrors(k,spec,{rsr,roof,deck}) {
+export function mirrors(k,spec,{rsr,roof,deck}) {
+  const curved=rsr || spec.id==='mercedes';
   const {m,loft,surface}=k;
-  const x=roof[0]-(rsr?.137:.096), y=rsr?.919:.948, z=rsr?1.054:1.018;
-  spec.mirror=[x-(rsr?.059:.052),y,z];
-  spec.curvedMirrors=rsr;
+  const x=roof[0]-(spec.id==='mercedes'?.067:curved?.137:.096), y=curved?.919:.948, z=curved?1.054:1.018;
+  spec.mirror=[x-(curved?.059:.052),y,z];
+  spec.curvedMirrors=curved;
   for(const s of sides) {
     const root=deck(x,s*.833);
     // Sweep an elliptical stay into the underside of the mirror housing.
@@ -19,14 +20,14 @@ function mirrors(k,spec,{rsr,roof,deck}) {
       const angle=PI*2*t;
       const dy=y-.014-root[1]-.023*PI*cos(u*PI);
       const dz=z-.833+.021*PI*cos(u*PI);
-      const cross=(rsr?.012:.015)*sin(angle)/Math.hypot(dy,dz);
+      const cross=(curved?.012:.015)*sin(angle)/Math.hypot(dy,dz);
       return [mix(root[0],x+.004,u)+(.031+.009*(1-u))*cos(angle),
         mix(root[1]-.009,y-.023,u)-.023*sin(u*PI)+cross*dz,
         s*(mix(.833,z,u)+.021*sin(PI*u)-cross*dy)];
     };
     aperture(k,(u,t,d)=>deck(x+.052*u,s*(.833+.027*t),d+.002),m.trim,m.carbon,.17,.635);
     surface(m.carbon,25,16,stay);
-    if(rsr) {
+    if(curved) {
       // A taper in both plan and elevation, with a separate rolled rim
       // around the live rear-view glass and a painted upper shell.
       const housing=loft(m.carbon,[
@@ -40,7 +41,7 @@ function mirrors(k,spec,{rsr,roof,deck}) {
         const [a,b,c]=housing(x-.046+.149*u,(t-.5)*(2.53+.43*u));
         return [a,b+.003,c+.001*s*(t-.5)];
       };
-      surface(m.accent,26,17,cap);
+      surface(spec.id==='mercedes'?m.paint:m.accent,26,17,cap);
       k.tube(m.inner,line(35,t=>housing(x-.05,2*PI*t)),.003);
       k.tube(m.trim,line(38,t=>housing(x-.056,2*PI*t)),.004);
       if(!k.low) {
@@ -97,7 +98,7 @@ export function buildStudy(k,spec) {
 }
 
 // Side outlet with a double rolled tip and an inset heat shield.
-function tailpipe(k,at,shape) {
+export function tailpipe(k,at,shape) {
   const {m,surface,rod}=k;
   const ring=(u,r,d)=>at(r*cos(2*PI*u),r*sin(2*PI*u),d);
   aperture(k,at,m.mesh,m.black,.091,shape);

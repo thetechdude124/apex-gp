@@ -4,19 +4,24 @@ Choose a car in the game menu, then open **Showroom**. For local development, ru
 
 ## Compare models
 
-Each tab opens the **Current** race model. Select **Previous** to see the earlier body, or **Compare** to move both cameras together. In comparison mode the selected model appears first, on the left or above. Click either version card to put it first for feedback. **Game** returns to the same vehicle, always using the current body.
+Each tab opens the **Current** race model. On cars with a model history, select **Previous** to see the earlier body, or **Compare** to move both cameras together. In comparison mode the selected model appears first, on the left or above. Click either version card to put it first for feedback. **Game** returns to the same vehicle, always using the current body.
 
 | Car | Current | Previous |
 | --- | --- | --- |
 | F1 and F2 | Approved open-wheel cars | December 8, 2026 |
 | LMP1 | LMP1 Hybrid | December 8 Hybrid predecessor |
 | LMP2 | ORECA 07 Gibson | December 8 Hybrid predecessor |
+| [Mercedes-AMG GT3 Evo](https://thetechdude124.github.io/apex-gp/showroom/?car=mercedes) | C190, 2020 evolution | First release |
 | Porsche 911 RSR | 911 RSR-19 | December 8 911 GT3 R |
 | Ferrari 296 GT3 | 2023 competition car | December 8 mid-engine GT |
 | McLaren | 720S GT3 EVO | December 8 GT |
 | Aston Martin | Vantage GT3 | December 8 GT |
 
-The [296 GT3](http://127.0.0.1:8127/showroom/?car=ferrari) opens in Rosso Corsa. Use the swatches to try Giallo Modena, Blu Tour de France and Bianco Italia on the same body. Press **Use livery** to choose the finish for races. Ferrari, McLaren and Porsche selections are independent. Custom team colors take priority.
+The Mercedes-AMG has four finishes with a shared aerodynamic package. Choose **Use livery** to save your selection independently of the other cars. The orange launch design has extra lamps for endurance racing. Silver, black and white are alternative game liveries.
+
+The [AMG model](../src/render/designs/amg/body.js) follows the [Mercedes-AMG customer racing photos](https://www.mercedes-amg.com/en/mercedes-amg-gt3) and [2020 launch gallery](https://www.netcarshow.com/mercedes-benz/2020-amg_gt3/). The [technical brochure](https://www.mercedes-amg.com/media/files/e64bc3b65b061813a1b8754734dce54aa0a9ff63.pdf) lists a 4,746 × 2,049 × 1,238 mm envelope, 325/680-18 front and 325/705-18 rear tyres, and 390/355 mm brake discs. The hand-built surfaces use metres and a 2,630 mm wheelbase. The lamp internals, ducts, cockpit layout and wing sections are estimates from photographs.
+
+The [296 GT3](http://127.0.0.1:8127/showroom/?car=ferrari) opens in Rosso Corsa. Use the swatches to try Giallo Modena, Blu Tour de France and Bianco Italia on the same body. Press **Use livery** to choose the finish for races. Mercedes-AMG, Ferrari, McLaren and Porsche selections are independent. Custom team colors take priority.
 
 The [720S GT3 EVO](http://127.0.0.1:8127/showroom/?car=mclaren&livery=2) comes in four finishes. The default uses the papaya and carbon split from the launch car with number 59. Inspect the [headlamp recesses](http://127.0.0.1:8127/showroom/?car=mclaren&view=headlamp), [rear lighting and exhaust](http://127.0.0.1:8127/showroom/?car=mclaren&view=lights) and [swan-neck wing](http://127.0.0.1:8127/showroom/?car=mclaren&view=wing).
 
@@ -32,7 +37,7 @@ The historical models use the geometry from `22e19f4` with studio lighting and c
 - **Floor** or **End** shows the underside. **Cockpit** and **Onboard** put the car on a reference straight with working mirrors. Drag to look around. Choose **¾** to return to the studio.
 - Choose **Close-ups** to inspect a part. Try the [Porsche lights](http://127.0.0.1:8127/showroom/?car=porsche&view=headlamp) or the [F1 front wing](http://127.0.0.1:8127/showroom/?car=f1&view=splitter&compare=1). **Neutral paint** makes it easier to compare surfaces.
 - Open **Feedback**, choose **Like**, **Change** or **Note** and select an aspect. **Pin on car** attaches a comment to the active model. **View pin** restores the camera and location.
-- Notes, drafts and livery choices stay in the current browser for this host and port. The ORECA, Porsche, McLaren and Ferrari each keep a draft per finish. **Export** offers a summary and a JSON file containing camera positions and earlier reviews. Old pins stay with their original surfaces.
+- Notes, drafts and livery choices stay in the current browser for this host and port. The ORECA, Mercedes-AMG, Porsche, McLaren and Ferrari each keep a draft per finish. **Export** offers a summary and a JSON file containing camera positions and earlier reviews. Old pins stay with their original surfaces.
 
 ## References and construction
 

@@ -12,6 +12,7 @@ const cars = {
   falke: [VEHICLES.falke.name, 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
   marlow: [VEHICLES.marlow.name, 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
   volante: [VEHICLES.volante.name, 'GT  ·  3.0 L twin-turbo V6'],
+  mercedes: [VEHICLES.mercedes.name, 'GT  ·  6,208 cc V8  ·  Naturally aspirated  ·  Cross-plane'],
   ashford: ['Ashford Vanguard GT', 'GT  ·  4.0 L twin-turbo V8  ·  Cross-plane'],
 };
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
@@ -54,7 +55,7 @@ function persist(key, obj) {
 }
 
 $('tabs').innerHTML = Object.entries(cars).map(([id, [name]]) =>
-  `<button data-car="${id}"><img src="./cars/${id}.webp?v=15" alt="">${name}</button>`).join('');
+  `<button data-car="${id}"><img src="./cars/${id}.webp?v=16" alt="">${name}</button>`).join('');
 $('cams').innerHTML = cameras.map((name, i) => `<button data-cam="${i}">${name}</button>`).join('');
 
 function profiles() { return ROUNDS[round][carId]; }
@@ -64,7 +65,7 @@ function ranks(car = carId) {
   return review['round' + round][car] || [null, null];
 }
 function rankingSummary() {
-  const short = { formA: 'formA', formB: 'formB', proto1: 'proto1', proto2: 'proto2', falke: 'por', marlow: 'mcl', volante: 'fer', ashford: 'am' };
+  const short = { formA: 'formA', formB: 'formB', proto1: 'proto1', proto2: 'proto2', falke: 'por', marlow: 'mcl', volante: 'fer', ashford: 'am', mercedes: 'AMG' };
   return Object.keys(cars).map(car => {
     const keys = ranks(car).map(id => ROUNDS[round][car].findIndex(v => v.id === id) + 1 || '–');
     return short[car] + ': ' + (keys[1] && keys[1] !== '–' ? keys.join(', ') : keys[0] || '–');
@@ -100,7 +101,7 @@ function render() {
   $('cams').firstElementChild.textContent = CLOSED[carId] ? 'Roof cam' : 'T-cam';
   for (const btn of $('cams').children) btn.setAttribute('aria-pressed', CAMS[btn.dataset.cam] === cam);
   for (const btn of $('modes').children) btn.setAttribute('aria-pressed', btn.dataset.mode === mode);
-  $('gearMix').hidden = !['falke', 'volante', 'marlow', 'proto2'].includes(carId);
+  $('gearMix').hidden = !['falke', 'volante', 'marlow', 'proto2', 'mercedes'].includes(carId);
   for (const btn of $('gearMix').children) btn.setAttribute('aria-pressed', btn.dataset.mix === gearbox);
   $('gearHint').hidden = gearbox !== 'only' || !['manual', 'rev'].includes(mode);
   $('gearHint').textContent = mode === 'rev' ? 'Select a driving mode to engage the gears.' : 'Press W or Throttle to get moving.';
@@ -146,7 +147,7 @@ function changeCar(id, option, reference) {
   $('speed').max = params.rpmMax;
   $('speed').value = params.rpmMax * .8;
   $('title').textContent = VEHICLES[id].name;
-  $('car').src = './cars/' + id + '.webp?v=15';
+  $('car').src = './cars/' + id + '.webp?v=16';
   reset();
   showRound(round, option, reference);
 }

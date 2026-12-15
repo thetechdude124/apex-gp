@@ -189,9 +189,10 @@ export function workshop(colors, low, number, partner, density = 0, fine = 1) {
     return add(mat,new T.TubeGeometry(curve,segments,radius,low?4 : 8,close));
   }
   // A flat plate with a bevel on its perimeter, extruded along Z.
-  function plate(mat, pts, z, depth=.014, bevel=.003) {
+  function plate(mat, pts, z, depth=.014, bevel=.003, hole=null) {
     if (omit(mat)) return;
     const path = new T.Shape(pts.map(p => new T.Vector2(...p)));
+    if (hole && !density) path.holes.push(new T.Path(hole.map(p => new T.Vector2(...p))));
     if (density && depth < .05) return add(mat,new T.ShapeGeometry(path).translate(0,0,z));
     return add(mat,new T.ExtrudeGeometry(path,{depth,bevelEnabled:!low && bevel>0,bevelSegments:2,
       bevelThickness:bevel,bevelSize:bevel}).translate(0,0,z-depth/2));

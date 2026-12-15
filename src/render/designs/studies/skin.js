@@ -194,7 +194,7 @@ export function skin({id,a,b,variant:v}) {
   return {rsr,nose,tail,roof,bridge,lamp,deck,flank,front,back,width,edge,bottom,opening,mouth,chin,exit};
 }
 
-export function coachwork(k,{a,b,radius},{nose,tail,deck,width,edge,bottom,flank,evo=false},split=null) {
+export function coachwork(k,{a,b,radius:frontRadius,rearRadius=frontRadius},{nose,tail,deck,width,edge,bottom,flank,evo=false},split=null) {
   const {m,surface,tube}=k;
   // Cluster the samples at the heavily rolled edges of the panels.
   const across=u=>sin(PI*(u-.5));
@@ -205,9 +205,9 @@ export function coachwork(k,{a,b,radius},{nose,tail,deck,width,edge,bottom,flank
   },evo);
   const top=panel(m.paint,split===null?216:78,tail,split ?? nose);
   if(split!==null) panel(fore,156,split,nose);
-  const arch=radius+.019;
   for(const s of sides) {
-    for(const axle of [-b,a]) {
+    for(const [axle,radius] of [[-b,rearRadius],[a,frontRadius]]) {
+      const arch=radius+.019;
       const at=(u,r=arch,d=0)=>{
         const q=PI*clamp((u-.125)/.75), x=axle-r*cos(q);
         const y=radius+r*sin(q)-clamp((abs(u-.5)-.375)*8)*(radius-bottom(x));
@@ -231,8 +231,9 @@ export function coachwork(k,{a,b,radius},{nose,tail,deck,width,edge,bottom,flank
       if(evo && axle===a) k.rod(m.black,[axle,radius,.635*s],[axle,radius,.702*s],radius-.11,radius-.082,48);
       else k.rod(m.black,[axle,radius,.552*s],[axle,radius,.619*s],radius-.019,radius-.013,48);
     }
-    const doors=split===null?[[-b+arch,a-arch]]:[[-b+arch,split],[split,a-arch]];
-    for(const [l,r] of [[tail,-b-arch],...doors,[a+arch,nose]]) {
+    const front=frontRadius+.019, rear=rearRadius+.019;
+    const doors=split===null?[[-b+rear,a-front]]:[[-b+rear,split],[split,a-front]];
+    for(const [l,r] of [[tail,-b-rear],...doors,[a+front,nose]]) {
       surface(split!==null && l>=split?fore:m.paint,68,39,(u,v)=>{
         const x=mix(l,r,u);
         return flank(x,mix(bottom(x),edge(x),v),s);

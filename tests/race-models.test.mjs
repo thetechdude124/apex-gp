@@ -43,6 +43,43 @@ test('the racing models load with the game import map', {
       } finally { data.dispose(); }
     }
   });
+  await t.test('AMG GT3 Evo retains its axle centres, tyre radii and body envelope across finishes', async () => {
+    const { buildDesign } = await import('../src/render/designs/index.js');
+    const { amgShell } = await import('../src/render/designs/amg/skin.js');
+    const { tireHalfWidth } = await import('../src/render/designs/wheels.js');
+    const car = carParams('mercedes');
+    const shell = amgShell(car);
+    const mm = metres => Math.round(metres * 1000);
+    assert.equal(mm(car.L), 2630);
+    assert.equal(mm(shell.roof[5]), 1238);
+    assert.equal(mm(2 * tireHalfWidth({id:'mercedes'}, true)), 325);
+    for (const livery of CARS.mercedes.options.keys()) {
+      const model = buildDesign('mercedes', defaultDesign.mercedes, {low:true, livery});
+      const data = model.userData;
+      try {
+        assert.equal(data.livery, livery);
+        assert.ok(data.rainLight && data.rainLight.material !== data.rearLight.material);
+        assert.equal('#' + data.paint.color.getHexString(), CARS.mercedes.options[livery][1]);
+        for (const {steer, front} of data.wheels) {
+          assert.equal(steer.position.x, front ? car.a : -car.b);
+          assert.equal(mm(steer.position.y * 2), front ? 680 : 705);
+        }
+        let min = Infinity, max = -Infinity, width = 0;
+        model.traverse(part => {
+          if (!part.geometry) return;
+          const x = part.geometry.attributes.position;
+          for (let j=0; j<x.count; j++) {
+            // Include the fender returns and flicks. Mirrors sit above the shoulders.
+            if (x.getY(j) < .8) width = Math.max(width, 2 * Math.abs(x.getZ(j)));
+            min = Math.min(min, x.getX(j));
+            max = Math.max(max, x.getX(j));
+          }
+        });
+        assert.ok(Math.abs(mm(width) - 2049) <= 1, 'body width ' + mm(width));
+        assert.ok(Math.abs(mm(max-min) - 4746) <= 1, 'splitter to rear wing ' + mm(max-min));
+      } finally { data.dispose(); }
+    }
+  });
   await t.test('FB candidate 2 uses the full fourth front wing at the same nose mounts', async () => {
     const { noseWing } = await import('../src/render/designs/formula-revision.js');
     const { workshop } = await import('../src/render/designs/surfaces.js');
@@ -129,8 +166,8 @@ test('the racing models load with the game import map', {
 });
 
 test('the approved race models use the final GT bodies', () => {
-  assert.deepEqual(defaultDesign,{formA:2,formB:1,proto1:2,proto2:1,falke:2,marlow:2,volante:1,ashford:2});
-  assert.deepEqual(Object.values(CARS).map(car=>car.source ?? car.preferred),[0,3,3,2,2,2,3,2]);
+  assert.deepEqual(defaultDesign,{formA:2,formB:1,proto1:2,proto2:1,falke:2,marlow:2,volante:1,ashford:2,mercedes:1});
+  assert.deepEqual(Object.values(CARS).map(car=>car.source ?? car.preferred),[0,3,3,2,2,2,3,2,1]);
   assert.deepEqual(new Set(Object.keys(VEHICLES)), new Set(Object.keys(CARS)));
   assert.deepEqual(new Set(Object.keys(CLASSES)), new Set(Object.values(VEHICLES).map(v=>v.classId)));
 });
@@ -156,4 +193,13 @@ test('P1 and P2 race in separate classes and both appear on mixed grids', () => 
   assert.equal(p2.ersP, 0);
   assert.equal(p2.gears.length, 6);
   assert.equal(voiceFor('proto2', {}).id, 'gk428-onboard');
+});
+
+test('AMG is a fifth GT, including in class-locked rooms and AI fields', () => {
+  assert.equal(vehicleId('amg'), 'mercedes');
+  assert.equal(roomVehicle('mercedes', 'falke', 'single'), 'mercedes');
+  assert.equal(roomVehicle('formA', 'mercedes', 'single'), 'mercedes');
+  assert.equal(roomVehicle('mercedes', 'formA', 'mixed'), 'mercedes');
+  const field = new Set(Array.from({length:5}, (_, i) => rivalVehicle(i, 'mercedes', false)));
+  assert.deepEqual(field, new Set(['falke', 'ashford', 'marlow', 'volante', 'mercedes']));
 });

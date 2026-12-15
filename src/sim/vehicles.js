@@ -56,10 +56,14 @@ export const VEHICLES = {
     ...gtc, a: 1.39, b: 1.32, mass: 1320, Iz: 1850, brakeBias: 0.62, rpmMax: 7200,
     P: 378e3, steerP: 425e3, driveGrip: 0.855, brakeGrip: 0.93,
   } },
+  mercedes: { name: 'Mercedes-AMG GT3 Evo', classId: 'gtc', params: {
+    ...gtc, a: 1.36, b: 1.27, mass: 1285, Iz: 1730, h: .37, rpmMax: 7600, rpmIdle: 2400,
+    P: 404e3, CdA: 1.26, brakeBias: .615, driveGrip: .83, gears: [28, 39, 50, 61, 72, 84],
+  } },
 };
 
 // Car ids before the cars were renamed, still found in saved settings and shared links.
-export const OLD_IDS = { f1: 'formA', f2: 'formB', lmp1: 'proto1', lmp2: 'proto2', oreca: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford' };
+export const OLD_IDS = { f1: 'formA', f2: 'formB', lmp1: 'proto1', lmp2: 'proto2', oreca: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford', amg: 'mercedes' };
 export function vehicleId(id) {
   // Old links, saved grids and rooms used the retired prototype ID.
   if (id === 'hybrid') return 'proto1';
