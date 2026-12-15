@@ -57,7 +57,9 @@ Round 3 adds a reflected pressure wave from the exhaust collector and varies its
 
 The [builder](tools/build-sf21.py) follows the harmonic peaks in selected pull, part-load and lift passages. It resamples in crank angle, measures integer orders over eight cycles and subtracts the local inter-order floor. Only phase-aligned cycles are stored, with eight measured phase patterns for each of 15 RPM points and three loads. The game interpolates them on a continuous crank clock. This keeps the timing of speech, road impacts and kerbs out of the asset. Tyre contacts still come from `src/sound/contacts.js`. The transmission, pressure noise, shifts and spool are modeled separately. A clear low idle was unavailable, so the lowest measured spectrum is extended below about 6,000 rpm. High partial throttle blends the two load extremes above 11,640 rpm.
 
-To rebuild locally, install NumPy and put FFmpeg on PATH. Run `python3 sound/tools/build-sf21.py /path/to/f1.m4a` with the untrimmed source, then bump `sf21Revision` in `src/sound/sf21-bank.js` if the bank changes. The original audio stays outside this repository. The worklet falls back to the existing V6 generator if the bank cannot load.
+As the turbo spools up, it adds a little intake noise that follows the V6 firing pulses. A 3.6 kHz low-pass filter softens just that noise, preserving the recorded harmonics and gearbox sound. Run `node --test tests/sf21-sound.test.mjs` to test the mix for a 6 kHz whistle at both 44.1 and 48 kHz sample rates.
+
+To rebuild locally, install NumPy and put FFmpeg on PATH. Run `python3 sound/tools/build-sf21.py /path/to/f1.m4a` with the untrimmed source, then bump `sf21Revision` in `src/sound/sf21-bank.js` when publishing a changed bank or processor. The original audio stays outside this repository. The worklet falls back to the existing V6 generator if the bank cannot load.
 
 ## Mercedes-AMG GT3 Evo onboard
 

@@ -31,6 +31,30 @@ test('SF21 bank, profile selection and previous saved sound',()=>{
   assert.throws(()=>decodeSF21(broken),/Invalid/);
 });
 
+for(const rate of [44100,48000]) test('SF21 keeps the 6 kHz whistle below the V6 at '+rate+' Hz',()=>{
+  for(const [rpm,load] of [[4000,0],[7500,1],[11760,1],[10000,0]]) {
+    const {tick,out:[wave]}=engine(rpm,load,rate);
+    // Let the turbo reach full speed. Average short spectra so a drifting
+    // whistle or continuous hiss cannot cancel out over the whole hold.
+    for(let b=0;b<9*rate/wave.length;b++) tick();
+    let total=0,air=0;
+    for(let b=0;b<300;b++) {
+      tick();
+      let re=0,im=0;
+      for(let i=0;i<wave.length;i++) {
+        const x=wave[i]*(.5-.5*Math.cos(2*Math.PI*i/wave.length));
+        const angle=2*Math.PI*6000*i/rate;
+        re+=x*Math.cos(angle);
+        im+=x*Math.sin(angle);
+        total+=x*x;
+      }
+      air+=2*(re*re+im*im)/wave.length;
+    }
+    const db=10*Math.log10(air/total);
+    assert.ok(db < -30, rpm+' rpm, '+db.toFixed(1)+' dB near 6 kHz relative to the engine');
+  }
+});
+
 const rpm=[4000,5000,...bank.centres.map(hz=>Math.min(12500,120*hz))];
 test('SF21 engine alone, ten seconds at every band, boundary midpoint and load blend',t=>{
   const points=rpm.flatMap((v,i)=>i?[.5*(rpm[i-1]+v),v]:[v]);

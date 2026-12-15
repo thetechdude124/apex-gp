@@ -1,6 +1,6 @@
 // The cycles and interpolation code are versioned together. Never accept a
 // stale bank as raw audio (e.g. an HTML error page returned by a cache).
-export const sf21Revision = 3;
+export const sf21Revision = 4;
 let pending;
 
 export function decodeSF21(buffer) {

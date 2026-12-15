@@ -22,7 +22,7 @@ class SF21 extends AudioWorkletProcessor {
     this.pitch=start.pitch ?? 1;
     this.speed=this.meshHz=this.shaft=this.mesh=this.drive=0;
     this.cut=this.drift=this.rough=this.pulse=this.air=this.low=this.high=0;
-    this.spool=this.spoolPhase=this.body=this.resonance=this.rush=this.edge=0;
+    this.spool=this.body=this.resonance=this.rush=this.edge=0;
     this.residual=start.load;
     this.intake=this.plenum=this.overrun=0;
     this.bassHz=2*Math.sin(Math.PI*143/sampleRate);
@@ -42,7 +42,7 @@ class SF21 extends AudioWorkletProcessor {
     this.resFreq=Math.min(1.1,2*Math.sin(Math.PI*4440/sampleRate));
     this.induction=Math.min(1,2*Math.sin(Math.PI*1920/sampleRate));
     this.chest=Math.min(.9,2*Math.sin(Math.PI*302/sampleRate));
-    this.top=1-Math.exp(-TAU*7650/sampleRate);
+    this.top=1-Math.exp(-TAU*3600/sampleRate);
     this.muffle=1-Math.exp(-TAU*3800/sampleRate);
     this.mid=1-Math.exp(-TAU*2250/sampleRate);
     this.bodyRate=1-Math.exp(-TAU*128/sampleRate);
@@ -125,8 +125,8 @@ class SF21 extends AudioWorkletProcessor {
       const off2=mix(mix(pcm[c+ix],pcm[c+ix2],u),mix(pcm[c+period+ix],pcm[c+period+ix2],u),r);
       const on2=mix(mix(pcm[d+ix],pcm[d+ix2],u),mix(pcm[d+period+ix],pcm[d+period+ix2],u),r);
       const wave=mix(mix(off,on,k),mix(off2,on2,k),t0)*(1+.162*t0*(1-t0))/32768;
-      // Amplitude-dependent induction hiss and cycle roughness. Two
-      // filters remove DC/rumble and keep the bite below the AAC roll-off.
+      // Shape the intake noise separately so the measured V6 harmonics
+      // retain their full bandwidth.
       const breath=this.random();
       this.low+=this.lo*(breath-this.low);
       this.high+=this.hi*(breath-this.high);
@@ -145,13 +145,11 @@ class SF21 extends AudioWorkletProcessor {
       this.intake+=this.bassHz*(this.body-this.plenum-.87*this.intake);
       this.plenum+=this.bassHz*this.intake;
       const rumble=.197*this.intake*(.6+.4*l);
-      const hiss=(.05*(this.low-this.body)+.088*this.throatAir+.081*this.silencer+.051*this.resonance+.149*this.breath)
-        *(.729+3.07*this.pulse)*(.68+.47*this.residual+.26*this.overrun);
-      // The fine upper line rises through each ignition cut and settles
-      // near 5.93 kHz. Shaft speed is not proportional to crank speed.
+      // Boost strengthens the pulsed intake noise. Keeping it tied to the
+      // firing envelope avoids a sustained turbine whistle across shifts.
       this.spool+=(l-this.spool)*(l>this.spool ? this.spoolUp:this.spoolDown);
-      this.spoolPhase=(this.spoolPhase+ratio*(2970+3010*this.spool)*step)%1;
-      const turbine=.023*this.spool*Math.sin(TAU*this.spoolPhase+.31*rasp);
+      const pressure=this.pulse*(1+.6*this.residual+.4*this.spool+.3*this.overrun);
+      const hiss=pressure*(.05*(this.low-this.body)+.088*this.throatAir+.081*this.silencer+.051*this.resonance+.149*this.breath);
       const cut=!this.down && t<.023 ? 1 : clamp(p.cut[0]);
       this.cut+=this.cutRate*(cut-this.cut);
       // Load drops much faster than the measured exhaust energy on
@@ -160,7 +158,7 @@ class SF21 extends AudioWorkletProcessor {
       const gain=coast*(1-.47*this.cut)*(1-.19*idle);
       this.rolloff+=this.top*(hiss-this.rolloff);
       const signal=gain*(wave*(.731+.008*wander)+edge*(rasp*.125+.208))
-        +(.99-.22*this.cut)*this.rolloff+turbine+rumble;
+        +(.99-.22*this.cut)*this.rolloff+rumble;
       // A dog engagement is a short, high, damped ring, never a bass hit.
       const ring=t<.068 ? .022*Math.sin(TAU*t*(this.down?1330:1920))*Math.exp(-t*93) : 0;
       this.shiftTime+=step;
