@@ -4,6 +4,7 @@ import { wordmark, ferrariStripes } from './296/paint.js';
 import { amgMark } from './amg/identity.js';
 import { mclarenMark, porscheMark, stripes } from './studies/markings.js';
 import { windscreen } from './porsche/windscreen.js';
+import { wordmark as cadillacMark } from './cadillac/graphics.js';
 
 const frontEdge=v=>.975-.037*(2*v-1)**6;
 
@@ -11,6 +12,7 @@ const frontEdge=v=>.975-.037*(2*v-1)**6;
 // driver's camera see out without rendering an extra dark surface over the road.
 export function cabin(k,spec,roof,deck) {
   const {surface, tube, rod, oval, loft, m, label}=k;
+  const cad=spec.id==='proto1';
   const {id,study}=spec, proto=spec.family==='prototype';
   const [baseFront,front,back,baseRear,belt,height,width,cap]=roof;
   const ferrari=id==='volante';
@@ -18,7 +20,7 @@ export function cabin(k,spec,roof,deck) {
   const roofPaint=evo && (spec.livery===1 || spec.livery===2)?m.trim:m.paint;
   const amg=id==='mercedes';
   const mid=id==='marlow'||id==='volante', p=id==='falke', rsr=p && study, am=id==='ashford' && study;
-  const crown=proto ? .085 : .056, arch=proto ? .078 : .055;
+  const crown=cad ? .059 : proto ? .085 : .056, arch=cad ? .033 : proto ? .078 : .055;
   const top=(u,t,off=0)=>[
     mix(back-.114*(1-t*t),front+.087*(1-t*t),u),
     height-(rsr?.036:.043)*(2*u-1)**2-crown*t*t+off,
@@ -215,6 +217,25 @@ export function cabin(k,spec,roof,deck) {
         rod(m.metal,glazing(u,fastenerY,-.012),glazing(u,fastenerY,.005),.0045,.0045,8);
       }
     }
+    if(cad) {
+      if(!k.low && !k.clay) k.label(spec.livery===3?'IMSA  |  GTP':'FIA  |  WEC',(u,v)=>{
+        const [x,y,z]=side(s,.321+s*(u-.5)*.118,.105*v);
+        return [x,y,z+.013*s];
+      },'#e9eef6',4,.98);
+      const band=(u,v)=> {
+        const [x,y,z]=side(s,.305+.695*u,.059+.054*v);
+        return [x,y,z+s*.005];
+      };
+      surface(m.accent,39,5,band);
+      surface(m.accent,32,3,(u,v)=>{
+        const [x,y,z]=side(s,.253+.747*u,.927+.069*v);
+        return [x,y,z+.004*s];
+      });
+      const [x,y,z]=side(s,.324,.57);
+      rod(m.black,[x,y,z-.017*s],[x,y,z+.041*s],.079,.078,26);
+      rod(m.metal,[x,y,z+.04*s],[x,y,z+.047*s],.064,.062,26);
+      rod(m.inner,[x,y,z+.047*s],[x,y,z+.049*s],.042,.041,26);
+    }
     if(proto && !k.low) {
       const vent=[[.421,.265],[.451,.572],[.68,.572],[.699,.265]];
       tube(m.mesh,vent.map(([u,v])=>sidePane(u,v)),.005,true,22);
@@ -295,6 +316,11 @@ export function cabin(k,spec,roof,deck) {
   if(ferrari) wordmark(k,(u,t)=>window(1,(.5-u)*.959,.823+.163*t,.012));
   else if(evo) mclarenMark(k,(u,t)=>window(1,(.5-u)*1.198,.819+.176*t,.012));
   else if(amg) amgMark(k,(u,t)=>window(1,(.5-u)*1.491,.81+.175*t,.011),spec.livery===2?k.colors[1]:k.colors[0]);
+  else if(cad) {
+    surface(m.trim,52,8,(u,v)=>window(1,u*2-1,.824+.176*v,.007));
+    surface(m.accent,52,3,(u,v)=>window(1,u*2-1,.962+.038*v,.012));
+    if(!k.clay) cadillacMark(k,(u,v)=>window(1,(.5-u)*1.589,.825+.13*v,.014));
+  }
   else if(rsr) porscheMark(k,(u,t)=>window(1,(.5-u)*1.621,.82+.174*t,.011));
   else if(am) astonMark(k,(u,t)=>window(1,(.5-u)*1.723,.758+.209*t,.012),true);
   else label(logo,(u,v)=>window(1,(.5-u)*(proto?1.061:1.65),1-(proto?.08:.168)*(1-v)+.002,.01),'#fff',proto?6 : 8.5,.91);
@@ -309,9 +335,15 @@ export function cabin(k,spec,roof,deck) {
   }
   // The distant shell has opaque glazing. Omit the wiper, aerial and interior.
   if (k.distant) return;
-  // The driver's 911 follows the curvature of the screen through the sweep.
-  if (rsr && !k.low) spec.wiper = windscreen(k, window);
-  else {
+  // Park the Cadillac blade on the centreline of its curved pane.
+  if ((rsr || cad) && !k.low) spec.wiper = windscreen(k, window, cad ? .25 : 0);
+  else if(cad) {
+    const pivot=window(1,0,0,.012);
+    const blade=Array.from({length:25},(_,j)=>window(1,.014,.036+.803*j/24,.012));
+    tube(m.inner,blade,.004);
+    rod(m.mesh,pivot,window(1,.022,.361,.039),.006,.004);
+    oval(m.inner,pivot,[.019,.013,.023]);
+  } else {
     const blade=Array.from({length:14},(_,j)=>ferrari
       ? window(1,-.035+.094*j/13,.071+.657*j/13,.012)
       : am ? window(1,.012-.039*j/13,.05+.72*j/13,.009)
@@ -326,13 +358,17 @@ export function cabin(k,spec,roof,deck) {
   if(amg) {
     tube(m.inner,[[.19,.47],[.205,-.47],[.818,-.47],[.818,.47]].map(([u,t])=>top(u,t,.002)),.0021,true,44);
   }
-  const aerial=top(.46,0);
-  rod(m.black,aerial,[aerial[0]-.032,height+.17,.003],.005,.002);
-  oval(m.carbon,aerial,[.049,.026,.044]);
+  const aerial=top(cad?.869:.46,cad?-.471:0);
+  if(cad) {
+    const other=top(.804,.454);
+    rod(m.black,other,[other[0],1.088,other[2]],.002,.001);
+  }
+  rod(m.black,aerial,[aerial[0]-.032,height+(cad?.109:.17),aerial[2]],.005,.002);
+  oval(m.carbon,aerial,cad?[.019,.014,.013]:[.049,.026,.044]);
   // Move the driver's seat and column together to open the sightline
   // to the left mirror. Rival rigs retain their compact driver pose.
   const seatX = rsr && !k.low ? front-.154 : front+.006;
-  spec.eye=ferrari ? [.153,.913,-.304] : proto ? [front-.122,id==='proto1' ? .838:.852,-.121] : [seatX,height-.236,-.283];
+  spec.eye=ferrari ? [.153,.913,-.304] : proto ? [front-.122,cad ? .835:.852,-.121] : [seatX,height-.236,-.283];
   spec.roofHeight=height;
   spec.pod=ferrari ? [.321,height+.159,0] : proto ? [front+.031,height+.151,0] : [front+.156,height+.149,0];
   const [x,y,z]=spec.eye;

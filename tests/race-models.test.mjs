@@ -192,7 +192,7 @@ test('P1 and P2 race in separate classes and both appear on mixed grids', () => 
   assert.equal(p1.ersP, 205e3);
   assert.equal(p1.ersCap, 5.5e6);
   assert.equal(p1.gears.length, 7);
-  assert.equal(voiceFor('proto1', {}).id, 'proto6-stint');
+  assert.equal(voiceFor('proto1', {}).id, 'lmc55r');
   assert.equal(p2.ersP, 0);
   assert.equal(p2.gears.length, 6);
   assert.equal(voiceFor('proto2', {}).id, 'gk428-onboard');

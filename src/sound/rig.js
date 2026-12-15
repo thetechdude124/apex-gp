@@ -15,6 +15,7 @@ import { loadOnboard, onboardRevision } from './falke-bank.js';
 import { loadEvoBank, evoRevision } from './marlow-bank.js';
 import { loadSF21, sf21Revision } from './sf21-bank.js';
 import { loadGibsonBank, gibsonRevision } from './gibson-bank.js';
+import { loadCadillacBank, cadillacRevision } from './cadillac-bank.js';
 
 const WHEEL_R = 0.34;
 
@@ -59,6 +60,14 @@ const MIX_MEASURED = {
   'FAR CHASE': { g: [1.0, 0, 0.5, 0.5, 0, 0.1, 0, 0.2, 0.2], exLp: 12000, lp: 10000, boom: 2, wet: 0.15, windHz: 800 },
   'TRACKSIDE': { g: [1.15, 0, 0.4, 0.45, 0, 0, 0, 0.2, 0.3], exLp: 12000, lp: 14000, boom: 2, wet: 0.3, windHz: 800 },
 };
+// A separate close-exhaust mic is available on the LMC55R.
+const MIX_CADILLAC = Object.fromEntries(Object.entries(MIX_MEASURED).map(([cam, mix]) => {
+  const [inside, outside] = {
+    'COCKPIT': [1, 0], 'TV POD': [.79, .26], 'CHASE': [.23, .92],
+    'FAR CHASE': [.15, .88], 'TRACKSIDE': [.07, 1.08],
+  }[cam];
+  return [cam, { ...mix, g: [inside, 0, outside, ...mix.g.slice(3)], boom: 0 }];
+}));
 export const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
 
 let noiseBuf = null;
@@ -90,6 +99,7 @@ function onboardSource({ model, bank, engine }) {
   if (model === 'vantage') return { name:'vantage', load:loadVantageBank, revision:vantageRevision };
   if (model === 'f2') return { name:'f2', load:loadF2Bank, revision:f2Revision };
   if (engine === 'm159') return { name:'amg', load:loadAmgBank, revision:amgRevision };
+  if (bank === 'cadillac') return { name:'cadillac', load:loadCadillacBank, revision:cadillacRevision };
   if (bank === 'marlow') return { name:'marlow', load:loadEvoBank, revision:evoRevision };
   if (model === 'gibson') return { name:'gibson', load:loadGibsonBank, revision:gibsonRevision };
   return { name:'falke', load:() => loadOnboard(model), revision:onboardRevision };
@@ -111,7 +121,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
     }
   }
   if (!bank) await loadWorklet(ctx, voice.measured ? new URL('./orders-worklet.js', workletUrl) : workletUrl);
-  const TABLE = bank || voice.measured ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
+  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : bank || voice.measured ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
   if (bank && voice.onboard.finalTeeth) v.trans = { ...v.trans, finalTeeth: voice.onboard.finalTeeth };

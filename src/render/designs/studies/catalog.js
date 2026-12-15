@@ -41,6 +41,13 @@ export const ferrari = {
     ['Bianco Italia','#eeeeea','#138551','#e61626'],
   ],
 };
+export const cadillac = {tab:'Cadillac',name:'Cadillac V-Series.R',family:'prototype',number:2,source:3,preferred:2,
+    numbers:[3,2,311,'01'],options:[
+      ['Le Mans · No. 3','#ffc316','#0d0f13','#f7f8fa'],
+      ['Le Mans · No. 2','#0855d9','#090c10','#edf2fa'],
+      ['Whelen · No. 311','#df1624','#0b0e12','#f9f9fc'],
+      ['IMSA · No. 01','#ffbd08','#0b0c11','#cdd0d5'],
+    ]};
 // The AMG debuted with a single body. Its four finishes are independent
 // of the archived design studies and the selected Porsche paint.
 export const mercedes={...study('AMG','Mercedes-AMG GT3 Evo',47,[
@@ -49,7 +56,7 @@ export const mercedes={...study('AMG','Mercedes-AMG GT3 Evo',47,[
   ['Obsidian black and gold','#171920','#ba904b','#ffdf8c'],
   ['Polar white and red','#f8f7f3','#b61225','#111623'],
 ]),preferred:1};
-export const finishes={...STUDIES,volante:ferrari,proto2:oreca,mercedes};
+export const finishes={...STUDIES,volante:ferrari,proto1:cadillac,proto2:oreca,mercedes};
 export const liveries=STUDIES.falke.options.map(([name])=>name);
 export const baseLivery=1;
 export const defaultLivery=id=>id==='ashford'?2:baseLivery;

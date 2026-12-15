@@ -1,4 +1,5 @@
 import { oreca } from './oreca/body.js';
+import { cadillac } from './cadillac/body.js';
 import { RingGeometry } from 'three';
 import { PI, mix, sin, cos, clamp, abs, sides, sections } from './surfaces.js';
 import { mirrors, rearWing, diffuser, exhaust, foil } from './aero.js';
@@ -155,6 +156,7 @@ function flanks(k,spec,s) {
 
 export function prototype(k,spec) {
   if(spec.id==='proto2') return oreca(k,spec);
+  if(spec.id==='proto1') return cadillac(k,spec);
   const {m,loft,plate,surface,tube,rod,label}=k;
   const {a,b,index:i}=spec;
   const high=i===2, long=i===1;

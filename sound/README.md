@@ -15,13 +15,13 @@ Start with the [Porsche 911 RSR Spa cockpit](http://127.0.0.1:8123/sound/?round=
 | 3 · Overrun | The whine comes forward on lift and under engine braking. |
 | 4 · Spa onboard | Listen for the stereo flat-six opening up on throttle and the final drive climbing through the ignition cut. |
 
-Press **1–4** for the original options or **5** for the ORECA onboard in Round 3, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
+Press **1–4** for the original options or **5** for the Cadillac and ORECA onboards in Round 3, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
 
 | Car | Race default (Round 3 unless marked) | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- | --- |
 | Ferrari SF21 | 1 · Onboard | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
 | F2 | 2 · Mecachrome Onboard | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
-| LMP1 | 1 · V6 Long stint | 2 · V6 Endurance | 3 · V8 Low boost |
+| Cadillac V-Series.R | 5 · LMC55R V8 onboard | 2 · V6 Endurance | 3 · V8 Low boost |
 | LMP2 | 5 · Gibson GK428 onboard | 2 · V8 Endurance | 3 · V8 Low end |
 | Mercedes-AMG GT3 Evo | 4 · GT3 Evo onboard | 1 · Side pipes Pulse | 3 · Short primaries Attack |
 | Porsche 911 RSR | 4 · Spa onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
@@ -43,11 +43,11 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## What the profiles model
 
-Most profiles use real-time synthesis. The Aston Martin Vantage GT3, Ferrari SF21, Dallara F2 2024, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. The earlier synthesized variants remain available through their saved IDs.
+Most profiles use real-time synthesis. The Aston Martin Vantage GT3, Ferrari SF21, Dallara F2 2024, Cadillac V-Series.R, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. The earlier synthesized variants remain available through their saved IDs.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 
-LMP1 pairs a seven-speed sequential gearbox with electric boost. Round 3 compares its twin-turbo V6 and V8 sounds. All three LMP2 rounds use a naturally aspirated 4.2 L V8 with a six-speed sequential gearbox. Each GT3 retains its own layout across all four profiles. The Spa profile maps the recorded shift pitch to the game’s rev range.
+The Cadillac pairs a seven-speed sequential gearbox with electric boost. Round 3 retains the four earlier prototype sounds alongside the new race default. All three LMP2 rounds use a naturally aspirated 4.2 L V8 with a six-speed sequential gearbox. Each GT3 retains its own layout across all four profiles. The Spa profile maps the recorded shift pitch to the game’s rev range.
 
 Round 3 adds a reflected pressure wave from the exhaust collector and varies its response when power returns. The 911 RSR models a six-speed straight-cut transaxle with separate gear and final-drive tones. Each depends on wheel speed, load and the direction of torque. Gear tooth counts and housing resonances are approximations for the game.
 
@@ -109,6 +109,14 @@ The [builder](tools/build-marlow.py) tracks a 720° cycle with 32 half-orders in
 The clean windows span roughly 4,000–7,550 rpm. The end cycles extend in pitch to idle and the limiter. Part throttle blends the pull and coast maps. Exterior microphones use camera mixes of the onboard. Kerbs and other surfaces enter through live tyre contacts.
 
 To rebuild the 246 kB bank from the untrimmed recording, install FFmpeg, NumPy and SciPy and run `python3 sound/tools/build-marlow.py /path/to/mclaren.m4a`. Run `node --test tests/marlow-sound.test.mjs tests/surfaceSound.test.mjs` for ten-second isolated holds, upshifts, downshifts and kerb contacts on all eight circuits.
+
+## Cadillac V-Series.R
+
+[Round 3, option 5](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=cadillac&cam=1&opt=5&mode=auto) uses a [5.5 L V8](https://www.24h-lemans.com/en/news/enjoy-a-lap-of-the-circuit-des-24-heures-du-mans-on-board-the-cadillac-v-series-r-57781). The onboard has two useful perspectives. The [builder](tools/build-cadillac.py) follows the 720° cycle in selected windows before and after the perspective change at 232.5 s. It rejects shifts and impacts, estimates energy between orders and measures 170 harmonics per channel. The bank stores a common phase reference, three loads and 22 crank speeds. The [worklet](../src/sound/cadillac-worklet.js) blends those cycles at a shared crank angle. It generates the varying high-frequency component, shift events and transmission tones separately. The race surface mixer supplies kerbs. The low-speed exhaust, exact rpm, pedal position and gear ratios are estimates.
+
+To reproduce the bank, install FFmpeg, NumPy and SciPy. From the repository root run `python3 sound/tools/build-cadillac.py /path/to/prototype.m4a`. Increase `cadillacRevision` in [the loader](../src/sound/cadillac-bank.js) when changing the bank or processor. The source recording stays outside the game.
+
+Run `node sound/tools/check-cadillac.mjs > holds.csv` for 215 ten-second holds. Each speed and midpoint runs at 0, 20, 40, 70 and 100 percent load. The checks measure peaks, variation in bass energy over four-cycle windows and recurring modulation of the high-frequency envelope. They use the engine processor alone at 48 kHz.
 
 ## ORECA 07 Gibson
 

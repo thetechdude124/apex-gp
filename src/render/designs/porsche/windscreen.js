@@ -6,7 +6,7 @@ import { cos, sin, PI } from '../surfaces.js';
 const rest = .105, sweep = PI - 2*rest, aspect = .89, inner = .085, outer = .902;
 const bladeAngle = cycle => rest + sweep * (.5 - .5*cos(2*PI*cycle));
 
-export function windscreen(k, pane) {
+export function windscreen(k, pane, park = 0) {
   const {body,m,own,oval} = k;
   const point = (u,v,d) => pane(1,u,v*aspect,d);
   oval(m.inner,point(0,0,.007),[.028,.021,.027]);
@@ -36,7 +36,7 @@ export function windscreen(k, pane) {
     pos.needsUpdate=true;
     geom.computeVertexNormals();
   }
-  pose(0);
+  pose(park);
   if (!k.racing) return;
   const water = droplets();
   k.surface(water,40,22,(u,v)=>pane(1,2*u-1,v,-.002));
@@ -48,8 +48,9 @@ export function windscreen(k, pane) {
     // Finish the stroke before parking when the shower passes.
     cycle += dt*(.56 + rain*.66);
     if (cycle>=1) cycle = wet ? cycle%1 : 0;
-    pose(cycle);
-    water.uniforms.phase.value=cycle;
+    const phase = (cycle + park) % 1;
+    pose(phase);
+    water.uniforms.phase.value=phase;
     water.uniforms.amount.value=rain;
   };
 }

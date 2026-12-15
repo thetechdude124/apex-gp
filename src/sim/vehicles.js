@@ -1,7 +1,7 @@
 // Game tuning in SI units. Gear speeds are metres/second at the rev limiter.
 import { CAR } from './physics.js';
 
-export const CLASSES = { formA: 'F1', formB: 'F2', proto1: 'P1', proto2: 'P2', gtc: 'GT' };
+export const CLASSES = { formA: 'F1', formB: 'F2', proto1: 'HYP', proto2: 'P2', gtc: 'GT' };
 export const SETUPS = {
   low: { name: 'Low', detail: 'Straight-line speed', lift: 0.83, drag: 0.91 },
   balanced: { name: 'Medium', detail: 'Balanced', lift: 1, drag: 1 },
@@ -24,12 +24,13 @@ export const VEHICLES = {
     driveGrip: 0.88, brakeGrip: 0.94, aeroGripX: 0.45,
     rpmMax: 8750, rpmIdle: 3000, gears: [25, 39, 52, 64, 77, 93.5],
   } },
-  proto1: { name: 'Prototype Hybrid', classId: 'proto1', params: {
+  proto1: { name: 'Cadillac V-Series.R', classId: 'proto1', params: {
     mass: 892, Iz: 1225, a: 1.59, b: 1.36, h: 0.3, ClA: 4.12, CdA: 1.02, mu: 1.7,
     P: 435e3, steerP: 435e3, ersP: 205e3, ersCap: 5.5e6, drsCd: 0, drsCl: 0, brakeForce: 47000,
     // The original P1 used the full friction circle for traction and braking.
     driveGrip: 1, brakeGrip: 1, aeroGripX: 1,
-    rpmMax: 9400, rpmIdle: 3000, gears: [24, 36, 49, 61, 72, 83, 96],
+    // Keep the normalized power curve and gear speeds of existing P1 races.
+    rpmMax: 8770, rpmIdle: 3000 * 8770 / 9400, spinRpm: 1800 * 8770 / 9400, gears: [24, 36, 49, 61, 72, 83, 96],
   } },
   proto2: { name: 'ORECA 07 Gibson', classId: 'proto2', params: {
     mass: 955, Iz: 1310, a: 1.61, b: 1.4, h: .33, ClA: 3.14, CdA: 1.07, mu: 1.6,
@@ -63,7 +64,7 @@ export const VEHICLES = {
 };
 
 // Car ids before the cars were renamed, still found in saved settings and shared links.
-export const OLD_IDS = { f1: 'formA', f2: 'formB', lmp1: 'proto1', lmp2: 'proto2', oreca: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford', amg: 'mercedes' };
+export const OLD_IDS = { f1: 'formA', f2: 'formB', cadillac: 'proto1', lmp1: 'proto1', lmp2: 'proto2', oreca: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford', amg: 'mercedes' };
 export function vehicleId(id) {
   // Old links, saved grids and rooms used the retired prototype ID.
   if (id === 'hybrid') return 'proto1';
@@ -72,7 +73,7 @@ export function vehicleId(id) {
 }
 
 // Public links use the make, while saved liveries, rooms and lap times keep their original keys.
-export const vehicleSlug = id => id === 'falke' ? 'porsche' : id === 'marlow' ? 'mclaren' : id === 'volante' ? 'ferrari' : id === 'proto2' ? 'oreca' : id === 'formB' ? 'f2' : id === 'ashford' ? 'aston' : id;
+export const vehicleSlug = id => id === 'proto1' ? 'cadillac' : id === 'falke' ? 'porsche' : id === 'marlow' ? 'mclaren' : id === 'volante' ? 'ferrari' : id === 'proto2' ? 'oreca' : id === 'formB' ? 'f2' : id === 'ashford' ? 'aston' : id;
 
 // A class lock still allows different models within the host's class (e.g. two GT makes).
 export function roomVehicle(requested, hostVehicle, fieldType) {

@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const cars = {
   formA: [VEHICLES.formA.name, '1.6 L turbo V6 hybrid'],
   formB: [VEHICLES.formB.name, '3.4 L Mecachrome V6  ·  Single turbo'],
-  proto1: ['Prototype Hybrid', 'Hybrid  ·  7-speed sequential'],
+  proto1: [VEHICLES.proto1.name, '5.5 L V8 hybrid  ·  7-speed sequential'],
   proto2: [VEHICLES.proto2.name, 'LMP2  ·  Gibson GK428  ·  4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
   falke: [VEHICLES.falke.name, 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
   marlow: [VEHICLES.marlow.name, 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
@@ -18,7 +18,7 @@ const cars = {
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);
 const requestedCar = vehicleId(query.get('car'));
-const artwork = id => './cars/' + id + '.webp?v=21';
+const artwork = id => './cars/' + id + '.webp?v=22';
 const first = Object.hasOwn(cars, requestedCar) ? requestedCar : 'formA';
 // Links shared before round two already contain a numbered option.
 const legacyLink = query.has('opt') && !query.has('round');
@@ -102,7 +102,7 @@ function render() {
   $('cams').firstElementChild.textContent = CLOSED[carId] ? 'Roof cam' : 'T-cam';
   for (const btn of $('cams').children) btn.setAttribute('aria-pressed', CAMS[btn.dataset.cam] === cam);
   for (const btn of $('modes').children) btn.setAttribute('aria-pressed', btn.dataset.mode === mode);
-  $('gearMix').hidden = !['formA', 'falke', 'volante', 'marlow', 'ashford', 'proto2', 'mercedes', 'formB'].includes(carId);
+  $('gearMix').hidden = !['formA', 'falke', 'volante', 'marlow', 'ashford', 'proto1', 'proto2', 'mercedes', 'formB'].includes(carId);
   for (const btn of $('gearMix').children) btn.setAttribute('aria-pressed', btn.dataset.mix === gearbox);
   $('gearHint').hidden = gearbox !== 'only' || !['manual', 'rev'].includes(mode);
   $('gearHint').textContent = mode === 'rev' ? 'Select a driving mode to engage the gears.' : 'Press W or Throttle to get moving.';

@@ -551,8 +551,8 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=21`;
-    $('carName').textContent = v.name; $('carClass').textContent = CLASSES[v.classId] || '';
+    $('carPic').src = `./sound/cars/${id}.webp?v=22`;
+    $('carName').textContent = v.name; $('carClass').textContent = id === 'proto1' ? 'Hypercar' : CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
     const el = $('vehicle'), n = el.options.length;
@@ -972,7 +972,8 @@ function startSession(s, inspectionPose) {
       if (e.vehicle === 'formA' && isScuderia(paint)) {
         team = { ...team, ...SCUDERIA };
       }
-      const mesh = buildCar(team, e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
+      const factoryNumber = e.isPlayer && e.vehicle === 'proto1' && !s.net && !paint && !s.car?.number;
+      const mesh = buildCar(team, factoryNumber ? car.numbers[livery] : e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
       scene.add(mesh);
       const c = { e, mesh, brakeHeat: 0, sparkT: 0 };
       cars.push(c);
@@ -1100,6 +1101,7 @@ function drawMfd() {
   g.fillStyle = '#ffffff'; g.font = '800 18px Arial';
   g.fillText(race.mode === 'race' ? `P${player.pos}` : 'TT', 50, 116); g.fillText(`L${Math.max(1, player.lap)}`, 206, 116);
   if (b.drsOpen) { g.fillStyle = '#00e676'; g.fillRect(96, 100, 64, 20); g.fillStyle = '#000'; g.font = '900 15px Arial'; g.fillText('DRS', 128, 116); }
+  else if (player.vehicle === 'proto1') { g.fillStyle = '#d6e1ea'; g.font = 'bold 13px Arial'; g.fillText('CADILLAC', 128, 116); }
   mfd.tex.needsUpdate = true;
 }
 

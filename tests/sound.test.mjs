@@ -27,7 +27,8 @@ test('each round builds on the correct pair of ranked references', () => {
   }];
   for (const [i, picks] of expected.entries()) {
     for (const [car, ids] of Object.entries(picks)) {
-      const sources = REFERENCES[i + 1][car], children = ROUNDS[i + 2][car];
+      // The LMC55R uses its own naturally aspirated cross-plane fallback.
+      const sources = REFERENCES[i + 1][car], children = ROUNDS[i + 2][car].filter(v => v.id !== 'lmc55r');
       assert.deepEqual(sources.map(v => v.id), ids);
       assert.deepEqual(new Set(children.map(v => v.sourceId)), new Set(ids));
       for (const v of children) {
@@ -40,7 +41,7 @@ test('each round builds on the correct pair of ranked references', () => {
 });
 
 test('races use the selected profiles unless the player saved another sound', () => {
-  const selected = { formA: [3, 1], formB: [3, 2], proto1: [3, 1], proto2: [3, 5], falke: [3, 4], marlow: [3, 1], volante: [3, 4], ashford: [3, 2] };
+  const selected = { formA: [3, 1], formB: [3, 2], proto1: [3, 5], proto2: [3, 5], falke: [3, 4], marlow: [3, 1], volante: [3, 4], ashford: [3, 2] };
   for (const [car, [round, number]] of Object.entries(selected)) {
     const choice = ROUNDS[round][car][number - 1];
     assert.equal(voiceFor(car, {}), choice);
@@ -50,12 +51,12 @@ test('races use the selected profiles unless the player saved another sound', ()
   }
 });
 
-test('original four profiles per round plus the GK428 retain distinct save IDs and rev ranges', () => {
+test('original four profiles per round plus both prototype onboards retain distinct save IDs and rev ranges', () => {
   assert.deepEqual(Object.keys(VOICES).sort(), Object.keys(VEHICLES).sort());
   for (const car of Object.keys(VOICES)) {
-    for (const set of Object.values(ROUNDS)) assert.equal(set[car].length, car === 'proto2' && set === VOICES ? 5 : 4);
+    for (const set of Object.values(ROUNDS)) assert.equal(set[car].length, ['proto1', 'proto2'].includes(car) && set === VOICES ? 5 : 4);
     const all = Object.values(ROUNDS).flatMap(set => set[car]);
-    assert.equal(new Set(all.map(v => v.id)).size, car === 'proto2' ? 13 : 12);
+    assert.equal(new Set(all.map(v => v.id)).size, ['proto1', 'proto2'].includes(car) ? 13 : 12);
     assert.equal(voiceFor(car, { [car]: 'obsolete' }).id, PICKS[car]);
     for (const v of all) {
       assert.equal(voiceFor(car, { [car]: v.id }), v);

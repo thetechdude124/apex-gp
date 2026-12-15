@@ -226,6 +226,42 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
     }
     assert.equal(geometry.size,1);
   });
+  await t.test('V-Series.R fits the 2023 LMDh envelope in all four finishes', async()=>{
+    const {coachwork}=await import('../src/render/designs/cadillac/body.js');
+    const {deck}=coachwork();
+    for(const livery of [0,1,2,3]) {
+      const mesh=buildDesign('proto1',defaultDesign.proto1,{low:true,livery});
+      const d=mesh.userData;
+      try {
+        assert.equal(mesh.name,'Cadillac V-Series.R');
+        assert.equal(d.livery,livery);
+        const [front,,rear]=d.wheels.map(w=>w.steer.position);
+        assert.equal(Math.round((front.x-rear.x)*1000),3148);
+        assert.equal(front.y,.355);
+        for(const x of [front.x,rear.x]) {
+          assert.ok(deck(x,.82)[1]>.74);
+          assert.ok(Math.abs(deck(x,1)[2]-1)<.001);
+        }
+        assert.ok(deck(front.x,.8)[1]>deck(front.x,0)[1]+.2);
+        assert.equal(d.mirrors.length,2);
+        assert.ok(d.mirrors.every(m=>m.mesh.geometry.attributes.position.count>4));
+        assert.ok(d.eye[1]>.8 && d.eye[1]<d.roofHeight && d.pod[1]>d.roofHeight);
+        assert.ok(d.lampAt[0]>2.4 && d.rearLight);
+        assert.notEqual(d.rainLight.material,d.rearLight.material);
+        assert.equal(d.rainLight.material.emissiveIntensity,0);
+        for(const level of ['mid','far','tiny']) {
+          const [shell,lights]=distantDesign(d,level).children;
+          assert.equal(lights.material,d.rearLight.material);
+          lights.geometry.computeBoundingBox();
+          const box=lights.geometry.boundingBox;
+          assert.ok(box.min.z<-.9 && box.max.z>.9 && box.max.y-box.min.y>.32);
+          shell.geometry.computeBoundingBox();
+          const {min,max}=shell.geometry.boundingBox;
+          assert.ok(min.y>=-.0001 && Math.abs(max.x-min.x-5.1)<.011);
+        }
+      } finally { d.dispose(); }
+    }
+  });
   await t.test('720S GT3 EVO dimensions, headlamps, sightlines and lights across all finishes',async()=>{
     const {evoShell}=await import('../src/render/designs/studies/mclaren.js');
     const close=(value,target)=>assert.ok(Math.abs(value-target)<1e-5,value+' vs '+target);
@@ -344,7 +380,7 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
 test('all playable cars offer only the installed version and a dated historical comparison', () => {
   assert.deepEqual(Object.keys(lineup),Object.keys(VEHICLES));
   assert.deepEqual(versions,['Current','Previous']);
-  assert.equal(lineup.proto1.name,'Prototype Hybrid');
+  assert.equal(lineup.proto1.name,'Cadillac V-Series.R');
   assert.equal(lineup.proto1.previousName,'Hybrid prototype');
   assert.equal(lineup.ashford.name,'Aston Martin Vantage GT3');
   assert.equal(vehicleSlug('ashford'),'aston');
@@ -369,7 +405,7 @@ test('all playable cars offer only the installed version and a dated historical 
     assert.equal(car.date,id==='mercedes'?null:'Dec 8, 2026');
     for (const i of versions.keys()) {
       if(id==='mercedes' && i===PREVIOUS) continue;
-      assert.equal(hasLiveries(id,i),['falke','marlow','volante','proto2','mercedes','ashford'].includes(id) && i===CURRENT);
+      assert.equal(hasLiveries(id,i),['falke','marlow','volante','proto1','proto2','mercedes','ashford'].includes(id) && i===CURRENT);
       for (const choice of hasLiveries(id,i)?[0,1,2,3]:[undefined]) {
         const file=previewName(id,i,choice)+'.webp';
         files.push(file);
@@ -484,6 +520,9 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   assert.equal(writeReview(review),true);
   assert.deepEqual(readReview(),review);
   assert.equal(readLivery(),1);
+  assert.equal(readLivery('proto1'),1);
+  assert.equal(saveLivery(2,'proto1'),true);
+  assert.equal(readLivery('proto1'),2);
   assert.equal(readLivery('marlow'),1);
   assert.equal(saveLivery(3,'marlow'),true);
   assert.equal(saveLivery(3,'mercedes'),true);

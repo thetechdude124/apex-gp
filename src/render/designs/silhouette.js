@@ -77,7 +77,7 @@ function oreca(k,{a,b,nose,tail}) {
   canopy(k,[1.427,.761,.12,-.31,.547,.964,.421,.287]);
   box(m.carbon,[-1.971,.898,0],[.339,.045,1.835],-.243);
 }
-function prototype(k, {a,b,nose,tail,index}, {tip,tipH,breadth,roof,finTop,end,peak,wing:foil}) {
+function prototype(k, {a,b,nose,tail,index,id}, {tip,tipH,breadth,roof,finTop,end,peak,wing:foil}) {
   const {m,loft,box,plate} = k;
   loft(m.paint,[[tail,.2,.52,.66],[-b,.09,.67,.58],[.8,.09,.54,.59],
     [a,.14,.52,breadth+.1],[tip,.12,tipH,breadth*.68]],1,8,8);
@@ -85,16 +85,19 @@ function prototype(k, {a,b,nose,tail,index}, {tip,tipH,breadth,roof,finTop,end,p
     loft(m.paint,[[tail,.17,.52,.24,.69],[-b,.11,.81,.27,.66],
       [.45,.12,.57,.29,.65],[a,.1,.797,.21,.72],[nose-.04,.12,.32,.15,.76]],s,8,8);
     box(m.accent,[0,.42,s*.934],[1.65,.055,.014]);
-    box(m.red,[tail-.03,.46,s*.71],[.025,.034,.38]);
+    if(id==='proto1') box(m.red,[tail,.482,s*.952],[.036,.465,.05]);
+    else box(m.red,[tail-.03,.46,s*.71],[.025,.034,.38]);
   }
-  box(m.carbon,[(nose+tail)/2,.093,0],[nose-tail+.16,.1,1.94]);
+  const floorFront=id==='proto1'?nose:nose+.08, floorRear=id==='proto1'?tail-.1:tail-.08;
+  box(m.carbon,[(floorFront+floorRear)/2,.093,0],[floorFront-floorRear,.1,1.94]);
   box(m.inner,[tail,.277,0],[.14,.31,1.7]);
   plate(index===3 ? m.paint : m.trim,[[tail+.086,.517],[end,peak],
     [-b+.033,finTop-.034],[-.293,roof[5]+.014],[-.18,.54]],0);
   canopy(k,roof);
+  if(id==='proto1') box(m.trim,[-.11,1.123,0],[.117,.09,.079]);
   const [leading,lo]=foil(0,0), [trailing,hi]=foil(0,1), span=foil(1,1)[2];
   wing(k,trailing,(lo+hi)/2,span,leading-trailing,.477,index===3 ? .609 : .418);
-  box(m.red,[tail-.1,.346,0],[.01,.13,.07]);
+  if(id!=='proto1') box(m.red,[tail-.1,.346,0],[.01,.13,.07]);
 }
 
 function gt(k, spec, shell) {

@@ -84,7 +84,7 @@ export function finish(colors, low) {
 // +Y up, +/-Z flanks, with origin at ground level below the centre of gravity.
 // fine (< 1): the driver's own full car with fewer samples across each surface, for the lighter
 // graphics presets (a surface's triangles go with the square of it)
-export function workshop(colors, low, number, partner, density = 0, fine = 1) {
+export function workshop(colors, low, number, partner, density = 0, fine = 1, decalWidth = 768) {
   const m = finish(colors, low);
   const batches = new Map(), own = new Set(Object.values(m));
   const body = new T.Group();
@@ -200,7 +200,7 @@ export function workshop(colors, low, number, partner, density = 0, fine = 1) {
   // Text and cut vinyl are projected onto the same parametric surfaces as the paint.
   function graphic(draw, point, aspect = 4, nx=28, ny=10) {
     if (low) return;
-    const map = canvasMap(768,Math.round(768/aspect),draw);
+    const map = canvasMap(decalWidth,Math.round(decalWidth/aspect),draw);
     const mat = new T.MeshStandardMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false,
       roughness:.36,metalness:.16,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     surface(mat,nx,ny,point);

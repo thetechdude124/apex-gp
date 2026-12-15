@@ -9,6 +9,7 @@ import { fixedWheels, wheels } from './wheels.js';
 import { dallara, F2 } from './f2.js';
 import { sf21 } from './sf21/body.js';
 import { formula } from './formula.js';
+import { fade } from './cadillac/graphics.js';
 import { prototype } from './prototype.js';
 import { buildAMG } from './amg/body.js';
 import { ferrari296 } from './296/body.js';
@@ -83,7 +84,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     colors[0]=team.color;
     colors[2]=team.color2 || '#fff';
   }
-  const k=workshop(colors,low,number ?? car.number,team?.livery?.partner || 'APEX',0,low ? 1 : fine);
+  const k=workshop(colors,low,number ?? car.numbers?.[finish] ?? car.number,team?.livery?.partner || 'APEX',0,low ? 1 : fine,id==='proto1'?448:768);
   k.racing=!!team;
   k.teamPaint=!!team?.livery;
   k.clay=clay;
@@ -110,6 +111,11 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     }
     m.paint.vertexColors=true;
     g.setAttribute('color',new T.BufferAttribute(colors,3));
+  }
+  if(id==='proto1' && !clay) {
+    const g=meshes.get(m.paint).geometry;
+    fade(colored(g,new T.Color(0xffffff)));
+    m.paint.vertexColors=true;
   }
   let flapPivot=null;
   if(spec.flap) {
@@ -142,15 +148,16 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   if(family==='gt' && !low) mirrors.push(rearview(body,spec.eye,m.inner,m.chrome,g=>k.own.add(g),spec.mirrorMount));
   body.name=car.name;
   body.userData={vehicle:id,design:index,livery:spec.livery,modelKey,mirrors,flapPivot,wiper:spec.wiper,
-    tyreRadius:radius,paint:m.paint,rearLight:meshes.get(m.red),rainLight:meshes.get(m.rain),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
+    tyreRadius:id==='proto1'?spec.radius:radius,paint:m.paint,rearLight:meshes.get(m.red),rainLight:meshes.get(m.rain),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
   // Every team car wears its team's livery; the player's chosen finish keeps its own graphics.
   const frame = liveryFrame(body, m.paint, spec.a, spec.b, isSF21 ? 'sf21' : spec.p2 ? 'oreca' : id==='formB' ? 'f2' : family);
   if (isSF21) frame.make='FERRARI';
   if (id==='mercedes') frame.make='AMG';
   if (id==='volante') frame.make='Ferrari';
+  if (id==='proto1') frame.make='CADILLAC';
   if (spec.p2) frame.make='ORECA';
-  const teamPaint = team && !clay && !((study || id==='volante' || spec.p2) && livery != null);
+  const teamPaint = team && !clay && !((study || id==='volante' || spec.p2 || id==='proto1') && livery != null);
   if (!low) {
     if (teamPaint) applyLivery(m.paint, team, number ?? car.number, frame);
     return body;
@@ -163,7 +170,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     shells.set(modelKey, {
       mid: sampleShell(build, spec, k, data.wheels, false),
       far: sampleShell(build, spec, k, data.wheels, true),
-      tiny: packShell(tiny),
+      tiny: packShell(tiny,id),
     });
   }
   if (share) {
@@ -215,10 +222,10 @@ function sampleShell(build, spec, source, wheels, far) {
     k.add(m.accent, new T.SphereGeometry(.14,8,5).translate(x-.024,y-.022,0));
     k.add(m.inner, new T.SphereGeometry(1,8,4).scale(.09,.04,.135).translate(x+.045,y,0));
   }
-  return packShell(k);
+  return packShell(k,spec.id);
 }
 
-function packShell(k) {
+function packShell(k,id) {
   const {m} = k, parts = [], white = new T.Color(0xffffff);
   const meshes = k.flush();
   const red = meshes.get(m.red).geometry;
@@ -230,6 +237,7 @@ function packShell(k) {
     const uv = geo.attributes.uv;
     for (let i=0; i<uv.count; i++) uv.setXY(i,(slot+.5)/3,.5);
     parts.push(colored(geo, slot < 2 ? white : mat.color.clone().add(mat.emissive.clone().multiplyScalar(mat.emissiveIntensity))));
+    if(id==='proto1' && slot===0) fade(geo);
   }
   const body = mergeGeometries(parts);
   k.dispose();

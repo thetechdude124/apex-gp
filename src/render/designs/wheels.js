@@ -68,6 +68,21 @@ function lettering(color, open, id, front=true, sf21=false) {
     }
     line(449, 2, '#4a494b'); line(364, 3, '#333438');
     for (let i=0;i<2;i++) {
+      if(id==='proto1') {
+        line(411,57,'#133995',.568);
+        word('MICHELIN',412,49,.109,'#fff');
+        g.rotate(.49); line(411,57,'#f6d448',.051);
+        g.rotate(PI/2-.49); line(411,55,'#ecedef',.578);
+        for(const side of sides) {
+          g.save(); g.rotate(side*.493);
+          line(397,27,'#0b45ad',.074);
+          g.rotate(side*.087); line(425,27,'#0b45ad',.055);
+          g.restore();
+        }
+        word('PILOT SPORT',408,25,.057,'#101525');
+        g.rotate(PI/2);
+        continue;
+      }
       word(oreca ? 'GOODYEAR' : pirelli ? (i ? 'P ZERO' : 'PIRELLI') : i ? 'RACING' : 'TYREX',408,oreca ? 60 : 53,oreca ? .121 : .092,gold);
       if (!i) {
         g.save(); g.rotate(.059); line(429,6,gold,.27); g.restore();
@@ -100,6 +115,7 @@ function treadMap() {
 
 export function tireHalfWidth({open,id,sf21}, front) {
   if(sf21) return front ? .1525 : .2025;
+  if (id==='proto1') return front ? .145 : .17;
   if (id==='mercedes') return .1625;
   if (id==='volante' || id==='proto2') return front ? .15 : .155;
   if (!open) return front ? .15 : .163;
@@ -113,6 +129,7 @@ function alloyColor({id,index,study,livery,sf21}) {
   if(id==='marlow') return [0x444954,0x303237,0x858890,0x363c46][livery];
   if(id==='proto2') return [0x54565c,0x414349,0x81848b,0xa28a5e][livery];
   if(id==='formB') return 0xc9c9cc;
+  if(id==='proto1') return 0x53565e;
   if(study && id==='falke') return [0x47484e,0x797e86,0x636873,0x987345][livery];
   if(study && id==='ashford') return [0x41444c,0x987349,0x363741,0x50545b][livery];
   if(study) return [0x595b60,0xaeb3bb,0x53545a,0x9b7952][livery];
@@ -324,8 +341,8 @@ export function wheels(k, spec, color) {
         }
         disk(alloy,.068,half-.037,.03);
         band(m.inner,.051,.006,half-.013);
-      } else if(spec.study && !low) {
-        studyRim(k,alloy,half,index,band,id==='falke' || id==='marlow' || id==='mercedes');
+      } else if((spec.study || id==='proto1') && !low) {
+        studyRim(k,alloy,half,index,band,id==='falke' || id==='marlow' || id==='mercedes' || id==='proto1');
       } else {
         const num=f2 ? 8 : id==='volante' ? 10 : [10,7,6,8][index];
         for (let i=0;i<num;i++) {

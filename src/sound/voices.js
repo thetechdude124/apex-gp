@@ -448,6 +448,13 @@ export const VOICES = {
     evolve(lowBoost8, 'proto8-stint', 'V8 · Endurance', 'Long pipes pull the V8 down into a round, continuous growl.', {
       outlet: [5.27, 1270, .65, .46], pipes: [3.63, 4.28], bank: .55, airbox: 358, returnMs: 3.41,
       peaks: [161, 382, 853, 1830], body: 1.21, length: 1.1, boost: .68, level: .89 }),
+    // A dedicated cross-plane fallback keeps the old twelve Lab choices intact.
+    { onboard: { bank: 'cadillac', cyclesAtLimit: 8770 / 120 },
+      ...evolve(ORIGINALS.proto1[0], 'lmc55r', 'LMC55R · V8 onboard',
+        'Stereo cockpit and exhaust, with separate transaxle and hybrid tones.', {
+          outlet: [3.75, 2760, .56, .92], pipes: [2.84, 3.52], bank: .61, airbox: 465,
+          peaks: [126, 205, 545, 1320], returnMs: 2.27, fullness: .93, response: .81,
+          length: .87, intake: 1.2, lift: .8, level: .96 }) },
   ],
   proto2: [
     evolve(enduranceV8, 'proto6-stint', 'V8 · Long stint', 'A broad low note that builds through the gears with a soft lift.', {
@@ -531,7 +538,7 @@ export const ROUNDS = { 1: ORIGINALS, 2: roundTwo, 3: VOICES };
 export const PICKS = {
   formA: 'sf21-onboard',
   formB: 'fb-punch',
-  proto1: 'proto6-stint',
+  proto1: 'lmc55r',
   proto2: 'gk428-onboard',
   falke: 'boxer-crown',
   marlow: 'long-beat',

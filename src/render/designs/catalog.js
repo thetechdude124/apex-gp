@@ -1,4 +1,4 @@
-import { STUDIES, ferrari, oreca, mercedes } from './studies/catalog.js';
+import { STUDIES, ferrari, oreca, mercedes, cadillac } from './studies/catalog.js';
 
 // The original surface and its approved iteration use zero-based indices.
 // Older iterations remain available to the procedural geometry tests.
@@ -15,8 +15,7 @@ export const CARS = {
     ['#e41926','#14151b',SCUDERIA.color2,SCUDERIA.color,'#fd3942']),
   formB: series('F2','Dallara F2 2024','formula',8,3,1,
     ['#163474','#0a1022','#22baff','#b60d23','#f1d329']),
-  proto1: series('P1','Prototype Hybrid','prototype',7,3,2,
-    ['#47485b','#121217','#f75921','#323642','#6d7084']),
+  proto1: cadillac,
   proto2: oreca,
   falke: STUDIES.falke,
   marlow: STUDIES.marlow,

@@ -10,13 +10,15 @@ Each tab opens the **Current** race model. On cars with a model history, select 
 | --- | --- | --- |
 | F1 | 2021 Ferrari SF21 | December 8 Formula A |
 | Formula 2 | Dallara F2 2024 | December 8 Formula B |
-| LMP1 | LMP1 Hybrid | December 8 Hybrid predecessor |
+| Hypercar | Cadillac V-Series.R, Le Mans 2023 | December 8 Hybrid predecessor |
 | LMP2 | ORECA 07 Gibson | December 8 Hybrid predecessor |
 | [Mercedes-AMG GT3 Evo](https://thetechdude124.github.io/apex-gp/showroom/?car=mercedes) | C190, 2020 evolution | First release |
 | Porsche 911 RSR | 911 RSR-19 | December 8 911 GT3 R |
 | Ferrari 296 GT3 | 2023 competition car | December 8 mid-engine GT |
 | McLaren | 720S GT3 EVO | December 8 GT |
 | Aston Martin | 2024 Vantage GT3 | December 8 GT |
+
+The [Cadillac V-Series.R](https://thetechdude124.github.io/apex-gp/showroom/?car=cadillac&livery=2) opens in the blue No. 2 Le Mans finish. No. 3, No. 311 and IMSA No. 01 are alternate race-inspired finishes. The [body](../src/render/designs/cadillac/body.js) follows GM’s [side elevation](https://media.cadillac.com/content/dam/Media/images/US/Racing/Cadillac/2023/0112-V-LMDh-Livery/cadillac-v-lmdh-race-car-blue-002.jpg), [front three-quarter view](https://media.cadillac.com/content/dam/Media/images/US/Racing/Cadillac/2023/0112-V-LMDh-Livery/cadillac-v-lmdh-race-car-blue-001.jpg) and [race photographs](https://media.cadillac.com/content/dam/Media/images/US/Racing/Cadillac/2023/0623-CadillacLeMans/1PFI4706.jpg). The model uses a [5,100 mm length, 2,000 mm body width and 3,148 mm wheelbase](https://s100.iracing.com/wp-content/uploads/2025/01/Cadillac-V-Series.R-GTP-V2.pdf#page=4). See also the [2023 LMDh regulations](https://www.fia.com/sites/default/files/lmdh-technical-regulations-2023.10.17_blackline.pdf) for the wheel sizes and lighting. The aero sections, underfloor, cockpit fittings and small graphics are estimates from photographs. The game retains the original prototype’s handling, deployment and online class ID.
 
 The Mercedes-AMG has four finishes with a shared aerodynamic package. Choose **Use livery** to save your selection independently of the other cars. The orange launch design has extra lamps for endurance racing. Silver, black and white are alternative game liveries.
 
@@ -30,7 +32,7 @@ The [ORECA 07](http://127.0.0.1:8127/showroom/?car=oreca) opens in sun yellow an
 
 All four Porsche finishes share the RSR-19 body. The race model adds a [full-width rear light bar](http://127.0.0.1:8127/showroom/?car=porsche&view=lights), a [stepped splitter with twin dive planes](http://127.0.0.1:8127/showroom/?car=porsche&view=splitter) and a [five-channel rear diffuser](http://127.0.0.1:8127/showroom/?car=porsche&view=diffuser).
 
-The historical models use the geometry from `22e19f4` with studio lighting and coordinated paint. LMP1 and LMP2 joined the game on December 11. Both use the earlier Hybrid prototype for comparison.
+The historical models use the geometry from `22e19f4` with studio lighting and coordinated paint. The two prototype classes joined the game on December 11. Both use the earlier Hybrid prototype for comparison.
 
 ## Dallara F2 2024
 

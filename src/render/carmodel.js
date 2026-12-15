@@ -934,7 +934,8 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
   // driver
   const driver = new THREE.Group();
   const hTex = helmetTexture(sf21
-    ? { ...team, name:'Ferrari', livery:{ ...team.livery, partner:'Shell' } } : team);
+    ? { ...team, name:'Ferrari', livery:{ ...team.livery, partner:'Shell' } }
+    : group.userData.vehicle==='proto1' ? {...team,name:'Cadillac',livery:{...team.livery,partner:'CADILLAC'}} : team);
   const hMat = new THREE.MeshPhysicalMaterial({ map: hTex, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 });
   own.push(hTex, hMat);
   const helmet = new THREE.Mesh(G.helmet, hMat);
@@ -975,6 +976,34 @@ function mountDriver(group, team, sport, suitMat, rival, own) {
       else {
         swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
         if (sf21) wheelLabels(swSpin, own);
+        else if (group.userData.vehicle === 'proto1') {
+          // One transparent stencil on the wheel face. Leave the live screen
+          // and physical switchgear in front of it, rotating with the column.
+          const c = document.createElement('canvas');
+          c.width = 960; c.height = 496;
+          const g = c.getContext('2d');
+          g.translate(480,248);
+          g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillStyle = '#ffffff';
+          ['RAD', 'PIT', 'FL', 'ACK', 'BB−', 'BB+'].forEach((label,i) =>
+            g.fillText(label, i%2 ? 314 : -314, [-144,-32,80][i>>1], 62));
+          for (let j=-1; j<=1; j++) {
+            const y=j?160:184;
+            for(let i=0; i<13; i++) {
+              g.save(); g.translate(200*j,y); g.rotate((i-6)*.36);
+              g.fillStyle = i<4?'#45c8ff':i>9?'#fa4931':'#f6f7fa';
+              g.fillRect(-3,-74,6,12); g.restore();
+            }
+          }
+          ['#ffc627','#e1ecf7','#ed2539','#1e6dff'].forEach((ink,i)=>{
+            g.fillStyle=ink; g.fillRect(-69+35*i,82,30,11);
+          });
+          const map = mkTex(c), geo = new THREE.PlaneGeometry(.24,.124);
+          const mat = new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false});
+          const face = new THREE.Mesh(geo,mat);
+          face.rotation.y = -Math.PI / 2; face.position.x = -.0148;
+          swSpin.add(face); own.push(geo,mat,map);
+        }
         if (!ferrari) [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
           for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
         });
