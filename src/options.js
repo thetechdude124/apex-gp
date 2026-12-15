@@ -56,7 +56,7 @@ const ROWS = [
   ['race', 'opps', 'Opponents', 'range', [0, 19, 1]],
   ['race', 'pits', 'Grand Prix pit stop', 'seg', [['required', 'ONE STOP'], ['off', 'NONE']], 'One stop requires a tyre change during the race. Time Trial always allows optional stops.'],
   ['race', 'tyres', 'Starting tyres', 'seg', [['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD']], 'Soft is fastest and wears soonest; hard is slowest and lasts longest.'],
-  ['race', 'pitLimit', 'Pit speed limit', 'seg', [['on', '60 KM/H'], ['off', 'UNLIMITED']], 'Slow to 60 km/h on the pit approach to engage the limiter. Crossing the entry line faster costs three seconds. Applies from the next session.'],
+  ['race', 'pitLimit', 'Pit speed limit', 'seg', [['on', '60 KM/H'], ['off', 'UNLIMITED']], 'The limiter holds the car to 60 km/h in the pit lane. There is no penalty for arriving fast. Applies from the next session.'],
   ['race', 'damage', 'Damage', 'seg', [['on', 'FORGIVING'], ['full', 'REALISTIC'], ['off', 'OFF']], 'Forgiving: only a real nose-first hit costs grip until you pit, and contact never ends your race. Realistic: small hits count and a big one puts you out. Off online.'],
   ['race', 'limits', 'Track limits', 'seg', [['on', 'ENFORCED'], ['off', 'OFF']], 'Enforced: laps with all four wheels off the track are flagged and repeat offences cost time.'],
   ['race', 'radio', 'Race engineer', 'seg', [['voice', 'VOICE'], ['off', 'TEXT ONLY']], 'Your engineer on the team radio: gaps, pit calls, tyres. Text only keeps the on-screen callout without the voice.'],

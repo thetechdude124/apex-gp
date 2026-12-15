@@ -149,12 +149,22 @@ export class Race {
       // grid slot
       const rolling = this.mode === 'trial';
       const runUp = this.isTimeTrial && opts.rollBack == null;
-      const back = rolling ? (opts.rollBack ?? T.def.trialRollBack ?? 60) : 12 + k * 8;
+      let back = rolling ? (opts.rollBack ?? T.def.trialRollBack ?? 60) : 12 + k * 8;
+      // A qualifying lap starts as a flying lap would arrive: on the racing line, pointing along it, at the
+      // speed a full lap carries there, and from a straight piece of road so the first input is not a save.
+      const flying = !!opts.qualifying;
+      if (flying) back = this.flyingStart(back);
       e.gridS = runUp && T.def.trialSector ? T.sectors[T.def.trialSector - 1] * T.ds : T.length - back;
-      const side = runUp ? T.rl.alpha[Math.round(e.gridS / T.ds)]
+      const gi = Math.round(e.gridS / T.ds) % T.N;
+      const side = runUp || flying ? T.rl.alpha[gi]
         : rolling ? 0 : (k % 2 === 0 ? 1 : -1) * 2.7 * this.poleSide();
       e.gridD = side;
-      this.place(e, e.gridS, side, rolling ? (opts.rollV ?? (runUp && this.wet ? 34 : 40)) : 0);
+      let v0 = rolling ? (opts.rollV ?? (runUp && this.wet ? 34 : 40)) : 0, yaw = 0;
+      if (flying) {
+        v0 = computeProfile(T, T.rl, body.p, 0.93, this.wet ? 0.8 : 1, 0.6).v[gi] * (this.wet ? 0.92 : 1);
+        yaw = Math.atan2(T.rl.alpha[(gi + 1) % T.N] - T.rl.alpha[(gi - 1 + T.N) % T.N], 2 * T.ds);
+      }
+      this.place(e, e.gridS, side, v0, yaw);
       // Some approaches (Ardennes, Santerno) start just past the DRS detection line.
       if (runUp && body.p.drsCd) {
         const zone = T.drs.find(z => z.detect <= e.idx && e.idx < z.start);
@@ -168,7 +178,7 @@ export class Race {
         if (this.mode === 'trial') {
           const j = (e.idx + Math.round(15 / T.ds)) % T.N;
           const limit = Math.min(e.ai.vAt(e.ai.u, e.idx), e.ai.vAt(e.ai.u, j));
-          if (body.vx > limit) this.place(e, e.gridS, side, limit);
+          if (body.vx > limit) this.place(e, e.gridS, side, limit, yaw);
         }
       }
     });
@@ -179,6 +189,19 @@ export class Race {
   }
 
   static defaults = {}; // test / URL overrides: { weather, trackLimits, diff }
+
+  // How far before the line a qualifying lap begins: at least `min` metres, moved back until the racing
+  // line is straight there and for the next 120 m (never into a corner, as 280 m is at some circuits).
+  flyingStart(min) {
+    const T = this.T, k = T.rl.kappa, ahead = Math.round(120 / T.ds);
+    for (let back = min; back <= min + 900; back += T.ds) {
+      const i = Math.round((T.length - back) / T.ds);
+      let ok = true;
+      for (let q = -2; q <= ahead && ok; q++) if (Math.abs(k[((i + q) % T.N + T.N) % T.N]) > 1 / 600) ok = false;
+      if (ok) return back;
+    }
+    return min;
+  }
 
   poleSide() {
     // pole on the inside of T1
@@ -353,7 +376,7 @@ export class Race {
     return true;
   }
 
-  place(e, s, d, v = 0) {
+  place(e, s, d, v = 0, yaw = 0) {
     const T = this.T;
     e.exitLane = false;
     e.bypassU = null;
@@ -362,7 +385,7 @@ export class Race {
     const i = Math.floor(fi) % T.N, j = (i + 1) % T.N, f = fi - Math.floor(fi);
     const x = T.x[i] + (T.x[j] - T.x[i]) * f + T.nx[i] * d;
     const y = T.y[i] + (T.y[j] - T.y[i]) * f + T.ny[i] * d;
-    e.body.setPose(x, y, Math.atan2(T.ty[i], T.tx[i]), v);
+    e.body.setPose(x, y, Math.atan2(T.ty[i], T.tx[i]) + yaw, v);
     e.idx = i;
     this.updateTrackPos(e);
     e.dist = e.lap * T.length + e.s;
@@ -584,15 +607,8 @@ export class Race {
     const P = this.T.pit, p = e.pit, b = e.body;
     p.limiter = this.pitLimit && p.r >= P.lim0 && p.r < P.lim1;
     if (!p.limiter) return;
-    // Read the speed on the first crossing before clipping it. Throttle
-    // against an active limiter never earns another penalty.
-    if (!p.crossed) {
-      p.crossed = true;
-      if (overPitLimit(P, p.v)) {
-        p.wait = SPEED_WAIT;
-        if (e.isPlayer) this.events.push({ t: this.time, type: 'pen', text: 'PIT SPEEDING · 3s HOLD' });
-      }
-    }
+    // No speeding penalty: the limiter simply holds the car to the lane speed from the entry line on.
+    p.crossed = true;
     if (p.v > P.speed) {
       const scale = P.speed / p.v;
       b.vx *= scale; b.vy *= scale;

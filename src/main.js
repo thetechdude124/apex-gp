@@ -1936,7 +1936,7 @@ function pitFlow() {
   let b = null;
   const wxWhat = wrong ? (race.wantWets() ? 'RAIN · PIT FOR WET TYRES' : 'TRACK IS DRY · PIT FOR SLICK TYRES') : null;
   const guide = `Keep <b>${side}</b> and follow the arrows. ` + (race.pitAssist ? 'Assist takes over at the sign.'
-    : race.pitLimit ? 'Brake to 60 km/h before the line.' : 'Turn into your marked box.');
+    : race.pitLimit ? 'The limiter holds 60 km/h in the lane.' : 'Turn into your marked box.');
   if (penalty && race.racing && !player.pit) b = ['DRIVE-THROUGH · BY END OF LAP ' + player.driveThroughDue, `Keep <b>${side}</b> at pit entry and follow the blue arrows. Missing the deadline means disqualification.`];
   else if (wrong && due && r > P.e0 - 750 && r < P.e0 + 40) b = [`${wxWhat} · ENTRY AHEAD`, guide];
   else if (wrong && due && (race.time % 14) < 7) b = [wxWhat, `These tyres do not suit the track any more. At the end of the lap keep <b>${side}</b> and follow the blue arrows.`];

@@ -150,30 +150,24 @@ test('assist and the 60 km/h rule default on, with braking before the sign and h
   assert.ok(b.speed() > P.speed);
 });
 
-test('an overspeed crossing clamps immediately and serves exactly one hold before the crew starts', () => {
+test('an overspeed crossing is clamped by the limiter and carries no speeding hold or penalty', () => {
   const s = session({ pitAssist: 'off' }), { race, e, b, P } = s;
   const p = cross(s, 100 / 3.6);
   assert.ok(!p.assisted && p.limiter);
   assert.ok(Math.abs(b.speed() * 3.6 - 60) < .001);
-  assert.equal(p.wait, 3);
+  assert.equal(p.wait, 0);
   for (let i = 0; i < 90; i++) race.update(1 / 60, gas);
   assert.ok(b.speed() <= P.speed + 1e-6);
-  assert.equal(p.wait, 3);
-  const old = b.compound;
   park(s);
-  assert.equal(pitSignal(race, e)[1], 'SPEEDING');
-  for (let i = 0; i < 3 * 240; i++) race.substep(SUBSTEP, brake);
-  assert.equal(p.stopT, 0);
-  assert.equal(b.compound, old);
-  assert.equal(e.stops, 0);
+  assert.notEqual(pitSignal(race, e)[1], 'SPEEDING');
   race.update(.05, brake);
-  assert.ok(p.stopT > 0 && p.stopT <= .051);
+  assert.ok(p.stopT > 0 && p.stopT <= .051, 'the crew starts at once');
   for (let i = 0; i < 140; i++) race.update(1 / 60, brake);
   assert.equal(e.stops, 1);
   assert.equal(b.compound, p.to);
-  assert.ok(Math.abs(e.lastStop - 5.15) < .01);
+  assert.ok(Math.abs(e.lastStop - 2.15) < .01);
   assert.equal(e.penalty, 0);
-  assert.equal(race.events.filter(ev => ev.type === 'pen').length, 1);
+  assert.equal(race.events.filter(ev => ev.type === 'pen').length, 0);
   assert.ok(b.speed() < .01); // normal brake physics resume on green, including grade
   assert.equal(pitSignal(race, e)[0], 'green');
   race.update(.05, gas);
@@ -245,17 +239,17 @@ test('unrestricted first-box braking can start before the gate without changing 
   assert.equal(first.brakeError, undefined, 'slowing for the entry line is separate from stopping in the box');
 });
 
-test('assist can drive an unrestricted lane, while a late limited arrival still owes the three seconds', () => {
+test('assist can drive an unrestricted lane, and a late limited arrival owes nothing', () => {
   for (const pitLimit of [true, false]) {
     const s = session({ pitLimit }), { race, e, P, b } = s;
     const p = cross(s, 100 / 3.6, 1, gas);
     assert.ok(p.assisted);
-    assert.equal(p.wait, pitLimit ? 3 : 0);
+    assert.equal(p.wait, 0);
     assert.equal(p.limiter, pitLimit);
     if (!pitLimit) assert.ok(b.speed() > P.speed);
     for (let i = 0; i < 2400 && e.pit; i++) race.update(1 / 60, gas);
     assert.ok(!e.pit && e.stops === 1);
-    assert.ok(Math.abs(e.lastStop - (pitLimit ? 5.5 : 2.5)) < .01);
+    assert.ok(Math.abs(e.lastStop - 2.5) < .01);
     assert.equal(e.penalty, 0);
     if (!pitLimit) assert.ok(b.speed() > P.speed);
   }

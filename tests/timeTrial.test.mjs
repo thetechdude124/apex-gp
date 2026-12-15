@@ -126,13 +126,16 @@ test('only valid flying laps rank, with the setup used at the time, across visit
   assert.equal(e.body.p.downforce, 'balanced');
 });
 
-test('qualifying keeps its own roll and cannot open the garage', () => {
+test('qualifying starts as a flying lap and cannot open the garage', () => {
   const T = circuits[0];
   const race = new Race(T, { mode: 'trial', qualifying: true, rollBack: 280, rollV: 55, grid });
   const e = race.player;
-  assert.equal(e.gridS, T.length - 280);
-  assert.equal(e.gridD, 0);
-  assert.equal(e.body.speed(), 55);
+  // a flying start: at least 280 m back, on the racing line, at the speed a full lap carries there
+  const back = T.length - e.gridS, i = Math.round(e.gridS / T.ds) % T.N;
+  assert.ok(back >= 280 && back <= 1180);
+  assert.ok(Math.abs(T.rl.kappa[i]) <= 1 / 600, 'never starts in a corner');
+  assert.equal(e.gridD, T.rl.alpha[i]);
+  assert.ok(e.body.speed() > 55, 'faster than the old fixed 198 km/h roll');
   assert.equal(race.requestPit(e), false);
   race.enterPit(e, T.pit.e0, T.pit.edgeD);
   assert.equal(e.pit.stop, false);
