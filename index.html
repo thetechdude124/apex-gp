@@ -78,6 +78,28 @@
   #setup summary i { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; color: #fff; border: 1px solid #4a505c; border-radius: 5px; padding: 2px 7px; flex-shrink: 0; }
   #setup[open] summary i { visibility: hidden; }
   #setup[open] summary { margin-bottom: 8px; }
+  #carStrip { grid-column: 1 / -1; display: flex; gap: 4px; margin-top: 7px; padding: 0 2px; }
+  #carStrip button { flex: 1; min-width: 0; height: auto; padding: 2px 0; border: 1px solid transparent; border-radius: 5px; background: rgba(255,255,255,.05); line-height: 0; }
+  #carStrip button img { width: 100%; aspect-ratio: 960 / 390; object-fit: contain; }
+  #carStrip button:hover { background: rgba(255,255,255,.14); border-color: #5a606c; }
+  #carStrip button.on { border-color: var(--red); background: rgba(225,6,0,.16); }
+  #quick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; }
+  #quick .qk { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #quick .qk.wide { grid-column: 1 / -1; }
+  #quick .qk > span { font-size: 10.5px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: #9aa0aa; flex-shrink: 0; width: 58px; }
+  #quick #qWx > span { width: auto; }
+  #quick .seg { flex: 1; min-width: 0; }
+  #quick .seg button { padding: 6px 2px; font-size: 11.5px; min-width: 0; }
+  #quick svg { width: 17px; height: 17px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #quick svg .f { fill: currentColor; stroke: none; }
+  .stepper { display: flex; align-items: center; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
+  .stepper button { background: #1a1d26; color: #fff; border: 0; width: 28px; height: 29px; font-size: 16px; font-weight: 800; line-height: 1; }
+  .stepper button:hover { background: var(--red); }
+  .stepper b { min-width: 30px; text-align: center; font-size: 13px; }
+  #setup summary { white-space: nowrap; }
+  @media (max-height: 800px) and (min-width: 861px) { .carpick img { max-height: 104px; } #mode button small { display: none; } .tstep { display: none; } #carStrip { margin-top: 4px; } }
+  @media (max-height: 940px) and (min-height: 801px) and (min-width: 861px) { .carpick img { max-height: 150px; } }
+  #quick.trial #qLaps, #quick.trial #qDiff { display: none; }
   .step { font-size: 10.5px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #c9ced8; }
   .carpick .step { position: absolute; top: 8px; left: 10px; z-index: 1; }
   .tstep { flex-shrink: 0; margin: 0 2px -4px; text-shadow: 0 1px 6px #000; }
@@ -566,13 +588,19 @@
         <button id="carPrev" aria-label="Previous car">‹</button>
         <div class="carname" aria-live="polite" aria-atomic="true"><b id="carName"></b><small id="carClass"></small></div>
         <button id="carNext" aria-label="Next car">›</button>
+        <div id="carStrip" role="listbox" aria-label="All cars"></div>
       </div>
       <label class="full" aria-label="Mode"><div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX<small>race 19 rivals</small></button><button data-v="trial">TIME TRIAL<small>you against the clock</small></button></div></label>
       <div id="trialHint" class="full help" hidden>Start before the final turns. Drive into the pits on any lap to change downforce or compare your times.</div>
+      <div class="full" id="quick">
+        <div class="qk" id="qLaps"><span>Laps</span><div class="stepper"><button data-d="-1" aria-label="Fewer laps">−</button><b id="qLapsV">5</b><button data-d="1" aria-label="More laps">+</button></div></div>
+        <div class="qk" id="qWx"><span>Weather</span><div class="seg"><button data-v="dry" title="Dry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button data-v="changing" title="Changeable: rain comes or goes"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M8 18h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 8 18z" class="f"/></svg></button><button data-v="wet" title="Rain all race"><svg viewBox="0 0 24 24"><path d="M7 14h10a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 7 14z" class="f"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg></button><button data-v="random" title="Random weather">?</button></div></div>
+        <div class="qk wide" id="qDiff"><span>Rivals</span><div class="seg"><button data-v="8">Beginner</button><button data-v="30">Easy</button><button data-v="55">Medium</button><button data-v="80">Hard</button><button data-v="100">Expert</button></div></div>
+      </div>
       <button id="go">RACE ▸<small id="goSub"></small></button>
       <button id="mpBtn" class="full">PLAY WITH FRIENDS<small>online, one invite link</small></button>
       <details class="full" id="setup">
-        <summary>Race setup<span id="setupSum"></span><i>Change</i></summary>
+        <summary>More options<span id="setupSum"></span><i>Open</i></summary>
         <div class="setgrid">
           <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
           <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>

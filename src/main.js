@@ -566,6 +566,30 @@ function setupMenu() {
     picker.dispatchEvent(new Event('change', { bubbles: true }));
   };
   $('carPrev').onclick = () => stepCar(-1); $('carNext').onclick = () => stepCar(1);
+  // every car as a small picture under the big one: one click instead of paging with the arrows
+  const strip = $('carStrip');
+  const pickCar = (i) => { picker.selectedIndex = i; picker.dispatchEvent(new Event('input', { bubbles: true })); picker.dispatchEvent(new Event('change', { bubbles: true })); };
+  const showStrip = () => {
+    if (strip.children.length !== picker.options.length) {
+      strip.textContent = '';
+      [...picker.options].forEach((o, i) => { const b = document.createElement('button'), im = document.createElement('img'); b.type = 'button'; b.title = o.textContent; b.setAttribute('role', 'option'); im.alt = o.textContent; im.loading = 'lazy'; b.append(im); b.onclick = () => pickCar(i); strip.append(b); });
+    }
+    [...strip.children].forEach((b, i) => { const id = vehicleId(picker.options[i].value), src = previewUrl(id, readLivery(id)), im = b.firstChild; if (im.src !== src) im.src = src; b.classList.toggle('on', i === picker.selectedIndex); b.setAttribute('aria-selected', i === picker.selectedIndex); });
+  };
+  picker.addEventListener('input', showStrip); setTimeout(showStrip);
+  // laps, weather and rival skill as buttons on the panel; they drive the same controls as More options
+  const fire = (el) => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const showQuick = () => {
+    const d = +$('diff').value, level = d < 15 ? 8 : d < 40 ? 30 : d < 65 ? 55 : d < 90 ? 80 : 100;
+    $('qLapsV').textContent = clamp(+$('laps').value || 5, 1, 50);
+    $('qDiff').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === level));
+    $('qWx').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('weather').value));
+    $('quick').classList.toggle('trial', cfg.get('mode') === 'trial');
+  };
+  $('qLaps').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('laps').value = clamp((+$('laps').value || 5) + +b.dataset.d, 1, 50); fire($('laps')); }));
+  $('qDiff').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('diff').value = b.dataset.v; fire($('diff')); }));
+  $('qWx').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('weather').value = b.dataset.v; fire($('weather')); }));
+  $('setup').addEventListener('input', showQuick); $('setup').addEventListener('change', showQuick); $('mode').addEventListener('click', () => setTimeout(showQuick)); setTimeout(showQuick);
   picker.addEventListener('input', showCar);
   // Refresh the saved finish on browser Back or after a change in another tab.
   window.addEventListener('pageshow', e => { if (e.persisted) showCar(); });
@@ -574,7 +598,7 @@ function setupMenu() {
   // what the folded-away setup currently says, so nobody has to open it to know
   const setupSum = () => {
     const trial = cfg.get('mode') === 'trial', wx = $('weather').selectedOptions[0]?.textContent.replace(/ \(.*/, '') || '';
-    $('setupSum').textContent = (trial ? [] : [`${clamp(+$('laps').value || 5, 1, 50)} laps`, `${String(diffLabel($('diff').value)).split(' · ')[0]} rivals`]).concat(wx).join(' · ');
+    void wx; $('setupSum').textContent = trial ? 'downforce, time of day' : 'grid, team, downforce';
   };
   $('setup').addEventListener('input', setupSum); $('mode').addEventListener('click', () => setTimeout(setupSum));
   $('setup').addEventListener('toggle', () => prefs.set('setupOpen', $('setup').open ? 1 : 0));
