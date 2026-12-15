@@ -129,13 +129,14 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   }
   const mirrors=sides.map(side=>{
     const [x,y,z]=spec.mirror;
-    const g=spec.curvedMirrors ? new T.PlaneGeometry(.193,.079,16,8) : new T.PlaneGeometry(.165,.064);
+    const [width,height]=spec.mirrorSize ?? [.193,.079];
+    const g=spec.curvedMirrors ? new T.PlaneGeometry(width,height,16,8) : new T.PlaneGeometry(.165,.064);
     if(spec.curvedMirrors) {
       // Round the corners and bow the glass towards the driver. Scaling
       // the finished surface preserves the full camera image.
       const pos=g.attributes.position;
       for(let j=0;j<pos.count;j++) {
-        const u=pos.getX(j)/.0965, v=pos.getY(j)/.0395;
+        const u=2*pos.getX(j)/width, v=2*pos.getY(j)/height;
         pos.setXYZ(j,pos.getX(j)*(1-.075*v**6),pos.getY(j)*(1-.16*u**6),.005*(1-u*u));
       }
       if(spec.mirrorScale) g.scale(spec.mirrorScale,spec.mirrorScale,1);
@@ -144,7 +145,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     k.own.add(g);
     const mesh=new T.Mesh(g,m.chrome); mesh.position.set(x,y,z*side);
     mesh.rotation.y=-Math.PI/2; body.add(mesh);
-    return {mesh,side};
+    return {mesh,side,aspect:spec.mirrorSize ? width/height : undefined};
   });
   if(family==='gt' && !low) mirrors.push(rearview(body,spec.eye,m.inner,m.chrome,g=>k.own.add(g),spec.mirrorMount));
   body.name=car.name;

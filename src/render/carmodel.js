@@ -11,6 +11,7 @@ import { wings } from './designs/studies/aston.js';
 import { canvasMap } from './designs/surfaces.js';
 import { orecaDriver } from './designs/oreca/driver.js';
 import { amgCockpit } from './designs/amg/cockpit.js';
+import { f2Cockpit, column as f2Column } from './designs/f2/cockpit.js';
 import { porscheCockpit } from './designs/porsche/cockpit.js';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign } from './designs/index.js';
@@ -982,6 +983,12 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
     cockpit = sf21Cockpit(group, swSpin, team);
     own.push(cockpit);
     scr = cockpit.screen;
+  } else if (!rival && openEye && group.userData.vehicle === 'formB') {
+    sw.position.set(f2Column.x,f2Column.y,0);
+    swTilt.rotation.z = f2Column.tilt;
+    cockpit = f2Cockpit(group, swSpin, team, openEye, fine);
+    own.push(cockpit);
+    scr = cockpit.screen;
   } else {
     const S = shared();
     // the driver's own car has the wheel he looks at all race: plate, grips, buttons, rotaries, paddles
@@ -1060,12 +1067,14 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
       suitMat.color.setHex(0x212531);
       suitMat.emissive.setHex(0x0c1017);
     }
-    const at = closed ? [sport.eye[0] - 0.1, sport.eye[1] - 0.31, sport.eye[2], 0.2] : [0.31, openEye ? .609 : .665, 0, 0.15];
+    const at = cockpit?.f2 ? [.31, .552, 0, .110] : closed ? [sport.eye[0] - 0.1, sport.eye[1] - 0.31, sport.eye[2], 0.2] : [0.31, openEye ? .609 : .665, 0, 0.15];
     for (const s of [-1, 1]) {
       const sleeve = cockpit?.sleeve;
       let foreMat = sleeve?.material ?? suitMat;
       if (!rival && !sleeve) { foreMat = suitMat.clone(); foreMat.map = sleeveTexture(); foreMat.color.copy(suitMat.color).multiplyScalar(1.25); own.push(foreMat); }
-      const upper = new THREE.Mesh(ARM, suitMat), fore = new THREE.Mesh(rival ? ARM : sleeve?.geometry ?? FOREARM, foreMat), joint = new THREE.Mesh(G.glove, suitMat);
+      const upper = new THREE.Mesh(sleeve?.upper ?? ARM, sleeve?.upper ? sleeve.material : suitMat);
+      const fore = new THREE.Mesh(rival ? ARM : sleeve?.geometry ?? FOREARM, foreMat);
+      const joint = new THREE.Mesh(sleeve?.elbow ?? G.glove, sleeve?.upper ? sleeve.material : suitMat);
       const shoulder = new THREE.Vector3(at[0], at[1], at[2] + s * at[3]), elbow = new THREE.Vector3(), hand = new THREE.Vector3();
       const inv = new THREE.Matrix4(), dir = new THREE.Vector3();
       const place = (mesh) => { mesh.updateMatrix(); mesh.matrixWorld.multiplyMatrices(mesh.parent.matrixWorld, mesh.matrix); };
@@ -1092,9 +1101,19 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
           elbow.z += s * .038;
           // Raise the elbow as the hand crosses the column at full lock.
           if (hand.y > shoulder.y) elbow.y += Math.max(0, .058 - s * (hand.z - at[2])) * .96;
-        } else { elbow.y -= .085; elbow.z += s * .075; }
-        span(upper, shoulder, elbow, oreca ? .91 : 1.15); span(fore, elbow, hand, oreca ? .81 : .9);
-        joint.position.copy(elbow); joint.scale.setScalar(oreca ? 1.05 : 1.45); place(joint);
+        } else if (cockpit?.f2) {
+          // The raised arm pivots at the outside of the tub. Open the
+          // elbow on the way up so the sleeve clears the rotating LCD.
+          const lift = THREE.MathUtils.smoothstep(hand.y, .651, .808);
+          elbow.x = THREE.MathUtils.lerp(elbow.x, .573, lift);
+          elbow.y = THREE.MathUtils.lerp(elbow.y - .10, .720, lift);
+          elbow.z = s * THREE.MathUtils.lerp(.152, .088, lift);
+        } else {
+          elbow.y -= .085;
+          elbow.z += s * .075;
+        }
+        span(upper, shoulder, elbow, cockpit?.f2 ? .93 : oreca ? .91 : 1.15); span(fore, elbow, hand, cockpit?.f2 ? .84 : oreca ? .81 : .9);
+        joint.position.copy(elbow); joint.scale.setScalar(cockpit?.f2 ? 1.17 : oreca ? 1.05 : 1.45); place(joint);
       };
       for (const m of [upper, fore, joint]) { m.frustumCulled = false; group.add(m); }
     }

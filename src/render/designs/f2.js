@@ -2,6 +2,7 @@
 // camera. The render axle differs from the handling model by just 5 mm.
 // Reference photographs and measurements are listed in showroom/README.md.
 import { PI, abs, sin, cos, signedPow, sections, clamp, mix, sides } from './surfaces.js';
+import { f2Cockpit } from './f2/cockpit.js';
 import { runningGear } from './formula-revision.js';
 import { floor, noseWing, rearWing } from './f2-aero.js';
 
@@ -93,16 +94,12 @@ function tub(k) {
 }
 
 function cockpit(k,spec) {
-  const {m,loft,tube,rod,oval,plate}=k;
+  const {m,loft,tube,rod,oval}=k;
   loft(m.inner,[[.006,.358,.692,.162],[.083,.394,.789,.19],
     [.168,.392,.754,.194],[.235,.394,.595,.163]],1,21,27);
   loft(m.inner,[[.778,.344,.557,.183],[.827,.358,.637,.219],[.889,.401,.655,.175]],1,15,28);
-  rod(m.carbon,[.714,.634,0],[.838,.559,0],.032,.051);
-  if(!k.racing && !k.onboard) {
-    plate(m.carbon,[[.704,.565],[.73,.565],[.75,.697],[.727,.697]],0,.264);
-    k.box(m.lens,[.707,.655,0],[.021,.066,.159],-.2);
-    for (const s of sides) oval(m.rubber,[.725,.632,.129*s],[.033,.083,.025]);
-  }
+  // The player's lowered column and release are part of the wheel rig.
+  if (k.low) rod(m.carbon,[.714,.634,0],[.838,.559,0],.032,.051);
   // One continuous hoop keeps the carbon cap seamless in the pod view.
   const arc=[[.914,.903,.098],[.82,.913,.192],[.679,.902,.238],
     [.407,.843,.252],[.156,.776,.255],[-.011,.72,.242]];
@@ -110,27 +107,40 @@ function cockpit(k,spec) {
   tube(m.trim,rail,.022,false,84);
   tube(m.carbon,rail.map(([x,y,z])=>[x-.008,y+.016,z]),.009,false,60);
   for(const s of sides) {
+    // Recess the inner skins for the gloved knuckles. Retain the outer
+    // silhouette where the tub tapers into the nose.
     loft(m.paint,[[-.46,.408,.675,.062,.189],[-.143,.435,.728,.105,.216],
       [.072,.438,.727,.102,.22],[.203,.468,.697,.064,.253],[.505,.475,.685,.05,.267],
-      [.714,.525,.664,.061,.234],[.824,.493,.684,.052,.139],[.943,.512,.681,.045,.096]],s,52,25);
+      [.714,.525,.664,.039,.256],[.824,.493,.684,.052,.139],[.943,.512,.681,.045,.096]],s,52,25);
     loft(m.inner,[[.041,.41,.723,.054,.175],[.248,.381,.683,.034,.207],
-      [.644,.412,.667,.041,.216],[.823,.46,.679,.047,.158]],s,34,18);
-    tube(m.rubber,[[.052,.696,.145*s],[.273,.669,.182*s],[.576,.648,.187*s],[.787,.653,.134*s]],.016);
+      [.574,.412,.667,.029,.247],[.71,.448,.665,.029,.243],[.823,.46,.679,.047,.158]],s,34,18);
+    tube(m.rubber,[[.052,.696,.145*s],[.273,.669,.182*s],[.576,.648,.231*s],[.706,.65,.228*s],[.801,.653,.134*s]],.016);
     oval(m.trim,[.027,.729,.241*s],[.104,.029,.045],.23);
-    // Upright and return to the rear-facing, UV mapped live glass.
-    tube(m.carbon,[[.928,.607,.256*s],[.921,.619,.453*s],[.928,.646,.51*s],[.935,.737,.512*s]],.013);
-    loft(m.paint,[[.891,.696,.793,.114,.515,.411],[.937,.694,.796,.118,.515,.456],
-      [.99,.704,.787,.105,.515,.591],[1.018,.724,.762,.078,.515,.768]],s,21,24);
-    loft(m.trim,[[.88,.698,.792,.11,.515,.421],[.9,.695,.793,.114,.515,.461]],s,6,24);
+    // Widen the casings with the glass and pull them 10 mm inboard
+    // to keep the outer lips visible even under lateral head movement.
+    tube(m.carbon,[[.928,.607,.256*s],[.921,.619,.443*s],[.928,.646,.5*s],[.935,.737,.502*s]],.013);
+    loft(m.paint,[[.891,.692,.797,.13,.505,.411],[.937,.69,.8,.135,.505,.456],
+      [.99,.7,.791,.12,.505,.591],[1.018,.722,.764,.089,.505,.768]],s,21,24);
+    loft(m.trim,[[.88,.694,.796,.126,.505,.421],[.9,.691,.797,.13,.505,.461]],s,6,24);
     if(!k.clay) k.label('aramco',(u,v)=>[.525+s*(u-.5)*.214,.869+(v-.5)*.029+s*(u-.5)*.047,s*.271-.008*(u-.5)],'white',6);
   }
   // Tapered centre leg. The narrow dimension faces the driver's eyes.
   loft(m.trim,[[.9,.669,.68,.021],[.924,.672,.899,.012],[.949,.679,.904,.011],
     [.966,.682,.882,.01],[.975,.678,.694,.018]],1,24,18);
-  oval(m.carbon,[.93,.681,0],[.096,.02,.061]);
+  loft(m.carbon,[[.835,.677,.686,.019],[.862,.671,.694,.049],[.914,.672,.703,.054],
+    [.975,.673,.692,.035],[1.006,.674,.681,.018]],1,19,20);
+  if(!k.low) for(const s of sides) {
+    rod(m.metal,[.866,.685,.033*s],[.864,.694,.033*s],.0045,.0038,10);
+    rod(m.black,[.864,.694,.033*s],[.863,.695,.033*s],.002,.002,6);
+  }
   spec.curvedMirrors=true;
-  spec.mirror=[.877,.745,.515];
-  spec.driverEye=[.357,.813,0];
+  spec.mirror=[.877,.745,.505];
+  spec.mirrorSize=[.221,.086];
+  spec.driverEye=[.312,.813,0];
+  if(!k.racing && !k.onboard && !k.low) {
+    const [color,,color2]=k.colors;
+    k.own.add(f2Cockpit(k.body,null,{color,color2},spec.driverEye,1));
+  }
 }
 
 function sidepods(k) {

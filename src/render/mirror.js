@@ -28,10 +28,10 @@ export class Mirror {
     this.wingTick = this.tick = 0;
     this.ready = false;
     this.hasCenter = !!mirrors?.some(m => m.side === 0);
-    this.wings = mirrors?.filter(m => m.side).map(({mesh, side}) => ({
+    this.wings = mirrors?.filter(m => m.side).map(({mesh, side, aspect = 392 / 160}) => ({
       side, mesh,
       target: new THREE.WebGLRenderTarget(392, 160, { type: THREE.HalfFloatType }),
-      camera: new THREE.PerspectiveCamera(mesh.parent.userData.vehicle === 'volante' ? 26 : 25, 392 / 160, .065,
+      camera: new THREE.PerspectiveCamera(mesh.parent.userData.vehicle === 'volante' ? 26 : 25, aspect, .065,
         mesh.parent.userData.vehicle === 'mercedes' ? 195 : this.cam.far),
     }));
   }

@@ -178,7 +178,7 @@ export class Studio {
     this.zoom=1; this.pan=[0,0];
   }
   get onboard() { return this.view==='cockpit' || this.view==='pod'; }
-  // The SF21 and ORECA mirrors include the car itself. Cache the two views while
+  // The single-seater and ORECA mirrors include the car itself. Cache the two views while
   // the parked car is unchanged, using the same glass origins as the game.
   wingViews(car) {
     const {mirrors,cockpit}=car.userData;
@@ -193,8 +193,8 @@ export class Studio {
     const glass=mirrors.map(m=>m.mesh);
     if (cockpit.rightMonitor) glass.push(cockpit.rightMonitor);
     for (const m of glass) m.visible=false;
-    const includeBody=cockpit.sf21 || cockpit.oreca;
-    const camera=new T.PerspectiveCamera(car.userData.vehicle==='volante' ? 26 : 25,392/160,.065,490);
+    const includeBody=cockpit.sf21 || cockpit.f2 || cockpit.oreca;
+    const camera=new T.PerspectiveCamera(car.userData.vehicle==='volante' ? 26 : 25,wings[0].aspect ?? 392/160,.065,490);
     this.ground.visible=false;
     wings.forEach(({mesh,side},i)=>{
       const {target,material}=this.wingTargets[i];
@@ -233,7 +233,7 @@ export class Studio {
     data.driver.visible=pod;
     const gt296=id==='volante' && data.cockpit;
     const oreca=data.cockpit?.oreca;
-    if(data.cockpit?.sf21 || gt296 || oreca || id==='mercedes') {
+    if(data.cockpit?.sf21 || data.cockpit?.f2 || gt296 || oreca || id==='mercedes') {
       if(this.wingCar!==mesh) this.wingViews(mesh);
     } else {
       for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
@@ -246,7 +246,7 @@ export class Studio {
     if(!pod && data.cockpit?.sf21) cam.position.y+=.007;
     cam.aspect=w/h;
     cam.near=pod ? (data.pod ? .123 : .5) : .086;
-    cam.fov=pod ? 58 : oreca ? seatFov(68,cam.aspect) : gt296 ? gt296.fov(cam.aspect) : data.cockpit?.sf21 ? sf21Fov(68,cam.aspect) : id==='mercedes' ? 68 : 66;
+    cam.fov=pod ? 58 : data.cockpit?.f2 ? 68 + data.cockpit.fovOffset(cam.aspect) : oreca ? seatFov(68,cam.aspect) : gt296 ? gt296.fov(cam.aspect) : data.cockpit?.sf21 ? sf21Fov(68,cam.aspect) : id==='mercedes' ? 68 : 66;
     cam.zoom=this.zoom;
     cam.lookAt(cam.position.clone().add(new T.Vector3(Math.cos(yaw),Math.tan(pitch),Math.sin(yaw))));
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
