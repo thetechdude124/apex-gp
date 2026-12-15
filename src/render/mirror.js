@@ -70,7 +70,8 @@ export class Mirror {
     if (!first && (!slot || slot > this.wings.length)) return !slot;
 
     const visible = car.visible;
-    car.visible = false;
+    // Keep the Vantage shoulder and rear wing tip as distance cues.
+    if (!car.userData?.cockpit?.vantage) car.visible = false;
     try {
       for (const [i, wing] of this.wings.entries()) {
         if (!first && i + 1 !== slot) continue;

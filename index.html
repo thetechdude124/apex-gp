@@ -205,6 +205,15 @@
   #hud.onDash #spd small { font-size: 9px; }
   #hud.onDash #gear { width: 18px; font-size: 24px; }
   #hud.onDash .bars { display: block; grid-column: auto; border-left: 1px solid #555965; padding-left: 10px; }
+  #hud.fullDash #dash { display: none; }
+  /* Leave a clear sightline to both mirrors and the dashboard monitor. */
+  #hud.fullDash #tr { width: clamp(164px, 17vw, 228px); padding: 7px 10px; }
+  #hud.fullDash #tr .big { font-size: 22px; }
+  #hud.fullDash #delta { font-size: 22px; min-height: 0; margin-top: 4px; }
+  #hud.fullDash #minimap { top: 23vh; width: min(27vh, 215px); height: auto; }
+  #hud.fullDash #tower:has(.me) .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
+  #hud.fullDash #radio { top: auto; bottom: 16px; width: min(30vw, 300px); }
+  #hud.fullDash #toast:not(.go, .warn, .pen, .finish) { top: 12px; font-size: 15px; padding: 8px 15px; max-width: 40vw; white-space: normal; }
   #revs { grid-column: 1 / -1; display: flex; gap: 4px; height: 12px; }
   #revs i { flex: 1; border-radius: 6px; background: #22252d; }
   #revs i.g { background: #00e676; box-shadow: 0 0 8px #00e676; } #revs i.r { background: #ff1744; box-shadow: 0 0 8px #ff1744; } #revs i.p { background: #7c4dff; box-shadow: 0 0 10px #7c4dff; }

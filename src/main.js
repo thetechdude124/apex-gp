@@ -554,7 +554,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=31`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=32`;
     $('carName').textContent = v.name; $('carClass').textContent = id === 'proto1' ? 'Hypercar' : CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -1070,7 +1070,7 @@ function setupPlayerCar() {
   }
   if (sideGlass) for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); }
   const gt296 = ud.vehicle === 'volante' && ud.cockpit;
-  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.f2 || ud.cockpit?.oreca || ud.cockpit?.cadillac || gt296 || ud.vehicle === 'mercedes' ? ud.mirrors : null);
+  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.f2 || ud.cockpit?.oreca || ud.cockpit?.cadillac || gt296 || ud.cockpit?.vantage || ud.vehicle === 'mercedes' ? ud.mirrors : null);
   const views = [...ud.mirrors];
   if (ud.cockpit?.rightMonitor) views.push({mesh:ud.cockpit.rightMonitor, side:1});
   sideGlass = views.map(({ mesh, side }) => {
@@ -1085,6 +1085,7 @@ function setupPlayerCar() {
     const mat = new THREE.MeshBasicMaterial({ map: mirror.texture(side) });
     // Give the small mirror images enough exposure to resolve unlit road edges.
     if (world.night && (gt296 || ud.cockpit?.f2 || ud.cockpit?.cadillac)) mat.color.setScalar(2.4);
+    if (world.night && ud.cockpit?.vantage) mat.color.setScalar(mesh === ud.cockpit.rightMonitor ? 2.15 : 1.4);
     if (ud.cockpit?.oreca && world.night) {
       // Lift the monitor exposure to keep the verge visible on unlit tracks.
       mat.color.setScalar(mesh === ud.cockpit.rightMonitor ? 3.8 : 1.35);
@@ -1158,7 +1159,8 @@ function poseWheels({mesh, e, brakeHeat}) {
     w.spin.rotation.z = -scale * (w.front ? b.frontWheelAng || 0 : b.wheelAng);
     w.disc.material.emissiveIntensity = brakeHeat * 2.5;
   }
-  ud.steeringWheel.rotation.x = -b.delta * 5.5;
+  const angle = -b.delta * 5.5;
+  ud.steeringWheel.rotation.x = ud.cockpit?.wheelAngle?.(angle) ?? angle;
 }
 
 function inCockpit(entry) {
@@ -1488,7 +1490,7 @@ function updateCamera(dt) {
     } else fov += clamp(v / 90, 0, 1) * (pod ? 7 : oreca ? 2 : customSeat || amg ? 3 : instruments?.sf21 ? 2.5 : 6);
     // Cut directly to the fitted lens after the grid flyby or a pit stop.
     // Interpolating from the broadcast lens temporarily crops both monitors.
-    if (instruments?.cadillac && Math.abs(camera.fov - fov) > 5) camera.fov = fov;
+    if ((instruments?.cadillac || instruments?.vantage) && Math.abs(camera.fov - fov) > 5) camera.fov = fov;
   } else if (mode === 'TRACKSIDE') {
     let best = tvSpots[0], bd = 1e9;
     for (const s of tvSpots) {
@@ -1590,7 +1592,7 @@ let recorder = null, snaps = [], snapT = 0, rewind = null, replay = null, holdT 
 // can still bring back the virtual strip without changing saved settings.
 function usesCenterGlass() {
   const dash = $('hud').classList;
-  return dash.contains('gt296') || dash.contains('cadillacDash') || (dash.contains('amgDash') && camera.fov >= 62);
+  return dash.contains('gt296') || dash.contains('fullDash') || dash.contains('cadillacDash') || (dash.contains('amgDash') && camera.fov >= 62);
 }
 
 function frame(now) {
@@ -1666,6 +1668,11 @@ function frame(now) {
   const clearAmg = amgDash && onDash && innerHeight >= 600 && camera.fov <= 76;
   $('hud').classList.toggle('clearDash', clearAmg || gt296Dash && camera.aspect >= 1.32 &&
     camera.fov >= 62 && innerHeight >= 540 && Math.abs(playerRig.steeringWheel.rotation.x) < turnLimit);
+  // Use the saved FOV for this decision. Speed-dependent widening must
+  // not toggle the HUD on a straight, particularly on narrower displays.
+  const fullDash = onDash && playerRig.cockpit.vantage && innerHeight >= 600 && camera.aspect >= 1.3
+    && view.fov('COCKPIT') >= 62 && view.fov('COCKPIT') <= 76;
+  $('hud').classList.toggle('fullDash', !!fullDash);
   let mirrorDrew = false;
   const showMirror = driving && (usesCenterGlass() ? extraMirror : mirrorOn) && mirrorRect && race.entries.length > 1 && !lookBack && CAMS[camMode] !== 'TRACKSIDE';
   $('mirror').style.visibility = showMirror ? 'visible' : 'hidden';

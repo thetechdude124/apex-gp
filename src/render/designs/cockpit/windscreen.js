@@ -6,7 +6,7 @@ import { cos, sin, PI } from '../surfaces.js';
 const rest = .105, sweep = PI - 2*rest, aspect = .89, inner = .085, outer = .902;
 const bladeAngle = cycle => rest + sweep * (.5 - .5*cos(2*PI*cycle));
 
-export function windscreen(k, pane, park = 0, parallel = false) {
+export function windscreen(k, pane, park = 0, parallel = false, header = .816) {
   const {body,m,own,oval} = k;
   const point = (u,v,d) => pane(1,u,v*aspect,d);
   oval(m.inner,point(0,0,.007),[.028,.021,.027]);
@@ -51,7 +51,7 @@ export function windscreen(k, pane, park = 0, parallel = false) {
   }
   pose(park);
   if (!k.racing) return;
-  const water = droplets();
+  const water = droplets(header);
   k.surface(water,40,22,(u,v)=>pane(1,2*u-1,v,-.002));
   let cycle = 0;
   return (dt, rain, inside) => {
@@ -70,7 +70,7 @@ export function windscreen(k, pane, park = 0, parallel = false) {
 
 // Water lives on the screen itself, so it never blurs the instruments,
 // mirrors or hands. Invert the motor motion to get time since either pass.
-function droplets() {
+function droplets(header) {
   return new T.ShaderMaterial({
     transparent:true, depthWrite:false, side:T.FrontSide, visible:false,
     uniforms:{phase:{value:0},amount:{value:0}},
@@ -95,7 +95,7 @@ function droplets() {
         return vec2(bead*light,bead);
       }
       void main(){
-        if(pane.y*${aspect} > .816-.047*pow(abs(pane.x),6.)) discard;
+        if(pane.y*${aspect} > ${header}-.047*pow(abs(pane.x),6.)) discard;
         float r=length(pane);
         float a=(atan(pane.y,pane.x)-${rest})/${sweep};
         float age=1.;

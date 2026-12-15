@@ -332,4 +332,18 @@ pre { padding:14px; border:1px solid var(--line); border-radius:8px; background:
   body.review .card b { font-size:14px }
   body.review #specs { gap:20px }
 }
+/* The Vantage's steering plate reaches the bottom of the image. Give
+   the camera controls their own space, including in the expanded view. */
+body:has(#cars [data-car="ashford"][aria-pressed=true]) #studio:has([data-view="cockpit"][aria-pressed=true]) {
+  background: #0d1014;
+  & #stage { bottom: 62px; }
+  & .hud { bottom: 9px; }
+  & .title, & .tools { top: 14px; }
+  & #zoom { top: 39%; }
+  & #pairs { bottom: 62px; }
+  @media (max-width:625px) {
+    & #stage { top: 78px; bottom: 102px; max-height: 76vw; margin: auto 0; }
+    & .utilities { bottom: 45px; }
+  }
+}
 @media (prefers-reduced-motion:reduce) { * { transition:none !important } }

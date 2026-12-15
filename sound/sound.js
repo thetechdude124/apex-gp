@@ -18,7 +18,7 @@ const cars = {
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);
 const requestedCar = vehicleId(query.get('car'));
-const artwork = id => './cars/' + id + '.webp?v=31';
+const artwork = id => './cars/' + id + '.webp?v=32';
 const first = Object.hasOwn(cars, requestedCar) ? requestedCar : 'formA';
 // Links shared before round two already contain a numbered option.
 const legacyLink = query.has('opt') && !query.has('round');

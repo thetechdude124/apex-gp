@@ -178,7 +178,7 @@ export class Studio {
     this.zoom=1; this.pan=[0,0];
   }
   get onboard() { return this.view==='cockpit' || this.view==='pod'; }
-  // The prototypes and single-seaters show their own bodywork in the mirrors. Cache the two views while
+  // The Vantage, prototypes and single-seaters show their own bodywork in the mirrors. Cache the two views while
   // the parked car is unchanged, using the same glass origins as the game.
   wingViews(car) {
     const {mirrors,cockpit}=car.userData;
@@ -193,7 +193,7 @@ export class Studio {
     const glass=mirrors.map(m=>m.mesh);
     if (cockpit.rightMonitor) glass.push(cockpit.rightMonitor);
     for (const m of glass) m.visible=false;
-    const includeBody=cockpit.sf21 || cockpit.f2 || cockpit.oreca || cockpit.cadillac;
+    const includeBody=cockpit.sf21 || cockpit.f2 || cockpit.oreca || cockpit.cadillac || cockpit.vantage;
     const camera=new T.PerspectiveCamera(car.userData.vehicle==='volante' ? 26 : 25,wings[0].aspect ?? 392/160,.065,490);
     this.ground.visible=false;
     wings.forEach(({mesh,side},i)=>{
@@ -233,7 +233,7 @@ export class Studio {
     data.driver.visible=pod;
     const gt296=id==='volante' && data.cockpit;
     const oreca=data.cockpit?.oreca;
-    if(data.cockpit?.sf21 || data.cockpit?.f2 || data.cockpit?.cadillac || gt296 || oreca || id==='mercedes') {
+    if(data.cockpit?.sf21 || data.cockpit?.f2 || data.cockpit?.cadillac || data.cockpit?.vantage || gt296 || oreca || id==='mercedes') {
       if(this.wingCar!==mesh) this.wingViews(mesh);
     } else {
       for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];
