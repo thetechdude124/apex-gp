@@ -57,7 +57,7 @@ export function xapWheel(k, spin, hardware, accent) {
     }
     ctx.fillStyle='#0d1116';
     ctx.fillRect(-75,-64,150,93);
-    label('XAP',0,-32,9);
+    label('GP',0,-32,9);
     label('−',-109,-10,11);
     label('+',109,-10,11);
   });

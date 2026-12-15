@@ -11,9 +11,9 @@ function series(tab,name,family,number,source,preferred,colors) {
 export const SCUDERIA = { color:'#e4202a', color2:'#fffaf2', helmet:'#f12234', livery:null, number:16 };
 
 export const CARS = {
-  formA: series('F1','Ferrari SF21 (2021)','formula',SCUDERIA.number,0,2,
+  formA: series('Grand Formula','Cinderlark Redshift','formula',SCUDERIA.number,0,2,
     ['#e41926','#14151b',SCUDERIA.color2,SCUDERIA.color,'#fd3942']),
-  formB: series('F2','Dallara F2 2024','formula',8,3,1,
+  formB: series('Formula Junior','Kitewake Cadet','formula',8,3,1,
     ['#163474','#0a1022','#22baff','#b60d23','#f1d329']),
   proto1: cadillac,
   proto2: oreca,
@@ -34,7 +34,7 @@ export function previewName(id,choice) {
   return id+'-current';
 }
 export function previewUrl(id,choice) {
-  return new URL('../../../showroom/previews/'+previewName(id,choice)+'.webp?v=36',import.meta.url).href;
+  return new URL('../../../showroom/previews/'+previewName(id,choice)+'.webp?v=37',import.meta.url).href;
 }
 
 export function validPick(id, index) {

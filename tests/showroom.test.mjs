@@ -226,7 +226,7 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
       const car=buildDesign('volante',defaultDesign.volante,{low:true,livery});
       const data=car.userData;
       try {
-        assert.equal(car.name,'Ferrari 296 GT3');
+        assert.equal(car.name,'Emberfin Rondo');
         assert.equal(data.livery,livery);
         assert.equal('#'+data.paint.color.getHexString(),color);
         assert.deepEqual(data.eye,[.153,.913,-.304]);
@@ -254,7 +254,7 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
       const mesh=buildDesign('proto1',defaultDesign.proto1,{low:true,livery});
       const d=mesh.userData;
       try {
-        assert.equal(mesh.name,'Cadillac V-Series.R');
+        assert.equal(mesh.name,'Vesperweald Pike');
         assert.equal(d.livery,livery);
         const [front,,rear]=d.wheels.map(w=>w.steer.position);
         assert.equal(Math.round((front.x-rear.x)*1000),3148);
@@ -291,7 +291,7 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
       const car=buildDesign('marlow',defaultDesign.marlow,{low:true,livery});
       const d=car.userData;
       try {
-        assert.equal(car.name,'McLaren 720S GT3 EVO');
+        assert.equal(car.name,'Sablewick Swift');
         assert.equal(d.livery,livery);
         assert.equal('#'+d.paint.color.getHexString(),STUDIES.marlow.options[livery][1]);
         colors.add(d.paint.color.getHexString());
@@ -401,18 +401,18 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
 test('the showroom and race picker share nine model names, classes and public links', () => {
   assert.deepEqual(Object.keys(lineup),Object.keys(VEHICLES));
   assert.deepEqual(Object.values(lineup).map(({className,name})=>[className,name]), [
-    ['F1','Ferrari SF21 (2021)'],
-    ['F2','Dallara F2 2024'],
-    ['Hypercar','Cadillac V-Series.R'],
-    ['LMP2','ORECA 07 Gibson'],
-    ['GT3','Porsche 911 RSR'],
-    ['GT3','McLaren 720S GT3 EVO'],
-    ['GT3','Ferrari 296 GT3'],
-    ['GT3','Aston Martin Vantage GT3'],
-    ['GT3','Mercedes-AMG GT3 Evo'],
+    ['Grand Formula','Cinderlark Redshift'],
+    ['Formula Junior','Kitewake Cadet'],
+    ['Hypercar','Vesperweald Pike'],
+    ['LMP2','Rillstone Dart'],
+    ['GT3','Flintmere Quill'],
+    ['GT3','Sablewick Swift'],
+    ['GT3','Emberfin Rondo'],
+    ['GT3','Alderrook Gale'],
+    ['GT3','Ironthrush Toll'],
   ]);
   assert.deepEqual(Object.values(lineup).map(car=>car.tab),
-    ['F1','F2','Hypercar','LMP2','Porsche','McLaren','Ferrari','Aston Martin','Mercedes']);
+    ['Grand Formula','Formula Junior','Hypercar','LMP2','Flintmere','Sablewick','Emberfin','Alderrook','Ironthrush']);
   for(const [id,car] of Object.entries(lineup)) {
     assert.equal(car.name,VEHICLES[id].name);
     assert.equal(car.name,CARS[id].name);
@@ -533,7 +533,7 @@ test('old picks stay archived, and comments, pins and livery choices persist ind
   const moved=readReview();
   assert.deepEqual(moved.drafts[draftId('volante',1)],{...feedback,livery:1});
   assert.deepEqual(moved.drafts[draftId('proto2',1)],{...p2Draft,livery:1});
-  assert.match(report(moved).summary,/Rosso Corsa .*Keep the LED strip/);
+  assert.match(report(moved).summary,/Scarlet .*Keep the LED strip/);
   const note={car:'falke',livery:3,type:'Like',part:'Taillights',text:'Keep this lens',
     pin:[-2,.71,.63],camera:{view:'quarter',yaw:-141,lift:10,zoom:1.24,pan:[0,0]}};
   review.notes.push(note);

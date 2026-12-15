@@ -126,7 +126,7 @@ function fascia(k, {bolt}) {
   face(k,bezel,1,({ctx,label})=>{
     ctx.fillStyle='#06080b';
     ctx.fillRect(-104,-39,208,92);
-    label('911 RSR',-65,47,12);
+    label('Flintmere Quill',-65,47,12);
     label('RIGHT CAM',55,47,11,'#eaf4ff');
     ctx.fillStyle='#36efae';
     ctx.fillRect(91,-50,6,6);

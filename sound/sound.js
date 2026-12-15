@@ -6,9 +6,9 @@ import { createDrive } from './drive.js';
 const $ = id => document.getElementById(id);
 const cars = {
   formA: [VEHICLES.formA.name, '1.6 L turbo V6 hybrid'],
-  formB: [VEHICLES.formB.name, '3.4 L Mecachrome V6  ·  Single turbo'],
+  formB: [VEHICLES.formB.name, '3.4 L Cadet V6  ·  Single turbo'],
   proto1: [VEHICLES.proto1.name, '5.5 L V8 hybrid  ·  7-speed sequential'],
-  proto2: [VEHICLES.proto2.name, 'LMP2  ·  Gibson GK428  ·  4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
+  proto2: [VEHICLES.proto2.name, 'LMP2  ·  Rillstone Dart  ·  4.2 L V8  ·  Naturally aspirated  ·  6-speed sequential'],
   falke: [VEHICLES.falke.name, 'GT  ·  4.2 L flat-six  ·  Naturally aspirated'],
   marlow: [VEHICLES.marlow.name, 'GT  ·  4.0 L twin-turbo V8  ·  Flat-plane'],
   volante: [VEHICLES.volante.name, 'GT  ·  3.0 L twin-turbo V6'],
@@ -18,7 +18,7 @@ const cars = {
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);
 const requestedCar = vehicleId(query.get('car'));
-const artwork = id => './cars/' + id + '.webp?v=34';
+const artwork = id => './cars/' + id + '.webp?v=37';
 const first = Object.hasOwn(cars, requestedCar) ? requestedCar : 'formA';
 // Links shared before round two already contain a numbered option.
 const legacyLink = query.has('opt') && !query.has('round');
@@ -66,7 +66,7 @@ function ranks(car = carId) {
   return review['round' + round][car] || [null, null];
 }
 function rankingSummary() {
-  const short = { formA: 'formA', formB: 'formB', proto1: 'proto1', proto2: 'proto2', falke: 'por', marlow: 'mcl', volante: 'fer', ashford: 'am', mercedes: 'AMG' };
+  const short = { formA: 'formA', formB: 'formB', proto1: 'proto1', proto2: 'proto2', falke: 'por', marlow: 'mcl', volante: 'fer', ashford: 'am', mercedes: 'Ironthrush' };
   return Object.keys(cars).map(car => {
     const keys = ranks(car).map(id => ROUNDS[round][car].findIndex(v => v.id === id) + 1 || '–');
     return short[car] + ': ' + (keys[1] && keys[1] !== '–' ? keys.join(', ') : keys[0] || '–');

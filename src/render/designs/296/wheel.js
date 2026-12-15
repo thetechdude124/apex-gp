@@ -45,13 +45,13 @@ function wheelFace(k,outline) {
       ring(x,y,13,'#07090c',4);
       label(name,x-(y<0 ? Math.sign(x)*18 : 0),y-(y<0?14:21),5.7);
     }
-    // The yellow Cavallino sits inside a numbered twelve-position ring.
+    // The centre selector sits inside a numbered twelve-position ring.
     for(let n=1;n<=12;n++) {
       const angle=n*PI/6;
       label(n,19.5*sin(angle),-7+19.5*cos(angle),5.2,n===12?red:white);
     }
     ring(0,-7,14.6,'#040406',3);
-    ctx.fillStyle='#ffcc00'; ctx.beginPath(); ctx.arc(0,7,14,0,PI*2); ctx.fill();
+    ctx.fillStyle='#344452'; ctx.beginPath(); ctx.arc(0,7,14,0,PI*2); ctx.fill();
     ctx.fillStyle=red; ctx.beginPath(); ctx.moveTo(-2,-9); ctx.lineTo(2,-9); ctx.lineTo(0,-5); ctx.fill();
     ctx.translate(-12,-8); badge(ctx,24,30,null,'#101016');
   });

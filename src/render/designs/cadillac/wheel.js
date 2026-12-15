@@ -80,7 +80,7 @@ export function cadillacWheel(k,spin,hardware,accent,lcd) {
     }
     ctx.fillStyle='#030407';
     ctx.fillRect(-60,-53,120,78);
-    label('C A D I L L A C',0,59,9.4);
+    label('VESPERWEALD',0,59,9.4);
     ctx.save();
     ctx.translate(-17,32);
     ctx.scale(34/768,15/768);
@@ -141,12 +141,6 @@ export function cadillacSleeve(k,color) {
       g.fillStyle='#d0d6de'; g.fillRect(i,132,4,2);
     }
     for(let i=0;i<512;i+=512/3) {
-      g.save(); g.translate(i+24,36); g.transform(.81,0,-.34,.83,32,0);
-      for(const [j,ink] of ['#efb420','#fafaf9','#f02037'].entries()) {
-        g.fillStyle=ink; g.fillRect(j*20,0,18,81);
-        g.fillStyle='#171a20'; g.fillRect(j*20,35,18,9);
-      }
-      g.restore();
       g.fillStyle='#181b26'; g.fillRect(i,150,12,362);
       g.fillStyle='#eef1ff'; g.fillRect(i,151,5,361);
       for(let j=154;j<512;j+=9) g.fillRect(i+14,j,2,6);

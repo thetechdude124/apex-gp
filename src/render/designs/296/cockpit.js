@@ -62,7 +62,7 @@ function bosch(k,{bolt}) {
     .map(([x,y])=>[x,y,7+10*(1-Math.abs(x)/132)]),4,false,46);
   face(k,[[-104,-48],[104,-48],[104,-57],[-104,-57]],4,({label})=>{
     label('Motorsport',-84,-52,5.6,'#bdc5d2');
-    label('◉ BOSCH',83,-52,7.5);
+    label('TELEMETRY',83,-52,7.5);
   });
   const map=canvasMap(704,320,g=>drawDisplay(g,{
     speed:183,rpm:7240,gear:4,throttle:18,brake:0,leds:12,compound:'M',tyre:'96%',
@@ -87,7 +87,7 @@ function rightCamera(k,{bolt}) {
   plate(m.mesh,frame,-2,3,1);
   face(k,frame,1,({ctx,label})=>{
     ctx.fillStyle='#07080b'; ctx.fillRect(-104,-38,208,89);
-    label('296 GT3',-69,46,11.3);
+    label('Emberfin Rondo',-69,46,11.3);
     label('RIGHT CAM',48,46,11.6);
     ctx.fillStyle='#42ffab'; ctx.fillRect(87,-49,6,6);
     for (const [i,c] of ['#12ae68','#f4f9fc','#f72830'].entries()) {
@@ -163,7 +163,7 @@ function consolePanel(k,{bolt}) {
   const edge=[[-113,101],[-102,113],[103,113],[114,101],[97,-123],[75,-227],[-73,-227],[-89,-121]];
   plate(m.rubber,edge,-31,56,3);
   face(k,edge,1,({label,ring})=>{
-    label('AP',-91,40,13); label('RACING',-91,31,5);
+    label('BRAKE',-91,40,9);
     ring(-87,82,12,'#db2427',2);
     label('FIRE',-87,59,6);
     for(let i=0;i<4;i++) {

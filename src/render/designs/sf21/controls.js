@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { canvasMap, PI, cos, sin, sides } from '../surfaces.js';
 import { face } from '../cockpit/controls.js';
-import { horse } from './markings.js';
+import { wheelLetters } from './markings.js';
 import { gauntlets, shiftMechanism } from './gloves.js';
 
 const caps = [
@@ -66,7 +66,7 @@ export function sf21Wheel(k, wheel, hardware) {
       g.fillText(word,64+128*(i%5),65+128*Math.floor(i/5),115);
     });
     g.translate(640,0);g.scale(2.56,2.56);
-    horse(g);
+    wheelLetters(g);
   });
   const ink=new T.MeshBasicMaterial({map,alphaTest:.37});
   const stamp=(i,x,y,z,size)=>{

@@ -53,7 +53,7 @@ export function orecaWheel(k,spin,hardware,accent) {
       label(name,x,y+(Math.abs(x)>40?-24:24),7.3,color);
     }
     ctx.fillStyle='#e5e6df';ctx.beginPath();ctx.ellipse(0,31,19,11,0,0,2*PI);ctx.fill();
-    ctx.fillStyle='#131a23';ctx.font='italic 1000 9px Arial';ctx.fillText('ORECA',0,34,33);
+    ctx.fillStyle='#131a23';ctx.font='italic 1000 9px Arial';ctx.fillText('Rillstone',0,34,33);
   });
   for(const [x,y,,color] of keys) button(x,y,11,color);
   for(const [x,y,,color,angle] of knobs) dial(x,y,11,color,angle);

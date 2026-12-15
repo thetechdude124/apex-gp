@@ -86,7 +86,7 @@ function video(k,{bolt}) {
     ctx.fillRect(-105,-38,210,90);
     ctx.fillStyle='#ff8400';
     ctx.fillRect(-95,-51,4,10);
-    label('McLaren',-63,46,11);
+    label('Sablewick',-63,46,11);
     label('RIGHT CAM',42,46,13);
     ctx.fillStyle='#45ffaf';
     ctx.fillRect(87,-49,7,7);
@@ -159,8 +159,8 @@ function dashboard(k,{bolt,button}) {
     ctx.fillStyle=shade; ctx.fillRect(-362,-36,1200,171);
     ctx.fillStyle='#0b0c10';
     for(let i=0;i<19;i++) ctx.fillRect(450+i*7,20,4,37);
-    label('720S  GT3',667,-42,26,'#bac1ca');
-    label('E V O',666,-66,12,'#ff8a00');
+    label('Sablewick Swift  GT3',667,-42,26,'#bac1ca');
+    label('G T',666,-66,12,'#ff8a00');
   });
   for(const s of sides) {
     const x=s*186;

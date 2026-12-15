@@ -133,7 +133,7 @@ function fairing(k,s,deck,wall,blade) {
     tube(m.mesh,line(24,u=>plane(j,u,1)),.0018);
   }
   rod(m.metal,[2.356,.064,s*.887],[2.356,.285,s*.887],.003);
-  if(!k.clay) k.label('GOODYEAR',(u,v)=>flank(.111+.042*v,.445+s*(u-.5)*.871,.004),k.contrast,4);
+  if(!k.clay) k.label('ENDURO',(u,v)=>flank(.111+.042*v,.445+s*(u-.5)*.871,.004),k.contrast,4);
   // Rising side tunnels converge below the nose and blend into the fenders.
   function ramp(x,t,d=0) {
     const u=clamp((x-1.105)/1.446),w=mix(.46,.69,ease((x-2.044)/.344));
@@ -152,8 +152,8 @@ function fairing(k,s,deck,wall,blade) {
     p[1]=mix(.083,p[1],v);return p;
   });
   if(!k.clay) {
-    k.label('Gibson',(u,v)=>ramp(2.41-.089*v,(.384+(.5-u)*s*.304)/.674,.009),k.contrast,4.1);
-    k.label('ORECA',(u,v)=>ramp(2.301-.05*v,(.369+(.5-u)*s*.197)/.631,.008),k.contrast,4);
+    k.label('Rillstone',(u,v)=>ramp(2.41-.089*v,(.384+(.5-u)*s*.304)/.674,.009),k.contrast,4.1);
+    k.label('Rillstone',(u,v)=>ramp(2.301-.05*v,(.369+(.5-u)*s*.197)/.631,.008),k.contrast,4);
   }
 }
 
@@ -177,7 +177,7 @@ export function frontBody(k,spec,deck,wall,board) {
   }
   join(k,m.paint,22,t=>nose(2.555,t*2-1),t=>[2.549,.105,.038*(t*2-1)],4);
   board(k,(u,v)=>nose(1.865-.338*v,(.5-u)*.994,.008));
-  if(!k.clay) k.label('ORECA',(u,v)=>nose(2.266-.091*v,(.5-u)*1.27,.006),k.contrast,4.2);
+  if(!k.clay) k.label('Rillstone',(u,v)=>nose(2.266-.091*v,(.5-u)*1.27,.006),k.contrast,4.2);
   if(!k.low) for(const z of [-.201,.115]) {
     const p=nose(1.537,z/.36,.001);
     rod(m.inner,p,[p[0],p[1]+.024,z],.012,.004);

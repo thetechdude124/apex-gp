@@ -154,11 +154,11 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
     ...wheels(k,spec,compound),dispose:k.dispose};
   // Every team car wears its team's livery; the player's chosen finish keeps its own graphics.
   const frame = liveryFrame(body, m.paint, spec.a, spec.b, isSF21 ? 'sf21' : spec.p2 ? 'oreca' : id==='formB' ? 'f2' : family);
-  if (isSF21) frame.make='FERRARI';
-  if (id==='mercedes') frame.make='AMG';
-  if (id==='volante') frame.make='Ferrari';
-  if (id==='proto1') frame.make='CADILLAC';
-  if (spec.p2) frame.make='ORECA';
+  if (isSF21) frame.make='CINDERLARK';
+  if (id==='mercedes') frame.make='Ironthrush';
+  if (id==='volante') frame.make='Emberfin';
+  if (id==='proto1') frame.make='VESPERWEALD';
+  if (spec.p2) frame.make='Rillstone';
   const teamPaint = team && !clay && !((study || id==='volante' || spec.p2 || id==='proto1') && livery != null);
   if (!low) {
     if (teamPaint) applyLivery(m.paint, team, number ?? car.number, frame);

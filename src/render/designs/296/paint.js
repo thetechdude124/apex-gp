@@ -1,42 +1,17 @@
 import { mix, sides } from '../surfaces.js';
 
 export function wordmark(k,point) {
-  if(k.clay) return;
-  k.graphic((g,w,h)=>{
-    g.fillStyle='#fff';
-    g.font='bold '+h*.94+'px "Liberation Serif",serif';
-    g.textAlign='center';
-    g.fillText('Ferrari',w*.5,h*.818,w*.962);
-    g.fillRect(.083*w,.176*h,.842*w,.063*h);
-  },point,5.1);
+  if(!k.clay) k.label('EMBERFIN',point,'#fff',5);
 }
 
 // Draw in the badge's own coordinates so small marks on the nose and
 // wheel remain legible without a network dependency or a font icon.
-export function badge(g,w,h,shield=true,ink='#ebedf0') {
+export function badge(g,w,h,_shape=true,ink='#ebedf0') {
   g.save();
-  g.scale(w/100,h/128);
-  if(shield!==null) {
-    g.lineWidth=5;
-    g.strokeStyle='#171717';
-    g.fillStyle='#ffcf09';
-    g.beginPath();
-    if(shield) {
-      g.moveTo(4,7);g.quadraticCurveTo(50,-1,96,7);
-      g.bezierCurveTo(96,71,89,100,50,125);
-      g.bezierCurveTo(11,100,4,71,4,7);
-    } else g.rect(6,3,88,122);
-    g.closePath(); g.fill(); g.stroke();
-    ['#00834a','#fff','#da1221'].forEach((c,i)=>{
-      g.fillStyle=c;g.fillRect(10+27*i,9,27,9);
-    });
-    g.fillStyle='#111';
-    g.font='italic bold 15px serif';g.textAlign='center';
-    g.fillText(shield?'S     F':'Ferrari',50,110);
-  } else g.fillStyle=ink;
-  if(typeof Path2D==='undefined') { g.restore(); return; }
-  const horse=new Path2D('M30 26 L27 18 L36 24 Q45 19 52 34 L56 29 L55 39 L60 38 L56 46 Q51 52 61 58 Q72 59 76 48 Q67 28 90 28 Q78 34 84 43 Q91 61 74 65 Q76 73 68 78 L77 87 L67 101 L60 101 L65 94 L69 87 L55 79 L58 89 L43 96 L37 95 L41 90 L51 86 L47 75 L39 61 L30 63 L27 78 L20 82 L22 58 L33 55 L20 48 L12 58 L11 51 L18 40 L36 46 L40 34 L33 32 L23 39 L18 36 Z');
-  g.fill(horse);g.restore();
+  g.fillStyle=ink; g.textAlign='center'; g.textBaseline='middle';
+  g.font='bold '+h*.76+'px sans-serif';
+  g.fillText('EF',w/2,h/2,w*.94);
+  g.restore();
 }
 
 export function ferrariStripes(k,v,project,steps) {
@@ -93,7 +68,7 @@ export function graphics(k,{livery:v},{deck,flank}) {
         const x=-1.206+s*(u-.5)*.585;
         return deck(x,s*(.993-.103*t),.006);
       };
-      k.label('296 GT3',decal,k.contrast,5.88,.87);
+      k.label('Emberfin Rondo',decal,k.contrast,5.88,.87);
       tube(m.accent,[side(.878,.152),side(.258,.174),side(-.277,.204),side(-.772,.232)],.004);
     }
     if(v!==1) {

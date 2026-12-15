@@ -50,7 +50,7 @@ test('the Dallara F2 2024 keeps its launch dimensions, camera positions and hing
   const { vehicleId, vehicleSlug, carParams } = await import('../src/sim/vehicles.js');
   assert.equal(vehicleId('f2'),'formB');
   assert.equal(vehicleSlug('formB'),'f2');
-  assert.equal(VEHICLES.formB.name,'Dallara F2 2024');
+  assert.equal(VEHICLES.formB.name,'Kitewake Cadet');
   assert.equal(carParams('formB').L,3.13); // historical simulation and replay wheelbase
   for (const fine of [1,.62,.5,0]) {
     const car=buildDesign('formB',defaultDesign.formB,{low:!fine,fine,team:TEAMS[3],number:6});

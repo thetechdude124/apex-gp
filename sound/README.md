@@ -6,28 +6,28 @@ For local listening, run `python3 tools/dev/serve.py 8123` from the repository r
 
 ## Round 3
 
-Start with the [Porsche 911 RSR Spa cockpit](http://127.0.0.1:8123/sound/?round=3&car=porsche&cam=1&opt=4&mode=auto) and press **Start engine**. Switch between **Full mix**, **Gears only** and **Gears off** while the same lap plays. The gears are silent at a standstill and in Free rev. These listening controls only affect the lab.
+Start with the [Flintmere Quill Spa cockpit](http://127.0.0.1:8123/sound/?round=3&car=porsche&cam=1&opt=4&mode=auto) and press **Start engine**. Switch between **Full mix**, **Gears only** and **Gears off** while the same lap plays. The gears are silent at a standstill and in Free rev. These listening controls only affect the lab.
 
-| Porsche 911 RSR profile | What to listen for |
+| Flintmere Quill profile | What to listen for |
 | --- | --- |
 | 1 · Six-speed | The gear pitch drops on upshifts while the flat-six climbs back through the revs. |
 | 2 · Sprint | The strongest whine under power, with a sharper top end. |
 | 3 · Overrun | The whine comes forward on lift and under engine braking. |
-| 4 · Spa onboard | Listen for the stereo flat-six opening up on throttle and the final drive climbing through the ignition cut. |
+| 4 · Quill onboard | Listen for the stereo flat-six opening up on throttle and the final drive climbing through the ignition cut. |
 
-Press **1–4** for the original options or **5** for the Cadillac and ORECA onboards in Round 3, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
+Press **1–4** for the original options or **5** for the Vesperweald and Rillstone onboards in Round 3, **A** for the first pick from the previous round and **B** for the second. Press the same letter again to return at the current RPM. Earlier rounds and links keep their sounds.
 
 | Car | Race default (Round 3 unless marked) | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- | --- |
-| Ferrari SF21 | 1 · Onboard | 3 · Aston Martin Long inlet | 2 · Aston Martin Paired pulses |
-| F2 | 2 · Mecachrome Onboard | 3 · Mecachrome Long inlet | 4 · Mecachrome Overrun |
-| Cadillac V-Series.R | 5 · LMC55R V8 onboard | 2 · V6 Endurance | 3 · V8 Low boost |
-| LMP2 | 5 · Gibson GK428 onboard | 2 · V8 Endurance | 3 · V8 Low end |
-| Mercedes-AMG GT3 Evo | 4 · GT3 Evo onboard | 1 · Side pipes Pulse | 3 · Short primaries Attack |
-| Porsche 911 RSR | 4 · Spa onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
-| McLaren 720S GT3 EVO | 1 · 720S GT3 EVO Onboard | 1 · Long primaries Pulse | 2 · Long primaries Bass |
-| Ferrari 296 GT3 | 4 · 296 GT3 Onboard | 1 · Split banks Pulse | 2 · Split banks Low growl |
-| Aston Martin Vantage GT3 | 2 · Onboard | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
+| Cinderlark Redshift | 1 · Onboard | 3 · Alderrook Long inlet | 2 · Alderrook Paired pulses |
+| Kitewake Cadet | 2 · Cadet Onboard | 3 · Cadet Long inlet | 4 · Cadet Overrun |
+| Vesperweald Pike | 5 · Pike V8 onboard | 2 · V6 Endurance | 3 · V8 Low boost |
+| LMP2 | 5 · Rillstone Dart onboard | 2 · V8 Endurance | 3 · V8 Low end |
+| Ironthrush Toll | 4 · Toll onboard | 1 · Side pipes Pulse | 3 · Short primaries Attack |
+| Flintmere Quill | 4 · Quill onboard | 4 · Long trumpets | 1 · Endurance Flat-six |
+| Sablewick Swift | 1 · Sablewick Swift Onboard | 1 · Long primaries Pulse | 2 · Long primaries Bass |
+| Emberfin Rondo | 4 · Emberfin Rondo Onboard | 1 · Split banks Pulse | 2 · Split banks Low growl |
+| Alderrook Gale | 2 · Onboard | 2 · Endurance Long pipes | 4 · Cross-plane Torque |
 
 Use **1st** and **2nd** to rank versions independently for each round. Press a rank again to clear it. Open **Notes** to copy the current round’s results or export all your reviews.
 
@@ -41,7 +41,10 @@ Use **1st** and **2nd** to rank versions independently for each round. Press a r
 
 The address bar links to the current car, profile, microphone and mode. Sharing that link leaves the recipient’s game choices alone. **Notes** keeps comments per profile and can download a JSON review.
 
-## What the profiles model
+## Audio source provenance and construction
+
+The following notes identify the hardware and recordings behind the sound banks. Source names and filenames are retained for attribution and reproducibility.
+
 
 Most profiles use real-time synthesis. The Aston Martin Vantage GT3, Ferrari SF21, Dallara F2 2024, Cadillac V-Series.R, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. The earlier synthesized variants remain available through their saved IDs.
 

@@ -75,6 +75,6 @@ export function drawDisplay(g, data) {
   const delta = /^[+-]/.test(status);
   const green = warning === 'GREEN' || (!warning && (drs === 'DRS OPEN' || drs === 'DRS GO'));
   if (warning || drs) rect(248,283,328,65,green ? '#32ee8a' : warning ? '#ffba20' : '#67ccff');
-  text(warning || drs || (delta ? status : 'DALLARA  F2'),412,332,warning || drs || delta ? 51 : 40,308,
+  text(warning || drs || (delta ? status : 'KITEWAKE CADET'),412,332,warning || drs || delta ? 51 : 40,308,
     warning || drs ? '#061222' : delta ? status[0] === '-' ? '#36f9a3' : '#ff5e61' : '#9fc5e7');
 }

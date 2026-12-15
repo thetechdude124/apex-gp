@@ -242,7 +242,7 @@ export function cabin(k,spec,roof,deck) {
       }
     }
     if(cad) {
-      if(!k.low && !k.clay) k.label(spec.livery===3?'IMSA  |  GTP':'FIA  |  WEC',(u,v)=>{
+      if(!k.low && !k.clay) k.label(spec.livery===3?'Endurance  |  GTP':'PRO  |  ENDURANCE',(u,v)=>{
         const [x,y,z]=side(s,.476+s*(u-.5)*.123,.032+.121*v);
         return [x,y,z+.013*s];
       },'#e9eef6',4,.98);

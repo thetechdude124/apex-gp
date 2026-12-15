@@ -88,7 +88,7 @@ export const ORIGINALS = {
       bite: .51, body: 1.54, rasp: .81, lift: .44, intake: .93, spread: 1.65, boost: 1.5 }),
   ],
   formB: [
-    tune(fbEngine, 'race24', 'Mecachrome · Race', 'A coarse midrange growl, then a short rush of air as the throttle closes.', {
+    tune(fbEngine, 'race24', 'Cadet · Race', 'A coarse midrange growl, then a short rush of air as the throttle closes.', {
       pipes: [3.21, 3.92], bank: .67, peaks: [194, 466, 1040, 2120], airbox: 410,
       bite: .48, body: 1.46, rasp: .98, lift: .58, intake: .62, spread: 1.31 }),
     tune(fbEngine, 'bark24', 'Short collector', 'Dry, close exhaust pulses with a harder crack on downshifts.', {
@@ -265,15 +265,15 @@ const roundTwo = {
       airbox: 398, body: 1.11, intake: .92, length: 1.03, mesh: .72, level: .92 }),
   ],
   formB: [
-    revise(inlet, 'fb-pulse', 'Mecachrome · Induction', 'A stronger intake beat and short, distinct flutter when you lift.', {
+    revise(inlet, 'fb-pulse', 'Cadet · Induction', 'A stronger intake beat and short, distinct flutter when you lift.', {
       returnMs: 2.26, fullness: .85, response: .71, pipes: [2.97, 3.67], airbox: 452, body: 1.08, boost: .83, level: .96 }),
-    revise(inlet, 'fb-pull', 'Mecachrome · Midrange', 'A quicker bark out of slow corners and less air noise on a long straight.', {
+    revise(inlet, 'fb-pull', 'Cadet · Midrange', 'A quicker bark out of slow corners and less air noise on a long straight.', {
       returnMs: 1.61, fullness: .66, response: 1.12, pipes: [3.19, 3.74], bank: .68,
       peaks: [214, 530, 1160, 2140], airbox: 572, boost: .57, lift: 1.38, length: .91 }),
-    revise(inlet, 'fb-long', 'Mecachrome · Long inlet', 'Inlet chatter over the longer, lower exhaust of the second pick.', {
+    revise(inlet, 'fb-long', 'Cadet · Long inlet', 'Inlet chatter over the longer, lower exhaust of the second pick.', {
       returnMs: 3.52, fullness: 1.12, response: .57, pipes: headers.ex.pipeMs, bank: .71,
       peaks: [166, 398, 865, 1740], airbox: 372, rasp: .89, body: 1.22, length: 1.08, level: .84 }),
-    revise(headers, 'fb-roll', 'Mecachrome · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
+    revise(headers, 'fb-roll', 'Cadet · Overrun', 'A broad low growl with spaced-out burbles under braking.', {
       returnMs: 2.91, fullness: .74, response: .85, pipes: [4.34, 5.19], airbox: 344,
       bank: .69, lift: 1.18, intake: 1.18, length: .96, boost: .77 }),
   ],
@@ -401,12 +401,12 @@ export const VOICES = {
       outlet: [3.01, 2930, .54, .97], intake: 1.14, response: 1.16, length: .94 }),
     evolve(hard8, 'm159-overrun', 'V8 · Overrun', 'A pronounced burble when you come off the throttle.', {
       outlet: [4.03, 2190, .73, .83], bank: .69, lift: 1.31, mesh: 1.33 }),
-    { onboard: { engine: 'm159' }, ...evolve(amgPulse, 'm159-onboard', 'GT3 Evo · Onboard', 'Stereo M159 cycles under power and on overrun, with the six-speed transaxle.', {
+    { onboard: { engine: 'm159' }, ...evolve(amgPulse, 'm159-onboard', 'Toll · Onboard', 'Stereo V8 cycles under power and on overrun, with the six-speed transaxle.', {
       outlet: [3.63, 1970, .56, .82], peaks: [163, 553, 1180, 2370], bank: .23, intake: 1.19,
       straight: { gain: .049, caseHz: 1150, edge: .3, coast: .72, final: .75 } }) },
   ],
   formA: [
-    { ...sweep, id:'sf21-onboard', name:'Ferrari SF21 · Onboard',
+    { ...sweep, id:'sf21-onboard', name:'Cinderlark Redshift · Onboard',
       note:'Recorded V6 firing cycles, a short ignition cut and a rising final drive that continues across shifts.',
       trans:{ ...sweep.trans, finalTeeth:6.2 }, onboard:{ model:'sf21', cyclesAtLimit:12500/120 } },
     evolve(longInlet, 'cu-swell', 'Customer V6 · Deep inlet', 'Longer intake pulses, with the low exhaust note lingering as you lift.', {
@@ -420,20 +420,20 @@ export const VOICES = {
       peaks: [184, 476, 1020, 2010], body: 1.12, lift: 1.4, length: 1.13, level: .92 }),
   ],
   formB: [
-    evolve(longFb, 'fb-valley', 'Mecachrome · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
+    evolve(longFb, 'fb-valley', 'Cadet · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
       outlet: [4.53, 1510, .48, .71], pipes: [3.61, 4.86], bank: .64, airbox: 418, intake: 1.18, boost: .83 }),
     // Upgrade the existing race pick in place. Its V6 synth is the offline fallback.
     { onboard: { model: 'f2', cyclesAtLimit: 8750 / 120 },
-      ...evolve(longFb, 'fb-punch', 'Mecachrome · Onboard', 'F2 2024 stereo V6 cycles, turbo release and six-speed Hewland whine.', {
+      ...evolve(longFb, 'fb-punch', 'Cadet · Onboard', 'Stereo V6 cycles, turbo release and six-speed gearbox whine.', {
       outlet: [3.56, 2190, .57, 1.1], pipes: [3.12, 4.06], bank: .78, response: 1.1, returnMs: 2.61,
       peaks: [201, 516, 1140, 2200], airbox: 483, length: .9, boost: .66 }),
       // Effective mesh ratios, estimated from the onboard. Use shaft speed
       // during rev matching so this line can move independently of the V6.
       trans: { teeth: [46, 39, 34, 29, 25, 23], finalTeeth: 23, gain: .018, straight: { ratio: 1.72, caseHz: 1490, coast: .64, edge: .23, final: .46 } } },
-    evolve(overrun, 'fb-drum', 'Mecachrome · Low drum', 'A deep rolling note that breaks up into separate pops on lift.', {
+    evolve(overrun, 'fb-drum', 'Cadet · Low drum', 'A deep rolling note that breaks up into separate pops on lift.', {
       outlet: [6.21, 1080, .64, .4], pipes: [4.62, 5.54], bank: .57, body: 1.16, intake: .8,
       returnMs: 3.8, rasp: .85, lift: 1.12, level: .91 }),
-    evolve(overrun, 'fb-blip', 'Mecachrome · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
+    evolve(overrun, 'fb-blip', 'Cadet · Downshift', 'A brassy midrange and sharp blips with a short, rough tail.', {
       outlet: [3.74, 1950, .52, .93], pipes: [3.61, 4.69], bank: .83, response: 1.25, airbox: 457,
       peaks: [204, 477, 1220, 2320], length: .9, lift: .78, level: 1.04 }),
   ],
@@ -450,7 +450,7 @@ export const VOICES = {
       peaks: [161, 382, 853, 1830], body: 1.21, length: 1.1, boost: .68, level: .89 }),
     // A dedicated cross-plane fallback keeps the old twelve Lab choices intact.
     { onboard: { bank: 'cadillac', cyclesAtLimit: 8770 / 120 },
-      ...evolve(ORIGINALS.proto1[0], 'lmc55r', 'LMC55R · V8 onboard',
+      ...evolve(ORIGINALS.proto1[0], 'lmc55r', 'Pike · V8 onboard',
         'Stereo cockpit and exhaust, with separate transaxle and hybrid tones.', {
           outlet: [3.75, 2760, .56, .92], pipes: [2.84, 3.52], bank: .61, airbox: 465,
           peaks: [126, 205, 545, 1320], returnMs: 2.27, fullness: .93, response: .81,
@@ -469,7 +469,7 @@ export const VOICES = {
       peaks: [161, 382, 853, 1830], body: 1.21, length: 1.1, level: .89 }),
     // Append the onboard so existing Lab links, rankings and saved voices
     // still refer to the same takes. A procedural NA V8 backs up the bank.
-    { onboard: { model: 'gibson' }, ...evolve(enduranceV8, 'gk428-onboard', 'Gibson GK428 · Onboard',
+    { onboard: { model: 'gibson' }, ...evolve(enduranceV8, 'gk428-onboard', 'Rillstone Dart · Onboard',
       'Stereo 4.2 L V8 with distinct lift, part-load and full-power cycles and a six-speed transaxle.', {
         straight: { gain: .045, caseHz: 1790, edge: .26, coast: 1.18, final: .54 },
         outlet: [3.85, 2740, .52, .95], pipes: [2.82, 3.41], bank: .7, airbox: 544,
@@ -487,14 +487,14 @@ export const VOICES = {
       straight: { gain: .065, caseHz: 1720, edge: .21, coast: 1.8, final: .6 },
       outlet: [4.49, 2070, .56, .79], pipes: [3.21, 4.16], bank: .28, response: 1.04,
       lift: 1.24, airbox: 476, intake: 1.34, returnMs: 2.49 }),
-    { onboard: { cyclesAtLimit: 80 }, ...evolve(boxerBass, 'boxer-crown', 'RSR · Spa onboard', 'Stereo flat-six under power and on lift, with a rising final drive and short ignition cuts.', {
+    { onboard: { cyclesAtLimit: 80 }, ...evolve(boxerBass, 'boxer-crown', 'Quill · Onboard', 'Stereo flat-six under power and on lift, with a rising final drive and short ignition cuts.', {
       straight: { gain: .062, caseHz: 1570, edge: .19, coast: 1.18, final: 1.17 },
       outlet: [3.62, 2320, .46, .88], pipes: [2.62, 3.47], bank: .45, returnMs: 2.2, airbox: 593,
       peaks: [213, 596, 1320, 2710], length: .93, intake: 1.52, level: 1.04 }) },
   ],
   marlow: [
     { onboard: { bank: 'marlow', cyclesAtLimit: 7950/120 },
-      ...evolve(pulse8, 'long-beat', '720S GT3 EVO · Onboard', 'Stereo twin-turbo V8 with a deep bank pulse, a harder edge on boost and continuous final-drive whine.', {
+      ...evolve(pulse8, 'long-beat', 'Sablewick Swift · Onboard', 'Stereo twin-turbo V8 with a deep bank pulse, a harder edge on boost and continuous final-drive whine.', {
         outlet: [4.83, 1540, .52, .72], pipes: [3.76, 4.55], response: .92, boost: .72, bank: .69, airbox: 376 }) },
     evolve(pulse8, 'long-edge', 'Long primaries · Edge', 'The same low V8 with a dry crack at the start of each gear.', {
       outlet: [3.46, 2210, .45, 1.15], pipes: [3.19, 4.14], bank: .8, length: .92, response: 1.17,
@@ -513,7 +513,7 @@ export const VOICES = {
       peaks: [217, 571, 1260, 2470], response: 1.14, length: .9, intake: 1.14 }),
     evolve(bass6, 'split-resonance', 'Low V6 · Long pipes', 'A fuller low note through the upper gears with very little turbo rush.', {
       outlet: [4.83, 1260, .68, .49], pipes: [3.78, 4.66], bank: .73, body: 1.08, boost: .57, rasp: .85, returnMs: 3.79 }),
-    { onboard: { model: '296', cyclesAtLimit: 68 }, ...evolve(bass6, 'split-lift', '296 GT3 · Onboard', 'Twin-turbo V6 under load, on trailing throttle and through the six-speed sequential gearbox.', {
+    { onboard: { model: '296', cyclesAtLimit: 68 }, ...evolve(bass6, 'split-lift', 'Emberfin Rondo · Onboard', 'Twin-turbo V6 under load, on trailing throttle and through the six-speed sequential gearbox.', {
       straight: { gain: .031, caseHz: 1360, edge: .19, coast: 1.45, final: .98 },
       outlet: [4.19, 1770, .58, .91], pipes: [3.07, 4.48], bank: .89, length: .92, lift: 1.81,
       response: 1.24, airbox: 421, peaks: [179, 447, 1070, 2070], level: 1.06 }) },
@@ -521,7 +521,7 @@ export const VOICES = {
   ashford: [
     evolve(longPipes, 'vanguard-roll', 'Long pipes · Low roll', 'A slow, deep V8 roll with a gentle intake swell on power.', {
       outlet: [6.31, 1120, .56, .58], pipes: [4.49, 5.83], bank: .31, airbox: 298, intake: 1.24, boost: .68, response: .53 }),
-    { onboard: { model: 'vantage', cyclesAtLimit: 60, finalTeeth: 39 }, ...evolve(longPipes, 'vanguard-bank', 'Vantage GT3 · Onboard', 'Stereo twin-turbo V8 with separate overrun, part throttle and full-load cycles and a speed-driven transaxle.', {
+    { onboard: { model: 'vantage', cyclesAtLimit: 60, finalTeeth: 39 }, ...evolve(longPipes, 'vanguard-bank', 'Alderrook Gale · Onboard', 'Stereo twin-turbo V8 with separate overrun, part throttle and full-load cycles and a speed-driven transaxle.', {
       outlet: [5.49, 1470, .65, .77], pipes: [4.03, 5.35], bank: .16, response: .89,
       peaks: [132, 334, 786, 1680], airbox: 327, returnMs: 3.92, length: .94, level: 1.05 }) },
     evolve(torque8, 'vanguard-thump', 'Cross-plane · Punch', 'The short, heavy V8 hit just after a shift with a quieter top end.', {

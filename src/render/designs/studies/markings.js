@@ -41,35 +41,9 @@ export function porscheMark(k,at,ink='#f5f7f9') {
 
 export function drawPorscheMark(g,w,h,ink='#f5f7f9') {
   g.save();
-  g.fillStyle=ink;
-  g.scale(w/786,h/66);
-  g.translate(0,8);
-  const next=()=>{
-    g.fill('evenodd');
-    g.translate(114,0);
-    g.beginPath();
-  };
-  const bowl=()=>{
-    g.roundRect(0,0,100,31,[0,11,11,0]);
-    g.roundRect(14,10,72,11,[0,3,3,0]);
-    g.rect(0,31,14,19);
-  };
-  g.beginPath();
-  bowl(); next();
-  g.roundRect(0,0,100,50,15); g.roundRect(14,10,72,30,4); next();
-  bowl();
-  g.moveTo(71,31); g.lineTo(87,31); g.lineTo(101,50); g.lineTo(84,50); next();
-  g.moveTo(100,0); g.lineTo(100,10); g.lineTo(17,10);
-  g.bezierCurveTo(13,10,13,20,17,20); g.lineTo(87,20);
-  g.quadraticCurveTo(100,20,100,32); g.lineTo(100,38); g.quadraticCurveTo(100,50,87,50);
-  g.lineTo(0,50); g.lineTo(0,40); g.lineTo(83,40);
-  g.bezierCurveTo(87,40,87,30,83,30); g.lineTo(13,30);
-  g.quadraticCurveTo(0,30,0,18); g.lineTo(0,12); g.quadraticCurveTo(0,0,13,0); next();
-  g.roundRect(0,0,100,50,[15,0,0,15]); g.roundRect(14,10,86,30,[4,0,0,4]); next();
-  g.rect(0,0,14,50); g.rect(14,20,72,10); g.rect(86,0,14,50); next();
-  g.rect(0,0,14,50);
-  for(const y of [0,20,40]) g.rect(14,y,86,10);
-  next();
+  g.fillStyle=ink; g.textAlign='center'; g.textBaseline='middle';
+  g.font='bold '+h*.76+'px sans-serif';
+  g.fillText('FLINTMERE',w/2,h/2,w*.94);
   g.restore();
 }
 
@@ -166,7 +140,7 @@ export function markings(k,spec,{rsr,deck,nose,tail,mouth,flank,front,back,exit,
     // Keep the contingency marks between the door cut and the number.
     k.label('TYREX',decal(.804,.31,.126,.044),'#fff',3.5,.92,'#152a45');
     k.label('APEX GP',decal(.804,.361,.126,.034),contrast,4.8,1);
-    k.label('911 RSR',decal(v<2?.165:.265,.469,v<2?.336:.205,v<2?.067:.044),contrast,5.2,1.04);
+    k.label('Flintmere Quill',decal(v<2?.165:.265,.469,v<2?.336:.205,v<2?.067:.044),contrast,5.2,1.04);
   }
   if(v===1 || v===3) number(k,(u,t)=>deck(2.064-.211*t,(.5-u)*.238+.296,.007));
 }
@@ -196,34 +170,14 @@ function vantagePaint(k,spec,{deck,nose,tail,back,roof,flank}) {
       g.fillStyle='#fafafa'; g.fillRect(0,0,w,h);
       g.fillStyle='#10161a'; g.fillRect(0,0,w,h*.167);
       g.textAlign='center';g.textBaseline='middle';
-      g.fillStyle='#fff';g.font='bold 72px Arial';g.fillText('V A N T A G E   G T 3',w*.5,h*.09,w*.9);
+      g.fillStyle='#fff';g.font='bold 72px Arial';g.fillText('ALDERROOK GALE',w*.5,h*.09,w*.9);
       g.fillStyle='#10161a';g.font='bold 570px Arial';g.fillText(k.number,w*.5,h*.616,w*.936);
     },decal(.168,.473,.325,.304),1.07,24,22);
     astonMark(k,decal(-.337,.423,.444,.045),true);
   }
 }
 
-// Extended italic wordmark with the speedmark swept over the final n.
-export function mclarenMark(k,at,ink='#fff',badge=false) {
-  if(k.clay || k.low) return;
-  k.graphic((g,w,h)=>{
-    if(badge) {
-      g.fillStyle='#101317';
-      g.beginPath();g.roundRect(0,0,w,h,16);g.fill();
-    }
-    g.fillStyle=ink;
-    g.save();
-    g.font='italic 1000 150px Arial, sans-serif';
-    const text='McLaren';
-    g.translate(w*.046,h*.819);
-    g.scale(w*.831/g.measureText(text).width,h*.56/106);
-    g.fillText(text,0,0);
-    g.restore();
-    g.fillStyle=badge?'#ff6111':ink;
-    g.beginPath();
-    g.moveTo(.783*w,.348*h);
-    g.bezierCurveTo(.917*w,-.113*h,1.069*w,-.1*h,.889*w,.704*h);
-    g.quadraticCurveTo(.956*w,.138*h,.783*w,.348*h);
-    g.fill();
-  },at,6,46,8);
+// Plain lettering on the body and nose.
+export function mclarenMark(k,at,ink='#fff') {
+  if(!k.low && !k.clay) k.label('SABLEWICK',at,ink,6);
 }

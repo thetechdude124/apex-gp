@@ -38,19 +38,8 @@ function side(k,spec,{flank},s) {
       const x=mix(x0,x1,u)-slant*v;
       return door(x,mix(y0,y1,v)+.021*x,d);
     });
-    stroke(m.trim,-.899,-.18,.527,.607,-.055);
-    stroke(m.trim,.59,.785,.612,.629,-.061);
-    stroke(m.trim,-.91,.807,.464,.488,-.012);
-    stroke(m.trim,-.359,.766,.401,.424,-.012);
-    for(const [x,w] of [[-.107,.014],[-.018,.019],[.121,.025],[.356,.032]]) {
-      stroke(m.trim,x,x+w,.485,.624,-.089);
-      stroke(m.trim,x+.049,x+.087+w,.615,.627);
-    }
-    surface(m.trim,46,7,(u,v)=>{
-      const x=mix(-.688,.432-.034*(1-v)**3,u);
-      return door(x,.379+.023*x-(1-v)*.112*(1-(1-u)**2),.014);
-    });
-    stroke(m.accent,-.557,.451,.37,.381);
+    stroke(m.trim,-.88,.79,.40,.43);
+    stroke(m.accent,-.88,.79,.445,.456);
     stroke(m.trim,-.88,.978,.131,.154);
     amgMark(k,(u,v)=>door(.551+.257*(s>0?u:1-u),.664+.038*v,.011),k.colors[1]);
   }

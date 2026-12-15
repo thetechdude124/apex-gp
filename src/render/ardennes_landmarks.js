@@ -369,7 +369,7 @@ export function buildArdennesLandmarks(root, T, { heightAt, night = false } = {}
     root.add(g);
   };
 
-  addBridge(1345, 'ARDENNES CIRCUIT', 'FOREST STRAIGHT · ARDENNES');
+  addBridge(1345, 'RAINBELL RISE', 'FOREST STRAIGHT · ARDENNES');
   addBridge(5834, 'APEX GRAND PRIX', 'ARDENNES · BELGIUM');
 
   // 6. 24-Hour Endurance Floodlight Towers (Pit Straight, La Source, Eau Rouge / Raidillon & key braking zones)

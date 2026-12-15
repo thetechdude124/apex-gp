@@ -59,7 +59,7 @@ export function noseWing(k) {
     }
     // Nose feet extend to the centre of the mainplane.
     plate(m.carbon,[[3.113,.143],[2.844,.254],[2.867,.094],[3.084,.065]],s*.081,.026,.004);
-    if(!k.clay) label('PIRELLI',(u,v)=>[2.516+.192*s*(u-.5),.226+.064*(v-.5),s*(.95-.002*v)],
+    if(!k.clay) label('CIRCUIT',(u,v)=>[2.516+.192*s*(u-.5),.226+.064*(v-.5),s*(.95-.002*v)],
       '#d50918',3,.89,'#ffce12');
   }
 }
@@ -175,7 +175,7 @@ export function rearWing(k,spec) {
     rod(m.carbon,beam(.167*s,.475),[-1.82,.319,s*.076],.026);
   }
   if(!k.low && !k.clay) {
-    spec.flapMarks=[label('WWW.FIAFORMULA2.COM',(u,v)=>
+    spec.flapMarks=[label('APEX GRAND PRIX',(u,v)=>
       blade((u-.5)*1.024,.313+.538*v,-1),'#fff',11,.96)];
   }
   loft(m.carbon,[[-1.916,.928,.958,.019],[-1.782,.917,.951,.036],[-1.558,.9,.949,.03],

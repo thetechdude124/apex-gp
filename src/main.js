@@ -484,7 +484,7 @@ function setupMenu() {
   const showHero = (id) => {
     if (id === heroId) return;
     heroId = id;
-    const url = `./assets/menu/${id}.webp`, img = new Image();
+    const url = `./assets/menu/${id}.webp?v=37`, img = new Image();
     img.onload = () => {
       if (heroId !== id) return;
       const next = $(heroOn ? 'heroA' : 'heroB'), prev = $(heroOn ? 'heroB' : 'heroA');
@@ -498,7 +498,7 @@ function setupMenu() {
     card.className = 'tcard'; card.dataset.id = def.id; card.title = def.name;
     card.innerHTML = `<canvas width="92" height="68"></canvas><h3>${def.name}</h3><div class="meta">&nbsp;</div>`;
     card.onclick = () => { selTrack = def.id; showTrack(); };
-    card.onpointerenter = () => { new Image().src = `./assets/menu/${def.id}.webp`; }; // (fetched ahead, so the click changes the picture at once)
+    card.onpointerenter = () => { new Image().src = `./assets/menu/${def.id}.webp?v=37`; }; // (fetched ahead, so the click changes the picture at once)
     tracksEl.appendChild(card);
     previews.push(() => {
       const T = trackCache.get(def.id) || buildTrack(def, { lines: false }); // (outline only: not kept, a session builds the full track)
@@ -1118,7 +1118,7 @@ function drawMfd() {
   g.fillStyle = '#ffffff'; g.font = '800 18px Arial';
   g.fillText(race.mode === 'race' ? `P${player.pos}` : 'TT', 50, 116); g.fillText(`L${Math.max(1, player.lap)}`, 206, 116);
   if (b.drsOpen) { g.fillStyle = '#00e676'; g.fillRect(96, 100, 64, 20); g.fillStyle = '#000'; g.font = '900 15px Arial'; g.fillText('DRS', 128, 116); }
-  else if (player.vehicle === 'proto1') { g.fillStyle = '#d6e1ea'; g.font = 'bold 13px Arial'; g.fillText('CADILLAC', 128, 116); }
+  else if (player.vehicle === 'proto1') { g.fillStyle = '#d6e1ea'; g.font = 'bold 13px Arial'; g.fillText('VESPERWEALD', 128, 116); }
   mfd.tex.needsUpdate = true;
 }
 

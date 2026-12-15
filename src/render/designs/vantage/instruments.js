@@ -80,5 +80,5 @@ export function paint(g, d) {
   } else if (delta) {
     text('Δ',388,284,40,58,mint);
     text(d.status,546,287,51,213,d.status[0]==='-' ? '#37ff95' : '#ff6960');
-  } else text('VANTAGE GT3',504,282,36,301,mint);
+  } else text('ALDERROOK GALE',504,282,36,301,mint);
 }

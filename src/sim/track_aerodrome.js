@@ -140,7 +140,7 @@ const kerbZones = [
 ];
 
 export const aerodrome = {
-  id: 'aerodrome', name: 'Airfield Circuit', country: 'Northamptonshire, Great Britain',
+  id: 'aerodrome', name: 'Wickwind Field', country: 'Northamptonshire, Great Britain',
   blurb: '5.891 km around the old airfield. Carry speed through the first fast right, thread the high-speed esses, then brake downhill for the slow left before the pits.',
   path, width: 14, lineMargin: 1.55, smooth: 155, wallCurvCap: true,
   trialRollBack: 780, // after Stowe, before the pit split and Vale / Club

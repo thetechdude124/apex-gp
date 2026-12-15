@@ -8,7 +8,7 @@ export const lineup=Object.fromEntries(Object.entries(VEHICLES).map(([id,vehicle
   const className=CLASSES[vehicle.classId];
   return [id,{
     name:vehicle.name, className, family,
-    tab:family==='gt' ? (id==='mercedes'?'Mercedes':tab) : className,
+    tab:family==='gt' ? tab : className,
   }];
 }));
 

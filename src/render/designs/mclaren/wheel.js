@@ -48,7 +48,7 @@ function fascia({ctx,label,ring}) {
   ctx.font='italic 1000 16px Arial';
   ctx.save();
   ctx.scale(1.25,.84);
-  ctx.fillStyle='#e7edf4'; ctx.fillText('720S',-15,67);
+  ctx.fillStyle='#e7edf4'; ctx.fillText('SWIFT',-15,67,36);
   ctx.fillStyle='#ffae19'; ctx.fillText('GT3',21,67);
   ctx.restore();
 }
@@ -127,7 +127,7 @@ function gauntlet(g,accent) {
   g.beginPath(); g.moveTo(116,92); g.quadraticCurveTo(223,155,391,92); g.stroke();
   g.strokeStyle='#b2bac8'; g.lineWidth=2; g.setLineDash([7,5]); g.stroke();
   g.fillStyle='#f1f4f9'; g.font='italic bold 24px Arial'; g.textAlign='center';
-  g.fillText('McLaren',253,50);
+  g.fillText('Sablewick',253,50);
 }
 
 export function racingSleeve(k,base,accent) {

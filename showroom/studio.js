@@ -224,7 +224,7 @@ export class Studio {
       });
     }
     const display=id==='ashford'
-      ? (this.amrDisplay??=instruments('VANTAGE GT3')) : this.display;
+      ? (this.amrDisplay??=instruments('ALDERROOK GALE')) : this.display;
     if(!data.driver) {
       const [,color,,color2]=CARS[id].options[data.livery];
       data.driver=fitShowroomDriver(mesh,{color,color2,name:'Apex GP'},display);

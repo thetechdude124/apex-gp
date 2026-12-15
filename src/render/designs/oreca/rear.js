@@ -62,11 +62,11 @@ function stabilizer(k) {
       [-1.845,.766],[-2.024,.582]],s*.917,.009,.002);
     if(!k.clay) {
       surface(m.accent,16,12,(u,v)=>[mix(-2.137,-2.023+.176*v,u),.586+.188*v,s*.924]);
-      k.label('ORECA',(u,v)=>[-1.998+(u-.5)*s*.264,.891+.064*v,s*.925],'#fff',4);
+      k.label('Rillstone',(u,v)=>[-1.998+(u-.5)*s*.264,.891+.064*v,s*.925],'#fff',4);
       // Thin keyline and the lettered face of the vertical stabilizer.
       surface(m.accent,26,4,(u,v)=>[-1.602+1.558*u,.998+.034*v,s*.016]);
-      k.label('ORECA',(u,v)=>[-.954+(u-.5)*s*1.052,.793+.193*v,s*.018],k.contrast,5.62,.97);
-      k.label('07   •   GIBSON',(u,v)=>[-1.271+(u-.5)*s*.347,.72+.061*v,s*.019],k.contrast,5.3);
+      k.label('Rillstone',(u,v)=>[-.954+(u-.5)*s*1.052,.793+.193*v,s*.018],k.contrast,5.62,.97);
+      k.label('DART',(u,v)=>[-1.271+(u-.5)*s*.347,.72+.061*v,s*.019],k.contrast,5.3);
     }
     if(!k.low) {
       for(const [x,y] of [[-2.09,.938],[-2.069,.909],[-1.924,.875],[-1.887,.863]]) {
@@ -75,7 +75,7 @@ function stabilizer(k) {
       tube(m.mesh,line(25,u=>main(s*u,0)),.002);
     }
   }
-  if(!k.clay) k.label('ORECA',(u,v)=>{
+  if(!k.clay) k.label('Rillstone',(u,v)=>{
     const p=main((u-.5)*.862,.746-.562*v);p[1]+=.003;return p;
   },'#f1f3f5',5.6,.97);
   if(!k.clay) for(const s of sides) {
@@ -84,7 +84,7 @@ function stabilizer(k) {
       const p=flap(s*(.513+.487*u),.95-.079*v);
       p[1]+=.002; return p;
     });
-    k.label('Gibson',(u,v)=>{
+    k.label('Rillstone',(u,v)=>{
       const p=flap(s*.504+(u-.5)*.402,.926-.777*v);
       p[1]+=.002;return p;
     },'#e9eff2',4.4);

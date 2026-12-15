@@ -73,9 +73,9 @@ export function drawEvo(g, d) {
   }
   rect(32,34,576,280,'#101015');
   rect(38,68,192,3,amber); rect(410,68,192,3,amber);
-  text('McLaren',124,61,28,166,white,true);
-  text('720S GT3',487,61,25,114,white,true);
-  text('EVO',572,61,24,53,amber,true);
+  text('Sablewick',124,61,28,166,white,true);
+  text('Sablewick Swift',487,61,25,114,white,true);
+  text('GT',572,61,24,53,amber,true);
   text(d.rpm,316,83,51,144);
   text('RPM',404,61,17,34,amber);
   text(d.gear,320,232,179,134,amber);
@@ -106,5 +106,5 @@ export function drawEvo(g, d) {
     text('ABS',476,247,31,75,d.abs ? '#40ecbd' : '#8c9098');
     text('TC',561,247,31,62,d.tc ? '#40ecbd' : '#8c9098');
   }
-  text('BOSCH',550,300,24,99,'#b5bbc7');
+  text('RACE',550,300,24,99,'#b5bbc7');
 }

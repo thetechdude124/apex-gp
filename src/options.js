@@ -168,7 +168,7 @@ export class Options {
     } else if (this.tab === 'car') {
       const name = String(prefs.get('driverName', '')).replace(/[<>&"]/g, '');
       body = `<div class="oset"><div class="olab">Driver name<small>Shown on the timing tower and to friends online.</small></div><input type="text" class="otext" maxlength="24" value="${name}" data-pref="driverName" placeholder="Your name" autocomplete="off" spellcheck="false"></div>
-        ${row(['car', 'sf21Paint', 'Ferrari SF21', 'seg', [['factory', 'SCUDERIA'], ['grid', 'TEAM DESIGN']], 'Use the 2021 red finish or your team design. Your personal colours take priority.'])}
+        ${row(['car', 'sf21Paint', 'Cinderlark Redshift', 'seg', [['factory', 'FACTORY'], ['grid', 'TEAM DESIGN']], 'Use the 2021 red finish or your team design. Your personal colours take priority.'])}
         ${row(['car', 'livery', 'Paint', 'seg', [['team', 'TEAM COLOURS'], ['custom', 'MY COLOURS']], 'My colours repaints your team\'s design in the two colours below.'])}
         <div class="oset"><div class="olab">Main colour</div><input type="color" value="${cfg.get('color')}" data-key="color"></div>
         <div class="oset"><div class="olab">Accent colour</div><input type="color" value="${cfg.get('color2')}" data-key="color2"></div>

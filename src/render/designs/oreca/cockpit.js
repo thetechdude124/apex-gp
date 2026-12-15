@@ -80,7 +80,7 @@ export function cockpit(k,spec,deck) {
   surface(m.paint,52,4,(u,v)=>sill(2*u-1,v));
   tube(m.inner,line(44,t=>screen(2*t-1,0)),.009);
   surface(m.trim,44,12,(u,v)=>screen(2*u-1,.811+.177*v,.005));
-  if(!k.clay) label('ORECA',(u,v)=>screen((.5-u)*1.12,.836+.143*v,.009),
+  if(!k.clay) label('Rillstone',(u,v)=>screen((.5-u)*1.12,.836+.143*v,.009),
     spec.livery===0 || spec.livery===3 ? '#162136' : '#fff',5.8,.9);
   for(const s of sides) {
     const rear=v=>.342+.093*v+.054*(2*v-1)**6, front=v=>.98-.074*(2*v-1)**6;

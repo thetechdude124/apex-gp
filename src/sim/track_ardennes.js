@@ -231,7 +231,7 @@ function pitClearance(T) {
 }
 
 export const ardennes = {
-  id: 'ardennes', name: 'Ardennes Circuit', country: 'Ardennes, Belgium',
+  id: 'ardennes', name: 'Rainbell Rise', country: 'Ardennes, Belgium',
   blurb: '7.004 km through the forest by day or night. Plunge into the valley, climb blind over the crest, sweep through the fast double left and thread the final chicane.',
   surveyLength: n, surveyPoint, shapeRoad, finishRoad, width: 12.6, lineMargin: 1.7,
   trialRollBack: start - 192 + 100, // 100 m before the first Bus Stop apex

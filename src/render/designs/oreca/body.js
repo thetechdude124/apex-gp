@@ -52,7 +52,7 @@ export function board(k,map) {
     g.fillStyle='#092f82'; g.fillRect(0,0,w,h);
     g.fillStyle='#f9fafb'; g.fillRect(0,0,w,h*.178);
     g.textAlign='center'; g.textBaseline='middle';
-    g.font='italic 900 97px Arial';g.fillStyle='#132b55';g.fillText('ELMS',w/2,h*.1);
+    g.font='italic 900 97px Arial';g.fillStyle='#132b55';g.fillText('Sprint',w/2,h*.1);
     g.font='italic 900 659px Arial';g.fillStyle='#fff';g.fillText(String(k.number),w*.478,h*.629,w*.948);
   },map,1.08);
 }
@@ -155,8 +155,8 @@ function sidepod(k,s) {
   };
   surface(m.accent,51,6,sweep);
   surface(m.trim,51,2,(u,v)=>sweep(u,1.09+.176*v));
-  label('Gibson',(u,v)=>side(-.734+(u-.5)*s*.467,.476+.098*v,.006),k.contrast,4.7);
-  label('GOODYEAR',(u,v)=>side(-1.945+s*(u-.5)*.31,.317+.064*v,.007),k.contrast==='#fff'?'#101725':'white',5.1);
+  label('Rillstone',(u,v)=>side(-.734+(u-.5)*s*.467,.476+.098*v,.006),k.contrast,4.7);
+  label('ENDURO',(u,v)=>side(-1.945+s*(u-.5)*.31,.317+.064*v,.007),k.contrast==='#fff'?'#101725':'white',5.1);
   board(k,(u,v)=>side(.82+(u-.5)*s*.324,.115+.303*v,.008));
   label('P2',(u,v)=>side(1.074+s*(u-.5)*.135,.245+.12*v,.006),'#123b80',1.14,.81,'white');
   if(!k.low) {

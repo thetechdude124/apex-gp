@@ -10,44 +10,12 @@ export const F2 = { length:5.284, width:1.9, height:1.097, wheelbase:3.135 };
 
 // Draw the series mark once per panel in the panel's own coordinates.
 function badge(k,point) {
-  if(k.clay) return;
-  k.graphic((g,w,h)=>{
-    g.scale(w/300,h/160);
-    const stroke=(ink,path)=>{
-      g.fillStyle=ink; g.beginPath();
-      for(const [x,y] of path) g.lineTo(x,y);
-      g.closePath(); g.fill();
-    };
-    g.transform(1,0,-.45,1,52,0);
-    stroke('#f6fbff',[[0,10],[123,10],[123,35],[33,35],[33,46],[118,46],[111,68],[33,68],[33,99],[0,99]]);
-    stroke('#18b5ff',[[133,10],[243,10],[254,18],[254,55],[242,67],[161,67],[161,76],[254,76],[254,99],[128,99],[128,57],[140,46],[221,46],[221,35],[133,35]]);
-    g.fillStyle='#fff'; g.font='900 18px Arial'; g.fillText('FIA FORMULA 2',3,121);
-    g.font='bold 14px Arial';g.fillText('C H A M P I O N S H I P',3,139);
-  },point,2);
+  if(!k.clay) k.label('CADET',point,'#fff',3);
 }
 
 // Interlocking globe and toothed rim, fitted to the curvature of the nose.
 function federation(k,point) {
-  k.graphic((g,w,h)=>{
-    g.scale(w/174,h/110);
-    g.strokeStyle=g.fillStyle='#fff';
-    const ellipse=(x,rx,ry,weight)=>{
-      g.lineWidth=weight;
-      g.beginPath(); g.ellipse(x,55,rx,ry,0,0,2*PI); g.stroke();
-    };
-    ellipse(53,47,47,4);
-    for(const r of [15,31,43]) ellipse(53,r,46,1.6);
-    for(const r of [16,32]) ellipse(53,46,r,1.6);
-    g.save(); g.translate(115,55);
-    for(let i=0;i<24;i++) {
-      g.fillRect(-3,-53,6,7); g.rotate(PI/12);
-    }
-    g.restore();
-    ellipse(115,45,45,6);
-    g.font='italic 1000 57px Arial';
-    g.lineWidth=5; g.strokeStyle='#132857';
-    g.strokeText('FIA',69,75,88); g.fillText('FIA',69,75,88);
-  },point,1.58);
+  k.label('APEX GP',point,'#fff',3);
 }
 
 function tub(k) {
@@ -74,16 +42,16 @@ function tub(k) {
       rod(m.metal,[px,y-.004,z-s*.005],[px,y+.002,z+s*.002],.007,.007,8);
       rod(m.black,[px,y,z],[px,y+.003,z+s*.003],.003,.003,6);
     }
-    if(!k.clay) label('dallara',(u,v)=>mono(1.236+s*(u-.5)*.321,s*(1.644-.255*v)),k.contrast,4.4);
+    if(!k.clay) label('KITEWAKE',(u,v)=>mono(1.236+s*(u-.5)*.321,s*(1.644-.255*v)),k.contrast,4.4);
   }
   if(!k.clay) {
     const sticker=(x,dx,w)=>(u,v)=>mono(x+dx*(.5-v),(.5-u)*w);
     badge(k,sticker(1.89,.158,1.14));
     if(!k.racing) federation(k,sticker(2.347,.159,1.44));
-    label('aramco',sticker(2.611,.084,1.5),'white',3,.77,'#008c63');
+    label('APEX',sticker(2.611,.084,1.5),'white',3,.77,'#008c63');
     label('advanced fuel',sticker(2.687,.046,1.298),'white',4.5,.78);
-    label('PIRELLI',sticker(2.788,.073,1.196),'#d20b21',3.1,.88,'#ffda14');
-    label('dallara',sticker(2.921,.069,1.13),'#ffce16',3.4,1);
+    label('CIRCUIT',sticker(2.788,.073,1.196),'#d20b21',3.1,.88,'#ffda14');
+    label('KITEWAKE',sticker(2.921,.069,1.13),'#ffce16',3.4,1);
   }
   for(const [x,h] of [[1.28,.155],[1.44,.096],[1.536,.043]]) {
     const p=mono(x,0);
@@ -178,7 +146,7 @@ function sidepods(k) {
         badge(k,(u,v)=>panel(-.117+s*(u-.5)*.455,1.846-.61*v,.006));
         federation(k,(u,v)=>panel(-.497+s*(u-.5)*.205,1.734-.334*v,.006));
       }
-      label('MECACHROME',(u,v)=>panel(.293+.329*s*(u-.5),1.212-.211*v,.006),k.contrast,6.5);
+      label('CADET',(u,v)=>panel(.293+.329*s*(u-.5),1.212-.211*v,.006),k.contrast,6.5);
     }
   }
 }

@@ -6,7 +6,7 @@ const bell=x=>Math.exp(-x*x);
 // Central neutral section and four independent slotted flaps on each side.
 // The inner tips turn down sharply at Y250. The outer sections wash out
 // towards the footplate, leaving a clear path around the front tyres.
-export function noseWing(k,spec,decal) {
+export function noseWing(k,spec) {
   const {m,plate,rod,surface,tube,low,loft}=k;
   const lead=spec.a+1.219;
   for (const s of sides) {
@@ -37,7 +37,6 @@ export function noseWing(k,spec,decal) {
         rod(m.metal,blades[j-1](j===1?.272+.728*v:v,.8),point(v,.36),.004);
         rod(m.chrome,point(v,.21),point(v,.51),.003);
       }
-      if(j>=2) decal(['fuel','lower','upper'][j-2],(u,v)=>point(.454+s*(.5-u)*.54,.08+.83*v),32,6);
     }
     const x=lead-.164;
     plate(m.paint,[[x,.087],[x-.02,.247],[x-.075,.253],[x-.26,.24],[x-.54,.272],
@@ -50,7 +49,6 @@ export function noseWing(k,spec,decal) {
       const station=lead-.19*z*z;
       plate(m.carbon,[[station-.1,.063],[station-.285,.1],[station-.42,.078],[station-.39,.035],[station-.18,.036]],z*s,.005,.001);
     }
-    decal('mission',(u,v)=>[x-.276+.426*s*(u-.5),.139+.057*v,.95*s]);
     // Nose pylons curve over the slots beside the protruding central thumb.
     const arch=(u,v)=>[lead-.177-.267*u-.073*v+.032*Math.sin(PI*v),
       .088+.168*v+.081*u*v,s*(.123+.029*v+.013*u)];
@@ -94,9 +92,7 @@ export function rearWing(k,spec,decal) {
   if(!low && !k.clay) {
     // Both the trailing lip and the lettering turn about the real DRS hinge.
     const ink=decal('flap',(u,v)=>blade((u-.5)*1.91,.13+.78*v,-1),64,10,true);
-    decal('upper',(u,v)=>blade((.5-u)*1.68,.062+.87*v),64,10,ink);
     spec.flapMarks=[ink];
-    decal('lower',(u,v)=>main((.5-u)*1.68,.16+.77*v),64,12);
     const base=main(.01,.69);
     rod(m.metal,base,[tail+.059,1.003,0],.011);
   }
@@ -107,10 +103,7 @@ export function rearWing(k,spec,decal) {
     plate(m.trim,outline.map(([x,y])=>[tail+x,y]),s*span,.012,.003);
     surface(m.carbon,16,12,(u,v)=>[tail+.026+.318*u+.04*v,.65-.116*v+.026*u,s*(span-.107*(v*v*(3-2*v)))]);
     plate(m.carbon,[[.066,.549],[.385,.574],[.413,.418],[.353,.289],[.204,.21],[.085,.205]].map(([x,y])=>[tail+x,y]),s*.412,.014);
-    decal('fuel',(u,v)=>[tail+.205+.362*s*(u-.5),.866+.105*v,s*(span+.01)]);
-    decal('mission',(u,v)=>[tail+.202+.36*s*(u-.5),.739+.066*v,s*(span+.01)]);
     if(!k.distant) {
-      decal('mark',(u,v)=>[tail+.223+.179*s*(u-.5),.279+.201*v,s*.421]);
       for(let i=0;i<4;i++) {
         const x=tail+.055+.076*i;
         plate(m.carbon,[[x,.672],[x+.028,.669],[x+.046,.576],[x+.035,.53],[x+.014,.619]],s*.51,.006,.001);

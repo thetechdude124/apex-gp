@@ -180,10 +180,10 @@ function sidesAndSills(k,spec,h) {
         g.fillStyle='#111419';g.fillRect(0,0,w,h);
         g.fillStyle='#fff';g.fillRect(0,.183*h,w,.817*h);
         g.textAlign='center';g.textBaseline='middle';
-        g.font='bold 95px Arial';g.fillText('GT3   EVO',w*.5,h*.096);
+        g.font='bold 95px Arial';g.fillText('GT   PRO',w*.5,h*.096);
         g.fillStyle='#101217';g.font='italic 900 640px Arial';g.fillText(k.number,w*.477,h*.619,w*.958);
       },(u,t)=>side(-.402+s*(u-.5)*.319+.064*(1-t),.284+.336*t,.017),1,24,26);
-      k.label('720S GT3 EVO',(u,t)=>side(.382+s*(u-.5)*.49,.426+.084*t-.034*s*(.5-u),.012),'#fff',5.8,.79);
+      k.label('Sablewick Swift',(u,t)=>side(.382+s*(u-.5)*.49,.426+.084*t-.034*s*(.5-u),.012),'#fff',5.8,.79);
     }
   }
 }

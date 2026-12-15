@@ -1,8 +1,7 @@
 import * as T from 'three';
 import { canvasMap, arc, PI, sin, cos, sides, signedPow } from './surfaces.js';
 
-function lettering(color, open, id, front=true, sf21=false) {
-  const f2=id==='formB', amg=id==='mercedes', pirelli=amg || id==='volante' || id==='marlow', oreca=id==='proto2', vantage=id==='ashford';
+function lettering(color, open) {
   return canvasMap(1024,1024,g=>{
     g.translate(512,512);
     function line(radius, width, ink, length = PI) {
@@ -16,81 +15,12 @@ function lettering(color, open, id, front=true, sf21=false) {
       for (const c of text) { g.fillText(c,0,-radius); g.rotate(spacing); }
       g.restore();
     }
-    if(vantage) {
-      for(let j=0;j<2;j++) {
-        line(408,43,'#1a4288',.438);
-        word('MICHELIN',408,39,.092,'#f7f8fa');
-        g.save();g.rotate(-.422);line(408,43,'#f9d126',.055);g.restore();
-        g.rotate(PI/2);word('PILOT SPORT',394,15,.032,'#bebfc1');
-        g.rotate(PI/2);
-      }
-      return;
-    }
-    const gold = open ? color : '#ffd154';
-    if(f2) {
-      if(sf21) {
-      // The sidewall is almost half the tyre radius on the 13-inch rim.
-      line(445,2,'#454448'); line(299,3,'#39373c');
-      for(let i=0;i<2;i++) {
-        word(i?'P ZERO':'PIRELLI',398,74,.129,gold);
-        if(!i) line(439,12,gold,.45);
-        g.rotate(PI/2);
-        line(402,32,gold,.87);
-        word(i?'ROTATION  >>>':'P ZERO     F1',356,14,.035,'#8b8786');
-        g.rotate(PI/2);
-      }
-      return;
-    }
-    line(449,2,'#48484a'); line(348,4,'#38383b');
-      for(let j=0;j<2;j++) {
-        word(j?'P ZERO':'PIRELLI',402,j?50:57,.088,gold);
-        if(!j) { g.save(); g.rotate(.022); line(425,7,gold,.275); g.restore(); }
-        g.rotate(PI/2);
-        line(406,28,gold,1.115);
-        line(424,2,'#858486',1.11);
-        word(j?'O U T S I D E':'P I R E L L I   R A C I N G',367,13,.024,'#adadb1');
-        g.rotate(PI/2);
-      }
-      return;
-    }
-    if(sf21) {
-      // The sidewall is almost half the tyre radius on the 13-inch rim.
-      line(445,2,'#454448'); line(299,3,'#39373c');
-      for(let i=0;i<2;i++) {
-        word(i?'P ZERO':'PIRELLI',398,74,.129,gold);
-        if(!i) line(439,12,gold,.45);
-        g.rotate(PI/2);
-        line(402,32,gold,.87);
-        word(i?'ROTATION  >>>':'P ZERO     F1',356,14,.035,'#8b8786');
-        g.rotate(PI/2);
-      }
-      return;
-    }
-    line(449, 2, '#4a494b'); line(364, 3, '#333438');
-    for (let i=0;i<2;i++) {
-      if(id==='proto1') {
-        line(411,57,'#133995',.568);
-        word('MICHELIN',412,49,.109,'#fff');
-        g.rotate(.49); line(411,57,'#f6d448',.051);
-        g.rotate(PI/2-.49); line(411,55,'#ecedef',.578);
-        for(const side of sides) {
-          g.save(); g.rotate(side*.493);
-          line(397,27,'#0b45ad',.074);
-          g.rotate(side*.087); line(425,27,'#0b45ad',.055);
-          g.restore();
-        }
-        word('PILOT SPORT',408,25,.057,'#101525');
-        g.rotate(PI/2);
-        continue;
-      }
-      word(oreca ? 'GOODYEAR' : pirelli ? (i ? 'P ZERO' : 'PIRELLI') : i ? 'RACING' : 'TYREX',408,oreca ? 60 : 53,oreca ? .121 : .092,gold);
-      if (!i) {
-        g.save(); g.rotate(.059); line(429,6,gold,.27); g.restore();
-      }
+    const ink=open ? color : '#d3d7da';
+    for(let side=0;side<2;side++) {
+      word('APEX GP',405,48,.1,ink);
       g.rotate(PI/2);
-      line(411,open ? 8 : 5,gold,.89);
-      line(426,2,'#767779',.86);
-      word(i ? 'ROTATION   >>>' : oreca ? 'EAGLE   F1' : amg ? (front ? '325/680  R18' : '325/705  R18') : pirelli ? 'GT3  R18' : '305/720  R18',389,15,.031,'#a9aaae');
+      line(408,5,ink,.62);
+      word('OUTSIDE',377,18,.043,'#94999c');
       g.rotate(PI/2);
     }
   });
@@ -197,15 +127,13 @@ export function wheels(k, spec, color) {
   const rubber = new T.MeshStandardMaterial({color:0x18181a,roughness:.76,metalness:.04,side:T.DoubleSide});
   const tread = low ? rubber : new T.MeshStandardMaterial({map:treadMap(),roughness:.78,side:T.DoubleSide});
   const alloy = new T.MeshStandardMaterial({color:alloyColor(spec),metalness:.78,roughness:.29});
-  const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open,id,true,spec.sf21),transparent:true,depthWrite:false,roughness:.69});
+  const wall = low ? null : new T.MeshStandardMaterial({map:lettering(color,open),transparent:true,depthWrite:false,roughness:.69});
   const discMat = new T.MeshStandardMaterial({ color:0x635e58,metalness:.64,roughness:.55,emissive:0xff3e08,emissiveIntensity:0 });
   const caliper = new T.MeshStandardMaterial({color:id==='proto1'?0x756753:id==='ashford'?0x887256:f2 ? 0x796648 : 0xde2815,metalness:.35,roughness:.28});
   const result = [];
   // Build one complete wheel for each axle, including its own upright.
   for (const front of [true,false]) {
     const half = tireHalfWidth(spec,front);
-    const sidewall = !low && !front && id==='mercedes' ? wall.clone() : wall;
-    if (sidewall !== wall) sidewall.map = lettering(color,open,id,false);
     const r = ferrari ? (front ? .34 : .355) : front ? spec.radius : spec.rearRadius ?? spec.radius;
     const z = ferrari ? (front ? .863 : .855)
       : id==='marlow' ? (front ? .8725 : .858)
@@ -230,7 +158,7 @@ export function wheels(k, spec, color) {
       const ring = new T.RingGeometry(spec.sf21?.18:.232,shoulder,n);
       const {position, uv} = ring.attributes;
       for(let i=0;i<position.count;i++) uv.setXY(i,.5+position.getX(i)/(2*r),.5+position.getY(i)/(2*r));
-      add(sidewall,ring.translate(0,0,half+.0037));
+      add(wall,ring.translate(0,0,half+.0037));
     }
     if(spec.sf21) {
       // Recessed magnesium barrel with ten swept, tapered spokes. Scale
@@ -380,12 +308,12 @@ export function wheels(k, spec, color) {
       const bracket=fixed.clone(); bracket.scale.z=s;
       steer.add(rolling,bracket); body.add(steer);
       const part = mat => rolling.children[spin.children.indexOf(meshes.get(mat))];
-      result.push({steer,spin:rolling,front,disc:part(discMat),walls:low?[]:[part(sidewall)]});
+      result.push({steer,spin:rolling,front,disc:part(discMat),walls:low?[]:[part(wall)]});
     }
   }
   function setCompound(hex) {
     if (!open || !wall) return;
-    wall.map.dispose(); wall.map=lettering(hex,true,id,true,spec.sf21);
+    wall.map.dispose(); wall.map=lettering(hex,true);
   }
   own.add(rubber);
   return { wheels:result, setCompound };

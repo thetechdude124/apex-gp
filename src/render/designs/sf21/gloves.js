@@ -56,10 +56,6 @@ export function raceSleeve(k,color) {
     g.fillStyle='#14151b';g.fillRect(0,0,w,130);
     g.fillStyle='#b9141b';g.fillRect(0,42,w,55);
     g.fillStyle='#ebe8dc';g.fillRect(0,37,w,6);
-    for(let x=0;x<w;x+=128) {
-      g.beginPath();g.moveTo(x,100);g.bezierCurveTo(x+54,82,x+64,55,x+117,41);
-      g.quadraticCurveTo(x+55,86,x+50,99);g.fill();
-    }
     for(let x=0;x<w;x+=8) {
       g.fillStyle='#e7d9b8';g.fillRect(x,117,5,1.5);
       g.fillStyle='#14151859';g.fillRect(x,135,6,3);

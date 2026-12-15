@@ -7,7 +7,7 @@ import { banner } from './perimeter.js';
 // In the local garage frame +x is towards Turn 10 and +z faces the track.
 export function styriaPits(B, m, end) {
   const zinc = lin('#a6adb2'), white = lin('#f5f4ec'), steel = lin('#474f57');
-  const title = new THREE.MeshStandardMaterial({ map: banner('STYRIA RING', '#142347', '#ffffff') });
+  const title = new THREE.MeshStandardMaterial({ map: banner('LARCH LANTERN RING', '#142347', '#ffffff') });
   const box = (mat, color, w, h, d, x, y, z) => B.box(mat, w, h, d, x, y, z, { color });
   // Paddock Club terrace, with separate peaks on the tensile roofs.
   const guests = ['#345494', '#eceaea', '#db2543', '#808e96', '#262739'];

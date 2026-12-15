@@ -94,7 +94,7 @@ const kerbZones = [
 ];
 
 export const styria = {
-  id: 'styria', name: 'Styria Ring', country: 'Styria, Austria',
+  id: 'styria', name: 'Larch Lantern Ring', country: 'Styria, Austria',
   blurb: '4.318 km in the Styrian Alps. Climb to the blind uphill hairpin, plunge into Turn 4 and thread the narrow exits of the last two right-handers.',
   path, width: 13, lineMargin: 1.65, smooth: 200, wallCurvCap: true,
   trialRollBack: 760, // Turn 9 and the final right

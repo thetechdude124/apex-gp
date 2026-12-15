@@ -100,7 +100,7 @@ function finishRoad(T) {
 }
 
 export const valles = {
-  id: 'valles', name: 'Circuit del Vallès', country: 'Catalonia, Spain',
+  id: 'valles', name: 'Copper Loom Circuit', country: 'Catalonia, Spain',
   blurb: '4.657 km in the hills north of the city. Hold the long Turn 3 right-hander, crest the blind Turn 9 and take the fast final turns onto the pit straight.',
   width: 13, scenery: 'catalan', time: 'day', kerbZones: [],
   timeLabel: 'Vallès',

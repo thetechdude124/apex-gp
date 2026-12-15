@@ -12,7 +12,7 @@ export function banner(title, bg, ink, italic = false) {
   g.font = (italic ? 'italic ' : '') + '900 94px Arial, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(title, 512, 71, 952);
-  if (title === 'STYRIA RING') {
+  if (title === 'LARCH LANTERN RING') {
     for (const x of [56, 934]) for (const s of [0, 18, 36]) {
       g.fillStyle = s === 18 ? '#fafafa' : '#dd1833';
       g.fillRect(x, 37 + s, 34, 18);
@@ -71,9 +71,9 @@ const cap = [[0.49, 3.61, 0], [0.49, 3.67, 1]];
 export function sponsorMaps(root) {
   return root.userData.sponsors ??= {
     aws: banner('ORBITAL', '#191f28', '#ffffff'),
-    rolex: banner('AVIORA', '#075635', '#f7c344'),
-    pirelli: banner('T Y R E X', '#ffda00', '#ce1625', true),
-    heineken: banner('Isvind   0.0', '#146138', '#ffffff'),
+    rolex: banner('AVIORA', '#443547', '#fff'),
+    pirelli: banner('TYREX', '#263f51', '#fff'),
+    heineken: banner('ISVIND', '#164466', '#ffffff'),
   };
 }
 

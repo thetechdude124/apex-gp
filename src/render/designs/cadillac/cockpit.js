@@ -187,7 +187,7 @@ function rightCam(k,{bolt}) {
   face(k,outline,1,({ctx,label})=>{
     ctx.fillStyle='#030608'; ctx.fillRect(-94,-31,188,77);
     label('RIGHT CAM',-44,40,11.5);
-    label('V-SERIES.R',50,40,8,'#bdc6cf');
+    label('VESPERWEALD PIKE',50,40,8,'#bdc6cf');
     ctx.fillStyle='#45ff8e'; ctx.fillRect(-86,-43,5,6);
   });
   for(const s of sides) for(const y of [41,-40]) bolt(s*94,y,2);

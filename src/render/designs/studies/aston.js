@@ -6,25 +6,9 @@ import { join, line, ease } from './skin.js';
 
 export function wings(g,w,h) {
   g.save();
-  g.scale(w/600,h/132);
-  for(const s of sides) {
-    g.save(); g.translate(300,0); g.scale(s,1);
-    g.beginPath(); g.moveTo(-1,14); g.lineTo(286,4);
-    g.quadraticCurveTo(306,5,288,28);
-    for(const [x,y] of [[266,48],[251,49],[224,69],[207,68],[181,86],[162,84],
-      [134,102],[112,99],[84,116],[65,112],[26,126],[-1,126]]) g.lineTo(x,y);
-    g.closePath();
-    g.lineWidth=6; g.strokeStyle='#22313a'; g.stroke();
-    g.fillStyle='#f4f7f8'; g.fill(); g.clip();
-    g.lineWidth=1.7; g.strokeStyle='#879093';
-    for(let j=0;j<17;j++) {
-      g.beginPath(); g.moveTo(4*j,38); g.lineTo(j*22,130-j*7.2); g.stroke();
-    }
-    g.restore();
-  }
-  g.fillStyle='#004639'; g.fillRect(172,21,256,37);
-  g.fillStyle='#fff'; g.font='bold 26px Arial';g.textAlign='center';g.textBaseline='middle';
-  g.fillText('ASTON MARTIN',300,41,244);
+  g.fillStyle='#f4f5f6'; g.textAlign='center'; g.textBaseline='middle';
+  g.font='bold '+h*.76+'px sans-serif';
+  g.fillText('GALE',w/2,h/2,w*.94);
   g.restore();
 }
 
@@ -32,7 +16,7 @@ export function astonMark(k,point,racing=false) {
   if(k.clay) return;
   k.graphic((g,w,h)=>{
     g.fillStyle='#f8fafc'; g.textBaseline='middle';g.textAlign='center';
-    const text=racing?'ASTON MARTIN RACING':'ASTON MARTIN';
+    const text=racing?'ALDERROOK RACING':'ALDERROOK';
     g.font=(racing?'bold ':'500 ')+h*.9+'px Arial, sans-serif';
     for(let i=0;i<text.length;i++) g.fillText(text[i],w*(i+.5)/text.length,h*.546,w/text.length*.96);
   },point,racing?14:10,52,6);

@@ -36,12 +36,6 @@ function induction(k,spec,shell) {
       exhaust(k,shell,s);
     }
     if(k.clay) continue;
-    const band=(mat,x,y,len,h)=>surface(mat,8,3,(u,v)=>[x-len*u-.137*(1-v),y+h*v,s*.021]);
-    band(m.yellow,-.377,.94,.697,.064);
-    band(m.yellow,-.824,.789,.488,.057);
-    band(m.enamel,-1.256,.917,.601,.094);
-    band(m.accent,-1.402,.837,.504,.043);
-    band(m.blue,-1.512,.777,.386,.045);
     wordmark(k,(u,v)=>[-1.531+s*(u-.5)*.668,1.012+.082*v,s*.021]);
   }
   return {finTop:top,end,peak:top};

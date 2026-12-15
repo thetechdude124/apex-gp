@@ -23,7 +23,7 @@ export function sign(text, base = '#131921', ink = '#fafafa') {
 }
 
 export function aerodromeSign(root) {
-  return root.userData.aerodromeSign ??= sign('THE AIRFIELD');
+  return root.userData.aerodromeSign ??= sign('WICKWIND FIELD');
 }
 
 function impactTexture() {

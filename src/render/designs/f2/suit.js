@@ -54,7 +54,7 @@ export function sleeve(k,team) {
     g.font='italic 900 38px Arial';
     for(let i=0;i<3;i++) {
       g.fillStyle=white;
-      g.fillText('F2',64+i*128,70);
+      g.fillText('GP',64+i*128,70);
     }
     for(let y=0;y<h;y+=4) for(let x=y%8;x<w;x+=6) {
       g.fillStyle='#0002'; g.fillRect(x,y,2,2);

@@ -61,7 +61,7 @@ function rightCamera(k,bolt) {
   face(k,bezel,1,({ctx,label})=>{
     ctx.fillStyle='#030709';
     ctx.fillRect(-102,-40,204,92);
-    label('VANTAGE GT3',-52,48,10);
+    label('ALDERROOK GALE',-52,48,10);
     label('RIGHT CAM',47,48,12);
     ctx.fillStyle='#58ffc7'; ctx.fillRect(85,-51,6,6);
     ctx.strokeStyle='#b9e736'; ctx.lineWidth=2;
@@ -111,7 +111,7 @@ function fascia(k,bolt) {
   plate(m.rubber,profile,-26,46,3);
   face(k,profile,1,({ctx,ring,label})=>{
     for(const x of [-224,163,476]) ring(x,3,49,'#080c11',6);
-    label('A S T O N   M A R T I N   R A C I N G',690,10,13,'#bac5c5');
+    label('ALDERROOK RACING',690,10,13,'#bac5c5');
     ctx.fillStyle='#b5dc34'; ctx.fillRect(583,6,214,2);
     for (let i=0;i<22;i++) {
       ctx.fillStyle='#0b1016'; ctx.fillRect(582+10*i,38,5,44);
@@ -179,7 +179,7 @@ function doorAndColumn(k) {
 
 export function vantageCockpit(body,spin,team,car,fine) {
   const accent='#d3f036';
-  const k=workshop(['#00716b',accent,accent],false,95,'AMR',0,fine);
+  const k=workshop(['#00716b',accent,accent],false,95,'APEX',0,fine);
   const {m}=k;
   const hardware=fittings(k);
   m.kill=new T.MeshStandardMaterial({color:0xdd1122,emissive:0x46030b,roughness:.42});

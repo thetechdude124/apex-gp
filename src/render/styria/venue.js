@@ -7,7 +7,7 @@ import { banner, sponsorMaps } from './perimeter.js';
 
 const silver = lin('#c7cdd0'), dark = lin('#363e48'), white = lin('#e9eae9');
 const signed = map => new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.61 });
-const ring = () => signed(banner('STYRIA RING', '#101d42', '#ffffff'));
+const ring = () => signed(banner('LARCH LANTERN RING', '#101d42', '#ffffff'));
 const station = (T, s) => Math.round(((s + T.length) % T.length) / T.ds) % T.N;
 
 function structure(root, name, x, y, h, angle) {
@@ -113,62 +113,6 @@ function stands(root, T, mats, heightAt) {
   deck('T10', 468, 145, 7, Math.PI / 2, 106, 21);
 }
 
-// Rust-coloured open steel shell. Faceted rings describe the changing
-// section from the rear haunch through the shoulder hump to the muzzle.
-function bull(root, mats, heightAt) {
-  const x = -308, y = 363;
-  const g = structure(root, 'Der Bulle von Styria', x, y, heightAt(x, y).h, -2.18);
-  const B = new Batch(), R = rng(1184);
-  const rust = lin('#803c20'), iron = lin('#46291d'), gold = lin('#e3b568');
-  const hide = new THREE.MeshStandardMaterial({ metalness: 0.57, roughness: 0.61, vertexColors: true, side: THREE.DoubleSide });
-  const rings = [
-    [-7.7, 7.2, 0.22, 0.25], [-7.3, 7.1, 1.35, 1.3], [-6, 7.1, 2.05, 2.02],
-    [-4.5, 6.8, 1.93, 2.38], [-2.4, 6.7, 1.82, 2.13], [-0.5, 7.2, 2.18, 2.78],
-    [1.3, 7.85, 2.55, 3.36], [2.6, 8.2, 2.56, 3.35], [3.8, 8, 2.22, 2.85],
-    [5.2, 7.55, 1.75, 2.27], [5.9, 7.5, 1.68, 1.74], [6.6, 7.21, 1.8, 1.69],
-    [7.4, 6.47, 1.35, 1.38], [8.1, 5.97, 1.2, 0.75], [8.55, 6.01, 0.24, 0.21],
-  ];
-  const sample = (i, k) => {
-    const [x, h, w, r] = rings[i], t = k * Math.PI / 10;
-    return [x, h + Math.sin(t) * r, w * Math.cos(t)];
-  };
-  for (let i = 1; i < rings.length; i++) for (let k = 0; k < 20; k++) {
-    const a = sample(i - 1, k), b = sample(i, k), c = sample(i, k + 1), d = sample(i - 1, k + 1);
-    const tint = 0.6 + R() * 0.9;
-    B.quad(hide, a, b, c, d, { color: rust.map(v => v * tint) });
-    B.beam(hide, a, c, 0.075, { color: iron });
-    B.beam(hide, a, d, 0.058, { color: rust });
-  }
-  function taper(points, color) {
-    for (let n = 1; n < points.length; n++) {
-      const a = points[n - 1], b = points[n];
-      B.tube(hide, a, b, a[3], 9, { color, r1: b[3] });
-    }
-  }
-  for (const s of [-1, 1]) {
-    taper([[-5.5, 7.5, s, 1.12], [-4.88, 4.9, s * 1.2, 0.8], [-6.4, 3.3, s * 1.52, 0.46],
-      [-7 + s, 0.68, s * 1.9, 0.36], [-6.95 + s, -0.28, s * 1.92, 0.52]], rust);
-    taper([[2, 7, s * 1.5, 1.17], [2.75, 4.8, s * 1.6, 0.85], [1.85 + s * 1.15, 2.5, s * 1.6, 0.44],
-      [3.18 + s * 1.6, 0.75, s * 1.7, 0.3], [3.46 + s * 1.6, -0.56, s * 1.7, 0.52]], rust);
-    taper([[6.86, 7.7, s, 0.45], [7.32, 7.5, s * 2.4, 0.39], [7.83, 7.8, s * 3.21, 0.27],
-      [8.52, 8.68, s * 3.56, 0.15], [9.03, 9.66, s * 3.39, 0.009]], gold);
-    taper([[5.6, 8.44, s * 1.3, 0.42], [5, 8.44, s * 2.3, 0.08]], iron);
-    B.box(hide, 0.27, 0.18, 0.32, 7.2, 7.24, s * 1.46, { color: gold });
-  }
-  taper([[-6.8, 8.6, 0, 0.25], [-8.6, 7.85, 0.5, 0.19], [-9.35, 5.3, 0.99, 0.18],
-    [-10.6, 4.46, 1.7, 0.24], [-11.58, 4.31, 2, 0.07]], iron);
-  // The silver arch straddles the sculpture, splayed at both feet.
-  const arch = t => [0.8 + 1.9 * Math.sin(t), 17.5 * Math.sin(t), 11.6 * Math.cos(t)];
-  for (let i = 0; i < 48; i++) {
-    const t = i * Math.PI / 48, a = arch(t), b = arch(t + Math.PI / 48);
-    B.beam(mats.steel, a, b, 1.32 - 0.72 * Math.sin(t), { color: silver, t2: 1.6 });
-  }
-  for (const s of [-1, 1]) B.box(mats.conc, 2.9, 5, 2.5, 0.8, -2.4, 11.6 * s, { color: silver });
-  B.flush(g);
-}
-
-// Trussed bridges at the crossings visible on the orthophoto. Place the
-// uprights behind the two fences, including on the wider braking side.
 function bridges(root, T, mats) {
   const sponsors = sponsorMaps(root);
   const signs = [signed(sponsors.aws), signed(sponsors.pirelli), signed(banner('MERIDIAN AIR', '#570e30', '#ffffff')),

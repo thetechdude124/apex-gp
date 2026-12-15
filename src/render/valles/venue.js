@@ -210,7 +210,7 @@ function paddock(kit,night) {
     box(p,x,6.9,-.24,step-.35,.072,.11,0xa9b5bc);
     box(p,x,10,-.24,step-.35,.075,.11,0xa9b5bc);
   }
-  const title=panel('Circuit del Vallès','#c31320','#fff',10,night ? .41 : .08);
+  const title=panel('Copper Loom Circuit','#c31320','#fff',10,night ? .41 : .08);
   for(const x of [-109,-20,70,137])picture(p,x,8.1,-3.7,48,1.71,title,Math.PI);
   // Race control wraps around the near end of the pits.
   for(let n=0;n<4;n++) {
@@ -218,7 +218,7 @@ function paddock(kit,night) {
     box(p,-158,7.2+n*3.2,10,21,.44,26,0xe9e6de);
   }
   box(p,-167,7.75,4,4,18,7,0xad2730);
-  picture(p,-169.1,11.8,10,18,3.35,panel('VALLÈS','#b22026','#fff',5,.43),-Math.PI/2);
+  picture(p,-169.1,11.8,10,18,3.35,panel('COPPER LOOM','#b22026','#fff',5,.43),-Math.PI/2);
   box(p,135,7.95,-3.1,5.8,6.7,2,0xc92129);
   // Timing pylon by the far end.
   const mast=site(4194,21.4);
@@ -256,7 +256,7 @@ function rooftop(kit) {
     box(p,0,3.65,side*26,19,8.7,13,0xb5b8b6);
     box(p,0,5.6,side*26,19.5,2.5,13.5,0x3e4849);
   }
-  picture(p,-9.55,12.55,0,35,1.42,label('Circuit del Vallès','#c71426','#fff',12),-Math.PI/2);
+  picture(p,-9.55,12.55,0,35,1.42,label('Copper Loom Circuit','#c71426','#fff',12),-Math.PI/2);
 }
 
 export function venue(kit,night) {

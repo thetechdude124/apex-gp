@@ -862,8 +862,8 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
   // driver
   const driver = new THREE.Group();
   const hTex = helmetTexture(sf21
-    ? { ...team, name:'Ferrari', livery:{ ...team.livery, partner:'Shell' } }
-    : group.userData.vehicle==='proto1' ? {...team,name:'Cadillac',livery:{...team.livery,partner:'CADILLAC'}} : team);
+    ? { ...team, name:'Cinderlark', livery:{ ...team.livery, partner:'APEX GP' } }
+    : group.userData.vehicle==='proto1' ? {...team,name:'Vesperweald',livery:{...team.livery,partner:'VESPERWEALD'}} : team);
   const hMat = new THREE.MeshPhysicalMaterial({ map: hTex, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 });
   own.push(hTex, hMat);
   const helmet = new THREE.Mesh(G.helmet, hMat);

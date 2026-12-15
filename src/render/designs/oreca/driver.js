@@ -7,7 +7,7 @@ import { drawWheel, wheelData } from './instruments.js';
 // Local units in mm, X right, Y up and Z towards the driver's seat.
 export function orecaDriver(body,spin,team,car,fine) {
   const accent=team.color2 || '#00b878';
-  const k=workshop([team.color,accent,accent],false,car.number,'ORECA',0,fine);
+  const k=workshop([team.color,accent,accent],false,car.number,'Rillstone',0,fine);
   const hardware=fittings(k);
   const {m,body:dash}=k;
   dash.position.set(...car.eye);
@@ -52,9 +52,9 @@ function monitor(k,{bolt}) {
   face(k,rim,1,({ctx,label})=>{
     ctx.fillStyle='#050809';ctx.fillRect(-97,-39,194,84);
     ctx.fillStyle='#00ffc1';ctx.fillRect(72,-50,5,5);
-    label('07',-72,47,10,'#91a6bc');
+    label('P2',-72,47,10,'#91a6bc');
     label('RIGHT CAM',0,47,12.5);
-    label('ORECA',-64,-51,7,'#b6bbc1');
+    label('Rillstone',-64,-51,7,'#b6bbc1');
   });
   box(m.black,[0,-2,2],[193,82,2]);
   box(m.inner,[0,57,5],[187,3,14]);
@@ -93,7 +93,7 @@ function consolePanel(k,{bolt}) {
     label('MASTER',110,-6,8);
     label('START',110,-53,7,'#46ffb5');
     ring(110,-31,14,'#4bff9e',2);
-    label('ORECA   07',17,-76,13);
+    label('RILLSTONE DART',17,-76,13);
   });
   for(const s of sides) bolt(138*s,39,1);
   rod(m.black,[110,19,1],[110,19,9],17,16,26);

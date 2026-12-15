@@ -129,7 +129,7 @@ test('the showroom fits the 911 RSR with a sampled display and three mirrors',()
   const car=showModel('falke',{onboard:true});
   const data=car.userData;
   try {
-    assert.equal(car.name,'Porsche 911 RSR');
+    assert.equal(car.name,'Flintmere Quill');
     if(!data.driver) fitShowroomDriver(car,TEAMS[0],null);
     assert.ok(data.cockpit.screen.material.map.isCanvasTexture);
     assert.ok(data.cockpit.rightMonitor.isMesh);

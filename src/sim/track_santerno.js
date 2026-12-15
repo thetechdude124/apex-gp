@@ -130,7 +130,7 @@ const kerbZones = [
 ];
 
 export const santerno = {
-  id: 'santerno', name: 'Santerno Circuit', country: 'Emilia-Romagna, Italy',
+  id: 'santerno', name: 'Millrace Steps', country: 'Emilia-Romagna, Italy',
   blurb: 'Thread the opening chicane between the trees, climb from the hairpin to a blind crest and plunge into the downhill double right. Watch the yellow kerbs at the top chicane.',
   path, smooth: 100, width: 14, lineMargin: 1.35, wallCurvCap: true,
   trialRollBack: 870, // braking for the two Rivazza lefts

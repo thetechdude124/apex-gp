@@ -58,30 +58,11 @@ function chassis(k,spec,decal) {
     const p=mono(x,Math.asin(power(Math.max(-.99,Math.min(.99,z/w)),1/e)));
     p[1]+=.0018;return p;
   };
-  for(const [key,a,b,w] of [['flag',2.822,3.042,.032],['nose',2.568,2.793,.193],
-    ['shell',2.337,2.561,.237],['number',2.045,2.316,.256],['mark',1.545,1.806,.15],
-    ['team',1.076,1.157,.309]]) decal(key,(u,v)=>key==='team'?top(mix(a,b,v),(u-.5)*w):top(mix(b,a,v),(.5-u)*w),24,14);
-  for(const s of sides) {
-    const side=(a,w,y,h)=>(u,v)=>{
-      const x=a+(u-.5)*s*w;
-      const [lo,hi,,e]=profile(x);
-      const p=mono(x,Math.acos(power(Math.max(-.99,Math.min(.99,2*(y+(v-.5)*h-lo)/(hi-lo)-1)),1/e))*s);
-      p[2]+=.0015*s;return p;
-    };
-    decal('shield',side(.983,.152,.49,.181));
-    const badge=side(1.486,.17,.51,.136);
-    decal('mark',(u,v)=>badge(s>0?u:1-u,v));
-    decal('kasp',(u,v)=>{
-      const x=2.592+.397*s*(u-.5);
-      const [,,,e]=profile(x);
-      const p=mono(x,s*Math.acos(power(-.227+.517*v,1/e)));
-      p[2]+=.002*s;return p;
-    });
-  }
+  decal('number',(u,v)=>top(mix(2.316,2.045,v),(.5-u)*.256),24,14);
   return mono;
 }
 
-function cockpit(k,spec,decal) {
+function cockpit(k,spec) {
   const {m,loft,rod,tube,oval,plate,box}=k;
   box(m.black,[.43,.366,0],[.831,.035,.41]);
   loft(m.inner,[[-.136,.46,.734,.141],[-.012,.416,.762,.197],[.118,.458,.742,.19],[.187,.454,.562,.148]],1,24,24);
@@ -92,11 +73,9 @@ function cockpit(k,spec,decal) {
     for(const s of sides) oval(m.rubber,[.725,.634,s*.128],[.027,.073,.023]);
   }
   for(const s of sides) {
-    const rim=loft(m.paint,[[-.36,.418,.681,.092,.199,.66],[-.12,.453,.783,.114,.198,.54],
+    loft(m.paint,[[-.36,.418,.681,.092,.199,.66],[-.12,.453,.783,.114,.198,.54],
       [.105,.491,.738,.081,.235,.52],[.36,.505,.68,.062,.262,.48],
       [.642,.493,.654,.051,.246,.57],[.781,.521,.659,.057,.192,.68],[.866,.537,.652,.042,.121,.68]],s,49,30);
-    decal('mille',(u,v)=>rim(.248+(u-.5)*s*.279,1.403-.693*v));
-    decal('ray',(u,v)=>rim(-.052+(u-.5)*s*.172,.924-.65*v));
     loft(m.inner,[[.042,.41,.713,.048,.17],[.243,.368,.678,.031,.204],
       [.61,.382,.651,.023,.213],[.753,.414,.638,.042,.177],[.818,.453,.634,.058,.128]],s,34,20);
     tube(m.inner,[[.041,.718,.169*s],[.194,.681,.207*s],[.45,.656,.216*s],[.633,.639,.214*s],[.8,.63,.122*s]],.017);
@@ -115,7 +94,6 @@ function cockpit(k,spec,decal) {
     tube(m.paint,[[.718,.61,.665*s],[.812,.644,.674*s],[.98,.664,.67*s],[1.002,.69,.666*s]],.007);
     k.surface(m.paint,19,10,(u,v)=>[.897+.104*u+.035*v,.665+.007*sin(PI*u)+.014*(1-v)**3,
       s*(.267+.323*v)]);
-    decal('mission',(u,v)=>[x+.072,y+.006+.046*(v-.5),s*z+.16*(.5-u)]);
   }
   spec.driverEye=[.306,.812,0]; spec.pod=[-.036,1.158,0];
 }
@@ -137,13 +115,6 @@ function engineCover(k,spec,decal) {
     };
     surface(m.paint,84,42,(u,v)=>skin(mix(-1.89,.064,u),v));
     surface(m.inner,24,7,(u,v)=>blend(skin(-1.89,u),[-1.795,.424,0],v));
-    decal('green',(u,v)=>{
-      const x=-.518+.532*(u-.5)+.023*(1-v), y=.605+.353*v;
-      const [lo,hi]=profile(x);
-      const p=skin(x,clamp((y-lo)/(hi-lo)));
-      return [x,y,s*Math.max(.012,abs(p[2])+.002)];
-    },28,52);
-    decal('shell',(u,v)=>skin(-.137+.077*s*(u-.5),.728+.114*v));
     decal('number',(u,v)=>[-1.353+.295*s*(u-.5),.656+.183*v,s*.012]);
     if(!k.low) {
       rod(m.black,[-.148,.948,.052*s],[-.148,.948,.177*s],.024,.02);
@@ -168,7 +139,7 @@ function engineCover(k,spec,decal) {
   for(const z of [-.06,.06]) rod(m.inner,[-.107,1.1,z],[-.119,1.133,z],.006,.003);
 }
 
-function pods(k,spec,decal) {
+function pods(k,spec) {
   const {m,surface,tube}=k;
   // Section rows define centre, half width, sill and shoulder. The scoop
   // tapers into a high rectangular mouth above the deep front undercut.
@@ -200,17 +171,6 @@ function pods(k,spec,decal) {
       k.rod(m.inner,[.628,.452,z],[.628,.596,z],.0025);
     }
     surface(m.carbon,48,8,(u,v)=>hull(mix(-1.301,.395,u),2.06+.695*v,.002));
-    const patch=(key,x,w,top,base)=>decal(key,(u,v)=>{
-      const h=mix(base,top,v);
-      return hull(x+(u-.5)*w*s,Math.acos(power(h,1/.68)),.003);
-    },28,16);
-    patch('shell',.108,.327,.772,-.56);
-    patch('ups',-.215,.196,.35,-.501);
-    patch('ray',-.691,.524,.88,-.267);
-    patch('partners',-.265,1.108,-.63,-.91);
-    // Place the wordmark on the shallow outer shoulder, clear of the
-    // squared-off crown where angular coordinates stretch the letters.
-    decal('mission',(u,v)=>hull(.306+.382*s*(u-.5),.427+(.5-v)*.217,.004));
   }
 }
 
@@ -224,12 +184,12 @@ export function sf21(k,spec) {
   m.carbon.roughness=.36;
   const decal=markings(k);
   const mono=chassis(k,spec,decal);
-  cockpit(k,spec,decal);
+  cockpit(k,spec);
   engineCover(k,spec,decal);
-  pods(k,spec,decal);
-  gear(k,spec,mono,decal);
-  floor(k,spec,decal);
-  noseWing(k,spec,decal);
+  pods(k,spec);
+  gear(k,spec,mono);
+  floor(k,spec);
+  noseWing(k,spec);
   rearWing(k,spec,decal);
   spec.lampAt=[3.063,.173,.065];
 }

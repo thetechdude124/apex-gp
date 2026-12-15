@@ -80,6 +80,6 @@ export function paintDisplay(g, data) {
   text(lap,157,355,60,225);
   const delta = /^[+-]/.test(status);
   if (warning) rect(282,296,259,79,amber);
-  text(warning || (delta ? status : lap===data.session ? 'SF21' : data.session),411,355,56,240,
+  text(warning || (delta ? status : lap===data.session ? 'Cinderlark Redshift' : data.session),411,355,56,240,
     warning ? '#16150d' : !delta ? ice : status.startsWith('-') ? green : '#ff6b60');
 }

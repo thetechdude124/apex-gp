@@ -15,7 +15,7 @@ function panel(air) {
   g.fillStyle = air ? '#e2bd7f' : '#fff9f1';
   g.textAlign = 'center';
   g.font = air ? 'bold 92px Georgia, serif' : 'italic 900 94px Arial, sans-serif';
-  g.fillText(air ? 'T U N D R A   A I R' : 'D E S E R T   G P', 556, 96, 694);
+  g.fillText(air ? 'T U N D R A   A I R' : 'SAFFRON SHELF', 556, 96, 694);
   if (!air) {
     g.beginPath(); g.moveTo(96, 14);
     for (let k = 0; k < 5; k++) {

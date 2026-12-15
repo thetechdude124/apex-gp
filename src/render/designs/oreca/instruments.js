@@ -85,6 +85,6 @@ export function drawWheel(g, data) {
     text(warning,256,281,39,478,'#13120d');
   } else {
     text(session,125,281,38,240,ice);
-    text(status || 'GK428',387,281,39,230,status ? status[0]==='-'?'#27f986':'#ff606f' : ice);
+    text(status || 'DART',387,281,39,230,status ? status[0]==='-'?'#27f986':'#ff606f' : ice);
   }
 }

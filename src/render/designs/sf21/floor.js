@@ -1,7 +1,7 @@
 import {PI,cos,sin,mix,abs,sides,sections,clamp} from '../surfaces.js';
 import {tireHalfWidth} from '../wheels.js';
 
-export function gear(k,spec,mono,decal) {
+export function gear(k,spec,mono) {
   const {m,rod,surface,oval,low}=k;
   for(const front of [true,false]) for(const s of sides) {
     const x=front?spec.a:-spec.b, r=spec.radius;
@@ -20,14 +20,12 @@ export function gear(k,spec,mono,decal) {
         surface(m.carbon,7,16,(u,t)=>skin(u,2*PI*t));
         if(!low) for(const end of [0,.93]) surface(m.mesh,2,12,(u,t)=>skin(end+.07*u,2*PI*t).map((x,j)=>x+(j===1?.001*sin(2*PI*t):0)));
       }
-      return skin;
     };
     const mount=(dx,t)=>mono(x+dx,s*t);
     for(const [dx,t,joint] of [[.206,1.32,upper],[-.414,1.42,upper],[.161,2.51,lower],[-.452,2.422,lower]]) {
       const a=mount(dx,t);
       oval(m.carbon,a,[.047,.022,.021]);
-      const blade=arm(a,joint,.047,.016);
-      if(front && dx>0 && joint===upper) decal('weich',(u,v)=>blade(.24+.395*(s>0?1-u:u),.68+v*1.45));
+      arm(a,joint,.047,.016);
     }
     arm(mount(-.11,1.608),hub(-.065,.008,-.021),.022,.011);
     if(front) arm(mount(-.251,.551),lower,.026,.014);
@@ -51,7 +49,7 @@ export function gear(k,spec,mono,decal) {
 
 // The 2021 cutaway reduces floor width ahead of each rear tyre. The floor
 // kicks up only aft of the axle, feeding a bank of short diffuser fences.
-export function floor(k,spec,decal) {
+export function floor(k,spec) {
   const {m,box,rod,plate,tube,loft,surface,low,distant}=k;
   const end=-spec.b-.717, front=1.277;
   const profile=sections([[end,.524,.237],[-2.112,.53,.172],[-1.623,.521,.091],
@@ -98,7 +96,6 @@ export function floor(k,spec,decal) {
     const blade=(u,v)=>[.694+.141*u+.045*v-.034*v*v,.156+.477*v-.019*u,
       s*(.785-.024*u+.022*sin(PI*v))];
     surface(m.carbon,8,23,blade);
-    decal('riva',(u,v)=>blade(.5+.94*s*(u-.5),.278+.497*v));
     surface(m.paint,18,10,(u,v)=>[.482+.34*u-.038*v,.623+.016*sin(PI*u)+.011*v,s*(.633+.153*v)]);
     rod(m.carbon,[.804,.487,.207*s],[.738,.473,.779*s],.014);
     for(let i=0;i<(distant?2:5);i++) {

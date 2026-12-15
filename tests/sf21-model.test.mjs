@@ -22,7 +22,7 @@ test('SF21 retains the existing car ID, wheelbase, and multiplayer paint fields'
   const rig=buildDesign(profile.vehicle,defaultDesign.formA,{low:true,team:SCUDERIA});
   const data=rig.userData;
   try {
-    assert.match(rig.name,/SF21.*2021/);
+    assert.equal(rig.name,'Cinderlark Redshift');
     assert.equal(data.tyreRadius,.335);
     for(const {front,steer} of data.wheels){
       const half=tireHalfWidth({sf21:true},front);
