@@ -12,6 +12,7 @@ import { canvasMap } from './designs/surfaces.js';
 import { orecaDriver } from './designs/oreca/driver.js';
 import { amgCockpit } from './designs/amg/cockpit.js';
 import { f2Cockpit, column as f2Column } from './designs/f2/cockpit.js';
+import { cadillacCockpit } from './designs/cadillac/cockpit.js';
 import { porscheCockpit } from './designs/porsche/cockpit.js';
 import { rearview } from './designs/rearview.js';
 import { buildDesign, distantDesign } from './designs/index.js';
@@ -962,7 +963,13 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
   const swTilt = new THREE.Group(); swTilt.rotation.z = -0.2; sw.add(swTilt); // top of the wheel leans away: the display faces the driver's eyes
   const swSpin = new THREE.Group(); swTilt.add(swSpin);
   let cockpit, scr;
-  if (!rival && sport?.vehicle === 'proto2' && sport.design != null) {
+  if (!rival && sport?.vehicle === 'proto1' && sport.design != null) {
+    sw.position.set(sport.eye[0] + .39, sport.eye[1] - .19, sport.eye[2]);
+    swTilt.rotation.z = -.36;
+    cockpit = cadillacCockpit(group, swSpin, team, sport, fine);
+    own.push(cockpit);
+    scr = cockpit.screen;
+  } else if (!rival && sport?.vehicle === 'proto2' && sport.design != null) {
     sw.position.set(sport.eye[0]+.416,sport.eye[1]-.214,sport.eye[2]);
     swTilt.rotation.z=-.36;
     cockpit=orecaDriver(group,swSpin,team,sport,fine);
@@ -998,34 +1005,6 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
       if (vantage) vantageControls(swSpin, G, S, own);
       else {
         swSpin.add(new THREE.Mesh(G.wheelPlate, S.wheelPlate));
-        if (group.userData.vehicle === 'proto1') {
-          // One transparent stencil on the wheel face. Leave the live screen
-          // and physical switchgear in front of it, rotating with the column.
-          const c = document.createElement('canvas');
-          c.width = 960; c.height = 496;
-          const g = c.getContext('2d');
-          g.translate(480,248);
-          g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillStyle = '#ffffff';
-          ['RAD', 'PIT', 'FL', 'ACK', 'BB−', 'BB+'].forEach((label,i) =>
-            g.fillText(label, i%2 ? 314 : -314, [-144,-32,80][i>>1], 62));
-          for (let j=-1; j<=1; j++) {
-            const y=j?160:184;
-            for(let i=0; i<13; i++) {
-              g.save(); g.translate(200*j,y); g.rotate((i-6)*.36);
-              g.fillStyle = i<4?'#45c8ff':i>9?'#fa4931':'#f6f7fa';
-              g.fillRect(-3,-74,6,12); g.restore();
-            }
-          }
-          ['#ffc627','#e1ecf7','#ed2539','#1e6dff'].forEach((ink,i)=>{
-            g.fillStyle=ink; g.fillRect(-69+35*i,82,30,11);
-          });
-          const map = mkTex(c), geo = new THREE.PlaneGeometry(.24,.124);
-          const mat = new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false});
-          const face = new THREE.Mesh(geo,mat);
-          face.rotation.y = -Math.PI / 2; face.position.x = -.0148;
-          swSpin.add(face); own.push(geo,mat,map);
-        }
         [[0.036, 0.1], [0.008, 0.104], [-0.02, 0.1]].forEach(([y, z], k) => {
           for (const s of [-1, 1]) { const b = new THREE.Mesh(G.wheelButton, S.wheelButtons[(k * 2 + (s > 0 ? 1 : 0)) % 6]); b.position.set(-0.017, y, s * z); swSpin.add(b); }
         });
@@ -1096,6 +1075,12 @@ function mountDriver(group, team, sport, suitMat, rival, own, fine = 1) {
         if (cockpit?.sf21) {
           elbow.y -= .104;
           elbow.z = s * Math.min(.158, s * elbow.z + .016);
+        } else if (cockpit?.cadillac) {
+          // The raised elbow travels out and up near full lock. Keep the
+          // sleeve behind the hand instead of cutting across the wheel LCD.
+          const reach = Math.max(0, Math.abs(swSpin.rotation.x) - .95);
+          elbow.y -= .121 - .055 * Math.min(1, reach/.72) * THREE.MathUtils.smoothstep(hand.y-at[1],.13,.22);
+          elbow.z = at[2] + s * (.131 + .094 * Math.max(0, reach-.05));
         } else if (oreca) {
           elbow.y -= .085;
           elbow.z += s * .038;

@@ -554,7 +554,7 @@ function setupMenu() {
   // the car on show, with arrows that step through the same list as the setup's own car box
   const showCar = () => {
     const id = vehicleId($('vehicle').value), v = VEHICLES[id];
-    $('carPic').src = `./sound/cars/${id}.webp?v=30`;
+    $('carPic').src = `./sound/cars/${id}.webp?v=31`;
     $('carName').textContent = v.name; $('carClass').textContent = id === 'proto1' ? 'Hypercar' : CLASSES[v.classId] || '';
   };
   const stepCar = (by) => {
@@ -1070,7 +1070,7 @@ function setupPlayerCar() {
   }
   if (sideGlass) for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); }
   const gt296 = ud.vehicle === 'volante' && ud.cockpit;
-  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.f2 || ud.cockpit?.oreca || gt296 || ud.vehicle === 'mercedes' ? ud.mirrors : null);
+  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.f2 || ud.cockpit?.oreca || ud.cockpit?.cadillac || gt296 || ud.vehicle === 'mercedes' ? ud.mirrors : null);
   const views = [...ud.mirrors];
   if (ud.cockpit?.rightMonitor) views.push({mesh:ud.cockpit.rightMonitor, side:1});
   sideGlass = views.map(({ mesh, side }) => {
@@ -1084,7 +1084,7 @@ function setupPlayerCar() {
     }
     const mat = new THREE.MeshBasicMaterial({ map: mirror.texture(side) });
     // Give the small mirror images enough exposure to resolve unlit road edges.
-    if (world.night && (gt296 || ud.cockpit?.f2)) mat.color.setScalar(2.4);
+    if (world.night && (gt296 || ud.cockpit?.f2 || ud.cockpit?.cadillac)) mat.color.setScalar(2.4);
     if (ud.cockpit?.oreca && world.night) {
       // Lift the monitor exposure to keep the verge visible on unlit tracks.
       mat.color.setScalar(mesh === ud.cockpit.rightMonitor ? 3.8 : 1.35);
@@ -1463,10 +1463,10 @@ function updateCamera(dt) {
       if (instruments.f2) local.y += clamp(b.axS * .00016, -.005, .002);
       if (instruments.sf21) local.y += .007 + clamp(b.axS * .00018, -.004, .002);
     }
-    const gt296 = instruments && m.userData.vehicle === 'volante';
+    const customSeat = instruments?.fov != null;
     // Harness compression and helmet dip follow filtered chassis loads.
     // Keep the horizon stable over kerbs and limit travel under braking.
-    const dive = gt296 ? clamp(-b.axS / 17, -.5, 1) : 0;
+    const dive = customSeat ? clamp(-b.axS / 17, -.5, 1) : 0;
     local.y -= .005 * dive;
     const lateral = local.z;
     wantNear = pod ? (podAt ? 0.12 : 0.5) : 0.12; // the pod's own housing / airbox is clipped out of view
@@ -1475,17 +1475,20 @@ function updateCamera(dt) {
     const roll = camCamber * .55 + (amg ? clamp(b.ayS * .00043, -.013, .013) : 0);
     const targetY = instruments?.f2 ? local.y + (20 - local.x) * Math.tan(instruments.pitch * Math.PI/180 + clamp(b.axS * .00024, -.009, .004))
       : amg ? eye[1] + (20 - eye[0]) * Math.tan(instruments.pitch * Math.PI/180 + clamp(b.axS * .00039, -.008, .005))
-      : oreca ? orecaAim : gt296 ? eye[1] + (20-eye[0])*Math.tan(instruments.pitch*Math.PI/180) - .13*dive
+      : oreca ? orecaAim : customSeat ? eye[1] + (20-eye[0])*Math.tan(instruments.pitch*Math.PI/180) - .13*dive
       : pod ? -.75 : instruments?.sf21 ? -2.63 : instruments ? -1.16 : .32;
     camera.up.set(0, Math.cos(roll), Math.sin(roll)).applyQuaternion(yawQ);
     camera.lookAt(new THREE.Vector3(20, targetY, lateral).applyMatrix4(camRig.matrix));
     fov = instruments?.sf21 ? sf21Fov(view.fov(mode),camera.aspect) : view.fov(mode);
-    if (gt296) fov = instruments.fov(camera.aspect, fov);
+    if (customSeat) fov = instruments.fov(camera.aspect, fov);
     if (oreca) fov = seatFov(fov, camera.aspect);
     if (instruments?.f2) {
       camera.rotateZ(clamp(b.ayS * .00036, -.014, .014));
       fov = Math.min(112, fov + instruments.fovOffset(camera.aspect) + 2 * clamp(v / 90, 0, 1));
-    } else fov += clamp(v / 90, 0, 1) * (pod ? 7 : oreca ? 2 : gt296 || amg ? 3 : instruments?.sf21 ? 2.5 : 6);
+    } else fov += clamp(v / 90, 0, 1) * (pod ? 7 : oreca ? 2 : customSeat || amg ? 3 : instruments?.sf21 ? 2.5 : 6);
+    // Cut directly to the fitted lens after the grid flyby or a pit stop.
+    // Interpolating from the broadcast lens temporarily crops both monitors.
+    if (instruments?.cadillac && Math.abs(camera.fov - fov) > 5) camera.fov = fov;
   } else if (mode === 'TRACKSIDE') {
     let best = tvSpots[0], bd = 1e9;
     for (const s of tvSpots) {
@@ -1587,7 +1590,7 @@ let recorder = null, snaps = [], snapT = 0, rewind = null, replay = null, holdT 
 // can still bring back the virtual strip without changing saved settings.
 function usesCenterGlass() {
   const dash = $('hud').classList;
-  return dash.contains('gt296') || (dash.contains('amgDash') && camera.fov >= 62);
+  return dash.contains('gt296') || dash.contains('cadillacDash') || (dash.contains('amgDash') && camera.fov >= 62);
 }
 
 function frame(now) {
@@ -1636,7 +1639,7 @@ function frame(now) {
   // rear-view image: the strip at the top of the screen and the player's mirrors
   const driving = !podium && !replay && !showroom && introT <= 0 && !pitCam && !race.quali?.done;
   // Keep the HUD readout when the fitted instruments are cropped or too small.
-  const onDash = driving && !!playerRig?.cockpit && inCockpit(race.player) && camera.fov >= 54 && camera.fov <= 86;
+  const onDash = driving && !!playerRig?.cockpit && inCockpit(race.player) && camera.fov >= 54 && camera.fov <= (playerRig.cockpit.cadillac ? 91 : 86);
   $('hud').classList.toggle('onDash', onDash);
   const amgDash = driving && inCockpit(race.player) && playerRig?.vehicle === 'mercedes';
   $('hud').classList.toggle('amgDash', amgDash);
@@ -1644,6 +1647,8 @@ function frame(now) {
   $('hud').classList.toggle('sf21Dash', sf21Dash);
   const f2View = driving && !!playerRig?.cockpit?.f2 && inCockpit(race.player);
   $('hud').classList.toggle('f2View', f2View);
+  const cadillacDash = onDash && !!playerRig.cockpit.cadillac;
+  $('hud').classList.toggle('cadillacDash', cadillacDash);
   const orecaDash = driving && !!playerRig?.cockpit?.oreca && inCockpit(race.player);
   $('hud').classList.toggle('orecaCabin', orecaDash);
   // Keep a backup when the wheel-mounted display is too far from upright.
@@ -1651,6 +1656,7 @@ function frame(now) {
   $('hud').classList.toggle('wheelOnly', (sf21Dash && innerHeight >= 600 &&
     camera.aspect >= 1.3 && camera.fov >= 60 && camera.fov <= 84 && turn < 1)
     || (onDash && f2View && innerHeight >= 640 && camera.fov <= 76 && turn < .72)
+    || (cadillacDash && innerHeight >= 600 && camera.aspect >= 1.3 && camera.fov >= 60 && turn < 1)
     || (onDash && orecaDash && innerHeight >= 540 && camera.fov >= 62 && turn < .65));
   const gt296Dash = onDash && playerRig.vehicle === 'volante';
   $('hud').classList.toggle('gt296', gt296Dash);
@@ -1664,7 +1670,7 @@ function frame(now) {
   const showMirror = driving && (usesCenterGlass() ? extraMirror : mirrorOn) && mirrorRect && race.entries.length > 1 && !lookBack && CAMS[camMode] !== 'TRACKSIDE';
   $('mirror').style.visibility = showMirror ? 'visible' : 'hidden';
   const inSeat = (driving || replay) && inCockpit(race.player);
-  const wings = mirror.wings && (inSeat || (!mirror.hasCenter && (driving || replay) && CAMS[camMode] === 'TV POD' && !lookBack));
+  const wings = mirror.wings && (inSeat || (!mirror.hasCenter && !playerRig.cockpit?.cadillac && (driving || replay) && CAMS[camMode] === 'TV POD' && !lookBack));
   if (!wings) mirror.wingTick = 0;
   if ((showMirror || inSeat || wings) && !paused) {
     const pm = cars.find((c) => c.e === race.player).mesh;

@@ -140,6 +140,11 @@
   #delta.faster { color: #39ff6a; } #delta.slower { color: #ff5252; }
   #minimap { position: absolute; right: 18px; top: 216px; width: 230px; height: 190px; }
   #dash { position: absolute; right: 18px; bottom: 18px; width: 330px; padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: end; }
+  #hud.cadillacDash #minimap { width: min(155px, 22vh); height: min(128px, 18vh); top: 12px; right: 236px; }
+  #hud.cadillacDash #tr { width: 200px; padding: 7px 10px; }
+  #hud.cadillacDash #tr .big, #hud.cadillacDash #delta { font-size: 19px; }
+  #hud.cadillacDash #delta { margin-top: 2px; min-height: 0; }
+  #hud.cadillacDash #tower .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
   #hud.wheelOnly #dash { display: none; }
   #hud.sf21Dash:not(.wheelOnly) #minimap { bottom: 55px; }
   #hud:is(.sf21Dash, .amgDash) #tr { width: 205px; padding: 6px 10px; }

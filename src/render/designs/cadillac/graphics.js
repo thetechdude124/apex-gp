@@ -31,25 +31,26 @@ export function badge(k,point) {
   },point,3);
 }
 function crest(k,point) {
-  panel(k,g=>{
-    for(const [scale,c] of [[1,'#f4f6fb'],[.932,'#13151a'],[.8,'#dfe0e2']]) {
-      g.save();
-      g.translate(384,350);
-      g.scale(scale,scale); g.translate(-384,-350);
-      g.beginPath(); g.moveTo(0,0); g.lineTo(768,0); g.lineTo(689,531);
-      g.lineTo(384,760); g.lineTo(79,531); g.closePath();
-      g.fillStyle=c; g.fill();
-      if(scale===.8) {
-        g.clip();
-        for(const [x,y,swap] of [[0,0,0],[391,0,1],[0,391,1],[391,391,0]]) {
-          rectangle(g,swap?'#b01423':'#ffba17',x,y,378,378);
-          rectangle(g,swap?'#0b49b4':'#11151d',x,y+123,378,129);
-          if(swap) rectangle(g,'#f1f1f0',x,y+252,378,67);
-        }
+  panel(k,drawCrest,point,2.5);
+}
+export function drawCrest(g) {
+  for(const [scale,c] of [[1,'#f4f6fb'],[.932,'#13151a'],[.8,'#dfe0e2']]) {
+    g.save();
+    g.translate(384,350);
+    g.scale(scale,scale); g.translate(-384,-350);
+    g.beginPath(); g.moveTo(0,0); g.lineTo(768,0); g.lineTo(689,531);
+    g.lineTo(384,760); g.lineTo(79,531); g.closePath();
+    g.fillStyle=c; g.fill();
+    if(scale===.8) {
+      g.clip();
+      for(const [x,y,swap] of [[0,0,0],[391,0,1],[0,391,1],[391,391,0]]) {
+        rectangle(g,swap?'#b01423':'#ffba17',x,y,378,378);
+        rectangle(g,swap?'#0b49b4':'#11151d',x,y+123,378,129);
+        if(swap) rectangle(g,'#f1f1f0',x,y+252,378,67);
       }
-      g.restore();
     }
-  },point,2.5);
+    g.restore();
+  }
 }
 const red='#d91c27';
 function raceNumber(k,spec,point,backlit=false) {
