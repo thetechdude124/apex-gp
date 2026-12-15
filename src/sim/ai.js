@@ -24,6 +24,7 @@ function firstCornerExit(T) {
   return T.length + j * T.ds + 35;
 }
 
+const sc0 = (R) => !!R.scOut;
 function trackGap(from, to, length) {
   const ds = to - from;
   return ds > length / 2 ? ds - length : ds < -length / 2 ? ds + length : ds;
@@ -80,6 +81,7 @@ export class AIDriver {
     this.thinkT = 1;
     this.near = [];
     this.uHold = 0;
+    this.drive = 0;                         // racing the cars around us: + chasing or under attack, - alone and looking after the car
   }
 
   setGrip(g) {
@@ -138,6 +140,8 @@ export class AIDriver {
     this.corner = corner;
     const near = [];
     let behind = null, behindGap = 1e9, ahead = null, aheadGap = 1e9;
+    let playerBehind = false;
+    let rivalAhead = 1e9, rivalBehind = 1e9; // metres to the nearest car we are racing for position, however far
     const P = T.pit;
     for (const o of R.entries) {
       if (o === e || o.dsq || o.gone || o.ghost > 0) continue;
@@ -147,6 +151,9 @@ export class AIDriver {
       // approach the racing surface before the marked opening on Kemmel.
       if (o.exitLane && o.s < P.x0 && (o.s < P.lim1 || -o.d > T.halfWidth[o.idx] + 3)) continue;
       const ds = trackGap(e.s, o.s, T.length);
+      if (!o.dnf && !o.pit && Math.abs(o.dist - e.dist) < T.length * 0.5) {
+        if (ds > 0) rivalAhead = Math.min(rivalAhead, ds); else { rivalBehind = Math.min(rivalBehind, -ds); if (o.isPlayer && !o.autopilot && -ds < 12 * Math.max(25, v)) playerBehind = true; }
+      }
       if (ds < (this.startEnd ? -32 : -14) || ds > 100) continue;
       const ov = o.body.speed();
       let oh = o.body.psi - Math.atan2(T.ty[o.idx], T.tx[o.idx]);
@@ -166,6 +173,24 @@ export class AIDriver {
       if (ds > 2 && ds < aheadGap) { aheadGap = ds; ahead = o; }
     }
     this.near = near;
+    // Race the cars around us. A driver with a car in sight ahead digs deeper to catch and pass it,
+    // one with a car filling the mirrors does the same to stay ahead, and one alone on the road
+    // looks after the tyres. This is what keeps rivals in fights instead of strung out at their own
+    // pace: the leader no longer drives away from a pack that has no reason to follow.
+    {
+      const secs = (m) => m / Math.max(25, v), tA = secs(rivalAhead), tB = secs(rivalBehind);
+      let want = 0;
+      if (R.mode === 'race' && R.racing && e.finishedAt == null && !sc0(R) && R.time - R.raceStart > 8) {
+        want = tA < 1.2 ? 1 : tA < 12 ? 0.9 : 0;                  // a car to catch
+        if (tB < 0.7) want = Math.max(want, 0.6);                 // a car to keep behind
+        // nobody to catch and nobody close behind: back off, more the bigger the cushion. Never with
+        // the driver behind: rivals do not wait for the player, the chosen difficulty stays honest.
+        if (tA >= 12 && tB > 0.7 && !playerBehind) want = -sm01((tB - 0.7) / 2.5);
+      }
+      const headroom = clamp((1.03 - this.skill) / 0.2, 0.3, 1); // (a driver already at the limit has less to find)
+      const target = want > 0 ? want * (0.028 + 0.012 * this.aggr) * headroom * (R.wet ? 0.5 : 1) : want * 0.03;
+      this.drive += (target - this.drive) * Math.min(1, dt * 0.6);
+    }
     this.inTraffic = near.some(n => n.ds > -10 && n.ds < 24);
     this.ahead = ahead; this.aheadGap = aheadGap;
     // blue flag: a car a lap ahead is right behind us -> no defending, ease off line
@@ -182,7 +207,7 @@ export class AIDriver {
     this.startEnd = 0;
     // one defensive move per corner, decided on the straight
     if (behind && behindGap < 18 && corner && corner.dist < 350 && corner.dist > v * 1.3 && this.defendUsed !== corner.idx && this.defendUsed !== -corner.idx - 2 && R.racing) {
-      if (behind.body.speed() > v - 1 && Math.random() < 0.25 + this.aggr * 0.6) this.defendUsed = corner.idx;
+      if (behind.body.speed() > v - 1 && Math.random() < 0.5 + this.aggr * 0.45) this.defendUsed = corner.idx;
       else this.defendUsed = -corner.idx - 2; // decided not to
     }
     const sc = R.scOut;
@@ -347,7 +372,7 @@ export class AIDriver {
     const lookF = e.frac + (v * preview + 3) / T.ds;
     const look = Math.floor(lookF), blend = lookF - look;
     const drsGain = body.drsOpen ? Math.cbrt(p.CdA / (p.CdA - p.drsCd)) : 1;
-    const reserve = this.inTraffic ? 0.055 : 0.035 * Math.abs(this.u);
+    const reserve = this.inTraffic ? (e.lap <= 1 || R.wet ? 0.055 : 0.03) : 0.035 * Math.abs(this.u); // (the pack is careful on the opening lap, then races)
     // The forward pass models acceleration with engine power alone. On
     // straights an expert can beat that estimate with ERS, DRS or a tow.
     // Keep the braking and corner limits, including those on the next lane.
@@ -376,7 +401,7 @@ export class AIDriver {
     if (e.dirty > 0.05 && kap > 1 / 500) vt *= 1 - 0.09 * e.dirty;
     if (kap > 1 / 400 && (this.boxed || Math.abs(this.u - this.uTarget) > 0.15)) vt *= 0.95;
     if (e.dmg > 0 && kap > 1 / 800) vt *= 1 - 0.09 * e.dmg; // a broken wing
-    vt *= this.form;
+    vt *= this.form * (1 + this.drive);
     if (hairpin && Math.abs(this.u) > .15) vt = Math.min(vt, this.vAt(0, (e.idx + look) % N));
     if (R.wet && T.wetPace) vt *= T.wetPace[e.idx];
     // first lap in the rain, in the pack: nobody can see and nobody can stop, so everyone is careful
