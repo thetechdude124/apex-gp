@@ -1,6 +1,6 @@
 // The Cloudflare relay (tools/relay/worker/worker.js) against a small stand-in for the Workers
 // runtime: WebSocketPair, Durable Object state with hibernatable sockets, storage and alarms.
-//   node --experimental-default-type=module --test tests/net-worker.test.mjs
+//   node --test tests/net-worker.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

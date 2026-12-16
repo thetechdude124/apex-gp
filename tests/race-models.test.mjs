@@ -83,64 +83,28 @@ test('the racing models load with the game import map', async t => {
       } finally { data.dispose(); }
     }
   });
-  await t.test('FB candidate 2 uses the full fourth front wing at the same nose mounts', async () => {
-    const { noseWing } = await import('../src/render/designs/formula-revision.js');
-    const { workshop } = await import('../src/render/designs/surfaces.js');
-    const wing = variant => {
-      const k=workshop(CARS.formB.options[variant].slice(1,4),true,8,'APEX');
-      noseWing(k,{id:'formB',variant,a:carParams('formB').a},2.34,.28);
-      const parts=Array.from(k.flush().values(),mesh=>mesh.geometry.attributes.position.array);
-      k.dispose();
-      return parts;
-    };
-    const selected=wing(1);
-    assert.deepEqual(selected,wing(3));
-    assert.notDeepEqual(selected,wing(0));
-  });
-  await t.test('the 911 hood falls to the lamps and the body tapers behind the rear axle', async () => {
-    const { falkeShell }=await import('../src/render/designs/gt-falke.js');
-    const {a,b}=carParams('falke');
-    for(const variant of CARS.falke.options.keys()) {
-      const shell=falkeShell({a,b,variant});
-      for(const z of [.59,.71,.824]) {
-        let height=shell.hood(a,z)[1];
-        for(let step=1;step<=80;step++) {
-          const next=shell.hood(a+(shell.nose-a)*step/80,z)[1];
-          assert.ok(next<=height+.00001,'secondary hump ahead of the front axle');
-          height=next;
-        }
-      }
-      const widthAt=x=>shell.top(x,1)[2];
-      assert.ok(widthAt(0)>.94*widthAt(-b),'pinched waist');
-      assert.ok(widthAt(shell.tail)<widthAt(-b)-.066,'square tail');
-      assert.ok(shell.face(false,.8,.62)[0]>shell.face(false,0,.62)[0]+.09,'flat rear corners');
-    }
-  });
-  await t.test('prototype fins and their trim clear the leading edge of the rear wing', async () => {
-    const { prototype }=await import('../src/render/designs/prototype.js');
-    const { workshop }=await import('../src/render/designs/surfaces.js');
-    for(const id of ['proto1','proto2']) for(const variant of CARS[id].options.keys()) {
-      const {family,source,tab,number,options}=CARS[id], {a,b}=carParams(id);
-      const k=workshop(options[variant].slice(1,4),true,number,'APEX');
+  await t.test('all active production designs have finite geometry, four wheels and valid envelopes', async () => {
+    const { buildDesign } = await import('../src/render/designs/index.js');
+    for (const id of Object.keys(CARS)) {
+      const car = buildDesign(id, defaultDesign[id], { low: true });
       try {
-        prototype(k,{a,b,id,tab,family,variant,index:source,radius:id==='proto1'?.347:.333});
-        const meshes=k.flush();
-        // Use the actual vertices at the center of the car, above the deck.
-        const center=material=>{
-          const positions=meshes.get(material).geometry.attributes.position;
-          const points=[];
-          for(let i=0;i<positions.count;i++) {
-            if(Math.abs(positions.getZ(i))<.03 && positions.getX(i)<-b && positions.getY(i)>.8)
-              points.push([positions.getX(i),positions.getY(i)]);
+        assert.equal(car.userData.wheels.length, 4, id);
+        assert.ok(car.userData.mirrors.length >= 2, id);
+        let minX = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = 0;
+        car.traverse(o => {
+          if (!o.geometry) return;
+          const p = o.geometry.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+            assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z), id);
+            minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y); maxZ = Math.max(maxZ, Math.abs(z));
           }
-          return points;
-        };
-        const wing=center(k.m.carbon);
-        const front=Math.max(...wing.map(([x])=>x)), bottom=Math.min(...wing.map(([,y])=>y));
-        const fin=[...center(k.m.paint),...center(k.m.trim),...center(k.m.accent)].filter(([,y])=>y>=bottom-.02);
-        assert.ok(wing.length && fin.length);
-        assert.ok(fin.every(([x])=>x>front+.02),id+' candidate '+(variant+1));
-      } finally { k.dispose(); }
+        });
+        assert.ok(maxX - minX > 4.0 && maxX - minX < 6.0, `${id} length ${(maxX - minX).toFixed(2)}`);
+        assert.ok(maxZ * 2 > 1.7 && maxZ * 2 < 2.45, `${id} width ${(maxZ * 2).toFixed(2)}`);
+        assert.ok(maxY > 0.85 && maxY < 1.45, `${id} height ${maxY.toFixed(2)}`);
+      } finally { car.userData.dispose(); }
     }
   });
   await t.test('the center mirror uses the whole rear camera image', async () => {

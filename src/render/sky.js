@@ -181,12 +181,12 @@ function desertTime(time) {
   };
   if (!time.night) return time;
   return {
-    ...time, floodlit: true, stars: time.stars * 0.32, disc: 1.1,
-    elev: 68, az: 158, sun: 2.32, sunCol: [0.96, 0.98, 1], hemi: 0.65, env: 0.8, exposure: 0.95,
-    zen: [0.001, 0.003, 0.01], hor: [0.055, 0.044, 0.055], glow: 0.12,
+    ...time, floodlit: true, stars: time.stars * 0.42, disc: 1.4,
+    elev: 64, az: 158, sun: 0.85, sunCol: [0.88, 0.93, 1], hemi: 0.32, env: 0.68, exposure: 1.0,
+    zen: [0.001, 0.003, 0.01], hor: [0.042, 0.036, 0.052], glow: 0.12,
     cover: time === TIMES.nightrain ? 0.85 : 0.1, soft: 0.18,
-    fog: [0.03, 0.026, 0.038], fogD: time === TIMES.nightrain ? 0.0015 : 0.00096,
-    shadowR: 3.2, tint: [0.4, 0.39, 0.38],
+    fog: [0.022, 0.02, 0.032], fogD: time === TIMES.nightrain ? 0.0014 : 0.00086,
+    shadowR: 3.2, tint: [0.16, 0.16, 0.18],
   };
 }
 

@@ -47,13 +47,16 @@ export function drawDisplay(g, data) {
     const x = 36 + i * 36;
     const color = shift ? '#4795ff' : i < 5 ? '#32ff80' : i < 10 ? '#ff282c' : '#489dff';
     const lit = shift || i < leds;
-    g.shadowColor = color;
-    g.shadowBlur = lit ? 11 : 0;
+    if (lit) {
+      g.fillStyle = color + '48';
+      g.beginPath();
+      g.arc(x,18,16,0,Math.PI*2);
+      g.fill();
+    }
     g.fillStyle = lit ? color : '#242c35';
     g.beginPath();
     g.arc(x,18,12,0,Math.PI*2);
     g.fill();
-    g.shadowBlur = 0;
     if (lit) rect(x-5,11,10,5,'#ffffffbc');
   }
   rect(0,46,576,302,'#06111e');

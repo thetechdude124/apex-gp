@@ -9,6 +9,7 @@ import { cadence } from '../cockpit/readings.js';
 export function orecaDriver(body,spin,team,car,fine) {
   const accent=team.color2 || '#00b878';
   const k=workshop([team.color,accent,accent],false,car.number,'Rillstone',0,fine);
+  k.noShadow = true;
   const hardware=fittings(k);
   const {m,body:dash}=k;
   dash.position.set(...car.eye);

@@ -42,10 +42,9 @@ test('the 3D showroom and its cockpit scenery load with the page import map', as
   assert.throws(() => showModel('constructor'), RangeError);
   assert.throws(() => buildDesign('formA',4), RangeError);
 
-  await t.test('the studio loads the race body for every car and reuses only the selected model', t=>{
-    const ctx=new Proxy({measureText:s=>({width:7*String(s).length}), createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},
-      {get:(o,key)=>key in o?o[key]:()=>ctx});
-    globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  await t.test('the studio loads the race body for every car and reuses only the selected model', async t=>{
+    const { mockDocument } = await import('./canvas-mock.mjs');
+    globalThis.document = mockDocument();
     globalThis.Path2D=class {};
     t.after(()=>{delete globalThis.document; delete globalThis.Path2D;});
     const studio=Object.create(Studio.prototype);

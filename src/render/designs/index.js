@@ -8,12 +8,11 @@ import { rearview } from './rearview.js';
 import { fixedWheels, wheels } from './wheels.js';
 import { dallara, F2 } from './f2.js';
 import { sf21 } from './sf21/body.js';
-import { formula } from './formula.js';
+import { cadillac } from './cadillac/body.js';
+import { oreca } from './oreca/body.js';
 import { fade } from './cadillac/graphics.js';
-import { prototype } from './prototype.js';
 import { buildAMG } from './amg/body.js';
 import { ferrari296 } from './296/body.js';
-import { grandTourer } from './gt.js';
 import { STUDIES, studyLivery } from './studies/catalog.js';
 import { buildEvo } from './studies/mclaren.js';
 import { buildStudy } from './studies/body.js';
@@ -25,6 +24,8 @@ export const hasRivalShells = id => Object.hasOwn(CARS,id);
 // Race rivals use the same unlettered geometry. Keep one unposed rig per
 // design and give each entrant its own moving parts, colours and lights.
 const rigs = new Map();
+const MAX_RIGS = 16;
+const MAX_SHELLS = 16;
 function copyRig({body, data, accent, frame}, team, number) {
   const materials = new Map();
   for (const mat of [data.paint, accent, data.rearLight.material, data.wheels[0].disc.material]) {
@@ -68,13 +69,17 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   const modelKey='race/'+id+'/'+index+'/'+finish;
   // Here low selects the rival rig on every graphics preset.
   const share = low && team && !clay && !onboard;
-  if (share && rigs.has(modelKey)) return copyRig(rigs.get(modelKey),team,number);
+  if (share && rigs.has(modelKey)) {
+    const hit = rigs.get(modelKey);
+    rigs.delete(modelKey); rigs.set(modelKey, hit);
+    return copyRig(hit, team, number);
+  }
   // Keep the simulation's balance and contact points independent of
   // visual wheelbases (2660 mm on the Ferrari and 2705 mm on the Aston).
   const {a:front,b}=id==='volante' ? {a:1.455,b:1.205}
     : id==='ashford' ? {a:1.3875,b:1.3175} : carParams(id);
   const a=id==='formB' ? F2.wheelbase-b : front;
-  const isSF21=id==='formA' && index===car.preferred;
+  const isSF21=id==='formA';
   const radius=isSF21 ? .335 : open ? .36 : family==='prototype' ? .347 : .341;
   const track=isSF21 ? .996 : open ? (id==='formB' ? F2.width/2-.006 : .984) : family==='prototype' ? .947 : .976;
   const spec={ id, sf21:isSF21, study, index:study ? index : car.source, variant:index, family, tab:car.tab, open, a, b, track, radius };
@@ -96,8 +101,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   for(const material of [m.trim,m.accent]) {
     material.polygonOffset=true; material.polygonOffsetFactor=-1; material.polygonOffsetUnits=-1;
   }
-  const build = isSF21 ? sf21 : id==='mercedes' ? buildAMG : id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : id==='formB' ? dallara
-    : open ? formula : family==='prototype' ? prototype : grandTourer;
+  const build = isSF21 ? sf21 : id==='proto1' ? cadillac : id==='proto2' ? oreca : id==='mercedes' ? buildAMG : id==='volante' ? ferrari296 : id==='marlow' ? buildEvo : study ? buildStudy : dallara;
   const profile = build(k,spec);
 
   const meshes=k.flush();
@@ -166,6 +170,12 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   }
   const data = body.userData;
   if (!shells.has(modelKey)) {
+    if (shells.size >= MAX_SHELLS) {
+      const oldest = shells.keys().next().value;
+      const s = shells.get(oldest);
+      for (const lvl of [s?.mid, s?.far, s?.tiny]) { lvl?.body?.dispose(); lvl?.red?.dispose(); }
+      shells.delete(oldest);
+    }
     // The silhouette specifies its own small grids, already at final density.
     const tiny = workshop(colors,true,k.number,k.partner,1);
     silhouette(tiny,spec,profile,data.wheels);
@@ -174,8 +184,16 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
       far: sampleShell(build, spec, k, data.wheels, true),
       tiny: packShell(tiny,id),
     });
+  } else {
+    const hit = shells.get(modelKey);
+    shells.delete(modelKey); shells.set(modelKey, hit);
   }
   if (share) {
+    if (rigs.size >= MAX_RIGS) {
+      const oldest = rigs.keys().next().value;
+      rigs.get(oldest)?.data?.dispose?.();
+      rigs.delete(oldest);
+    }
     const rig = {body, data, accent:m.accent, frame};
     body.userData = {}; // Keep references to the rig's nodes out of Three's JSON clone.
     rigs.set(modelKey,rig);

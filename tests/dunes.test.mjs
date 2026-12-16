@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { dunes } from '../src/sim/track_dunes.js';
 
-register('./three-loader.mjs', import.meta.url);
+registerThree();
 const { profileStrip, ribbon, ribbonWall } = await import('../src/render/ribbons.js');
 const T = buildTrack(dunes);
 

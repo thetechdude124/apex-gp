@@ -269,6 +269,7 @@ export function treeAtlas(kind) {
   }
   const map = cutoutTex(c);
   map.userData.apexTreeKind = kind;
+  map.userData.shared = true;
   const out = { map, w: p.w, h: p.h, kind, sideU: SW / AW, clumpU0: SW / AW, clumpU1: (SW + 256) / AW, spec: p };
   ATLAS.set(kind, out);
   return out;
@@ -296,5 +297,6 @@ export function bushAtlas() {
     g.restore();
   });
   BUSH = cutoutTex(c);
+  BUSH.userData.shared = true;
   return BUSH;
 }

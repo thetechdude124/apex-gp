@@ -1,7 +1,7 @@
 // Online rooms through the relay server (tools/relay/local.mjs, the same rules as the Cloudflare
 // one), with no WebRTC at all: the path a player gets on a network that blocks direct connections.
 // Node 20 needs its WebSocket client switched on:
-//   node --experimental-websocket --experimental-default-type=module --test tests/net-relay.test.mjs
+//   node --test tests/net-relay.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startRelay } from '../tools/relay/local.mjs';
@@ -31,7 +31,7 @@ async function room(n, code = link.newCode()) {
   return { host, got, players };
 }
 
-test('players join through the relay; reliable messages arrive in order, positions arrive', { skip: !haveWS && 'needs --experimental-websocket' }, async () => {
+test('players join through the relay; reliable messages arrive in order, positions arrive', { skip: !haveWS && 'needs' }, async () => {
   const { host, got, players } = await room(2);
   assert.equal(players[0].kind, 'relay');
   assert.equal(got[0].kind, 'relay');

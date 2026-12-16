@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
+import { mockDocument } from './canvas-mock.mjs';
 import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { cutTerrain } from '../src/render/styria/landscape.js';
 
-register('./three-loader.mjs', import.meta.url);
+registerThree();
 const THREE = await import('three');
 const { buildPerimeter } = await import('../src/render/styria/perimeter.js');
 const { buildStyriaVenue } = await import('../src/render/styria/venue.js');
@@ -13,10 +14,8 @@ const { ribbon, ribbonWall, profileStrip } = await import('../src/render/ribbons
 const T = buildTrack(TRACKS.find(t => t.id === 'styria'));
 
 test('Styria keeps the outer barriers and grandstands around the open meadow', t => {
-  const pixels = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
-  const ctx = new Proxy({ measureText:s=>({width:7*String(s).length}), createImageData: pixels, getImageData: (x, y, w, h) => pixels(w, h) },
-    { get: (obj, key) => obj[key] ?? (() => ctx) });
-  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  
+  globalThis.document = mockDocument();
   t.after(() => { delete globalThis.document; });
   const root = new THREE.Group();
   buildPerimeter(root, T);

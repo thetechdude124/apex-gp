@@ -161,7 +161,7 @@ export class Audio {
     const ctx = this.ctx;
     if (ctx.audioWorklet) {
       try {
-        await ctx.audioWorklet.addModule(new URL('./sound/surface-worklet.js', import.meta.url));
+        await ctx.audioWorklet.addModule(new URL('./sound/surface-worklet.js?v=48', import.meta.url));
         const node = new AudioWorkletNode(ctx, 'apex-tyres', {
           numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2],
         });

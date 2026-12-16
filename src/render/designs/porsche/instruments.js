@@ -21,16 +21,20 @@ export function drawInstruments(g, data) {
   for (let i = 0; i < 15; i++) {
     const color = shift ? '#6196ff' : i < 5 ? '#22ff94' : i < 9 ? '#ffcd24' : i < 13 ? '#ff303e' : '#629cff';
     const lit = shift || i < leds;
+    const x = 10 + i * 42;
+    if (lit) {
+      g.beginPath();
+      g.roundRect(x - 3, 3, 38, 28, 9);
+      g.fillStyle = color + '48';
+      g.fill();
+    }
     g.beginPath();
-    g.roundRect(10 + i * 42, 6, 32, 22, 7);
-    g.shadowColor = color;
-    g.shadowBlur = lit ? 13 : 0;
+    g.roundRect(x, 6, 32, 22, 7);
     g.fillStyle = lit ? color : '#26313e';
     g.fill();
-    g.shadowBlur = 0;
     if (lit) {
       g.fillStyle = '#ffffff99';
-      g.fillRect(16 + i * 42, 9, 20, 4);
+      g.fillRect(x + 6, 9, 20, 4);
     }
   }
   g.fillStyle = shift ? '#0c45ad' : '#101d2f';

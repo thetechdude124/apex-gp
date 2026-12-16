@@ -1,6 +1,6 @@
 // What a room takes from other machines (src/net/session.js): a player cannot end or win somebody
 // else's race with a made-up message, and a host cannot crash or freeze the players' pages.
-//   node --experimental-default-type=module --test tests/netsec-session.test.mjs
+//   node --test tests/netsec-session.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

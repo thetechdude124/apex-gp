@@ -52,11 +52,8 @@ export function drawEvo(g, d) {
     g.fillText(value,x,y,width);
   }
   function lamp(x,y,w,h,ink,on) {
-    if (on) {
-      g.shadowBlur = 12; g.shadowColor = ink;
-    }
+    if (on) rect(x-3,y-3,w+6,h+6,ink+'44');
     rect(x,y,w,h,on ? ink : '#232932');
-    g.shadowBlur = 0;
     if (on) rect(x+3,y+2,w-6,3,'#ffffff9c');
   }
   g.textAlign = 'center';

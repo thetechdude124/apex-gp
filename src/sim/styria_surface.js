@@ -200,12 +200,13 @@ function ridgeX(rows, f, x) {
 // The renderer and contact sampler use these same world-space vertices.
 // Every mould fits inside the banked part of the shoulder.
 export function kerbVertex(T, i, side, x, f, rise) {
-  const a = side * (T.halfWidth[i] + x), b = side * (T.halfWidth[i + 1] + x);
+  const j = (i + 1) % T.N;
+  const a = side * (T.halfWidth[i] + x), b = side * (T.halfWidth[j] + x);
   const mix = (u, v) => u + f * (v - u);
   return {
-    x: mix(T.x[i] + T.nx[i] * a, T.x[i + 1] + T.nx[i + 1] * b),
-    y: mix(T.y[i] + T.ny[i] * a, T.y[i + 1] + T.ny[i + 1] * b),
-    h: mix(T.h[i] + a * Math.sin(T.camber[i]), T.h[i + 1] + b * Math.sin(T.camber[i + 1])) + rise,
+    x: mix(T.x[i] + T.nx[i] * a, T.x[j] + T.nx[j] * b),
+    y: mix(T.y[i] + T.ny[i] * a, T.y[j] + T.ny[j] * b),
+    h: mix(T.h[i] + a * Math.sin(T.camber[i]), T.h[j] + b * Math.sin(T.camber[j])) + rise,
   };
 }
 
@@ -532,7 +533,8 @@ function vergeHeight(T, i, f, d) {
 function contactHeight(T, i, f, d) {
   const e = T.edges[d > 0 ? 1 : -1], type = e.kerb[i];
   if (!type) return vergeHeight(T, i, f, d);
-  let x = Math.abs(d) - T.halfWidth[i] * (1 - f) - T.halfWidth[i + 1] * f;
+  const j = (i + 1) % T.N;
+  let x = Math.abs(d) - T.halfWidth[i] * (1 - f) - T.halfWidth[j] * f;
   if (x <= 0) return 0;
   const yellow = e.ridges[i] && x > deterrent[0][0];
   if (yellow) {

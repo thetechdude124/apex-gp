@@ -1,6 +1,6 @@
 // The lobby (src/lobby.js) and links made by other people: opening a link never joins a room by
 // itself, and a relay server named in a link is asked about before anything connects.
-//   node --experimental-default-type=module --test tests/lobby-relay.test.mjs
+//   node --test tests/lobby-relay.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

@@ -222,7 +222,7 @@ export function buildWorld(scene, renderer, T, opts) {
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         for (const m of mats) {
-          for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap', 'lightMap']) if (m[k]) m[k].dispose();
+          for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap', 'lightMap']) if (m[k] && !m[k].userData?.shared) m[k].dispose();
           m.dispose();
         }
       });
@@ -595,7 +595,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
   } else if (santerno) {
     treeClear.push(...buildSanternoVenue(root, T, heightAt));
   } else if (sakhir) {
-    treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night }));
+    treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night, surfaces, grid: gridMat, finish: sf.material }));
   }
 
   // ---------- trees: painted cross-billboards (alpha-tested, cast real shadows)
@@ -656,11 +656,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
     g.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
     const span = Math.min(T.wallL[i], T.wallR[i]) * 2 + 2;
     const bt = TX.adBoards(); bt.repeat.set(span / 40, 1);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, span), [standMat, standMat, standMat, standMat, new THREE.MeshStandardMaterial({ map: bt }), new THREE.MeshStandardMaterial({ map: bt })]);
+    const adFace = new THREE.MeshStandardMaterial({ map: bt });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(span, 2.6, 2.2), [standMat, standMat, standMat, standMat, adFace, adFace]);
     // put the ad faces toward the cars (local x)
     board.rotation.y = Math.PI / 2;
-    board.geometry = new THREE.BoxGeometry(span, 2.6, 2.2);
-    board.material = [standMat, standMat, standMat, standMat, new THREE.MeshStandardMaterial({ map: bt }), new THREE.MeshStandardMaterial({ map: bt })];
     board.position.y = 8.5; board.castShadow = true;
     g.add(board);
     for (const s of [-1, 1]) {

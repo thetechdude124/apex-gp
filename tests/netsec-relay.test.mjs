@@ -1,6 +1,6 @@
 // The relay's room rules (tools/relay/worker/hub.js) and the local relay server
 // (tools/relay/local.mjs) against a hostile or merely unlucky client.
-//   node --experimental-default-type=module --experimental-websocket --test tests/netsec-relay.test.mjs
+//   node --test tests/netsec-relay.test.mjs
 // HUB=<path> runs the room-rule tests against another copy of hub.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';

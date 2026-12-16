@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
 import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 
-register('./three-loader.mjs', import.meta.url);
+registerThree();
 const { profileStrip, ribbon } = await import('../src/render/ribbons.js');
 const { Batch } = await import('../src/render/batch.js');
 const THREE = await import('three');

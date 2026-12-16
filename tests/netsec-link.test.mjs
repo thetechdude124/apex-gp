@@ -1,6 +1,6 @@
 // Links between players (src/net/link.js): a relay server named in a link is not used until the
 // player agrees, message types are not looked up on Object.prototype, and codes are not guessable.
-//   node --experimental-default-type=module --experimental-websocket --test tests/netsec-link.test.mjs
+//   node --test tests/netsec-link.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

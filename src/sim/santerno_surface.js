@@ -347,20 +347,21 @@ export function kerbVertex(p, point, metres, taper) {
 function contactHeight(T, i, f, d) {
   const edge = T.edges[d > 0 ? 1 : -1], p = profiles[edge.kerb[i]];
   if (!p) return 0;
+  const j = (i + 1) % T.N;
   const { section, pitch } = p;
-  const x = Math.abs(d) - (T.halfWidth[i] + f * (T.halfWidth[i + 1] - T.halfWidth[i]));
+  const x = Math.abs(d) - (T.halfWidth[i] + f * (T.halfWidth[j] - T.halfWidth[i]));
   if (x <= 0 || x >= section.at(-1)[0]) return 0;
 
   // Intersect the same two triangles drawn by castings(). Each tooth
   // is split at its crest and at any intervening centreline sample.
   const { distance, taper } = edge;
-  const a = distance[i], b = distance[i + 1], m = a + (b - a) * f;
+  const a = distance[i], b = j === 0 ? a + T.ds : distance[j], m = a + (b - a) * f;
   const tooth = Math.floor(m / pitch), crest = (tooth + peak) * pitch;
   const lo = Math.max(a, m < crest ? tooth * pitch : crest);
   const hi = Math.min(b, m < crest ? crest : (tooth + 1) * pitch);
   const start = d > 0 ? hi : lo, end = d > 0 ? lo : hi;
-  const t0 = taper[i] + (taper[i + 1] - taper[i]) * ((start - a) / (b - a));
-  const t1 = taper[i] + (taper[i + 1] - taper[i]) * ((end - a) / (b - a));
+  const t0 = taper[i] + (taper[j] - taper[i]) * ((start - a) / (b - a));
+  const t1 = taper[i] + (taper[j] - taper[i]) * ((end - a) / (b - a));
   let k = 1;
   while (x > section[k][0]) k++;
   const l = section[k - 1], r = section[k];

@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
+import { mockDocument } from './canvas-mock.mjs';
 import { TEAMS } from '../src/teams.js';
 
-register('./three-loader.mjs', import.meta.url);
+registerThree();
 const { Vector3 } = await import('three');
 const { buildCar } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
-const ctx = new Proxy({measureText:s=>({width:7*String(s).length}), createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};}},
-  {get:(o,k)=>k in o ? o[k] : ()=>ctx});
-globalThis.document = {createElement:()=>({getContext:()=>ctx})};
+
+globalThis.document = mockDocument();
 globalThis.Path2D = class {};
 
 for (const id of ['formA','formB']) {

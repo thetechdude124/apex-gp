@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
 import { TEAMS } from '../src/teams.js';
 import { carParams } from '../src/sim/vehicles.js';
 
-register('./three-loader.mjs',import.meta.url);
+registerThree();
 
 // A canvas stub that answers measureText with numbers and records what is drawn, so a NaN in a
 // transform or a stale word on a decal fails here instead of vanishing into a do-nothing mock.

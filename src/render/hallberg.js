@@ -105,6 +105,7 @@ function nightLighting(root, T, venue, board, { surfaces, grid, finish }) {
   map.minFilter = map.magFilter = THREE.LinearFilter;
   map.offset.y = .5 / T.N;
   map.needsUpdate = true;
+  root.addEventListener('removed', () => map.dispose());
   venue.lightPavement = (mat, metresPerTile, strength = 1) => {
     mat.lightMap = map.clone();
     mat.lightMap.repeat.y = metresPerTile / T.length;

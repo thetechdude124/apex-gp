@@ -336,7 +336,7 @@ $('copy').onclick=async()=>{
 $('download').onclick=()=>{
   const blob=new Blob([JSON.stringify(report(review).json,null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='apex-gp-showroom.json'; a.click();
+  a.download='kerbstone-showroom.json'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 document.addEventListener('keydown',e=>{

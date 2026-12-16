@@ -135,8 +135,8 @@ function bridge(root, T, mats, s, ad) {
   root.add(g);
 }
 
-export function buildVenue(root, T, { night, heightAt }) {
-  const mats = getVenue(root).mats;
+export function buildVenue(root, T, { night, heightAt, surfaces, grid, finish }) {
+  const venue = getVenue(root), mats = venue.mats;
   mats.sail = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.82,
     emissive: night ? 0x69645d : 0x25231f });
   if (night) {
@@ -181,6 +181,6 @@ export function buildVenue(root, T, { night, heightAt }) {
   const bridges = [318, 1070, 2330, 3020, 4450, 5048];
   bridges.forEach((s, i) => bridge(root, T, mats, s, signs[i % 2]));
 
-  floodlights(root, T, mats, night, heightAt, clear, bridges);
+  floodlights(root, T, mats, night, heightAt, clear, bridges, { venue, surfaces, grid, finish });
   return clear;
 }

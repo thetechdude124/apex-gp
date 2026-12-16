@@ -71,6 +71,7 @@ export function crowdStrips() {
     g.restore();
   }
   CROWD = cutoutTex(c, { repeatX: true, aniso: 8 });
+  CROWD.userData.shared = true;
   return CROWD;
 }
 
@@ -89,6 +90,7 @@ export function seatTex() {
     g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x + 12, y + 11, 40, 3);
   }
   SEATS = canvasTex(c, { repeat: true });
+  SEATS.userData.shared = true;
   return SEATS;
 }
 
@@ -108,6 +110,7 @@ export function concreteTex() {
   g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(0, 2, 256, 1); g.fillRect(0, 129, 256, 1);
   for (const x of [32, 96, 160, 224]) for (const y of [40, 104, 168, 232]) { g.fillStyle = 'rgba(30,30,30,0.4)'; g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); }
   CONC = canvasTex(c, { repeat: true });
+  CONC.userData.shared = true;
   return CONC;
 }
 
@@ -125,6 +128,7 @@ export function sheetTex() {
   g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, 126, 256, 2);
   for (let k = 0; k < 16; k++) { g.fillStyle = `rgba(70,60,50,${R() * 0.08})`; g.fillRect(R() * 256, R() * 256, 6 + R() * 20, 40 + R() * 90); }
   SHEET = canvasTex(c, { repeat: true });
+  SHEET.userData.shared = true;
   return SHEET;
 }
 
@@ -143,6 +147,7 @@ export function claddingTex() {
     g.fillStyle = grd; g.fillRect(x * 128, y * 64, 128, 64);
   }
   CLAD = canvasTex(c, { repeat: true });
+  CLAD.userData.shared = true;
   return CLAD;
 }
 
@@ -166,6 +171,7 @@ export function glazingTex(lit = 0.12) {
   }
   g.fillStyle = '#aeb3b8'; g.fillRect(0, 0, 512, 6); g.fillStyle = '#3b4148'; g.fillRect(0, 202, 512, 54); g.fillStyle = '#aeb3b8'; g.fillRect(0, 202, 512, 4); g.fillRect(0, 250, 512, 6);
   const t = canvasTex(c, { repeat: true });
+  t.userData.shared = true;
   GLAZ.set(lit, t);
   return t;
 }
@@ -184,6 +190,7 @@ export function flagAtlas() {
     else for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? a : b; g.fillRect(x + i * 16, j * 16, 16, 16); }
   });
   FLAGS = canvasTex(c);
+  FLAGS.userData.shared = true;
   return FLAGS;
 }
 
@@ -205,5 +212,6 @@ export function screenTex() {
   cols.forEach((col, k) => { g.fillStyle = col; g.fillRect(20, 24 + k * 17, 4, 12); g.fillStyle = '#e8e8e8'; g.fillText(`${k + 1}  ${['VAR', 'DUA', 'ARA', 'SJO', 'FAB', 'MAR', 'BRA', 'SAL'][k]}`, 30, 30 + k * 17); });
   g.fillStyle = '#e10600'; g.fillRect(380, 14, 118, 26); g.fillStyle = '#fff'; g.font = 'italic 900 12px Arial'; g.fillText('KERBSTONE · LIVE', 386, 27);
   SCREEN = canvasTex(c);
+  SCREEN.userData.shared = true;
   return SCREEN;
 }

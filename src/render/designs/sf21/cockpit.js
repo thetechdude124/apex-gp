@@ -23,6 +23,7 @@ function assembly(parent) {
 
 export function sf21Cockpit(body, spin, team) {
   const k=workshop([0xaf0919,0xc40012,0xffcd0a],false);
+  k.noShadow = true;
   const hardware=fittings(k), {m}=k;
   m.indicator=new T.MeshBasicMaterial({color:0x4eff95});
   m.cloth=new T.MeshStandardMaterial({color:0xdb1019,emissive:0x6b080f,roughness:.94});

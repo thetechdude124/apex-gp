@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {register} from 'node:module';
+import { registerThree } from './three-loader.mjs';
 import {SCUDERIA, CARS, defaultDesign} from '../src/render/designs/catalog.js';
 import {vehicleId, carParams} from '../src/sim/vehicles.js';
 import {cleanProfile} from '../src/net/session.js';
 
-register('./three-loader.mjs',import.meta.url);
+registerThree();
 const {Box3}=await import('three');
 const {buildDesign,distantDesign}=await import('../src/render/designs/index.js');
 const {tireHalfWidth}=await import('../src/render/designs/wheels.js');

@@ -88,6 +88,7 @@ export function workshop(colors, low, number, partner, density = 0, fine = 1, de
   const m = finish(colors, low);
   const batches = new Map(), own = new Set(Object.values(m));
   const body = new T.Group();
+  let kit;
   const add = (mat, g) => {
     if (!mat) throw new Error("Missing finish");
     if (!batches.has(mat)) batches.set(mat, []);
@@ -106,7 +107,7 @@ export function workshop(colors, low, number, partner, density = 0, fine = 1, de
       geom.computeBoundingSphere();
       let size = geom.boundingSphere.radius;
       for (let o = group; o; o = o.parent) size *= Math.max(Math.abs(o.scale.x), Math.abs(o.scale.y), Math.abs(o.scale.z));
-      mesh.castShadow = size > .04 && !mat.transparent && !mat.emissive?.getHex();
+      mesh.castShadow = !kit.noShadow && size > .04 && !mat.transparent && !mat.emissive?.getHex();
       mesh.receiveShadow = true;
       group.add(mesh); meshes.set(mat, mesh); own.add(geom);
     }
@@ -221,5 +222,6 @@ export function workshop(colors, low, number, partner, density = 0, fine = 1, de
   }
   const ink=new T.Color(colors[0]);
   const contrast=ink.r*.21+ink.g*.72+ink.b*.07>.47 ? '#101725' : '#fff';
-  return { body, m, low, distant: !!density, colors, contrast, number, partner, surface, loft, box, oval, rod, tube, plate, graphic, label, add, count, flush, dispose, own };
+  kit = { body, m, low, distant: !!density, colors, contrast, number, partner, noShadow: false, surface, loft, box, oval, rod, tube, plate, graphic, label, add, count, flush, dispose, own };
+  return kit;
 }

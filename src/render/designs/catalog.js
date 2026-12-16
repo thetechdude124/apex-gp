@@ -34,7 +34,7 @@ export function previewName(id,choice) {
   return id+'-current';
 }
 export function previewUrl(id,choice) {
-  return new URL('../../../showroom/previews/'+previewName(id,choice)+'.webp?v=37',import.meta.url).href;
+  return new URL('../../../showroom/previews/'+previewName(id,choice)+'.webp?v=48',import.meta.url).href;
 }
 
 export function validPick(id, index) {

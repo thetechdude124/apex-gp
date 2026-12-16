@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
 import { defaultDesign } from '../src/render/designs/catalog.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
 
-register('./three-loader.mjs', import.meta.url);
+registerThree();
 const { Box3, Group, PerspectiveCamera } = await import('three');
 const { buildDesign, distantDesign, hasRivalShells } = await import('../src/render/designs/index.js');
 const { fitRival, prepareRivals, RIVAL_RANGES } = await import('../src/render/rivals.js');

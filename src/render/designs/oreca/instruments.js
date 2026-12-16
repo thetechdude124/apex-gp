@@ -36,11 +36,16 @@ function strip(mode) {
   for(let i=0;i<15;i++) {
     const x=18+34*i;
     const color=mode==='shift'?'#52a4ff':i<5?'#00fb72':i<9?'#ffb500':i<13?'#ff273a':'#37acff';
+    if(mode!=='off') {
+      g.beginPath();
+      g.roundRect(x-15,2,30,28,11);
+      g.fillStyle=color+'48';
+      g.fill();
+    }
     g.beginPath();
     g.roundRect(x-12,5,24,22,9);
-    g.shadowColor=color;g.shadowBlur=mode==='off'?0:10;
     g.fillStyle=mode==='off'?'#242b34':color;
-    g.fill();g.shadowBlur=0;
+    g.fill();
     if(mode!=='off') {g.fillStyle='#ffffffbb';g.fillRect(x-6,9,12,4);}
   }
   strips.set(mode,canvas);

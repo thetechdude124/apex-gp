@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>KERBSTONE GP</title>
-<link rel="icon" href="./assets/apex-gp.svg">
+<link rel="icon" href="./assets/apex-gp.svg?v=48">
 <style>
   :root { --red: #e10600; --bg: rgba(12, 14, 20, 0.82); --line: rgba(255,255,255,0.12); }
   * { box-sizing: border-box; }
@@ -877,7 +877,7 @@
     icon.src = new URL('./assets/apex-gp.svg', link.href).href;
   } else {
     try {
-      await import('./src/main.js');
+      await import('./src/main.js?v=48');
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
     } catch (error) {

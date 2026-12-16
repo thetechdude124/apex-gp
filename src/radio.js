@@ -67,19 +67,33 @@ export class Radio {
   // The recordings come as one bundle (assets/radio/pack.bin, see tools/radio/pack.mjs), fetched once
   // when the session starts. Until it has arrived (or if it never does) a clip is fetched on its own.
   bytes(id) {
+    if (this.clips.has(id)) return this.clips.get(id);
+    if (this.packReady) {
+      return this.packReady.then(() => {
+        if (this.clips.has(id)) return this.clips.get(id);
+        if (this.packOk) return null;
+        return this._fetchClip(id);
+      });
+    }
+    return this._fetchClip(id);
+  }
+  _fetchClip(id) {
     if (!this.clips.has(id)) this.clips.set(id, fetch(new URL(`${id}.mp3`, BASE)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(id)))).catch(() => { this.clips.delete(id); return null; }));
     return this.clips.get(id);
   }
   clip(id) {
-    if (!this.decoded.has(id)) this.decoded.set(id, Promise.resolve(this.bytes(id)).then((b) => (b ? this.audio.ctx.decodeAudioData(b.slice(0)) : null)).catch(() => null).then((buf) => { if (!buf) this.decoded.delete(id); return buf; }));
+    if (!this.decoded.has(id)) this.decoded.set(id, Promise.resolve(this.bytes(id)).then((b) => (b && this.audio.ctx ? this.audio.ctx.decodeAudioData(b.slice(0)) : null)).catch(() => null).then((buf) => { if (!buf) this.decoded.delete(id); return buf; }));
     return this.decoded.get(id);
   }
   preload() {
     if (this.loaded || typeof fetch === 'undefined') return;
     this.loaded = true;
-    Promise.all([fetch(new URL('pack.json', BASE)).then((r) => r.json()), fetch(new URL('pack.bin', BASE)).then((r) => r.arrayBuffer())])
-      .then(([at, bin]) => { for (const id in at) this.clips.set(id, bin.slice(at[id][0], at[id][0] + at[id][1])); })
-      .catch(() => { /* no bundle: clips are fetched one by one as they are needed */ });
+    this.packReady = Promise.all([
+      fetch(new URL('pack.json?v=48', BASE)).then((r) => (r.ok ? r.json() : Promise.reject(new Error('pack.json')))),
+      fetch(new URL('pack.bin?v=48', BASE)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('pack.bin')))),
+    ])
+      .then(([at, bin]) => { this.packOk = true; for (const id in at) this.clips.set(id, bin.slice(at[id][0], at[id][0] + at[id][1])); })
+      .catch(() => { this.packOk = false; /* no bundle: clips are fetched one by one if available */ });
   }
 
   // A message is live or it is nothing: there is no queue, and he never waits for a recording. If

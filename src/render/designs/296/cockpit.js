@@ -195,6 +195,7 @@ function consolePanel(k,{bolt}) {
 export function ferrariCockpit(body,spin,team,car,fine) {
   const accent=team.color2 || '#ef232c';
   const k=workshop(['#b51119',accent,accent],false,null,null,0,fine);
+  k.noShadow = true;
   const hardware=fittings(k);
   const {body:dash,m,rod}=k;
   m.metal.emissive.set(0x4e5159);

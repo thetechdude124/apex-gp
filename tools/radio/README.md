@@ -22,7 +22,7 @@ The voice is synthetic: [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (o
 
    Only lines whose words changed are recorded again; recordings for lines that no longer exist are removed. `--voice` and `--speed` pick another voice (add `--all` to redo everything).
 
-The last command bundles the clips into `assets/radio/pack.bin`, which is what the game loads (one request instead of hundreds).
+The last command bundles the clips into `assets/radio/pack.bin` and `assets/radio/pack.json`, which is what the game loads (one request instead of hundreds). Loose `assets/radio/*.mp3` files and `assets/radio/index.json` are gitignored; commit only `pack.bin` and `pack.json`.
 
 The test suite fails if a phrase has no recording or is missing from the bundle.
 

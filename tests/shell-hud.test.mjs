@@ -2,13 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// --- a document just big enough for hud.js: every element remembers what was written to it
+import { createCanvasContext } from './canvas-mock.mjs';
 const writes = {};
 function element(id) {
   const el = { id, style: {}, dataset: {}, hidden: false, className: '', width: 300, height: 200, parentElement: { hidden: false },
     classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
     appendChild() {}, querySelectorAll: () => [], setAttribute() {},
-    getContext: () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }) };
+    getContext: () => createCanvasContext(el) };
   for (const prop of ['innerHTML', 'textContent']) {
     let value = '';
     Object.defineProperty(el, prop, { get: () => value, set(v) { value = String(v); writes[id] = (writes[id] || 0) + 1; } });

@@ -3,7 +3,7 @@
 // the track is clear, flashing yellow before a stopped car, "SC" with the safety car out, green
 // where the track is clear again. What each one shows comes from race.flagAt.
 import * as THREE from 'three';
-import { buildClassicCar } from './carmodel.js';
+import { buildCar } from './carmodel.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
 const EVERY = 280; // metres between panels
@@ -62,9 +62,11 @@ export function buildFlagPanels(root, T) {
 // The safety car: a road-going GT with a light bar on the roof. It is not one of the race's cars;
 // the race moves it (race.sc) and this only draws it there.
 export function buildSafetyCar(scene, team) {
-  const mesh = buildClassicCar(team, 0, '#2a2a2a', 'ashford'); // Keep the road car under the light bar.
+  const mesh = buildCar(team, 0, '#2a2a2a', 'ashford', false);
   const bar = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.9), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }));
+  const baseGeo = new THREE.BoxGeometry(0.16, 0.05, 0.9);
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+  const base = new THREE.Mesh(baseGeo, baseMat);
   const lampGeo = new THREE.BoxGeometry(0.14, 0.07, 0.36);
   const lamps = [-0.24, 0.24].map((z) => { const m = new THREE.Mesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xff9a00, toneMapped: false })); m.position.set(0, 0.06, z); bar.add(m); return m; });
   bar.add(base);
@@ -89,6 +91,11 @@ export function buildSafetyCar(scene, team) {
       const on = Math.floor(now * 4) % 2;
       lamps.forEach((l, k) => l.material.color.setHex(!c.lights ? 0x10e060 : k === on ? 0xffa200 : 0x3a2400)); // amber while it leads; green when it is about to come in
     },
-    dispose() { scene.remove(mesh); mesh.userData.dispose?.(); },
+    dispose() {
+      scene.remove(mesh);
+      baseGeo.dispose(); baseMat.dispose(); lampGeo.dispose();
+      for (const l of lamps) l.material.dispose();
+      mesh.userData.dispose?.();
+    },
   };
 }

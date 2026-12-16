@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Records the race engineer's lines with the Kokoro voice model (see README.md).
 
-  node --experimental-default-type=module tools/radio/list.mjs > clips.json
+  node tools/radio/list.mjs > clips.json
   python tools/radio/render.py clips.json <model dir> assets/radio [--voice bm_george] [--speed 1.1] [--pitch 0.95] [--only id,id]
 
 Each clip is trimmed of silence, set to the same loudness and written as a small mono mp3.

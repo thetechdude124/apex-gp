@@ -17,6 +17,7 @@ export function cadillacFov(setting,aspect) {
 export function cadillacCockpit(body,spin,team,car,fine=1) {
   const accent=team.color2 || '#e12d3f';
   const k=workshop([team.color,accent,accent],false,null,null,0,fine);
+  k.noShadow = true;
   const hardware=fittings(k), {m}=k;
   const dash=k.body;
   dash.position.set(...car.eye);

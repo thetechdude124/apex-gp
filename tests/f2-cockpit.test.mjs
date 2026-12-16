@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {register} from 'node:module';
+import { registerThree } from './three-loader.mjs';
+import { mockDocument } from './canvas-mock.mjs';
 import {TEAMS} from '../src/teams.js';
 import {carParams} from '../src/sim/vehicles.js';
 
-register('./three-loader.mjs',import.meta.url);
+registerThree();
 const {f2Readings} = await import('../src/render/designs/f2/display.js');
 const {buildCar, fitShowroomDriver} = await import('../src/render/carmodel.js');
 const {showModel} = await import('../showroom/models.js');
 const {Mirror} = await import('../src/render/mirror.js');
 const {Studio} = await import('../showroom/studio.js');
 const {Vector3, PerspectiveCamera, Raycaster} = await import('three');
-const ctx = new Proxy({measureText:s=>({width:7*String(s).length}), createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};}},
-  {get:(o,key)=>key in o ? o[key] : ()=>ctx});
-globalThis.document = {createElement:()=>({getContext:()=>ctx})};
+
+globalThis.document = mockDocument();
 
 function drive() {
   const body = {p:carParams('formB'),gear:5,rpm:8463,speed:()=>50,compound:'W',tyreWear:.18};

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
+import { mockDocument } from './canvas-mock.mjs';
 import { SCUDERIA } from '../src/render/designs/catalog.js';
 import { carParams } from '../src/sim/vehicles.js';
 
-register('./three-loader.mjs',import.meta.url);
+registerThree();
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
 const { Mirror } = await import('../src/render/mirror.js');
@@ -12,9 +13,8 @@ const { ferrariReadings } = await import('../src/render/designs/sf21/instruments
 const { sf21Fov } = await import('../src/render/designs/sf21/cockpit.js');
 const { PerspectiveCamera, Vector3, Raycaster } = await import('three');
 
-const ctx = new Proxy({measureText:s=>({width:7*String(s).length}), createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};}},
-  {get:(o,k)=> k in o ? o[k] : () => ctx});
-globalThis.document = {createElement:()=>({getContext:()=>ctx})};
+
+globalThis.document = mockDocument();
 globalThis.Path2D = class {};
 
 function sample() {

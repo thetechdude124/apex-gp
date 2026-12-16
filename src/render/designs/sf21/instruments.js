@@ -41,13 +41,16 @@ export function paintDisplay(g, data) {
     g.fillText(word,x,y,w);
   };
   const lamp = (x,y,lit,ink) => {
+    if (lit) {
+      g.beginPath();
+      g.arc(x,y,15,0,2*Math.PI);
+      g.fillStyle=ink+'48';
+      g.fill();
+    }
     g.beginPath();
     g.arc(x,y,11,0,2*Math.PI);
     g.fillStyle=lit ? ink : '#27303a';
-    g.shadowColor=ink;
-    g.shadowBlur=lit ? 12 : 0;
     g.fill();
-    g.shadowBlur=0;
     if (lit) rect(x-5,y-7,10,6,'#ffffffaa');
   };
   g.textAlign='center';

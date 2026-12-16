@@ -45,13 +45,16 @@ export function paint(g, d) {
   for (let i=0; i<15; i++) {
     const ink = d.shift ? '#72b5ff' : i<5 ? '#00f798' : i<10 ? '#ffc331' : '#ff3143';
     const lit = d.shift || i < d.leds, x = 12 + 44*i;
+    if (lit) {
+      g.beginPath();
+      g.roundRect(x-3,3,38,28,9);
+      g.fillStyle = ink + '48';
+      g.fill();
+    }
     g.beginPath();
     g.roundRect(x,6,32,22,7);
     g.fillStyle = lit ? ink : '#1c2a34';
-    g.shadowColor = ink;
-    g.shadowBlur = lit ? 12 : 0;
     g.fill();
-    g.shadowBlur = 0;
     if (lit) box(x+5,9,22,4,'#ffffff99');
   }
   box(258,39,156,192,d.shift ? '#095ad6' : '#063936');

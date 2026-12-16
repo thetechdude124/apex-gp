@@ -18,7 +18,7 @@ const cars = {
 const cameras = ['T-cam', 'Cockpit', 'Chase', 'Far chase', 'Trackside'];
 const query = new URLSearchParams(location.search);
 const requestedCar = vehicleId(query.get('car'));
-const artwork = id => './cars/' + id + '.webp?v=37';
+const artwork = id => '../showroom/previews/' + id + '-current.webp?v=48';
 const first = Object.hasOwn(cars, requestedCar) ? requestedCar : 'formA';
 // Links shared before round two already contain a numbered option.
 const legacyLink = query.has('opt') && !query.has('round');
@@ -66,7 +66,7 @@ function ranks(car = carId) {
   return review['round' + round][car] || [null, null];
 }
 function rankingSummary() {
-  const short = { formA: 'formA', formB: 'formB', proto1: 'proto1', proto2: 'proto2', falke: 'por', marlow: 'mcl', volante: 'fer', ashford: 'am', mercedes: 'Ironthrush' };
+  const short = { formA: 'formA', formB: 'formB', proto1: 'proto1', proto2: 'proto2', falke: 'flk', marlow: 'mrw', volante: 'vol', ashford: 'ash', mercedes: 'tol' };
   return Object.keys(cars).map(car => {
     const keys = ranks(car).map(id => ROUNDS[round][car].findIndex(v => v.id === id) + 1 || '–');
     return short[car] + ': ' + (keys[1] && keys[1] !== '–' ? keys.join(', ') : keys[0] || '–');
@@ -334,7 +334,7 @@ $('export').onclick = () => {
   const data = { reviewer: review.name || '', date: new Date().toISOString(), picks, notes: review.notes, round2: review.round2, round3: review.round3, round, rankings: rankingSummary() };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  a.download = 'apex-engine-review.json';
+  a.download = 'kerbstone-engine-review.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };

@@ -121,7 +121,7 @@ function onboardSource({ model, bank, engine }) {
   return { name:'falke', load:() => loadOnboard(model), revision:onboardRevision };
 }
 
-export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
+export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js?v=48', import.meta.url) }) {
   let bank = null;
   // Every engine is synthesized. The recorded banks that some voices used were built from other people's
   // recordings and are not shipped; their loaders stay only so a bank made from our own recordings can be
@@ -141,15 +141,15 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
       voice = { ...voice, onboard: false };
     }
   }
-  if (!bank) await loadWorklet(ctx, voice.measured ? new URL('./orders-worklet.js', workletUrl) : workletUrl);
-  const tone = !bank && !voice.measured && voice.tone;
-  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : bank || voice.measured || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
+  if (!bank) await loadWorklet(ctx, workletUrl);
+  const tone = !bank && voice.tone;
+  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : bank || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
   if (bank && voice.onboard.finalTeeth) v.trans = { ...v.trans, finalTeeth: voice.onboard.finalTeeth };
   // A mid-lap comparison starts at the running engine's speed and load.
   const start = { rpm: initial ? initial.rpm * scale : v.rpmIdle, load: initial?.throttle ?? 0, pitch: initial?.pitch ?? 1 };
-  const node = new AudioWorkletNode(ctx, bank ? 'apex-' + source.name : voice.measured ? 'apex-orders' : 'apex-engine', {
+  const node = new AudioWorkletNode(ctx, bank ? 'apex-' + source.name : 'apex-engine', {
     numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], parameterData: start,
     processorOptions: { voice: v, bank, seed: Math.floor(Math.random() * 2 ** 32), start },
   });

@@ -88,7 +88,8 @@ export class ArdennesExit {
   }
 
   sample(values, s) {
-    const u = Math.min(s, this.merge) - this.enduranceGate, i = Math.min(Math.floor(u), values.length - 2);
+    const u = Math.max(0, Math.min(s, this.merge) - this.enduranceGate);
+    const i = Math.max(0, Math.min(Math.floor(u), values.length - 2));
     return values[i] + (values[i + 1] - values[i]) * (u - i);
   }
 
@@ -128,9 +129,9 @@ export class ArdennesExit {
   }
 
   point(s, offset = 0) {
-    const d = s - this.start,
-      i = Math.min(Math.floor(d), this.centres.length - 2),
-      f = d - i;
+    const d = Math.max(0, s - this.start),
+      i = Math.max(0, Math.min(Math.floor(d), this.centres.length - 2)),
+      f = Math.max(0, Math.min(1, d - i));
     return this.centres[i]
       .clone()
       .lerp(this.centres[i + 1], f)

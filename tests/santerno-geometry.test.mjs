@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
 import { santerno } from '../src/sim/track_santerno.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { trapCols } from '../src/sim/santerno_surface.js';
 
-register('./three-loader.mjs', import.meta.url);
+registerThree();
 const { profileStrip } = await import('../src/render/ribbons.js');
 const { buildSanternoShoulders, castings } = await import('../src/render/santerno/road.js');
 const { Batch } = await import('../src/render/batch.js');

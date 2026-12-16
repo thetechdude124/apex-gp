@@ -11,6 +11,7 @@ import { evoWheel, racingSleeve } from './wheel.js';
 export function evoCockpit(body, spin, team, car, fine) {
   const accent = team.color2 || '#ff8a00';
   const k = workshop([team.color,accent,'#f52d24'],false,0,null,0,fine);
+  k.noShadow = true;
   const hardware = fittings(k);
   k.body.position.set(...car.eye);
   k.body.rotation.y = -PI/2;

@@ -10,6 +10,7 @@ import { racingWheel } from './wheel.js';
 export function porscheCockpit(body, spin, team, car) {
   const accent = team.color2 || '#e82837';
   const k = workshop([team.color,accent,accent],false);
+  k.noShadow = true;
   const hardware = fittings(k);
   const dash = k.body;
   dash.position.set(...car.eye);

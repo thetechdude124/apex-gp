@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
+import { mockDocument } from './canvas-mock.mjs';
 import { TEAMS } from '../src/teams.js';
 import { carParams } from '../src/sim/vehicles.js';
 import { Recorder } from '../src/replay.js';
 
-register('./three-loader.mjs',import.meta.url);
+registerThree();
 const { readings } = await import('../src/render/designs/porsche/instruments.js');
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
 const { DynamicDrawUsage, PerspectiveCamera, Quaternion, Vector3 } = await import('three');
 
 // Exercise real meshes and texture uploads with the same canvas stub as livery.test.
-const ctx = new Proxy({ measureText:s=>({width:7*String(s).length}), createImageData(w,h) { return {data:new Uint8ClampedArray(w*h*4)}; } },
-  { get:(o,k) => k in o ? o[k] : () => ctx });
-globalThis.document = {createElement:()=>({getContext:()=>ctx})};
+
+globalThis.document = mockDocument();
 
 function drive() {
   const body = { p:carParams('falke'), rpm:8120, gear:4, speed(){return this.vx;},

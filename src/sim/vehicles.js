@@ -104,11 +104,12 @@ const gtCars = Object.keys(VEHICLES).filter((id) => VEHICLES[id].classId === 'gt
 
 // Fill the other classes first to maximize variety on short mixed grids.
 export function rivalVehicle(index, playerCar, mixed) {
-  const ownClass = VEHICLES[vehicleId(playerCar)].classId;
+  const playerId = vehicleId(playerCar);
+  const ownClass = VEHICLES[playerId].classId;
   const classes = mixed ? [...Object.keys(CLASSES).filter((id) => id !== ownClass), ownClass] : [ownClass];
   const cls = classes[index % classes.length];
   if (cls !== 'gtc') return cls;
-  const offset = Math.max(0, gtCars.indexOf(playerCar) + 1);
+  const offset = Math.max(0, gtCars.indexOf(playerId) + 1);
   return gtCars[(Math.floor(index / classes.length) + offset) % gtCars.length];
 }
 

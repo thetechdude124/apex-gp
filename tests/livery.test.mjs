@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
+import { mockDocument } from './canvas-mock.mjs';
 import { VEHICLES } from '../src/sim/vehicles.js';
 import { TEAMS } from '../src/teams.js';
 
-register('./three-loader.mjs', import.meta.url);
+registerThree();
 // Full-detail cars paint carbon weave and lettering on canvases: a do-nothing 2D context will do.
-const ctx = new Proxy({ measureText:s=>({width:7*String(s).length}) }, { get: (o, k) => (k in o ? o[k] : () => ctx), set: (o, k, v) => { o[k] = v; return true; } });
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+
+globalThis.document ??= mockDocument();
 globalThis.Path2D ??= class {}; // SF21 vector artwork, consumed by the same canvas mock.
 const { buildDesign } = await import('../src/render/designs/index.js');
 const { defaultDesign } = await import('../src/render/designs/catalog.js');
@@ -29,6 +30,17 @@ test('rivals and the player wear their team livery on the body and on every dist
         assert.equal(u.livStyle.value, STYLES.indexOf(team.livery.style));
         assert.ok(u.livFrame.value.y > 1.5 && u.livFrame.value.w > .3 && u.livHalf.value > .5, id + ' frame');
         assert.equal(typeof mat.onBeforeCompile, 'function');
+        const shader = {
+          uniforms: {},
+          vertexShader: '#include <common>\n#include <begin_vertex>',
+          fragmentShader: '#include <common>\n#include <color_fragment>',
+        };
+        mat.onBeforeCompile(shader);
+        assert.equal(shader.uniforms.livStyle, u.livStyle, id + ' uniform');
+        assert.ok(shader.uniforms.livDecal?.value, id + ' decal uniform');
+        assert.match(shader.vertexShader, /vLivP/, id + ' vertex hook');
+        assert.match(shader.fragmentShader, /livPaint\(/, id + ' fragment hook');
+        if (mat === shellMaterial) assert.match(shader.fragmentShader, /vMapUv\.x/, id + ' shell hook');
       }
       assert.equal(shellMaterial.userData.liveryShell, true);
       rig.userData.dispose();

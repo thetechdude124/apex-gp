@@ -35,7 +35,7 @@ function horizon(root, mats, night, heightAt) {
   B.flush(root, () => ({ cast: false, receive: false }));
 }
 
-export function floodlights(root, T, mats, night, heightAt, clear, bridges) {
+export function floodlights(root, T, mats, night, heightAt, clear, bridges, pavement = null) {
   const B = new Batch(), lamps = floodlightBatch(B, mats, night);
   const posts = [];
   root.userData.lightPosts = posts;
@@ -81,5 +81,64 @@ export function floodlights(root, T, mats, night, heightAt, clear, bridges) {
     B.flush(root, () => ({ cast: !night, receive: false }));
   }
   lamps.addFlares(root);
+  if (night) {
+    // Real overhead floodlight pools following the car plus a baked track lightmap
+    // driven by the actual stadium mast positions, keeping the surrounding desert dark.
+    const smooth = THREE.MathUtils.smoothstep;
+    const sources = posts.map(([x, z]) => [x, z]);
+    for (let i = 0; i <= 14; i += 2) sources.push([18, 271 - i * 322 / 15]);
+    const roadGlow = (i) => {
+      const tx = T.x[i], tz = -T.y[i];
+      let sum = 0.55;
+      for (let k = 0; k < sources.length; k++) {
+        const dx = tx - sources[k][0], dz = tz - sources[k][1];
+        const d2 = dx * dx + dz * dz;
+        if (d2 < 95 * 95) sum += 2.2 / (1 + d2 / (36 * 36));
+      }
+      return Math.min(4.6, sum);
+    };
+    const count = 2 * Math.round(T.length / 72), step = T.length / count;
+    const pools = Array.from({ length: count }, (_, k) => {
+      const s = k * step, o = T.pit.pos(s, k % 2 ? -7 : 7);
+      return { position: new THREE.Vector3(o.x, o.h + 24, -o.y), intensity: 260 * roadGlow(o.i) };
+    });
+    const lights = [0, 1].map(() => new THREE.PointLight(0xedf4ff, 0, 74));
+    root.add(...lights);
+    root.userData.updateFloodlights = s => {
+      const f = s / step, start = Math.floor(f);
+      for (let i = start; i <= start + 1; i++) {
+        const lamp = lights[i & 1], src = pools[((i % count) + count) % count];
+        lamp.position.copy(src.position);
+        lamp.intensity = src.intensity * (1 - smooth(Math.abs(f - i), 0.45, 1));
+      }
+    };
+    if (pavement?.venue && pavement.surfaces) {
+      const peak = 4.6, data = new Uint8Array(T.N * 4);
+      for (let i = 0; i < T.N; i++) {
+        const v = Math.min(1, roadGlow(i) / peak) * 255;
+        data.set([v, v * 0.98, v * 0.94, 255], i * 4);
+      }
+      const map = new THREE.DataTexture(data, 1, T.N);
+      map.wrapT = THREE.RepeatWrapping;
+      map.minFilter = map.magFilter = THREE.LinearFilter;
+      map.offset.y = 0.5 / T.N;
+      map.needsUpdate = true;
+      root.addEventListener('removed', () => map.dispose());
+      const { venue, surfaces, grid, finish } = pavement;
+      venue.floodlights = true;
+      venue.lightPavement = (mat, metresPerTile, strength = 1) => {
+        if (!mat) return;
+        mat.lightMap = map.clone();
+        mat.lightMap.repeat.y = metresPerTile / T.length;
+        mat.lightMapIntensity = peak * strength;
+      };
+      venue.lightPavement(surfaces.track, 7, 0.85);
+      venue.lightPavement(surfaces.run, 7, 0.72);
+      venue.lightPavement(surfaces.line, 12);
+      venue.lightPavement(surfaces.verge, 14, 0.25);
+      venue.lightPavement(grid, 0);
+      venue.lightPavement(finish, 0);
+    }
+  }
   horizon(root, mats, night, heightAt);
 }

@@ -1,6 +1,6 @@
 // One D1 database for all boards. build.mjs appends the circuit rules and default export.
 const game = 'https://thetechdude124.github.io/apex-gp/';
-const allowed = origin => origin === new URL(game).origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+const allowed = origin => typeof origin === 'string' && (origin === new URL(game).origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
 const digest = async value => {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
@@ -67,6 +67,7 @@ async function readBody(request, max) {
 }
 
 export function createWorker({ circuits, cars, wings }) {
+  const ghostHits = new Map();
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
@@ -86,6 +87,12 @@ export function createWorker({ circuits, cars, wings }) {
       if (request.method !== 'POST') return fail('method', 405);
       const db = env.DB, sql = (q, ...args) => db.prepare(q).bind(...args);
       if (action === 'ghost') {
+        const now = Date.now(), ipKey = request.headers.get('CF-Connecting-IP') || 'unknown';
+        const hit = ghostHits.get(ipKey) || { n: 0, t: now };
+        if (now - hit.t > 60000) { hit.n = 0; hit.t = now; }
+        if (++hit.n > 60) return fail('rate', 429);
+        if (ghostHits.size > 1024) { for (const [k, v] of ghostHits) if (now - v.t > 60000) ghostHits.delete(k); }
+        ghostHits.set(ipKey, hit);
         const row = await sql('SELECT name, vehicle, downforce, ms, ghost FROM times WHERE board=? AND ghost IS NOT NULL', board).first();
         if (!row) return fail('empty', 404);
         const { ghost, ...info } = row;
@@ -102,8 +109,8 @@ export function createWorker({ circuits, cars, wings }) {
       const now = Date.now(), expiry = now - 1800000;
       if (action === 'start') {
         const ticket = crypto.randomUUID();
-        const ip = request.headers.get('CF-Connecting-IP');
-        const network = ip ? await digest(ip + '/' + Math.floor(now / 86400000)) : null;
+        const ip = request.headers.get('CF-Connecting-IP') || 'no-ip';
+        const network = await digest(ip + '/' + Math.floor(now / 86400000));
         const [, started] = await db.batch([
           sql('DELETE FROM starts WHERE started < ?', expiry),
           sql(`INSERT INTO starts(ticket,board,driver,network,started) SELECT ?,?,?,?,?
@@ -116,7 +123,7 @@ export function createWorker({ circuits, cars, wings }) {
 
       const { ticket, vehicle, downforce, ms, trace } = body, name = cleanName(body.name);
       if (!name || typeof ticket !== 'string' || ticket.length !== 36 || typeof vehicle !== 'string' ||
-          cars[vehicle]?.classId !== cls || !wings.includes(downforce) || !integer(ms) || ms < 1 || ms > 600000) return fail('lap');
+          !Object.hasOwn(cars, vehicle) || cars[vehicle].classId !== cls || !wings.includes(downforce) || !integer(ms) || ms < 1 || ms > 600000) return fail('lap');
       // Consume a matching start exactly once, allowing a little network jitter.
       const used = await sql(`UPDATE starts SET used=1 WHERE ticket=? AND driver=? AND board=? AND used=0
         AND started BETWEEN ? AND ?`, ticket, driver, board, expiry, now - ms + 2500).run();

@@ -1,5 +1,5 @@
 // Bundles every engineer clip into one file, so the game fetches them all in a single request:
-//   node --experimental-default-type=module tools/radio/pack.mjs
+//   node tools/radio/pack.mjs
 // assets/radio/pack.bin is the mp3s end to end; assets/radio/pack.json says where each one is.
 import fs from 'node:fs';
 import { allClips } from '../../src/radio-lines.js';

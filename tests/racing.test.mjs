@@ -526,12 +526,15 @@ test('changeable weather starts partway through a one-lap race or an open time t
 test('the engineer only speaks with information, live, and every phrase has a recording', async () => {
   const { Radio } = await import('../src/radio.js');
   const { allClips, gap, pos, named } = await import('../src/radio-lines.js');
-  const { existsSync } = await import('node:fs');
-  const ids = new Set(allClips().map((c) => c.id));
-  for (const id of ids) assert.ok(existsSync(new URL(`../assets/radio/${id}.mp3`, import.meta.url)), `no recording for ${id}`);
   const { readFileSync, statSync } = await import('node:fs');
+  const ids = new Set(allClips().map((c) => c.id));
   const pack = JSON.parse(readFileSync(new URL('../assets/radio/pack.json', import.meta.url)));
-  for (const id of ids) assert.equal(pack[id]?.[1], statSync(new URL(`../assets/radio/${id}.mp3`, import.meta.url)).size, `the bundle is out of date for ${id}: run tools/radio/pack.mjs`);
+  const binSize = statSync(new URL('../assets/radio/pack.bin', import.meta.url)).size;
+  for (const id of ids) {
+    const entry = pack[id];
+    assert.ok(Array.isArray(entry) && entry.length === 2 && entry[1] > 0 && entry[0] >= 0 && entry[0] + entry[1] <= binSize,
+      `missing or invalid radio bundle range for ${id}: run tools/radio/pack.mjs`);
+  }
   assert.deepEqual(gap(0.42), { id: 'gap_4', text: '0.4.' }); assert.equal(gap(1.23).id, 'gap_12'); assert.equal(gap(14.2).id, 'sec_14'); assert.equal(pos(4).text, 'P4.');
   assert.equal(named('ahead', { short: 'VAR' }).text, 'Gap to Varga ahead,'); assert.equal(named('ahead', { short: 'VAR', remote: true }).id, 'ahead_X');
   const said = [], radio = new Radio({});

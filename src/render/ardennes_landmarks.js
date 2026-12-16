@@ -59,6 +59,7 @@ function ardennesFloodHaloTex() {
   g.fillStyle = r; g.fillRect(0, 0, S, S);
   SPA_FLOOD_HALO = new THREE.CanvasTexture(c);
   SPA_FLOOD_HALO.colorSpace = THREE.SRGBColorSpace;
+  SPA_FLOOD_HALO.userData.shared = true;
   return SPA_FLOOD_HALO;
 }
 

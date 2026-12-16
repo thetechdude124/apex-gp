@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
+import { mockDocument } from './canvas-mock.mjs';
 import { ardennes } from '../src/sim/track_ardennes.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 
-register('./three-loader.mjs', import.meta.url);
+registerThree();
 const THREE = await import('three');
 const { buildBarriers } = await import('../src/render/barriers.js');
 const { buildBrakingBoards } = await import('../src/render/brakingBoards.js');
@@ -12,13 +13,8 @@ const { getVenue } = await import('../src/render/grandstand.js');
 const { buildArdennesRoad } = await import('../src/render/ardennes/road.js');
 
 // The builders draw procedural textures. Only the geometry needs to be real here.
-const pixels = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
-const ctx = new Proxy({
-  createImageData: pixels,
-  getImageData: (x, y, w, h) => pixels(w, h),
-  measureText: () => ({ width: 1 }),
-}, { get: (obj, key) => obj[key] ?? (() => ctx) });
-test.before(() => { globalThis.document = { createElement: () => ({ getContext: () => ctx }) }; });
+
+test.before(() => { globalThis.document = mockDocument(); });
 test.after(() => { delete globalThis.document; });
 
 // Sections share attributes, so check vertex usage across all their index buffers.

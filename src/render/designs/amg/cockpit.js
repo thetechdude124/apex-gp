@@ -11,6 +11,7 @@ import { amgMark } from './identity.js';
 export function amgCockpit(body, spin, team, car, fine) {
   const accent=team.color2 || '#db2632';
   const k=workshop([team.color,accent,accent],false,undefined,undefined,0,fine);
+  k.noShadow = true;
   const {m,rod}=k, hardware=fittings(k);
   m.chrome.emissive.set(0x797f88);
   m.metal.emissive.set(0x41454c);

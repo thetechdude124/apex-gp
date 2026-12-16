@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101114">
   <title>Showroom · Kerbstone GP</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath fill='%23c6ff40' d='M0 30 20 2h10l9 28H14l6-8h8l-3-11L11 30Z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./showroom.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath fill='%23c6ff40' d='M4 30 11 2h8L12 30zm10-14 14-14h9L23 15.5 37 30h-9L14 17z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./showroom.css?v=48">
   <script type="importmap">
     { "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }
   </script>
@@ -14,7 +14,7 @@
 <body>
   <header>
     <div class="logo" aria-label="Kerbstone GP">
-      <svg viewBox="0 0 53 34" fill="currentColor" aria-hidden="true"><path d="M0 32 23 2h10L11 32zm15 0L37 2h6l10 30H30l6-8h6l-3-10-13 18z"/></svg>
+      <svg viewBox="0 0 53 34" fill="currentColor" aria-hidden="true"><path d="M6 32 14 2h10L16 32zm13-16L35 2h12L30 16.5 47 32H35L19 18z"/></svg>
       <b>KERBSTONE<span>GP</span></b>
     </div>
     <span class="section">Showroom</span>
@@ -122,6 +122,6 @@
     <div class="submit-row"><button id="copy" class="outline"><i data-icon="copy"></i>Copy summary</button><button class="primary" id="download"><i data-icon="export"></i>Download JSON</button></div>
   </dialog>
   <div id="status" role="status" aria-live="polite"></div>
-  <script type="module" src="./showroom.js"></script>
+  <script type="module" src="./showroom.js?v=48"></script>
 </body>
 </html>

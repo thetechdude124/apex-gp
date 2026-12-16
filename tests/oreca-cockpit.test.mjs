@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
+import { registerThree } from './three-loader.mjs';
+import { mockDocument } from './canvas-mock.mjs';
 import { TEAMS } from '../src/teams.js';
 import { carParams } from '../src/sim/vehicles.js';
 import { seatFov, seatMotion } from '../src/render/designs/oreca/view.js';
 
-register('./three-loader.mjs',import.meta.url);
+registerThree();
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { wheelData } = await import('../src/render/designs/oreca/instruments.js');
 const { Mirror } = await import('../src/render/mirror.js');
 const { showModel } = await import('../showroom/models.js');
 const { DynamicDrawUsage, PerspectiveCamera, Quaternion, Raycaster, Vector3 } = await import('three');
 
-const ctx=new Proxy({measureText:s=>({width:7*String(s).length}), createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},
-  {get:(o,key)=>key in o ? o[key] : ()=>ctx});
-globalThis.document={createElement:()=>({getContext:()=>ctx})};
+
+globalThis.document = mockDocument();
 
 function drive() {
   const body={p:carParams('proto2'),rpm:8670,gear:4,speed:()=>55,compound:'M',tyreWear:.19,warm:1};

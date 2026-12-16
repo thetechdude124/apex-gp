@@ -1,16 +1,4 @@
-import { PI, cos, sin, mix, signedPow } from './surfaces.js';
-
-// Trace a seal and lens on the actual panel, with local coordinates for the
-// optics. The reflective bowl and light guide are separate from the emitter.
-export function lampCase(k,point,shape=.57) {
-  const {m,surface}=k;
-  const ring=(a,r,d)=>point(signedPow(cos(a*2*PI),shape)*r,signedPow(sin(a*2*PI),shape)*r,d);
-  surface(m.inner,64,3,(u,v)=>ring(u,1.044-.059*v,.001+.007*v));
-  surface(m.mesh,64,3,(u,v)=>ring(u,.986-.037*v,.009+.003*sin(v*PI)));
-  surface(m.lens,64,13,(u,v)=>ring(u,.955*(1-v),.009+.002*v));
-  if (!k.low) surface(m.cover,64,12,(u,v)=>ring(u,.986*v,.009+.036*(1-v**3)));
-  return ring;
-}
+import { PI, cos, sin, mix } from './surfaces.js';
 
 export function projector(k,point,x,y,rx,ry) {
   const {m,surface}=k;
@@ -33,48 +21,4 @@ export function projector(k,point,x,y,rx,ry) {
   shell(m.light,.398,.35,.027,.028);
   surface(m.light,24,5,(u,v)=>ring(u,.254*v,.032-.001*v*v));
   surface(m.chrome,14,2,(u,v)=>ring(.043+.293*u,.478+.039*v,.025));
-}
-
-// Small individual optical cells inside a shared lamp housing.
-export function led(k,point,x,y,rx,ry,lit=true) {
-  const {m,surface}=k;
-  const shape=(u,v,d)=>point(x+u*rx,y+v*ry,d);
-  surface(m.metal,4,4,(u,v)=>shape(2*u-1,2*v-1,.014+.005*(2*u-1)**2));
-  surface(lit?m.light:m.lens,5,4,(u,v)=>shape(1.61*u-.805,1.44*v-.72,.021+.002*sin(u*PI)));
-}
-
-// Project the perimeter onto the fairing. The optical cells themselves
-// sit on one inclined carrier so they stay round in a head-on view.
-export function prototypeLamp(k,spec,top,end) {
-  const {m,tube,surface}=k, {variant:v}=spec;
-  const cx=end-.206, width=.119;
-  const height=.109;
-  const [,cy,cz]=top(cx,.03), s=Math.sign(cz);
-  const skew=(v===3?.034:.018);
-  const at=(u,t,d=0)=>{
-    const x=cx-.137*t-skew*u;
-    const [px,y,z]=top(x,.024+u*.718*(1-.077*t));
-    const flat=Math.max(0,1-Math.max(Math.abs(u),Math.abs(t))**4);
-    return [px+.005+d*.81,mix(y,cy+height*t,flat)+.006+d*.64,
-      mix(z,cz+s*u*width,flat)];
-  };
-  const edge=lampCase(k,at,.387);
-  const guide=(lo,hi,r,mat,w)=>tube(mat,Array.from({length:45},(_,i)=>
-    edge(mix(lo,hi,i/44),r,.019)),w);
-  guide(.107,.413,.865,m.metal,.003);
-  // Paired, individually recessed endurance LED reflectors under a
-  // common lens. The lower cornering row has its own separator.
-  for(let j=0;j<3;j++) {
-    const y=.512-j*.497;
-    for(const x of [-.399,.188]) {
-      surface(m.mesh,8,4,(u,t)=>at(x+.542*(u-.5),y+.448*(t-.5),.014));
-      for(const dx of [-.126,.126]) {
-        projector(k,at,x+dx,y,.112,.145);
-      }
-    }
-    if(j<2) tube(m.inner,[at(-.68,y-.244,.019),at(.45,y-.244,.019)],.004);
-  }
-  guide(-.247,.074,.796,m.light,.005);
-  for(let j=0;j<5;j++) led(k,at,.622,.552-.253*j,.045,.057);
-  if(s>0) spec.lampAt=at(0,0,.036);
 }

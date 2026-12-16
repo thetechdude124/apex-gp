@@ -1,6 +1,6 @@
 // Online rooms with no relay server and no WebRTC: the public meeting points carry the game
 // themselves (MeshPath in src/net/link.js). Two fake MQTT brokers run in this process.
-//   node --experimental-default-type=module --test tests/net-mesh.test.mjs
+//   node --test tests/net-mesh.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
