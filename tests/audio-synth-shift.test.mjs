@@ -51,7 +51,7 @@ const rigFor = (ctx, car) => {
   return createRig(ctx, { voice: voiceFor(car, {}), car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: car !== 'formA' && car !== 'formB' }, out: ctx.createGain() });
 };
 
-test('every race voice is the synthesized engine with a tone map, and nothing is fetched for it', async () => {
+test('without audio decoding, every race voice has a synthesized engine with a tone map and no fetch', async () => {
   for (const car of Object.keys(PICKS)) {
     const ctx = fakeContext(), rig = await rigFor(ctx, car);
     assert.equal(rig.node.name, 'apex-engine', car);

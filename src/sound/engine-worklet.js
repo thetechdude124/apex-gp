@@ -20,7 +20,7 @@ class Engine extends AudioWorkletProcessor {
     return [['rpm', 1000], ['load', 0], ['cut', 0], ['gearHz', 0], ['finalHz', 0], ['drive', 0], ['pitch', 1], ['regen', 0]]
       .map(([name, defaultValue]) => ({ name, defaultValue, automationRate: 'k-rate' }));
   }
-  constructor({ processorOptions: { voice, seed = 22222, start } }) {
+  constructor({ processorOptions: { voice, seed = 22222, start, recording } }) {
     super();
     this.port.onmessage = ({ data }) => {
       if (data === 'stop') this.dead = true;
@@ -104,6 +104,11 @@ class Engine extends AudioWorkletProcessor {
     if (voice.turbo) {
       this.inlet = bandpass(voice.turbo.rush[0], 1);
       this.outlet = bandpass(voice.turbo.rush[1], 1.12);
+    }
+    if (recording) {
+      this.recording = recording;
+      this.loopCycles = this.phase * recording[recording.length - 1].hz; // vary the start for nearby cars
+      this.loopLow = 0;
     }
     if (voice.flatSix) this.initFlatSix(voice);
   }
@@ -685,12 +690,75 @@ class Engine extends AudioWorkletProcessor {
       s.final * secondary * (pressure + .16 * coast + .09));
   }
 
+  gearbox(gearT, finalT, force, cycles) {
+    const { trans, elec } = this.v, sr = sampleRate;
+    // Keep both mesh phases moving even while the gears are unloaded.
+    this.gearHz += (gearT - this.gearHz) * this.gearK;
+    this.finalHz += (finalT - this.finalHz) * this.gearK;
+    this.gear += this.gearHz * (1 + .004 * this.flow) / sr;
+    this.final += this.finalHz / sr;
+    if (this.gear >= 1) this.gear--;
+    if (this.final >= 1) this.final--;
+    let mesh;
+    if (trans.straight) {
+      mesh = this.straightCut(trans, force);
+    } else {
+      const torque = .14 + Math.abs(this.drive) * (.55 + .64 * force);
+      mesh = (this.gearHz > 20 ? Math.sin(this.gear * TAU) : 0) + .58 * Math.sin(this.final * TAU);
+      mesh *= clamp(this.finalHz / 220) * trans.gain * torque;
+    }
+    if (elec) {
+      this.motor += 2 * cycles * elec.order / sr;
+      if (this.motor >= 1) this.motor--;
+      mesh += Math.sin(TAU * this.motor) * (this.load * elec.drive + this.regen * elec.regen) * (.85 + .55 * this.grain);
+    }
+    return mesh;
+  }
+
+  loopSample({ hz, samples }) {
+    const index = (this.loopCycles * sampleRate / hz) % samples.length;
+    const i = Math.floor(index), next = i + 1 === samples.length ? 0 : i + 1;
+    return samples[i] + (samples[next] - samples[i]) * (index - i);
+  }
+
+  processRecording(outputs, p) {
+    const [engine, , , box] = outputs[0], loops = this.recording;
+    const pitch = p.pitch[0], gearT = p.gearHz[0] * pitch, finalT = p.finalHz[0] * pitch;
+    const rpmT = Math.max(500, p.rpm[0]), loadT = clamp(p.load[0]), cutT = clamp(p.cut[0]);
+    const limit = loops[loops.length - 1].hz;
+    const filter = pole(850 + 5900 * loadT);
+    for (let i = 0; i < engine.length; i++) {
+      this.rpm += (rpmT - this.rpm) * this.rpmK;
+      this.load += (loadT - this.load) * this.loadK;
+      this.cut += (cutT - this.cut) * this.cutK;
+      this.drive += (p.drive[0] - this.drive) * this.loadK;
+      this.regen += (p.regen[0] - this.regen) * this.loadK;
+
+      // Both cars reach the highest recorded pitch at their own limiter.
+      // A shared cycle counter keeps the loops moving through shifts, even
+      // outside the audible pair. Doppler affects playback, not loop selection.
+      const rf = this.rpm / this.v.rpmMax, hz = limit * rf;
+      this.loopCycles += hz * pitch / sampleRate;
+      let k = 0;
+      while (k < loops.length - 2 && loops[k + 1].hz < hz) k++;
+      const lo = loops[k], hi = loops[k + 1];
+      const mix = clamp((hz - lo.hz) / (hi.hz - lo.hz)) * Math.PI / 2;
+      const raw = this.loopSample(lo) * Math.cos(mix) + this.loopSample(hi) * Math.sin(mix);
+      this.loopLow += (raw - this.loopLow) * filter;
+      const level = (.28 + .22 * rf + .68 * this.load) * (1 - .84 * this.cut);
+      engine[i] = (this.loopLow + (raw - this.loopLow) * this.load) * level;
+      box[i] = this.gearbox(gearT, finalT, Math.abs(engine[i]), this.rpm / 120 * pitch);
+    }
+    return true;
+  }
+
   process(inputs, outputs, p) {
     if (this.dead) return false;
     if (this.asleep) return true;
     if (this.v.flatSix) return this.processFlatSix(outputs, p);
+    if (this.recording) return this.processRecording(outputs, p);
     const [exhaust, airbox, block, box, turbo] = outputs[0];
-    const { ex, pulse, cyl, trans, elec, turbo: tb } = this.v;
+    const { ex, pulse, cyl, turbo: tb } = this.v;
     const sr = sampleRate, size = exhaust.length, dt = size / sr;
     const rpmT = Math.max(500, p.rpm[0]), loadT = clamp(p.load[0]), cutT = clamp(p.cut[0]);
     const pitch = p.pitch[0], gearT = p.gearHz[0] * pitch, finalT = p.finalHz[0] * pitch;
@@ -838,27 +906,7 @@ class Engine extends AudioWorkletProcessor {
       this.tick *= this.tickDecay;
       block[i] = (tick(this.valves, valve) + tick(this.knock, valve) + .4 * body) * this.v.mech.gain;
 
-      // Keep both mesh phases moving even while the gears are unloaded.
-      this.gearHz += (gearT - this.gearHz) * this.gearK;
-      this.finalHz += (finalT - this.finalHz) * this.gearK;
-      this.gear += this.gearHz * (1 + .004 * this.flow) / sr;
-      this.final += this.finalHz / sr;
-      if (this.gear >= 1) this.gear--;
-      if (this.final >= 1) this.final--;
-      let mesh;
-      if (trans.straight) {
-        mesh = this.straightCut(trans, force);
-      } else {
-        const torque = .14 + Math.abs(this.drive) * (.55 + .64 * force);
-        mesh = (this.gearHz > 20 ? Math.sin(this.gear * TAU) : 0) + .58 * Math.sin(this.final * TAU);
-        mesh *= clamp(this.finalHz / 220) * trans.gain * torque;
-      }
-      if (elec) {
-        this.motor += 2 * cycles * elec.order / sr;
-        if (this.motor >= 1) this.motor--;
-        mesh += Math.sin(TAU * this.motor) * (load * elec.drive + this.regen * elec.regen) * (.85 + .55 * this.grain);
-      }
-      box[i] = mesh;
+      box[i] = this.gearbox(gearT, finalT, force, cycles);
       if (tb) {
         this.spool += (spoolTarget - this.spool) * (spoolTarget > this.spool ? tb.up : tb.down) / sr;
         const air = this.rand(), s = this.spool;

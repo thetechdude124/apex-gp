@@ -98,9 +98,51 @@ test('with the modelled voices running, no oscillator engine or turbo noise loop
   assert.equal(ctx.count('Oscillator'), 0);
   assert.equal(audio.turboAir, null);
   assert.equal(ctx.count('BufferSource'), loops + 4 * 4); // four air and road loops a voice, nothing else
-  // every voice is the synthesized engine: no recorded bank is loaded
-  assert.ok(worklets(ctx).length >= 3 && worklets(ctx).every((n) => n.name === 'apex-engine' && !n.options.processorOptions.bank));
+  // Without decodeAudioData the same processor runs the synthesized fallback.
+  assert.ok(worklets(ctx).length >= 3 && worklets(ctx).every(n =>
+    n.name === 'apex-engine' && !n.options.processorOptions.bank && !n.options.processorOptions.recording));
   audio.silence();
+});
+
+test('only the two formula defaults decode loops and rivals reuse the same six files', async t => {
+  const ctx = fakeContext(), urls = [];
+  const fileFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', url => { urls.push(url.pathname); return fileFetch(url); });
+  ctx.decodeAudioData = async bytes => {
+    assert.equal(Buffer.from(bytes, 0, 4).toString(), 'fLaC');
+    return { getChannelData: () => new Float32Array(32) };
+  };
+  const rig = (id, picks = {}) => createRig(ctx, { voice: voiceFor(id, picks), car: carParams(id), out: ctx.createGain() });
+  await rig('formA', { formA: 'cu-sync' });
+  await rig('formB', { formB: 'fb-drum' });
+  await rig('falke');
+  assert.equal(urls.length, 0);
+  for (const [id, name] of [['formA', 'grand-formula'], ['formB', 'formula-b']]) {
+    const [a, b] = await Promise.all([rig(id), rig(id)]);
+    const loops = a.node.options.processorOptions.recording;
+    assert.equal(a.voice.recording, name);
+    assert.equal(b.node.options.processorOptions.recording, loops);
+    assert.deepEqual(loops.map(loop => loop.hz), [140, 180, 204, 228, 252, 280]);
+    assert.equal(urls.length, 6);
+    assert.ok(urls.every(path => path.includes('/recordings/loops/' + name + '-')));
+    urls.length = 0;
+  }
+});
+
+test('a missing loop falls back to the car’s synth and the next request can retry', async t => {
+  const ctx = fakeContext();
+  const fileFetch = globalThis.fetch;
+  let missing = true;
+  t.mock.method(globalThis, 'fetch', url =>
+    missing && url.pathname.endsWith('-204hz.flac') ? { ok: false, status: 404 } : fileFetch(url));
+  ctx.decodeAudioData = async () => ({ getChannelData: () => new Float32Array(32) });
+  const options = { voice: voiceFor('formA', {}), car: carParams('formA'), out: ctx.createGain() };
+  const fallback = await quietLog(() => createRig(ctx, options));
+  assert.equal(fallback.node.options.processorOptions.recording, null);
+  assert.ok(fallback.voice.tone);
+  missing = false;
+  const retry = await createRig(ctx, options);
+  assert.equal(retry.node.options.processorOptions.recording.length, 6);
 });
 
 test('a browser without AudioWorklet builds the oscillator engine only for a slot that has to sound', () => {

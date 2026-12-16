@@ -156,6 +156,57 @@ function render(car, voice, rate) {
 }
 
 for (const rate of [44100, 48000]) {
+  test('recorded loops follow RPM, Doppler, load and cuts at ' + rate + ' Hz', () => {
+    globalThis.sampleRate = rate;
+    // Two short reference tones with distinct upper harmonics exercise both
+    // sides of the crossfade and wrap many times during each hold.
+    const recording = [140, 280].map((hz, index) => ({
+      hz, samples: Float32Array.from({ length: rate / 10 }, (_, i) => {
+        const angle = 2 * Math.PI * hz * i / rate;
+        return .2 * Math.sin(angle) + .1 * Math.sin((2 + index) * angle);
+      }),
+    }));
+    for (const id of ['formA', 'formB']) {
+      const { rpmMax, rpmIdle } = carParams(id);
+      const voice = { ...voiceFor(id, {}), rpmMax, rpmIdle };
+      const engine = new Engine({ processorOptions: { voice, recording } });
+      const channels = Array.from({ length: 5 }, () => new Float32Array(128));
+      const params = Object.fromEntries(Engine.parameterDescriptors.map(p => [p.name, [p.defaultValue]]));
+      function hold(rf, pitch = 1, load = 1, cut = 0) {
+        params.rpm[0] = rpmMax * rf;
+        params.pitch[0] = pitch;
+        params.load[0] = params.drive[0] = load;
+        params.cut[0] = cut;
+        params.gearHz[0] = 950;
+        params.finalHz[0] = 450;
+        const x = [];
+        for (let i = 0; i < 124; i++) {
+          assert.equal(engine.process([], [channels], params), true);
+          if (i >= 40) x.push(...channels[0]);
+        }
+        assert.ok(channels[3].some(x => Math.abs(x) > 1e-5));
+        const power = x.reduce((sum, s) => sum + s * s, 0) / x.length;
+        const amplitude = hz => {
+          let re = 0, im = 0;
+          for (let i = 0; i < x.length; i++) {
+            const a = 2 * Math.PI * i * hz / rate;
+            re += x[i] * Math.cos(a);
+            im += x[i] * Math.sin(a);
+          }
+          return 2 * Math.hypot(re, im) / x.length;
+        };
+        return { power, amplitude };
+      }
+      assert.ok(hold(.5).amplitude(280) > .08);
+      const blend = hold(.75);
+      assert.ok(blend.amplitude(420) > .05 && blend.amplitude(630) > .05);
+      const pull = hold(1, .8);
+      assert.ok(pull.amplitude(224) > .18 && pull.amplitude(672) > .1);
+      assert.ok(hold(1, .8, 1, 1).power < .05 * pull.power);
+      assert.ok(hold(1, .8, 0).power < .25 * pull.power);
+    }
+  });
+
   test('911 gear mesh follows wheel speed, shifts and torque at ' + rate + ' Hz', () => {
     globalThis.sampleRate = rate;
     const { rpmMax, rpmIdle } = carParams('falke');

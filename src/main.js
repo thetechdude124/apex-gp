@@ -32,7 +32,7 @@ import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
-import { Audio } from './audio.js';
+import { Audio } from './audio.js?v=56';
 import { music } from './music.js';
 import { Radio } from './radio.js';
 import { HUD, fmtTime } from './hud.js';

@@ -406,9 +406,9 @@ export const VOICES = {
       straight: { gain: .049, caseHz: 1150, edge: .3, coast: .72, final: .75 } }) },
   ],
   formA: [
-    { ...sweep, id:'sf21-onboard', name:'Cinderlark Redshift · Onboard',
-      note:'Recorded V6 firing cycles, a short ignition cut and a rising final drive that continues across shifts.',
-      trans:{ ...sweep.trans, finalTeeth:6.2 }, onboard:{ model:'sf21', cyclesAtLimit:12500/120 } },
+    { ...sweep, id:'sf21-onboard', name:'Cinderlark Redshift · Grand Formula',
+      note:'Recorded engine with a short ignition cut and a rising final drive that continues across shifts.',
+      trans:{ ...sweep.trans, finalTeeth:6.2 }, recording:'grand-formula' },
     evolve(longInlet, 'cu-swell', 'Customer V6 · Deep inlet', 'Longer intake pulses, with the low exhaust note lingering as you lift.', {
       outlet: [5.45, 1150, .65, .39], pipes: [3.45, 4.09], bank: .4, airbox: 354, returnMs: 4.15,
       body: 1.18, intake: 1.26, peaks: [172, 431, 957, 1920], level: .91 }),
@@ -423,8 +423,8 @@ export const VOICES = {
     evolve(longFb, 'fb-valley', 'Cadet · Long pull', 'Low, even exhaust pulses with more intake chatter as the turbo spools.', {
       outlet: [4.53, 1510, .48, .71], pipes: [3.61, 4.86], bank: .64, airbox: 418, intake: 1.18, boost: .83 }),
     // Upgrade the existing race pick in place. Its V6 synth is the offline fallback.
-    { onboard: { model: 'f2', cyclesAtLimit: 8750 / 120 },
-      ...evolve(longFb, 'fb-punch', 'Cadet · Onboard', 'Stereo V6 cycles, turbo release and six-speed gearbox whine.', {
+    { recording: 'formula-b',
+      ...evolve(longFb, 'fb-punch', 'Cadet · Formula B', 'Recorded engine with a raspy top end and six-speed gearbox whine.', {
       outlet: [3.56, 2190, .57, 1.1], pipes: [3.12, 4.06], bank: .78, response: 1.1, returnMs: 2.61,
       peaks: [201, 516, 1140, 2200], airbox: 483, length: .9, boost: .66 }),
       // Effective mesh ratios, estimated from the onboard. Use shaft speed
@@ -559,8 +559,8 @@ export function tuned(v, t) {
 // The nine race voices. Each began as the profile above it and was then set against measurements of an onboard
 // microphone in a car of its kind: the level of each octave at three engine speeds on and off the throttle, how
 // strong the orders below the firing frequency are, how deep and how long the ignition cut of an upshift is and
-// how far the blip of a downshift stands out of the overrun. What is kept from the measurements is these settings,
-// a few dozen numbers a car: no recorded sound and no waveform taken from one is in the game. `tone` is read by
+// how far the blip of a downshift stands out of the overrun. The two formula cars also use these settings for
+// their synthesized fallback if the recorded loops are unavailable. `tone` is read by
 // the rig (the correction in dB of each TONE_HZ band at each TONE_RF engine speed, throttle open and shut; `fill`
 // is what is left of the engine in an upshift's ignition cut), `shift` by its gear changes, the rest by tuned().
 const RACE = {

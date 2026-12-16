@@ -19,8 +19,8 @@ Press **1–4** for the original options or **5** for the Vesperweald and Rillst
 
 | Car | Race default (Round 3 unless marked) | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- | --- |
-| Cinderlark Redshift | 1 · Onboard | 3 · Customer V6 Long inlet | 2 · Customer V6 Paired pulses |
-| Kitewake Cadet | 2 · Cadet Onboard | 3 · Cadet Long inlet | 4 · Cadet Overrun |
+| Cinderlark Redshift | 1 · Grand Formula | 3 · Customer V6 Long inlet | 2 · Customer V6 Paired pulses |
+| Kitewake Cadet | 2 · Formula B | 3 · Cadet Long inlet | 4 · Cadet Overrun |
 | Vesperweald Pike | 5 · Pike V8 onboard | 2 · V6 Endurance | 3 · V8 Low boost |
 | LMP2 | 5 · Rillstone Dart onboard | 2 · V8 Endurance | 3 · V8 Low end |
 | Ironthrush Toll | 4 · Toll onboard | 1 · Side pipes Pulse | 3 · Short primaries Attack |
@@ -43,10 +43,15 @@ The address bar links to the current car, profile, microphone and mode. Sharing 
 
 ## Audio source provenance and construction
 
-The following notes identify the hardware and recordings behind the sound banks. Source names and filenames are retained for attribution and reproducibility.
+The [Cinderlark Redshift](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=f1&cam=1&opt=1&mode=auto) uses Grand Formula. The [Kitewake Cadet](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=f2&cam=1&opt=2&mode=auto) uses Formula B. These are personal recordings supplied for the game. [Listen to the cleaned runs and inspect the loops](recordings/).
 
+The game loads just six short FLAC loops per recorded profile. Each car follows its own RPM, throttle, ignition cuts and Doppler pitch. The gearbox stays on a separate channel. If loading or decoding fails, the same profile falls back to its synthesized engine.
 
-Most profiles use real-time synthesis. The Aston Martin Vantage GT3, Ferrari SF21, Dallara F2 2024, Cadillac V-Series.R, ORECA 07 Gibson, Mercedes-AMG GT3 Evo, Porsche 911 RSR, Ferrari 296 GT3 and McLaren 720S GT3 EVO race defaults each use their own onboard recording and synthesized transmission. The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. The earlier synthesized variants remain available through their saved IDs.
+## Historical sound banks
+
+The remaining notes describe the earlier onboard banks removed in build 43. Their builders and reference descriptions are preserved for historical context. The other profiles use real-time synthesis.
+
+The original F1 profiles explore two engine characters from 2023–25, with a second take on each. The references for the hardware are the [Honda-powered Red Bull RB20](https://www.redbullracing.com/int-en/cars/rb20) and the [Mercedes-powered Aston Martin AMR24](https://www.astonmartinf1.com/en-GB/AMR24). All rounds use turbo V6s with electric assist. The earlier synthesized variants remain available through their saved IDs.
 
 The [2024 Formula Two car](https://www.fiaformula2.com/en/latest/article/on-the-cutting-edge-in-motorsport-tech-mecachromes-development-of-the-new-f2.7zJYXW0LlAlQy40XP5UMMB) uses a [3.4 L single-turbo Mecachrome V6](https://www.fiaformula2.com/en/information/the-championship-f2.ey1hQTCs7BVYMl34JLpxD). Its four profiles vary the exhaust, induction and turbo response. They all use the game’s 8,750 rpm limit.
 

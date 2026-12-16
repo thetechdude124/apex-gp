@@ -130,13 +130,36 @@ function onboardSource({ model, bank, engine }) {
   return { name:'falke', load:() => loadOnboard(model), revision:onboardRevision };
 }
 
-export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js?v=54', import.meta.url) }) {
+// Share the decode across the player and rivals. decodeAudioData resamples to
+// the context rate, so the worklet can read the loops at its own sample rate.
+const recordings = new WeakMap();
+function loadRecording(ctx, name) {
+  if (!recordings.has(ctx)) recordings.set(ctx, new Map());
+  const cache = recordings.get(ctx);
+  if (!cache.has(name)) {
+    const signal = globalThis.AbortSignal?.timeout?.(4000);
+    const request = Promise.all([140, 180, 204, 228, 252, 280].map(async hz => {
+      const url = new URL(`../../sound/recordings/loops/${name}-${hz}hz.flac`, import.meta.url);
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error(`${url.pathname} returned ${response.status}`);
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      return { hz, samples: buffer.getChannelData(0) };
+    })).catch(error => {
+      cache.delete(name);
+      console.warn(name + ' unavailable, using synthesized engine', error);
+      return null;
+    });
+    cache.set(name, request);
+  }
+  return cache.get(name);
+}
+
+export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js?v=56', import.meta.url) }) {
   let bank = null;
-  // Every engine is synthesized. The recorded banks that some voices used were built from other people's
-  // recordings and are not shipped; their loaders stay only so a bank made from our own recordings can be
-  // switched back on here.
-  const RECORDED = false;
-  if (!RECORDED && voice.onboard) voice = { ...voice, onboard: false };
+  // The legacy onboard banks are not distributed. The two new formula
+  // recordings use the regular engine processor and its existing driveline.
+  const LEGACY_BANKS = false;
+  if (!LEGACY_BANKS && voice.onboard) voice = { ...voice, onboard: false };
   const source = voice.onboard && onboardSource(voice.onboard);
   if (source) {
     try {
@@ -150,10 +173,17 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
       voice = { ...voice, onboard: false };
     }
   }
-  if (!bank) await loadWorklet(ctx, workletUrl);
-  const tone = !bank && voice.tone;
+  let recording = null;
+  if (!bank) {
+    [recording] = await Promise.all([
+      voice.recording && ctx.decodeAudioData ? loadRecording(ctx, voice.recording) : null,
+      loadWorklet(ctx, workletUrl),
+    ]);
+    if (voice.recording && !recording) voice = { ...voice, recording: null };
+  }
+  const tone = !bank && !recording && voice.tone;
   const flatSix = !bank && voice.flatSix;
-  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : flatSix ? MIX_FLATSIX : bank || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
+  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : flatSix ? MIX_FLATSIX : bank || recording || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
   if (bank && voice.onboard.finalTeeth) v.trans = { ...v.trans, finalTeeth: voice.onboard.finalTeeth };
@@ -161,7 +191,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   const start = { rpm: initial ? initial.rpm * scale : v.rpmIdle, load: initial?.throttle ?? 0, pitch: initial?.pitch ?? 1 };
   const node = new AudioWorkletNode(ctx, bank ? 'apex-' + source.name : 'apex-engine', {
     numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], parameterData: start,
-    processorOptions: { voice: v, bank, seed: Math.floor(Math.random() * 2 ** 32), start },
+    processorOptions: { voice: v, bank, recording, seed: Math.floor(Math.random() * 2 ** 32), start },
   });
   const P = (n) => node.parameters.get(n);
   const split = ctx.createChannelSplitter(5);
