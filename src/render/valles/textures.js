@@ -49,6 +49,7 @@ export function aggregate() {
 // World-space sampling continues across the terrain cut and all the
 // separately culled verge tiles. Keep mowing contrast below the tyre marks.
 export const turfGLSL=/* glsl */`
+  uniform sampler2D turfMap, macroMap;
   vec3 turf(vec2 p) {
     vec2 field=mat2(.84,.54,-.54,.84)*p;
     float broad=texture2D(stone,field/1840.).g-.5;
@@ -57,6 +58,14 @@ export const turfGLSL=/* glsl */`
     float blades=texture2D(stone,p/5.2).a-.5;
     float cut=smoothstep(-.45,.45,sin(field.x*.69+.15*broad+.038*tufts))-.5;
     vec3 hue=vec3(1.)+vec3(.34,.185,.055)*broad+vec3(.17,.135,.07)*tufts;
-    return hue*(1.+.26*cut+.3*clumps+.62*blades)*(.9+.5*broad+.3*tufts);
+    // real blades: the turf picture read at two sizes, so it holds up under the camera and across a bank
+    float fine=dot(texture2D(turfMap,p*.19).rgb,vec3(.3,.5,.2))/.107;
+    float mid=dot(texture2D(turfMap,mat2(.8,.6,-.6,.8)*p*.037+.23).rgb,vec3(.3,.5,.2))/.107;
+    // lush and thin growth over tens of metres, with dry straw-coloured patches
+    float growth=texture2D(macroMap,p*.0083+.37).r, patchy=texture2D(macroMap,mat2(.34,.94,-.94,.34)*p*.061+.11).r;
+    float dry=smoothstep(.5,.78,growth*.55+patchy*.45)*.34;
+    vec3 c=hue*(1.+.2*cut+.2*clumps)*(.9+.4*broad+.24*tufts);
+    c*=mix(1.,fine,.6)*mix(1.,mid,.45)*(.76+.48*(growth*.6+patchy*.4));
+    return mix(c,c*vec3(1.5,1.18,.72),dry);
   }
 `;

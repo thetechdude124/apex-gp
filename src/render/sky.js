@@ -16,8 +16,8 @@ export const TIMES = {
   day: {
     elev: 38, az: 135, sun: 4.6, sunCol: [1.0, 0.955, 0.87], hemi: 0.55, env: 1.2, exposure: 0.64,
     zen: [0.055, 0.155, 0.44], hor: [0.5, 0.63, 0.8], glow: 0.55, gnd: [0.1, 0.11, 0.08],
-    cover: 0.36, soft: 0.05, cLit: [1.0, 0.98, 0.94], cShade: [0.56, 0.6, 0.69],
-    fog: [0.52, 0.64, 0.8], fogD: 0.00023, shadowR: 1.6,
+    cover: 0.36, soft: 0.14, cLit: [1.0, 0.98, 0.94], cShade: [0.6, 0.64, 0.72],
+    fog: [0.56, 0.66, 0.8], fogD: 0.00034, shadowR: 1.6,
     tint: [0.78, 0.8, 0.76], cloud: [0.36, 2.3, 2.3, 2.35], mount: [0.2, 0.27, 0.33], mountLit: [0.27, 0.33, 0.25],
   },
   overcast: {

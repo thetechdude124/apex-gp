@@ -44,7 +44,14 @@ const shader = /* glsl */`
   shade += .052*exp(-.128*delta*delta)*texture2D(stone,uvM*vec2(.003,.12)).r;
   float fine = texture2D(stone,uvM*vec2(.002,.064)).g-.5;
   vec3 paint = vec3(.094,.092,.09);
+  // Stones in bitumen, read at their true size and again much coarser, with broad tonal drift: no two stretches alike.
+  float stones = texture2D(aspMap,uvM/7.).g/.085;
+  float coarse = texture2D(aspMap,uvM*.0414+.37).g/.085;
+  float blotch = texture2D(macroMap,uvM*vec2(.0031,.011)).r*.6+texture2D(macroMap,uvM*.043+.2).r*.4;
+  float tarmac = 0.;
   if(faceCode<.5) {
+    tarmac = 1.;
+    paint *= mix(1.,stones,.85)*(.55+.45*coarse)*(.8+.4*blotch);
     // Coarse resurfacing panels, joint lines, rubber, fine longitudinal scuffs
     // and loose rubber away from the two wheel paths.
     float old = smoothstep(923.,928.,s)-smoothstep(1650.,1655.,s);
@@ -89,7 +96,8 @@ const shader = /* glsl */`
     float scuff=texture2D(stone,uvM*vec2(.015,.142)).r;
     paint=mix(paint,vec3(.151,.14,.13),smoothstep(.61,.88,scuff)*broad*.68);
   } else if(faceCode<3.5) {
-    paint=vec3(.17,.166,.158)*(1.+.5*chip.r+.16*dust);
+    tarmac = .8;
+    paint=vec3(.17,.166,.158)*(1.+.16*dust)*mix(1.,stones,.8)*(.6+.4*coarse)*(.82+.36*blotch);
     if(d<0. && s<215.) paint=vec3(.012,.38,.52);
     if(d>0. && s>3200. && s<${pit.entry}.) {
       paint=vec3(.014,.265,.146);
@@ -203,11 +211,27 @@ function roadMaterial(stone,speed) {
   mat.onBeforeCompile = program => {
     program.uniforms.pitStencil = {value:lettering};
     program.uniforms.stone = {value:stone};
+    const {asp,turfMap,macro}=stone.userData;
+    Object.assign(program.uniforms,{aspMap:{value:asp.map},aspNormal:{value:asp.normal},aspRough:{value:asp.rough},turfMap:{value:turfMap},macroMap:{value:macro}});
     const vars = 'varying vec2 worldXZ; varying vec4 strip; varying float stripExtra;\n';
     program.vertexShader = vars+'attribute vec3 road; attribute vec2 band;\n'+program.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n worldXZ=position.xz; strip=vec4(road,band.x); stripExtra=band.y;');
-    program.fragmentShader=vars+'uniform sampler2D stone, pitStencil;\n'+helpers+program.fragmentShader
-      .replace('#include <color_fragment>',shader);
+    program.fragmentShader=vars+'uniform sampler2D stone, pitStencil, aspMap, aspNormal, aspRough;\n'+helpers+program.fragmentShader
+      .replace('#include <color_fragment>',shader)
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        // open aggregate is rough; rubber, sealed joints and paint are smoother and catch the sun
+        if(tarmac>0.) roughnessFactor=clamp(texture2D(aspRough,uvM/7.).g*mix(1.,.8,clamp(tread+.5*broad,0.,1.)*step(faceCode,.5))*(.9+.2*blotch),.5,1.);
+        else if(faceCode<2.5||faceCode>5.5) roughnessFactor=.6;`)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        if(tarmac>0.) {
+          // the stones stand proud of the bitumen (the surface has no texture coordinates: build the frame from the lap coordinates)
+          vec3 stoneN=texture2D(aspNormal,uvM/7.).xyz*2.-1.; stoneN.xy*=.5*tarmac*(1.-.7*tread*step(faceCode,.5));
+          vec3 q0=dFdx(-vViewPosition), q1=dFdy(-vViewPosition); vec2 st0=dFdx(uvM), st1=dFdy(uvM);
+          vec3 q1p=cross(q1,normal), q0p=cross(normal,q0);
+          vec3 tT=q1p*st0.x+q0p*st1.x, tB=q1p*st0.y+q0p*st1.y;
+          float det=max(dot(tT,tT),dot(tB,tB));
+          if(det>0.) normal=normalize(mat3(tT*inversesqrt(det),tB*inversesqrt(det),normal)*stoneN);
+        }`);
   };
   return mat;
 }

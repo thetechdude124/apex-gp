@@ -325,6 +325,10 @@ const LensShader = {
       // touch warm, saturation trimmed so that painted kerbs and grass sit in the picture
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(l), col, sat);
+      // no paint, cloth or plastic outdoors is as pure as a screen primary: the purest colours give a little back to grey,
+      // so kerbs, run-off paint and banners sit in the daylight with everything else (ordinary colours are untouched)
+      float purity = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+      col = mix(col, vec3(l), smoothstep(0.42, 0.95, purity) * 0.2);
       // vegetation: real grass and leaves are far less pure than a screen's green. Where green leads the
       // other two channels the colour is pulled toward its own grey and a little toward olive, in
       // proportion to how far it leads, so turf and trees stop glowing while paint, cars and sky are untouched.

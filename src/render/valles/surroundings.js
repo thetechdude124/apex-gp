@@ -66,6 +66,7 @@ export function landscape(group,kit,stone) {
   const mat=new T.MeshLambertMaterial({vertexColors:true});
   mat.onBeforeCompile=program=>{
     program.uniforms.stone={value:stone};
+    program.uniforms.turfMap={value:stone.userData.turfMap};program.uniforms.macroMap={value:stone.userData.macro};
     program.vertexShader='varying vec2 worldXZ;\n'+program.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldXZ=position.xz;');
     program.fragmentShader='uniform sampler2D stone; varying vec2 worldXZ;\n'+turfGLSL+program.fragmentShader.replace('#include <color_fragment>',
       '#include <color_fragment>\n diffuseColor.rgb*=turf(worldXZ);');
