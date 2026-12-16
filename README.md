@@ -62,6 +62,12 @@ At Hallberg, Time Trial starts at the end of sector 2. T14 and T15 form one long
 
 Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. Stop in your box to open the garage. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and wait for green. The clock restarts when you finish the out lap. Your best time and ghost carry over.
 
+**[Global leaderboard](https://thetechdude124.github.io/apex-gp/?leaderboard=1)** opens the top 100 for each circuit, class and weather. In the Time Trial garage, choose **Leaderboard → Session** for this run or **Global** for the worldwide ranking. Your personal best and rank appear even outside the top 100. All GT3 cars share one class. Equal times are ordered by when they were posted.
+
+Valid flying laps post automatically with track limits on in fixed dry or wet conditions. Laps with a reset, flashback or autopilot stay local. If the server is unreachable, you can keep driving and the game tries again on the next lap. Open **Settings → Driver & Car** to set a public name or use the assigned alias. Uncheck **Share times and record ghosts publicly** before driving to keep new runs local. No account is needed. Your driver key stays in this browser’s site storage, so clearing site data, switching browsers or switching between the local and hosted game gives you a new identity.
+
+**Race record ghost** starts a Time Trial with the record car and downforce. In the garage, **Use record ghost** keeps your own car and setup. **Use session ghost** switches back to your fastest valid lap. **Download ghost** saves the leader’s replay data as JSON. The [leaderboard service](tools/leaderboard/README.md) runs separately from online rooms.
+
 Enter your driver name and choose a random or custom starting position. With Random weather selected, check the forecasts to include in the draw.
 
 ## Pit stops
@@ -102,7 +108,7 @@ Wickwind Field (Northamptonshire, Great Britain) is 5.891 km. The road climbs ge
 
 On Mac, double-click **Play Kerbstone GP.command** and leave its Terminal window open while playing. You can also run `python3 tools/dev/serve.py 8756` from the repository and open [the local game](http://127.0.0.1:8756/). Opening `index.html` directly will take you there when the server is running.
 
-Run the simulation checks with `node --test tests/*.test.mjs` using Node 22.7 or newer.
+Run the simulation checks with `node --test tests/*.test.mjs` using Node 22.16 or newer.
 
 ## Credits
 

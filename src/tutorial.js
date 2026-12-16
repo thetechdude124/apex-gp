@@ -103,7 +103,7 @@ const PAGES = [
       Brake on the red cue and stop on the yellow mark.
       Hold the brake on red and <b class="g">go on green</b>. An early launch costs 1.5 seconds.</p>
       <p>In <b>Time Trial</b>, press ${key('P')} for arrows. Stop to open <b>Setup</b> or <b>Leaderboard</b>.
-      Select <b>Return to track</b> and finish your out lap to restart timing.</p>
+      Choose <b>Global</b> to compare times or race the record ghost. Return to track and finish your out lap to restart timing.</p>
       <p>In a <b>Grand Prix</b>, check your pit window and next tyres at bottom left.
       <span class="tyre s">S</span> Soft wears fastest, <span class="tyre m">M</span> Medium balances grip and life,
       <span class="tyre h">H</span> Hard lasts longest. Missing a required stop costs 20 seconds.</p>`,

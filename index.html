@@ -99,6 +99,7 @@
   #setup summary { white-space: nowrap; }
   @media (max-height: 800px) and (min-width: 861px) { .carpick img { max-height: 104px; } #mode button small { display: none; } .tstep { display: none; } #carStrip { margin-top: 4px; } }
   @media (max-height: 940px) and (min-height: 801px) and (min-width: 861px) { .carpick img { max-height: 150px; } }
+  #quick.trial #qWx { grid-column: 1 / -1; }
   #quick.trial #qLaps, #quick.trial #qDiff { display: none; }
   .step { font-size: 10.5px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #c9ced8; }
   .carpick .step { position: absolute; top: 8px; left: 10px; z-index: 1; }
@@ -460,6 +461,54 @@
   .ofov { display: grid; grid-template-columns: 90px 1fr 46px; gap: 10px; align-items: center; font-size: 13.5px; color: #d3d6dc; margin-bottom: 6px; } .ofov input { accent-color: var(--red); } .ofov b { text-align: right; color: #fff; }
   .obox kbd { font: 800 11px/1 inherit; background: #f4f4f4; color: #000; border-radius: 3px; padding: 2px 6px; } .onote { color: #8b919c; font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
   /* ---------- TIME TRIAL PIT BOX ---------- */
+  #leaders { color: white; margin: auto; font-variant-numeric: tabular-nums; }
+  #leaders::backdrop { background: #040509ca; backdrop-filter: blur(5px); }
+  #leaders h2 { margin-top: 5px; }
+  #leaderFilters { display: grid; grid-template-columns: 2fr 1.35fr 1fr; gap: 12px; margin-top: 18px; }
+  #leaderFilters label, #leaderTable th { color: #bbc1cd; font-size: 12px; text-transform: uppercase; font-weight: 700; letter-spacing: .8px; min-width: 0; }
+  #leaderFilters select { width: 100%; margin-top: 5px; border: 1px solid #3b414d; border-radius: 6px; background: #1a1d26; padding: 9px; font: 15px Arial; color: white; }
+  .leaderBar, #ghostTools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .leaderBar { justify-content: space-between; }
+  #myRank { font-size: 14px; font-weight: 700; color: #9cd6ff; }
+  #leaderScroll { max-height: clamp(175px, 39vh, 460px); overflow: auto; margin-top: 10px; border-block: 1px solid #303542; background: #0d0f15; }
+  #leaderStatus:not([hidden]) { display: grid; place-content: center; min-height: 130px; text-align: center; color: #fff; margin: 0; padding: 14px; font-size: 16px; line-height: 1.5; }
+  #menuBoard #leaderStatus { min-height: clamp(155px, 26vh, 250px); background: linear-gradient(#090c15a3, #090c15de), var(--circuit) center / cover; font-weight: 700; text-shadow: 0 2px 8px #000; }
+  #leaderTable { border-collapse: collapse; font-size: 14px; width: 100%; text-align: left; }
+  #leaderTable th { position: sticky; top: 0; background: #202430; }
+  #leaderTable :is(th,td) { padding: 10px 7px; white-space: nowrap; border-bottom: 1px solid #262a35; }
+  #leaderTable :is(th,td):nth-last-child(-n+2) { text-align: right; }
+  #leaderTable td:nth-child(2) { max-width: 175px; overflow: hidden; text-overflow: ellipsis; }
+  #leaderTable td:nth-child(5) { font-weight: 800; }
+  #leaderTable tbody tr:first-child { font-weight: 800; color: #d599ff; }
+  #leaderTable tr.mine { background: #13283b; box-shadow: inset 3px 0 #6db6ff; }
+  #globalPanel button, #driveBoard { color: white; padding: 9px 12px; border-radius: 6px; border: 1px solid #424957; background: #202430; font-size: 14px; font-weight: 700; }
+  #globalPanel #raceGhost { background: #173553; border-color: #3981bb; }
+  #driveBoard { background: var(--red); border-color: var(--red); }
+  #globalPanel button:hover, #driveBoard:hover { filter: brightness(1.3); }
+  #globalPanel button:disabled { opacity: .6; }
+  #trialHint { color: #b6bdc9; }
+  #trialHint .shareLap, .shareLap { display: flex; flex-direction: row; align-items: center; gap: 7px; color: #cbd0da; font-size: 13px; text-transform: none; letter-spacing: normal; cursor: pointer; overflow-wrap: anywhere; }
+  .shareLap input { width: 16px; height: 16px; margin: 0; accent-color: var(--red); }
+  #trialHint .shareLap { margin-top: 4px; }
+  #trialGarage #trialBoard { height: auto; }
+  #boardSwitch { margin: 12px 0; }
+  #sessionBoard { height: 164px; overflow: auto; }
+  #pitBoard #leaderScroll { height: clamp(130px, 23vh, 270px); }
+  #pitBoard #leaderTable { font-size: 13px; }
+  #pitBoard #leaderTable :is(td,th) { padding: 8px 4px; }
+  #pitBoard #leaderTable td:nth-child(2) { max-width: 90px; }
+  #pitBoard #leaderTable :is(td,th):nth-child(3) { display: none; }
+  #pitBoard #ghostTools button { padding: 7px; font-size: 13px; }
+  @media (max-width: 630px) {
+    #leaders { padding: 14px; }
+    #leaderFilters { grid-template-columns: 1.5fr 1fr; gap: 8px; }
+    #leaderFilters label:first-child { grid-column: 1 / -1; }
+    #leaderTable :is(th,td) { padding: 9px 5px; }
+    #leaders h2 { font-size: 21px; }
+    #leaderScroll { max-height: 31vh; }
+    #leaderTable :is(td,th):nth-child(3) { display: none; }
+    #leaderTable td:nth-child(2) { max-width: 94px; }
+  }
   #trialGarage { width: min(440px, 94vw); margin: auto auto auto min(5vw, 80px); padding: 22px; color: #fff; background: #101219fa; box-shadow: 0 16px 56px #0007; font-variant-numeric: tabular-nums; }
   #trialGarage::backdrop { background: linear-gradient(90deg, #040509af, #04050933 68%); }
   #trialGarage header { display: flex; align-items: center; justify-content: space-between; }
@@ -477,12 +526,12 @@
   #trialWings label:has(:checked) { border-color: #ff463e; background: #321a21; }
   #trialWings input { accent-color: var(--red); width: 16px; height: 16px; margin: 0; cursor: pointer; }
   #trialWings span { margin-left: auto; font-size: 13px; color: #c4c8d0; }
-  #trialBoard table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  #trialBoard th, #trialBoard td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 3px; }
-  #trialBoard th { position: sticky; top: 0; background: #101219; color: #adb4c1; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; }
-  #trialBoard :is(td, th):nth-last-child(-n+2) { text-align: right; }
-  #trialBoard td:nth-child(4) { font-weight: 800; }
-  #trialBoard tbody tr:first-child { color: #d599ff; font-weight: 800; }
+  #sessionBoard table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  #sessionBoard th, #sessionBoard td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 3px; }
+  #sessionBoard th { position: sticky; top: 0; background: #101219; color: #adb4c1; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; }
+  #sessionBoard :is(td, th):nth-last-child(-n+2) { text-align: right; }
+  #sessionBoard td:nth-child(4) { font-weight: 800; }
+  #sessionBoard tbody tr:first-child { color: #d599ff; font-weight: 800; }
   #trialEmpty { margin: 50px 0 0; text-align: center; font-size: 14px; color: #c4c8d0; }
   #trialReturn { width: 100%; background: var(--red); color: #fff; border: 0; border-radius: 6px; margin: 14px 0 0; padding: 14px 8px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; }
   #trialReturn:hover { filter: brightness(1.18); }
@@ -567,7 +616,7 @@
   <div class="hero" id="heroA"></div><div class="hero" id="heroB"></div><div class="heroShade"></div>
   <header class="mhead">
     <h1>KERBSTONE <span>GP</span></h1>
-    <nav><button id="howto">How to play</button><a id="showroom" href="./showroom/">Showroom</a><a id="engineLab" href="./sound/">Engine lab</a><button id="musicBtn" title="Menu music on or off">♪ Music on</button><button id="optBtn">⚙ Settings</button></nav>
+    <nav><button id="leadersBtn">Leaderboard</button><button id="howto">How to play</button><a id="showroom" href="./showroom/">Showroom</a><a id="engineLab" href="./sound/">Engine lab</a><button id="musicBtn" title="Menu music on or off">♪ Music on</button><button id="optBtn">⚙ Settings</button></nav>
   </header>
   <div class="cols">
     <section class="mleft">
@@ -591,7 +640,8 @@
         <div id="carStrip" role="listbox" aria-label="All cars"></div>
       </div>
       <label class="full" aria-label="Mode"><div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX<small>race 19 rivals</small></button><button data-v="trial">TIME TRIAL<small>you against the clock</small></button></div></label>
-      <div id="trialHint" class="full help" hidden>Start before the final turns. Drive into the pits on any lap to change downforce or compare your times.</div>
+      <div id="trialHint" class="full help" hidden>Pit to change downforce or compare times. Fixed weather and track limits are required for global laps.
+        <label class="shareLap"><input type="checkbox" id="postLaps"><span>Share times and record ghosts publicly as <b class="publicDriver"></b></span></label></div>
       <div class="full" id="quick">
         <div class="qk" id="qLaps"><span>Laps</span><div class="stepper"><button data-d="-1" aria-label="Fewer laps">−</button><b id="qLapsV">5</b><button data-d="1" aria-label="More laps">+</button></div></div>
         <div class="qk" id="qWx"><span>Weather</span><div class="seg"><button data-v="dry" title="Dry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button data-v="changing" title="Changeable: rain comes or goes"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M8 18h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 8 18z" class="f"/></svg></button><button data-v="wet" title="Rain all race"><svg viewBox="0 0 24 24"><path d="M7 14h10a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 7 14z" class="f"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg></button><button data-v="random" title="Random weather">?</button></div></div>
@@ -667,6 +717,43 @@
   <div id="camhint">C: camera · L: racing line · H: how to play · ESC: pause</div>
 </div>
 
+<dialog id="leaders" class="obox" aria-labelledby="leadersTitle">
+  <div class="ohead"><div><span class="step">TIME TRIAL · GLOBAL TOP 100</span><h2 id="leadersTitle">LEADERBOARD</h2></div>
+    <button id="closeLeaders">Close</button>
+  </div>
+  <div id="leaderFilters">
+    <label>Circuit<select id="leaderTrack"></select></label>
+    <label>Class<select id="leaderClass"></select></label>
+    <label>Weather<select id="leaderWeather"><option value="dry">Dry</option><option value="wet">Wet</option></select></label>
+  </div>
+  <div id="menuBoard">
+    <div id="globalPanel">
+      <div class="leaderBar">
+        <div id="myRank"></div>
+        <button id="leaderRefresh">Refresh</button>
+      </div>
+      <div id="leaderScroll" tabindex="0">
+        <p id="leaderStatus" role="status"></p>
+        <table id="leaderTable" aria-label="Global top 100" hidden>
+          <thead><tr><th>#</th><th>Driver</th><th>Car</th><th>Downforce</th><th>Time</th><th>Gap</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="ghostTools">
+        <button id="raceGhost" hidden>Race record ghost</button>
+        <button id="saveGhost" hidden>Download ghost</button>
+        <button id="ownGhost" hidden>Use session ghost</button>
+      </div>
+      <p class="onote" id="ghostNote" role="status"></p>
+    </div>
+  </div>
+  <div class="leaderBar">
+    <label class="shareLap"><input type="checkbox" id="postGlobal"><span>Share times and record ghosts publicly as <b class="publicDriver"></b></span></label>
+    <button id="driveBoard">Start time trial</button>
+  </div>
+  <p class="onote">One best per browser. Track limits are on. Resets and flashbacks keep the lap local.</p>
+</dialog>
+
 <dialog id="trialGarage" class="obox" aria-labelledby="trialTitle">
   <header>
     <div><small>TIME TRIAL</small><h2 id="trialTitle">PIT BOX</h2></div>
@@ -682,12 +769,17 @@
     <div id="trialWings" role="radiogroup" aria-labelledby="trialWingLabel"></div>
   </section>
   <section id="trialBoard" role="tabpanel" aria-labelledby="trialBoardTab" tabindex="0" hidden>
-    <h3>Valid laps this session</h3>
-    <p id="trialEmpty">Complete a valid flying lap to set your first time.</p>
-    <table aria-label="Session lap times">
-      <thead><tr><th>Pos</th><th>Lap</th><th>Downforce</th><th>Time</th><th>Gap</th></tr></thead>
-      <tbody></tbody>
-    </table>
+    <div class="seg" id="boardSwitch" role="group" aria-label="Leaderboard">
+      <button id="sessionTab">Session</button><button id="globalTab">Global</button>
+    </div>
+    <div id="sessionBoard">
+      <p id="trialEmpty">Complete a valid flying lap to set your first time.</p>
+      <table aria-label="Session lap times">
+        <thead><tr><th>Pos</th><th>Lap</th><th>Downforce</th><th>Time</th><th>Gap</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="pitBoard" hidden></div>
   </section>
   <button id="trialReturn">RETURN TO TRACK ▸</button>
   <p class="onote">Timing resumes at the end of your out lap.</p>

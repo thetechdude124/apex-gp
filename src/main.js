@@ -34,6 +34,8 @@ import { Audio } from './audio.js';
 import { music } from './music.js';
 import { Radio } from './radio.js';
 import { HUD, fmtTime } from './hud.js';
+import { Leaderboard, syncSharing, publicDriver } from './leaderboard.js';
+import { OnlineTrial, ghostFrames } from './net/leaderboard.js';
 import { TrialGarage } from './trialGarage.js';
 import { TEAMS } from './teams.js';
 import { InputFilter } from './inputfilter.js';
@@ -265,7 +267,7 @@ const keys = new Set();
 const pressed = new Set();
 let fifthLightShownAt = null, greenShownAt = null, throttleEdgeAt = null, pauseLaunchAt = null;
 addEventListener('keydown', (e) => {
-  if (garage.isOpen) return; // native tab, radio and button controls
+  if (garage.isOpen || leaders.dialog.open) return; // native tab, radio and button controls
   const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'range';
   if (options.isOpen) {
     if (!options.capture && (e.code === 'Tab' || (e.target.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.code)))) return;
@@ -340,6 +342,13 @@ function readInput(dt, v) {
 const audio = new Audio();
 const radio = new Radio(audio, (text) => { const el = $('radio'); if (text) $('radioTxt').textContent = `“${text}”`; el.classList.toggle('show', !!text); });
 const hud = new HUD();
+const leaders = new Leaderboard((track, cls, weather, record) => {
+  audio.init();
+  const s = readSettings();
+  const vehicle = record?.vehicle ?? (VEHICLES[s.vehicle].classId === cls ? s.vehicle :
+    Object.keys(VEHICLES).find(id => VEHICLES[id].classId === cls));
+  startSession({ ...s, mode: 'trial', track, vehicle, weather, limits: 'on', downforce: record?.downforce ?? s.downforce, record });
+}, setTrialGhost);
 const garage = new TrialGarage(downforce => {
   if (!race.leaveGarage(downforce)) return false;
   camera.clearViewOffset();
@@ -348,7 +357,7 @@ const garage = new TrialGarage(downforce => {
   paused = false;
   hud.show(true);
   return true;
-});
+}, leaders);
 const effects = new Effects(scene);
 const trackCache = new Map();
 let world = null, race = null, cars = [], player = null, ghost = null, headlights = null, flagFx = null, scCar = null;
@@ -366,7 +375,7 @@ let lastGear = 1;
 let camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camVel = new THREE.Vector3();
 let shake = 0;
 let tvSpots = [];
-let trialGhost = null, trialRec = [], bestRec = null;
+let trialGhost = null, trialRec = [], bestRec = null, recordRec = null, onlineTrial = null;
 // Distance-based rendering also applies to the ghost, which has no race entry.
 const rivalCars = [];
 let pitFx = null, lineGrip = 1, drsWas = '', lineOn = true;
@@ -615,6 +624,7 @@ function setupMenu() {
   setMode(cfg.get('mode'));
   showTrack();
   $('go').onclick = () => { audio.init(); startSession(readSettings()); };
+  $('leadersBtn').onclick = () => leaders.open(readSettings());
   $('mpBtn').onclick = () => lobby.open();
   $('pResume').onclick = () => togglePause(false);
   $('pRestart').onclick = () => { togglePause(false); startSession(settings); };
@@ -630,7 +640,9 @@ function setupMenu() {
   $('optBtn').onclick = () => options.open();
   $('pOptions').onclick = () => options.open(undefined, canInspect() ? inspectTrack : null);
   renderHelp();
-  tutorial.firstRun();
+  if (AUTO.get('leaderboard') === '1' && !['auto', 'host', 'room'].some(k => AUTO.has(k))) {
+    setTimeout(() => leaders.open(readSettings()), 0);
+  } else tutorial.firstRun();
 }
 
 // what START will do, in one line under the button
@@ -677,6 +689,7 @@ function readSettings() {
 
 // settings changed in the overlay while a session is running: apply the ones that can change live
 function applyLive() {
+  syncSharing();
   renderHelp();
   hud.mapMode = view.map;
   if (!running || !settings) return;
@@ -695,6 +708,8 @@ function applyLive() {
 }
 
 function toMenu() {
+  onlineTrial = null;
+  syncSharing();
   running = false; resultsLive = false;
   music.play();
   $('pause').style.display = 'none'; paused = false;
@@ -718,7 +733,7 @@ const netProfile = () => {
 };
 const lobby = new Lobby({
   net, tracks: TRACKS, teams: TEAMS, vehicleOptions, profile: netProfile, audio: () => audio.init(),
-  setName(v) { prefs.set('driverName', String(v).trim()); },
+  setName(v) { prefs.set('driverName', String(v).trim()); syncSharing(); },
   setTeam(i) { $('team').value = i; cfg.set('team', i); },
   setVehicle(v) {
     $('vehicle').value = vehicleId(v);
@@ -1034,24 +1049,16 @@ function startSession(s, inspectionPose) {
     recorder = new Recorder(race.entries.length);
     snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
     hud.mapMode = view.map;
-    if (s.mode === 'trial') {
-      trialGhost = buildCar(TEAMS[s.team], player.number, '#ffffff', player.vehicle, true, raceLivery);
-      rivalCars.push({ mesh: trialGhost });
-      const ghostMaterials = new Map();
-      trialGhost.traverse((o) => {
-        if (!o.material) return;
-        if (!ghostMaterials.has(o.material)) {
-          const m = o.material.clone(); m.transparent = true; m.opacity = 0.28; m.depthWrite = false;
-          ghostMaterials.set(o.material, m);
-        }
-        o.material = ghostMaterials.get(o.material); o.castShadow = false;
-      });
-      const disposeGhost = trialGhost.userData.dispose;
-      trialGhost.userData.dispose = () => { for (const m of ghostMaterials.values()) m.dispose(); disposeGhost(); };
-      trialGhost.userData.blob.visible = false;
-      trialGhost.visible = false;
-      scene.add(trialGhost);
+    onlineTrial = recordRec = null;
+    if (race.isTimeTrial) {
       trialRec = []; bestRec = null;
+      setTrialGhost(s.record);
+      if (prefs.get('postLaps', true) && !s.preview && !s.net && !AUTO.has('at') && !AUTO.has('bench') && !AUTO.has('autopilot')) {
+        const session = race;
+        onlineTrial = new OnlineTrial(race, publicDriver(), message => {
+          if (running && race === session) hud.toast(message);
+        });
+      }
     }
     // TV camera spots
     tvSpots = [];
@@ -1081,7 +1088,8 @@ function startSession(s, inspectionPose) {
       if (AUTO.get('autopilot')) setTimeout(() => window.__apex.autopilot(), 300);
     }
     const wxNote = { wet: 'RAIN', raining: 'DRY NOW · RAIN EXPECTED', drying: 'WET NOW · DRYING LATER' }[weather];
-    if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote || T.name.toUpperCase()}`);
+    if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
+    else if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote || T.name.toUpperCase()}`);
     else if (isQuali) hud.toast(wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP');
     else hud.toast(`${wxNote || T.name.toUpperCase()} · ${s.laps} LAPS`);
     // A saved view opens once in a real session, so leaving it works just like a manual pause.
@@ -1856,6 +1864,7 @@ function rewindFrame(dt) {
   hud.lastEvt = race.events.length; radio.reset(race);
   lastGear = player.body.gear; drsWas = ''; lineGrip = -1;
   for (const c of cars) setCompound(c.mesh, (COMPOUNDS[c.e.body.compound] || COMPOUNDS.M).color);
+  onlineTrial?.cancel();
   trialRec = []; trialRec.lapStart = player.lapStart; trialRec.partial = true; // this lap's ghost recording is no longer complete
   if (CAMS[camMode] === 'CHASE' || CAMS[camMode] === 'FAR CHASE') snapCamera();
   hud.toast('FLASHBACK', 'go');
@@ -2049,8 +2058,37 @@ function frameGarage() {
 }
 addEventListener('resize', () => { if (garage.isOpen) frameGarage(); });
 
+function setTrialGhost(record) {
+  const vehicle = record?.vehicle ?? player.vehicle;
+  settings.record = record;
+  recordRec = record ? ghostFrames(record) : null;
+  if (trialGhost) {
+    if (trialGhost.userData.vehicle === vehicle) return;
+    scene.remove(trialGhost);
+    trialGhost.userData.dispose?.();
+    rivalCars.splice(rivalCars.findIndex(c => c.mesh === trialGhost), 1);
+  }
+  trialGhost = buildCar(TEAMS[settings.team], player.number, '#ffffff', vehicle, true, readLivery(vehicle));
+  rivalCars.push({ mesh: trialGhost });
+  const ghostMaterials = new Map();
+  trialGhost.traverse((o) => {
+    if (!o.material) return;
+    if (!ghostMaterials.has(o.material)) {
+      const m = o.material.clone(); m.transparent = true; m.opacity = 0.28; m.depthWrite = false;
+      ghostMaterials.set(o.material, m);
+    }
+    o.material = ghostMaterials.get(o.material); o.castShadow = false;
+  });
+  const disposeGhost = trialGhost.userData.dispose;
+  trialGhost.userData.dispose = () => { for (const m of ghostMaterials.values()) m.dispose(); disposeGhost(); };
+  trialGhost.userData.blob.visible = false;
+  trialGhost.visible = false;
+  scene.add(trialGhost);
+}
+
 function timeTrial() {
   if (!race.isTimeTrial) return;
+  if (!rewind) onlineTrial?.update();
   if (race.inGarage && !rewind) {
     paused = true;
     redrawStatic = true;
@@ -2060,7 +2098,7 @@ function timeTrial() {
     audio.silence();
     radio.stop();
     hud.show(false);
-    garage.open(race);
+    garage.open(race, () => settings.record);
     frameGarage();
   }
   const b = player.body;
@@ -2077,13 +2115,14 @@ function timeTrial() {
     trialRec = []; trialRec.lapStart = player.lapStart;
   }
   if (!trialRec.length || t - trialRec[trialRec.length - 1][0] > 1 / 30) trialRec.push([t, b.X, b.Y, b.psi, player.h]);
-  if (bestRec && trialGhost) {
+  const frames = recordRec ?? bestRec;
+  if (frames && trialGhost) {
     let k = 0;
-    while (k < bestRec.length - 1 && bestRec[k + 1][0] < t) k++;
-    const a = bestRec[k], c = bestRec[Math.min(bestRec.length - 1, k + 1)];
+    while (k < frames.length - 1 && frames[k + 1][0] < t) k++;
+    const a = frames[k], c = frames[Math.min(frames.length - 1, k + 1)];
     const f = c[0] > a[0] ? clamp((t - a[0]) / (c[0] - a[0]), 0, 1) : 0;
     let dpsi = c[3] - a[3]; dpsi = Math.atan2(Math.sin(dpsi), Math.cos(dpsi));
-    trialGhost.visible = t < bestRec[bestRec.length - 1][0];
+    trialGhost.visible = t < frames[frames.length - 1][0];
     trialGhost.position.set(a[1] + (c[1] - a[1]) * f, a[4] + (c[4] - a[4]) * f, -(a[2] + (c[2] - a[2]) * f));
     trialGhost.rotation.set(0, a[3] + dpsi * f, 0);
   }
