@@ -367,6 +367,7 @@ let paused = false, running = false, lookBack = false;
 let flight = null;
 let camMode = 0;
 const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
+const camLabel = (m) => (m === 'FAR CHASE' ? 'HIGH CHASE' : m); // (the saved field-of-view key keeps the old name)
 let showroom = null;
 const camRig = new THREE.Object3D();
 let camGrade = 0, camCamber = 0;
@@ -1170,7 +1171,7 @@ function togglePause(force) {
 
 function cycleCamera() {
   camMode = (camMode + 1) % CAMS.length;
-  hud.toast(`CAMERA: ${CAMS[camMode]}`);
+  hud.toast(`CAMERA: ${camLabel(CAMS[camMode])}`);
   snapCamera();
 }
 
@@ -1658,7 +1659,7 @@ function frame(now) {
       hud.toast(`MIRROR ${(fitted ? extraMirror : mirrorOn) ? 'ON' : 'OFF'}`);
     }
     if (hit('map')) { view.map = { full: 'follow', follow: 'off', off: 'full' }[view.map]; hud.mapMode = view.map; hud.toast(`TRACK MAP: ${{ full: 'WHOLE CIRCUIT', follow: 'FOLLOW', off: 'OFF' }[view.map]}`); }
-    if ((hit('fovUp') || hit('fovDown')) && CAMS[camMode] !== 'TRACKSIDE') { const v = view.setFov(CAMS[camMode], view.fov(CAMS[camMode]) + (hit('fovUp') ? 2 : -2)); hud.toast(`${CAMS[camMode]} FIELD OF VIEW ${v}°`); }
+    if ((hit('fovUp') || hit('fovDown')) && CAMS[camMode] !== 'TRACKSIDE') { const v = view.setFov(CAMS[camMode], view.fov(CAMS[camMode]) + (hit('fovUp') ? 2 : -2)); hud.toast(`${camLabel(CAMS[camMode])} FIELD OF VIEW ${v}°`); }
     if (!gpLook()) lookBack = bindings.held('lookBack', keys);
     if (!paused && !tutorial.isOpen && !options.isOpen && (!dsqResults || settings.net)) {
       if (rewind) rewindFrame(dt);

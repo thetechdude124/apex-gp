@@ -186,7 +186,7 @@ export class Options {
         if (this.inspect) body = `<div class="oset"><div class="olab">Free camera<small>Explore the circuit while the session stays paused.</small></div>
           <button class="inspectBtn" data-act="inspect">Open Bird’s Eye</button></div>` + body;
         const fovRow = (cam, label) => `<div class="oset"><div class="olab">${label} field of view</div><div class="orange"><input type="range" min="35" max="110" step="1" value="${view.fov(cam)}" data-fov="${cam}"><b>${view.fov(cam)}°</b></div></div>`;
-        body += fovRow('COCKPIT', 'Cockpit') + fovRow('TV POD', 'TV pod') + fovRow('CHASE', 'Chase') + fovRow('FAR CHASE', 'Far chase')
+        body += fovRow('COCKPIT', 'Cockpit') + fovRow('TV POD', 'TV pod') + fovRow('CHASE', 'Chase') + fovRow('FAR CHASE', 'High chase')
           + `<button class="olink" data-act="resetfov">Reset field of view</button><p class="onote">While driving, <kbd>${bindings.text('fovDown')}</kbd> and <kbd>${bindings.text('fovUp')}</kbd> change the current camera's field of view.</p>`;
       }
     }
