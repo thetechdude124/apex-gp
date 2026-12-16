@@ -138,8 +138,7 @@ test('sector three has one outside countdown for each braking approach, clear of
   const zones = T.def.brakingBoards.filter(b => b.at > T.def.sectorMetres[1]);
   assert.deepEqual(zones.map(b => b.turn), [9, 11, 12, 13, 14]);
   const t12 = zones.find(b => b.turn === 12);
-  assert.equal(-t12.side, -1);
-  assert.deepEqual(t12.bridgestone.map(n => t12.at - n), [3724, 3749, 3774]);
+  assert.deepEqual(t12, { turn: 12, at: 3824, side: 1, max: 100 }, 'T12 has only the standard left-side countdown');
   const markers = [];
   let previous = T.def.sectorMetres[1];
   for (const { at, max, side } of zones) {

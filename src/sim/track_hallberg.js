@@ -55,7 +55,8 @@ export const hallberg = {
   country: 'Central-European forest',
   blurb: 'Use DRS on the forest straight, brake hard for the hairpin and carry speed through the long left from T14 to T15. Pit entry is on the left before T14.',
   width: 12.5,
-  path, startOffset: 260, trialSector: 3,
+  path, startOffset: 260,
+  trialStartMetres: 4172, // between T13 and the pit entry before T14
   wallBase: 14,
   runoff: 24,
   elevMetres: [
@@ -238,7 +239,7 @@ hallberg.brakingBoards = [
   { turn: 8, at: 2802, side: right, max: 150 },
   { turn: 9, at: 3208, side: left, max: 100 },
   { turn: 11, at: 3580, side: right, max: 200 },
-  { turn: 12, at: 3824, side: left, max: 100, bridgestone: [100, 75, 50] },
+  { turn: 12, at: 3824, side: left, max: 100 },
   { turn: 13, at: 4058, side: left, max: 150 },
   { turn: 14, at: 4294, side: right, max: 100 },
 ];

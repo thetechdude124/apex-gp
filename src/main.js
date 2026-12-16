@@ -681,8 +681,7 @@ function setupMenu() {
   $('pMenu').onclick = () => { togglePause(false); if (settings?.net) netQuit(); else toMenu(); };
   $('pReplay').onclick = () => startReplay('pause');
   $('inspectTrack')?.addEventListener('click', () => {
-    const s = readSettings();
-    startSession({ ...s, mode: 'trial', preview: true }, s.track === 'hallberg' ? 'overview' : '');
+    startSession({ ...readSettings(), mode: 'trial', preview: true });
   });
   $('pInspect')?.addEventListener('click', () => inspectTrack());
   $('howto').onclick = () => tutorial.open();

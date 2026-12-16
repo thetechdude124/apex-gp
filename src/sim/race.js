@@ -160,7 +160,7 @@ export class Race {
       // speed a full lap carries there, and from a straight piece of road so the first input is not a save.
       const flying = !!opts.qualifying;
       if (flying) back = this.flyingStart(back);
-      e.gridS = runUp && T.def.trialSector ? T.sectors[T.def.trialSector - 1] * T.ds : T.length - back;
+      e.gridS = runUp && T.def.trialStartMetres != null ? T.def.trialStartMetres : T.length - back;
       const gi = Math.round(e.gridS / T.ds) % T.N;
       const side = runUp || flying ? T.rl.alpha[gi]
         : rolling ? 0 : (k % 2 === 0 ? 1 : -1) * 2.7 * this.poleSide();

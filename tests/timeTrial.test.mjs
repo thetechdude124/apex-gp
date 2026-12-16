@@ -24,7 +24,7 @@ test('rolling approaches lead into the last turns and a flying start on every ci
     const race = new Race(track, { mode: 'trial', grid, weather });
     const { player: e, T } = race;
     if (T.id === 'hallberg') {
-      assert.ok(Math.abs(e.s - T.sectors[2] * T.ds) < .01 && Math.abs(e.s - 2982) < 1, T.id);
+      assert.ok(Math.abs(e.s - 4172) < .01, 'Hallberg starts on the approach to T14');
     } else {
       const run = T.length - e.s - apex[T.id];
       assert.ok(run >= 95 && run <= (T.id === 'aerodrome' ? 300 : 125), T.id);

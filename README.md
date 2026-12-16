@@ -52,7 +52,7 @@ Zoomed cameras keep more detail at a distance. The rear-view mirror chooses deta
 
 Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=overcast) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). **Hallberg lighting** defaults to an overcast day. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.890 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
 
-Select **Bird’s Eye** beside the circuit picker to explore before driving. Press **F** for the full circuit or click the map to jump. On Hallberg, use the buttons below the map to inspect the raised yellow kerb at Turn 5 and the wide one at Turn 13. Look for the braking boards on the right at 100, 75 and 50 m before Turn 12. **Esc** returns to the picker.
+Select **Fly over this circuit** beside the circuit picker to open Bird’s Eye above the start/finish straight. Press **F** for the full circuit or click the map to jump. On Hallberg, use the buttons below the map to inspect the raised yellow kerb at Turn 5 and the wide one at Turn 13. The 100 m and 50 m braking boards before Turn 12 are on the left. **Esc** returns to the picker.
 
 On any circuit, pause a single-player **Time Trial** or **Grand Prix** race with **Esc**. Choose **Options · Controls → View → Open Bird’s Eye**, or use **Bird’s Eye** on the pause menu. The session stays paused while you explore. The camera is unavailable during qualifying, replays and online races.
 
@@ -64,7 +64,7 @@ Choose low, medium or high downforce before a session. In **Advanced settings �
 
 **Show ghost car** is off by default. Turn it on in the Time Trial menu or on the leaderboard to see your fastest valid lap this session or the record ghost you selected. You can also pause and change **Settings → Graphics & View → Time Trial ghost car**. Your browser remembers the choice. Hiding the car keeps your lap recordings and sharing settings intact.
 
-At Hallberg, Time Trial starts at the end of sector 2. T14 and T15 form one long left onto the pit straight. To enter the pits, take the left fork **before T14** and follow the white lines across the infield. The entry road has open grass verges until the pit wall separates it from the main straight.
+At Hallberg, Time Trial starts at 4,172 m, just after T13. T14 and T15 form one long left onto the pit straight. To enter the pits, take the left fork **before T14** and follow the white lines across the infield. The entry road has open grass verges until the pit wall separates it from the main straight.
 
 Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. Stop in your box to open the garage. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and wait for green. The clock restarts when you finish the out lap. Your best time and ghost carry over.
 
