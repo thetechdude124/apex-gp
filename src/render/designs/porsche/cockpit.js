@@ -2,6 +2,7 @@ import * as T from 'three';
 import { workshop, canvasMap, PI, sides } from '../surfaces.js';
 import { fittings, face } from '../cockpit/controls.js';
 import { drawInstruments, readings, sample } from './instruments.js';
+import { cadence } from '../cockpit/readings.js';
 import { racingWheel } from './wheel.js';
 
 // The DDU is bolted to the column shroud. Only the quick release, wheel,
@@ -24,15 +25,17 @@ export function porscheCockpit(body, spin, team, car) {
   const screen = cluster(k, hardware);
   const shift = racingWheel(k, spin, hardware, accent);
   let last;
+  const due = cadence();
   return {
     screen, rightMonitor, dispose:k.dispose,
     update(race,entry,replay,night,dt) {
       shift(entry.body.gear,dt);
-      const data = readings(race, entry, replay);
-      const key = Object.values(data).join('|');
       const {material} = screen;
       material.color.setScalar(night ? .75 : 1.45);
       m.caps.color.setScalar(night ? .34 : 1);
+      if (!due(dt,entry.body.gear)) return;
+      const data = readings(race, entry, replay);
+      const key = Object.values(data).join('|');
       if (key === last) return;
       last = key;
       drawInstruments(material.map.image.getContext('2d'),data);

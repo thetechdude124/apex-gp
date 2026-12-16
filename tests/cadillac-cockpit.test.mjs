@@ -12,7 +12,7 @@ const { telemetry } = await import('../src/render/designs/cadillac/instruments.j
 const { cadillacFov } = await import('../src/render/designs/cadillac/cockpit.js');
 const { PerspectiveCamera, Vector3, Raycaster } = await import('three');
 
-const ctx = new Proxy({createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};}},
+const ctx = new Proxy({measureText:s=>({width:7*String(s).length}), createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};}},
   {get:(o,k)=> k in o ? o[k] : () => ctx});
 globalThis.document = {createElement:()=>({getContext:()=>ctx})};
 globalThis.Path2D = class {};
@@ -84,7 +84,10 @@ test('Cadillac wheel actuates each finger and paddle, dims at night and caches i
     assert.ok(screen.material.color.r<day);
     assert.deepEqual(versions(),initial);
     entry.input.brake=1;
-    update();
+    // Readings other than the gear wait for the next 30 Hz instrument tick.
+    update(1/240);
+    assert.deepEqual(versions(),initial);
+    update(1/30);
     assert.deepEqual(versions(),[initial[0]+1,...initial.slice(1)]);
     body.gear++;
     update();
@@ -93,9 +96,9 @@ test('Cadillac wheel actuates each finger and paddle, dims at night and caches i
     assert.ok(Math.abs(right.rotation.y)<.001);
     body.gear--; update();
     assert.ok(left.rotation.y>0);
-    race.flagAt=()=> 'yellow'; update();
+    race.flagAt=()=> 'yellow'; update(1/30);
     assert.equal(maps[1].version,initial[1]+1);
-    body.rpm=8490; update();
+    body.rpm=8490; update(1/30);
     assert.equal(maps[2].version,initial[2]+1);
   } finally { dispose(); }
   assert.equal(released,3);

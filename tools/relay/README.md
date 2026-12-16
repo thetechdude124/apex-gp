@@ -26,8 +26,13 @@ The lobby shows each player's route: **DIRECT**, **VIA SERVER** (this relay) or 
 - `worker/worker.js` and `worker/wrangler.toml`: the relay as a Cloudflare Worker with one Durable
   Object per room code.
 - `local.mjs`: the same relay on your own machine with nothing to install, for tests and for
-  playing on a home network: `node tools/relay/local.mjs 8790`, then open the game with
-  `?relay=ws://<that machine's address>:8790`. The invite link passes the address on.
+  playing on a home network. `node tools/relay/local.mjs 8790` listens on that machine only
+  (`?relay=ws://127.0.0.1:8790`); add `--lan` to let the home network in, then open the game with
+  `?relay=ws://<that machine's address>:8790`. The invite link passes the address on. Because a
+  link can be made by anybody, a player's game asks before it connects to a relay named in a link
+  (any address other than its own machine), and says so under the invite link. Only pages of the
+  game may connect to it: the game's site, a copy on the same machine and, with `--lan`, a copy
+  served from an address on the home network.
 
 ## Deploying it on Cloudflare (free plan)
 
@@ -107,7 +112,8 @@ gives a room the moment both sides connect instead of after a failed direct atte
 
 ## Tests
 
-    node --experimental-websocket --experimental-default-type=module --test tests/net-relay.test.mjs
-    node --experimental-default-type=module --test tests/net-mesh.test.mjs
-    node --experimental-default-type=module tools/dev/netoutage.mjs
+With Node 22.16 or newer, from the repository root:
+
+    node --test tests/net-relay.test.mjs tests/net-mesh.test.mjs tests/net-worker.test.mjs
+    node tools/dev/netoutage.mjs
     tools/dev/netpair.sh relay relay=ws://127.0.0.1:8790 relay=ws://127.0.0.1:8790   # two real browsers

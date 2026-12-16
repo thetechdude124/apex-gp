@@ -217,7 +217,7 @@ export class Radio {
         if (da < -0.15) say.push(F('catch_by'), G(-da)); else if (da > 0.3) say.push(F('away'));
         if (ahead.penalty > 0 && g.a < ahead.penalty + 3) say.push(F('pen_ahead'));
         else if (g.a < 2.5 && race.pitRule === 'required' && ahead.stops === 0 && p.stops > 0) say.push(F('must_stop'));
-        else if (g.a < 2.5 && ahead.body.compound !== p.body.compound && ahead.body.compound !== 'W') say.push(F(`t_${ahead.body.compound}`));
+        else if (g.a < 2.5 && ahead.body.compound !== p.body.compound && /^[SMH]$/.test(ahead.body.compound)) say.push(F(`t_${ahead.body.compound}`)); // (only the dry compounds have a line: any other value, from a remote car say, is passed over, not looked up)
       }
       if (g.b != null) {
         say.push(N('behind', behind), G(g.b));

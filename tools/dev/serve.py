@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Local dev server for the game. Run from the repository root:
+"""Local dev server for the game:
 
     python3 tools/dev/serve.py [port] [--open]
 
-Files are never cached by the browser."""
+It always serves the repository this file is in, whatever directory it is started from, and
+answers 404 for anything under .git. Files are never cached by the browser."""
 import errno
 import sys
 import webbrowser
@@ -11,8 +12,22 @@ from http.client import HTTPConnection, HTTPException
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def send_head(self):
+        # translate_path has already decoded %2e and collapsed ../, so this sees the real file.
+        # Lower case because the default macOS volume would open .GIT as .git.
+        parts = Path(self.translate_path(self.path)).relative_to(ROOT).parts
+        if any(part.lower().startswith('.git') for part in parts):
+            self.send_error(404, 'File not found')
+            return None
+        return super().send_head()
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()
@@ -25,7 +40,7 @@ def game_is_running(address):
     """Only reuse a busy port if it serves this copy of the game."""
     connection = HTTPConnection(*address, timeout=2)
     try:
-        expected = Path('index.html').read_bytes()
+        expected = (ROOT / 'index.html').read_bytes()
         connection.request('GET', '/index.html')
         response = connection.getresponse()
         return response.status == 200 and response.read(len(expected) + 1) == expected

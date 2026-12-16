@@ -149,7 +149,7 @@ export class AIDriver {
       if (P.wall[o.idx] && P.onEntry?.(P.rel(o.s), o.d * P.side)) continue;
       // The divider stops at Eau Rouge. A driver crossing the grass can
       // approach the racing surface before the marked opening on Kemmel.
-      if (o.exitLane && o.s < P.x0 && (o.s < P.lim1 || -o.d > T.halfWidth[o.idx] + 3)) continue;
+      if (o.exitLane && o.s < P.x0 && (o.s < P.lim1 || -o.d > (T.halfWidth?.[o.idx] ?? T.width / 2) + 3)) continue; // (Vallmar and Hallberg have one width, no halfWidth table)
       const ds = trackGap(e.s, o.s, T.length);
       if (!o.dnf && !o.pit && Math.abs(o.dist - e.dist) < T.length * 0.5) {
         if (ds > 0) rivalAhead = Math.min(rivalAhead, ds); else { rivalBehind = Math.min(rivalBehind, -ds); if (o.isPlayer && !o.autopilot && -ds < 12 * Math.max(25, v)) playerBehind = true; }

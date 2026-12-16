@@ -1,4 +1,4 @@
-// Enzo e Dino Volante: painted concrete, escape roads and the gravel beds.
+// Millrace Steps: painted concrete, escape roads and the gravel beds.
 import * as THREE from 'three';
 import { profiles, kerbVertex, peak, trapCols } from '../../sim/santerno_surface.js';
 import { Batch, splitForCulling } from '../batch.js';

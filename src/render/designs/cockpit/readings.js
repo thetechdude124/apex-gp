@@ -26,3 +26,16 @@ export function readings(race, entry, replay = false) {
       : timed && !entry.lapValid ? 'INVALID' : delta == null ? '' : (delta >= 0 ? '+' : '') + delta.toFixed(2),
   };
 }
+
+// Displays repaint at instrument cadence, always catching a shift immediately. The engine speed
+// and lap delta change every frame, and each repaint is a canvas upload plus a full mip chain.
+export function cadence(rate = 30) {
+  let next = 0, gear;
+  return (dt, g) => {
+    next -= dt;
+    if (dt > 0 && next > 0 && gear === g) return false; // (a zero time step is a paused or replay frame: always repaint, the caller skips unchanged text)
+    next = Math.min(1 / rate, Math.max(0, next + 1 / rate));
+    gear = g;
+    return true;
+  };
+}

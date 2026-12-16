@@ -73,11 +73,10 @@ function amplitude(samples, hz) {
 
 test('GK428 engine alone holds every band and midpoint for ten seconds without bass surges', () => {
   const rate = 48000;
-  const groups = [[0, bank.lift], [.42, bank.part], [1, bank.pull]];
-  // Extended listening checks include the two load crossfades on the
-  // union of both adjacent RPM grids.
-  if (process.env.GIBSON_REPORT) groups.push([.21, [...bank.lift, ...bank.part]],
-    [.71, [...bank.part, ...bank.pull]]);
+  // The two load crossfades are held too, on the union of both adjacent
+  // RPM grids. (They used to run only with GIBSON_REPORT set.)
+  const groups = [[0, bank.lift], [.42, bank.part], [1, bank.pull],
+    [.21, [...bank.lift, ...bank.part]], [.71, [...bank.part, ...bank.pull]]];
   for (const [load, rows] of groups) {
     const stops = [car.rpmIdle, ...new Set(rows.map(r => r.rpm).sort((a,b) => a-b)), car.rpmMax];
     for (const rpm of [...stops, ...stops.slice(1).map((v, i) => (v + stops[i])/2)]) {

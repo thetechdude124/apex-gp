@@ -3,6 +3,7 @@ import { workshop, canvasMap, PI, sides, sin, cos } from '../surfaces.js';
 import { fittings, face } from '../cockpit/controls.js';
 import { amrWheel } from './wheel.js';
 import { telemetry, paint, sample } from './instruments.js';
+import { cadence } from '../cockpit/readings.js';
 
 // Driver-relative millimetres. The upright DDU stays bolted to the dash
 // above the quick release. The video screen faces the left-hand seat.
@@ -193,6 +194,7 @@ export function vantageCockpit(body,spin,team,car,fine) {
   const screen=display(k,hardware.bolt);
   const shift=amrWheel(k,spin,hardware,accent);
   let previous;
+  const due=cadence();
   return {
     screen,rightMonitor,dispose:k.dispose,
     pitch:-10.7, vantage:true,
@@ -204,12 +206,13 @@ export function vantageCockpit(body,spin,team,car,fine) {
     wheelAngle:angle=>.86*Math.tanh(angle/.86),
     update(race,entry,replay,night,dt) {
       shift(entry.body.gear,dt);
-      const data=telemetry(race,entry,replay);
-      const key=Object.values(data).join('|');
       const {material}=screen;
       material.color.setScalar(night?.74:1.22);
       m.caps.color.setScalar(night?.62:1);
       caps.color.setScalar(night?.35:.85);
+      if (!due(dt,entry.body.gear)) return;
+      const data=telemetry(race,entry,replay);
+      const key=Object.values(data).join('|');
       if (previous===key) return;
       previous=key;
       paint(material.map.image.getContext('2d'),data);

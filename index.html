@@ -859,8 +859,6 @@
     icon.src = new URL('./assets/apex-gp.svg', link.href).href;
   } else {
     try {
-      const { finalsBreak } = await import('./src/finals-break.js');
-      await finalsBreak;
       await import('./src/main.js');
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

@@ -49,11 +49,11 @@ test('pit speed guidance starts at the turn-in and updates before braking is due
   race.place(e, r, P.side * (edge + .1), 100 / 3.6);
   const distance = race.pitEntryDistance(e);
   assert.ok(distance > brakingDistance(e, P.speed) + 8);
-  assert.deepEqual(pitSignal(race, e), ['amber', 'TOO FAST', `ENTRY LINE IN ${Math.ceil(distance)} M`, { limit: 60, speed: 100 }]);
+  assert.deepEqual(pitSignal(race, e), ['blue', 'LIMITER WILL BRAKE', `ENTRY LINE IN ${Math.ceil(distance)} M`, { limit: 60, speed: 100 }]);
 
   race.place(e, P.lim0 - 4, P.side * P.laneD, 84 / 3.6);
   const urgent = pitSignal(race, e);
-  assert.deepEqual(urgent.slice(0, 2), ['red', 'BRAKE']);
+  assert.deepEqual(urgent.slice(0, 2), ['red', 'LIMITER BRAKING']);
   assert.deepEqual(urgent[3], { limit: 60, speed: 84 });
   race.pitAssist = true;
   assert.equal(pitSignal(race, e)[1], 'ASSIST BRAKING');
@@ -81,7 +81,7 @@ test('manual limiter picks up below 60 before the line and regulates drive all t
     for (let i = 0; i < 30 / SUBSTEP && !e.pitExit; i++) {
       race.substep(SUBSTEP, boost);
       assert.ok(b.speed() <= P.speed + 1e-6 && !b.spinR && !b.slideR && !b.deploying, vehicle);
-      assert.ok(!e.pit?.wait);
+      assert.ok(!e.pit?.owed);
     }
     assert.ok(e.pitExit && !e.impact, vehicle);
     assert.ok(b.speed() > P.speed - .01 && Math.abs(b.axS) < .05, vehicle);
@@ -131,7 +131,7 @@ test('assist and the 60 km/h rule default on, with braking before the sign and h
   const { race, e, P, b } = session();
   assert.ok(race.pitLimit && race.pitAssist);
   race.place(e, P.lim0 - 30, P.side * P.lat(P.lim0 - 30), 100 / 3.6);
-  assert.equal(pitGateStatus(race, e)[1], 'TOO FAST');
+  assert.equal(pitGateStatus(race, e)[1], 'PIT ENTRY');
   let slowed = false;
   for (let i = 0; i < 300 && !e.pit; i++) {
     race.update(1 / 60, gas);
@@ -139,7 +139,7 @@ test('assist and the 60 km/h rule default on, with braking before the sign and h
   }
   const p = e.pit;
   assert.ok(slowed && p.assisted && p.limiter);
-  assert.equal(p.wait, 0);
+  assert.equal(p.owed, 0, 'braked for the line in time: nothing to give back');
   for (let i = 0; i < 2400 && e.pit; i++) race.update(1 / 60, gas);
   assert.equal(e.stops, 1);
   assert.equal(p.dur, 2.5);
@@ -150,12 +150,20 @@ test('assist and the 60 km/h rule default on, with braking before the sign and h
   assert.ok(b.speed() > P.speed);
 });
 
-test('an overspeed crossing is clamped by the limiter and carries no speeding hold or penalty', () => {
+test('an overspeed crossing is braked by the car, not clamped, and carries no hold, penalty or message', () => {
   const s = session({ pitAssist: 'off' }), { race, e, b, P } = s;
   const p = cross(s, 100 / 3.6);
   assert.ok(!p.assisted && p.limiter);
-  assert.ok(Math.abs(b.speed() * 3.6 - 60) < .001);
-  assert.equal(p.wait, 0);
+  assert.ok(b.speed() * 3.6 > 90, 'still at speed just past the line');
+  let v = b.speed(), hardest = 0, steps = 0;
+  for (; steps < 240 && b.speed() > P.speed + 1e-6; steps++) {
+    race.substep(SUBSTEP, gas);
+    hardest = Math.max(hardest, (v - b.speed()) / SUBSTEP);
+    v = b.speed();
+    assert.equal(e.input.brake, 1, 'the limiter is on the brakes, whatever the pedals say');
+  }
+  assert.ok(steps > 40 && steps < 240, 'slowed over a fraction of a second, not in one step');
+  assert.ok(hardest < 50, 'no harder than the car can brake: ' + hardest.toFixed(0) + ' m/s2');
   for (let i = 0; i < 90; i++) race.update(1 / 60, gas);
   assert.ok(b.speed() <= P.speed + 1e-6);
   park(s);
@@ -168,6 +176,7 @@ test('an overspeed crossing is clamped by the limiter and carries no speeding ho
   assert.ok(Math.abs(e.lastStop - 2.15) < .01);
   assert.equal(e.penalty, 0);
   assert.equal(race.events.filter(ev => ev.type === 'pen').length, 0);
+  assert.ok(!('wait' in p) && !('exitHold' in p), 'the speeding hold is gone');
   assert.ok(b.speed() < .01); // normal brake physics resume on green, including grade
   assert.equal(pitSignal(race, e)[0], 'green');
   race.update(.05, gas);
@@ -177,7 +186,7 @@ test('an overspeed crossing is clamped by the limiter and carries no speeding ho
 test('unlimited manual entry preserves speed, requires a stationary car in its box and allows reversing', () => {
   const s = session({ pitAssist: 'off', pitLimit: 'off' }), { race, e, b, P } = s;
   const p = cross(s, 100 / 3.6);
-  assert.ok(!p.limiter && !p.assisted && !p.wait && b.speed() > 27);
+  assert.ok(!p.limiter && !p.assisted && !p.owed && b.speed() > 27);
   park(s, 0, P.laneD);
   assert.equal(p.phase, 'in');
   park(s, 4);
@@ -228,7 +237,7 @@ test('unrestricted first-box braking can start before the gate without changing 
   const s = session({ pitAssist: false, pitLimit: false }, track);
   const p = cross(s, 40, 5, brake);
   assert.ok(p.brakeDistance > p.box - s.P.lim0);
-  assert.equal(p.wait, 0);
+  assert.equal(p.owed, 0);
   assert.ok(!s.race.exitLine().release);
   assert.equal(session({}, track).race.exitLine().release.speed, s.P.speed);
 
@@ -239,13 +248,13 @@ test('unrestricted first-box braking can start before the gate without changing 
   assert.equal(first.brakeError, undefined, 'slowing for the entry line is separate from stopping in the box');
 });
 
-test('assist can drive an unrestricted lane, and a late limited arrival owes nothing', () => {
+test('assist can drive an unrestricted lane, and a late limited arrival gets no hold or penalty', () => {
   for (const pitLimit of [true, false]) {
     const s = session({ pitLimit }), { race, e, P, b } = s;
     const p = cross(s, 100 / 3.6, 1, gas);
     assert.ok(p.assisted);
-    assert.equal(p.wait, 0);
     assert.equal(p.limiter, pitLimit);
+    assert.ok(b.speed() > P.speed, 'not clamped at the line');
     if (!pitLimit) assert.ok(b.speed() > P.speed);
     for (let i = 0; i < 2400 && e.pit; i++) race.update(1 / 60, gas);
     assert.ok(!e.pit && e.stops === 1);

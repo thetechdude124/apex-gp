@@ -21,15 +21,27 @@
 const BROKER = 'wss://0.peerjs.com/peerjs?key=peerjs';
 // Raise this and the number in version.json together with every change that players must have:
 // a page still running an older build fetches itself afresh when the lobby opens.
-export const BUILD = 42;
+export const BUILD = 43;
 // The relay server (see tools/relay/README.md), e.g. 'wss://apex-gp-relay.<account>.workers.dev'.
 // Empty: no relay server; rooms use direct connections and the meeting points. ?relay=ws://… on
 // the page's address overrides it (tests, a relay on the home network); ?relay=off switches it off.
 const RELAY_WS = '';
+// An address is something anybody can put in a link, and whoever runs a relay sees the network
+// address of everyone who connects and everything said in the room. So the relay a link names is
+// only used once the player has said yes to it in the lobby (relayAsk / allowRelay), in this page,
+// this time. One on this same machine (the tests) needs no asking.
+const wsUrl = (u) => (typeof u === 'string' && /^wss?:\/\/[^\s]+$/.test(u) ? u.replace(/\/+$/, '') : '');
+const relayQ = () => (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('relay') : null);
+const sameMachine = (u) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(u).hostname); } catch (e) { return false; } };
+let relayAnswer = null; // null: not asked yet | true | false
+// the relay the page's address names that the player has not been asked about yet ('' if none)
+export const relayAsk = () => { const u = wsUrl(relayQ()); return u && relayAnswer == null && !sameMachine(u) ? u : ''; };
+export const allowRelay = (yes) => { relayAnswer = !!yes; };
 const relayUrl = () => {
-  const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('relay') : null;
-  const u = q === 'off' ? '' : q || RELAY_WS;
-  return /^wss?:\/\/[^\s]+$/.test(u) ? u.replace(/\/+$/, '') : '';
+  const q = relayQ();
+  if (q === 'off') return '';
+  const u = wsUrl(q);
+  return u && (relayAnswer === true || sameMachine(u)) ? u : wsUrl(RELAY_WS);
 };
 const flag = (name) => typeof location !== 'undefined' && new RegExp(`[?&]${name}=1`).test(location.search);
 // STUN servers tell a browser its public address so two players can connect directly.
@@ -54,7 +66,14 @@ async function turn() {
 const iceConfig = () => ({ iceServers: ICE.iceServers.map(({ urls, username, credential }) => (username ? { urls, username, credential } : { urls })) });
 const PREFIX = 'agp1-';
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
-const rnd = (n) => Array.from({ length: n }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
+// (room codes and the keys that hold a player's place on the relay must not be guessable: the
+// browser's own random numbers, not Math.random; 32 letters, so five bits of each byte)
+const rnd = (n) => {
+  const b = new Uint8Array(n);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(b); else for (let i = 0; i < n; i++) b[i] = Math.random() * 256;
+  let s = ''; for (let i = 0; i < n; i++) s += ALPHABET[b[i] & 31];
+  return s;
+};
 export const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 export const newCode = () => rnd(5);
 const local = () => new URLSearchParams(location.search).get('net') === 'local';
@@ -86,11 +105,12 @@ class Broker {
       const timer = setTimeout(() => fail(new Error('offline')), 12000);
       ws.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (!m || typeof m !== 'object') return;
         dbg('broker >', m.type, m.src || '');
         if (m.type === 'OPEN') { clearTimeout(timer); this.beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"type":"HEARTBEAT"}'); }, 5000); ok(); }
         else if (m.type === 'ID-TAKEN') { clearTimeout(timer); fail(new Error('taken')); }
         else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') { clearTimeout(timer); fail(new Error('offline')); }
-        else this.on[m.type]?.(m.src, m.payload);
+        else if (m.type !== 'CLOSED' && Object.hasOwn(this.on, m.type)) this.on[m.type]?.(m.src, m.payload); // (a type like "__proto__" is not a handler, and CLOSED is ours to say)
       };
       ws.onerror = () => { clearTimeout(timer); fail(new Error('offline')); };
       ws.onclose = () => { clearInterval(this.beat); if (!this.dead) this.on.CLOSED?.(); };
@@ -168,11 +188,11 @@ class Sealed {
   }
   _in(bytes) { // one at a time, in the order they arrived
     this.rx = this.rx.then(async () => {
-      const m = await this.box.open(bytes); if (!m || this.dead) return;
+      const m = await this.box.open(bytes); if (!m || typeof m !== 'object' || this.dead) return;
       if (!RAW.has(m.type) || m.type === 'MHI') dbg(this.name, '>', m.type, m.src || '');
       if (m.type === 'WHO') { if (this.opened && this.unique && m.src !== this.token) this._publish(this.id, { type: 'HERE', src: this.token }); }
       else if (m.type === 'HERE') { if (!this.opened && m.src !== this.token) this._no('taken'); }
-      else if (this.opened && m.src) { this.heard.add(m.src); this.on[m.type]?.(m.src, m.payload); }
+      else if (this.opened && typeof m.src === 'string' && m.src.length <= 64 && WIRE.has(m.type)) { this.heard.add(m.src); this.on[m.type]?.(m.src, m.payload); }
     }).catch(() => {});
   }
   _publish(dst, obj) {
@@ -272,6 +292,9 @@ const POINTS = [
 // Game data carried by the meeting points themselves, for a pair of players who cannot connect
 // directly (see MeshPath): never stored for resending and never de-duplicated here (Hybrid does both).
 const RAW = new Set(['MHI', 'DATA', 'FAST', 'MPING', 'MPONG']);
+// what another player may say through a sealed meeting point (CLOSED and EXPIRE are for the
+// meeting point itself to report: taken from a message, they would let one player cut off another's)
+const WIRE = new Set(['OFFER', 'ANSWER', 'CANDIDATE', ...RAW]);
 let lastMeet = null;
 // for the lobby: [{ name, up }] of the room being hosted or joined
 export const meetStatus = () => (lastMeet ? lastMeet.parts.map((p) => ({ name: p.name, up: p.open })) : []);
@@ -305,6 +328,7 @@ class Meet {
   _start(part) {
     const b = part.b = part.make(); part.trying = true;
     const pass = (type) => (src, p) => {
+      if (typeof src !== 'string' || src.length > 64) return;
       this.heard.add(src);
       if (!RAW.has(type)) {
         const key = type + src + JSON.stringify(p); // the same message arrives once per meeting point
@@ -640,6 +664,7 @@ function trickle(pc, meet, peer, connectionId) {
 // ------------------------------------------------------------------ host
 // Host side through the meeting points: players' offers and mesh hellos. onlink(link) is called for
 // each player whose link has opened.
+const MAX_PEERS = 32;
 async function meetHost(code, onlink) {
   let meet = null;
   for (let tries = 0; tries < 4 && !meet; tries++) {
@@ -651,6 +676,9 @@ async function meetHost(code, onlink) {
   const get = (src, make) => {
     let h = peers.get(src);
     if ((h && !h.closed) || !make) return h && !h.closed ? h : null;
+    // (anyone who knows the room code can say hello under any number of names: each would be a
+    // link, with timers and perhaps a WebRTC connection. A room holds 12; the rest wait.)
+    if (peers.size >= MAX_PEERS) return null;
     h = new Hybrid('player ' + src.slice(-4), { signal: 'meet' });
     h.mesh = h.add(new MeshPath(meet, src)); h.rtc = null; h.pend = [];
     peers.set(src, h);
@@ -662,12 +690,12 @@ async function meetHost(code, onlink) {
     return h;
   };
   meshIn(meet, (src) => get(src, false));
-  meet.on.MHI = (src) => { const h = get(src, true); h.mesh._heard(); meet.send('MHI', src, {}); };
+  meet.on.MHI = (src) => { const h = get(src, true); if (!h) return; h.mesh._heard(); meet.send('MHI', src, {}); };
   meet.on.OFFER = async (src, p) => {
     if (!rtcOk() || !p?.sdp) return;
     if (TURN) await turn();
     const h = get(src, true);
-    if (h.rtc || h.paths.some((x) => x.kind === 'direct')) return;
+    if (!h || h.rtc || h.paths.some((x) => x.kind === 'direct')) return;
     let pc; try { pc = new RTCPeerConnection(iceConfig()); } catch (e) { return; }
     const path = h.rtc = new RtcPath(pc, h);
     path.onfail = () => { if (h.rtc === path) h.rtc = null; if (!h.best && !h.mesh.up) h.close(true); };
@@ -817,7 +845,7 @@ function tabHost(code, onlink) {
   const bc = new BroadcastChannel('agp-room-' + code), links = new Map();
   bc.onmessage = (ev) => {
     const m = ev.data;
-    if (m.to !== 'host') return;
+    if (!m || m.to !== 'host') return;
     if (m.k === 'join') { const l = new TabLink(bc, 'host', m.from); links.set(m.from, l); bc.postMessage({ to: m.from, from: 'host', k: 'ok' }); onlink(l); }
     else links.get(m.from)?._in(m);
   };
@@ -838,7 +866,7 @@ function tabJoin(code) {
     const timer = setTimeout(() => { bc.close(); fail(new Error('noroom')); }, 2500);
     bc.onmessage = (ev) => {
       const m = ev.data;
-      if (m.to !== me) return;
+      if (!m || m.to !== me) return;
       if (m.k === 'ok') { clearTimeout(timer); link = new TabLink(bc, me, 'host'); ok(link); } else link?._in(m);
     };
     addEventListener('pagehide', () => link?.close());
@@ -851,7 +879,9 @@ function tabJoin(code) {
 let lastRelay = null;
 // for the lobby: is there a relay server, and is this page connected to it
 export const relayStatus = () => ({ configured: !!relayUrl(), up: !!lastRelay?.up && !lastRelay.dead });
-export const relayParam = () => { const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('relay') : null; return q && (q === 'off' || /^wss?:\/\//.test(q)) ? q : ''; };
+// for the invite link: the page's own ?relay=, but only if rooms here really use it (one the player
+// has not agreed to is not passed on to friends)
+export const relayParam = () => { const q = relayQ(); return q === 'off' || (wsUrl(q) && relayUrl() === wsUrl(q)) ? q : ''; };
 // A browser needs WebSockets for any of this (every current one has them); WebRTC is a bonus.
 export const supported = () => (local() ? typeof BroadcastChannel !== 'undefined' : typeof WebSocket !== 'undefined');
 export const hostRoom = (code, onlink) => (local() ? Promise.resolve(tabHost(code, onlink)) : netHost(code, onlink));

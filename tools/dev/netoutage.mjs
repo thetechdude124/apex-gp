@@ -1,5 +1,5 @@
 // Outage rehearsal for the meeting layer (src/net/link.js) against fake servers on a simulated clock:
-//   node --experimental-default-type=module tools/dev/netoutage.mjs
+//   node tools/dev/netoutage.mjs   (Node 22.16 or newer)
 // Expect about one attempt a minute per server during an outage, every server back afterwards,
 // a reconnect when a server goes silent, and nothing after the room is closed.
 // Fake servers on a simulated clock. PeerJS and MQTT speak enough of their protocols to open.

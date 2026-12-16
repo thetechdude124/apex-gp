@@ -37,13 +37,14 @@ const LEAD = [
 ];
 
 let drums = null, bus = null, ctx = null, out = null, noise = null, amps = null, timer = 0, step = 0, nextT = 0, playing = false, armed = false;
-const strings = new Map();
+const strings = new Map(), POWER = [0, 7, 12];
 
 // One plucked string as a buffer. take: which guitarist (a different pick noise, so two takes do not phase).
 function pluck(c, note, muted, take) {
   const key = `${c.sampleRate}:${note}:${muted ? 1 : 0}:${take}`;
   if (strings.has(key)) return strings.get(key);
-  const sr = c.sampleRate, f = hz(note), N = Math.max(2, Math.round(sr / f)), secs = muted ? 0.28 : 2.2, len = Math.round(sr * secs);
+  // (as long as the longest note in the score is held, 0.75 s, and a margin: the rest of a 2.2 s ring was memory nobody heard; tests/audio-music.test.mjs checks every note fits)
+  const sr = c.sampleRate, f = hz(note), N = Math.max(2, Math.round(sr / f)), secs = muted ? 0.28 : 0.9, len = Math.round(sr * secs);
   const buf = c.createBuffer(1, len, sr), d = buf.getChannelData(0);
   let seed = note * 977 + take * 7919 + (muted ? 31 : 0) + 1;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 1073741823.5) - 1;
@@ -103,6 +104,8 @@ function build() {
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.12;
   master.connect(comp).connect(ctx.destination);
   wire(ctx, master);
+  // a hidden tab's timers run once a second or less: the clock is stopped with the page, so the loop picks up where it was
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (playing) run(); });
 }
 const env = (t, peak, attack, decay, dest = out) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay); g.connect(dest); return g; };
 
@@ -130,8 +133,13 @@ function cymbal(t, level, decay, cut = 7500) {
   const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = cut;
   s.connect(f).connect(env(t, level, 0.001, decay, drums)); s.start(t); s.stop(t + Math.min(1.15, decay + 0.05));
 }
-// strike one string: into which amplifier, held for how long (a hand stops it there)
-function strike(t, note, dur, dest, muted, take, level = 0.5, slide = 0, vibrato = 0) {
+// the hand on the strings: full level for the length of the note, then stopped
+function hold(t, dur, level, dest) {
+  const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.setValueAtTime(level, t + Math.max(0.01, dur - 0.025)); g.gain.linearRampToValueAtTime(0, t + dur);
+  g.connect(dest); return g;
+}
+// strike one string: into which amplifier (or a hand already on the strings), held for how long (a hand stops it there)
+function strike(t, note, dur, dest, muted, take, level = 0.5, slide = 0, vibrato = 0, hand = null) {
   const { buf, rate } = pluck(ctx, note, muted, take);
   const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
   if (slide) { s.playbackRate.setValueAtTime(rate * 2 ** (-slide / 12), t); s.playbackRate.exponentialRampToValueAtTime(rate, t + 0.09); }
@@ -139,13 +147,14 @@ function strike(t, note, dur, dest, muted, take, level = 0.5, slide = 0, vibrato
     const lfo = ctx.createOscillator(); lfo.frequency.value = 5.8; const depth = ctx.createGain(); depth.gain.setValueAtTime(0, t + 0.12); depth.gain.linearRampToValueAtTime(vibrato, t + 0.3);
     lfo.connect(depth).connect(s.detune); lfo.start(t); lfo.stop(t + dur + 0.05);
   }
-  const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.setValueAtTime(level, t + Math.max(0.01, dur - 0.025)); g.gain.linearRampToValueAtTime(0, t + dur);
-  s.connect(g).connect(dest); s.start(t); s.stop(t + dur + 0.01);
+  s.connect(hand || hold(t, dur, level, dest)); s.start(t); s.stop(t + dur + 0.01);
 }
 // both rhythm guitarists play it: different strings, a few cents and milliseconds apart
 function rhythm(t, root, dur, muted, chord) {
   for (const [dest, take, late, cents] of [[amps.left, 0, 0, -5], [amps.right, 1, 0.011, 6]]) {
-    for (const n of chord ? [0, 7, 12] : [0]) strike(t + late, root + n, dur, dest, muted, take, chord ? 0.42 : 0.6);
+    // (the three strings of a chord are stopped by one hand: one gain for them, not three)
+    if (chord) { const hand = hold(t + late, dur, 0.42, dest); for (const n of POWER) strike(t + late, root + n, dur, dest, muted, take, 0.42, 0, 0, hand); }
+    else strike(t + late, root, dur, dest, muted, take, 0.6);
     void cents;
   }
 }
@@ -185,7 +194,16 @@ function schedule(t, s) {
 }
 function tick() {
   if (!playing) return;
-  while (nextT < ctx.currentTime + 0.25) { schedule(nextT, step++); nextT += STEP; }
+  // a timer that fell behind (a throttled or frozen page) does not play the notes it missed all at once: it rejoins the loop in time
+  const now = ctx.currentTime;
+  if (nextT < now - STEP) { const missed = Math.ceil((now - nextT) / STEP); step += missed; nextT += missed * STEP; }
+  while (nextT < now + 0.25) { schedule(nextT, step++); nextT += STEP; }
+}
+// start or stop the clock and the timer to match the page: nothing is scheduled, and nothing computed, while it cannot be seen
+function run() {
+  clearInterval(timer); timer = 0;
+  if (typeof document !== 'undefined' && document.hidden) { ctx.suspend(); return; }
+  ctx.resume(); timer = setInterval(tick, 60); tick();
 }
 
 export const music = {
@@ -196,12 +214,11 @@ export const music = {
     if (!this.enabled || playing) return;
     try {
       if (!ctx) build();
-      ctx.resume();
       playing = true; step = 0; nextT = ctx.currentTime + 0.08;
       bus.gain.cancelScheduledValues(ctx.currentTime);
       bus.gain.setValueAtTime(bus.gain.value, ctx.currentTime);
       bus.gain.linearRampToValueAtTime(this.volume, ctx.currentTime + 1.2);
-      clearInterval(timer); timer = setInterval(tick, 60); tick();
+      run();
     } catch (e) { playing = false; } // (no audio device: the menu is simply silent)
   },
   stop(fade = 0.6) {
@@ -210,7 +227,8 @@ export const music = {
     playing = false; clearInterval(timer);
     const t = ctx.currentTime;
     bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + fade);
-    setTimeout(() => { if (!playing) ctx.suspend(); }, fade * 1000 + 300);
+    // (the strings are let go with it: a few megabytes a note that a race has no use for, and each is a fraction of a millisecond to pluck again)
+    setTimeout(() => { if (!playing) { ctx.suspend(); strings.clear(); } }, fade * 1000 + 300);
   },
   // start at the next click or key press on the page (a page may not make sound before one)
   arm() {

@@ -74,6 +74,8 @@ class Pool {
 }
 const _size = new THREE.Vector2();
 const WRECK_TINT = [0.22, 0.22, 0.24];
+// alpha over a particle's life (t runs 1 -> 0): made once, not per frame
+const SMOKE_FADE = (t) => Math.min(1, (1 - t) * 6) * t * 0.55, SPARK_FADE = (t) => t, SPRAY_FADE = (t) => Math.min(1, (1 - t) * 5) * t * 0.36;
 
 // A lumpy cloud puff: alpha is the density, red a second, finer layer used to break up the shading.
 function puffTexture() {
@@ -281,9 +283,9 @@ export class Effects {
   }
   update(dt) {
     this.wreckage.update(dt);
-    this.smoke.update(dt, -0.3, 0.9, (t) => Math.min(1, (1 - t) * 6) * t * 0.55);
-    this.sparks.update(dt, 9.8, 0.6, (t) => t);
-    this.sprayPool.update(dt, 1.2, 1.5, (t) => Math.min(1, (1 - t) * 5) * t * 0.36);
+    this.smoke.update(dt, -0.3, 0.9, SMOKE_FADE);
+    this.sparks.update(dt, 9.8, 0.6, SPARK_FADE);
+    this.sprayPool.update(dt, 1.2, 1.5, SPRAY_FADE);
     // trails follow the sparks
     const s = this.sparks, tp = this.trailPos, ta = this.trailA;
     this.trails.visible = s.live > 0;

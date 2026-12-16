@@ -3,6 +3,7 @@ import { canvasMap, workshop, PI, sides, sin, cos } from '../surfaces.js';
 import { fittings, face } from '../cockpit/controls.js';
 import { orecaWheel } from './wheel.js';
 import { drawWheel, wheelData } from './instruments.js';
+import { cadence } from '../cockpit/readings.js';
 
 // Local units in mm, X right, Y up and Z towards the driver's seat.
 export function orecaDriver(body,spin,team,car,fine) {
@@ -19,15 +20,17 @@ export function orecaDriver(body,spin,team,car,fine) {
   const sleeve=overalls(k,accent);
   const {screen,shift}=orecaWheel(k,spin,hardware,accent);
   let last;
+  const due=cadence();
   return {
     oreca:true,screen,rightMonitor,sleeve:{material:sleeve},dispose:k.dispose,
     update(race,entry,replay,night,dt) {
       shift(entry.body.gear,dt);
-      const data=wheelData(race,entry,replay);
       const lcd=screen.material;
       lcd.color.setScalar(night ? .72 : 1.32);
       m.caps.color.setScalar(night ? .49 : 1.15);
       pad.emissiveIntensity=night ? .68 : .39;
+      if(!due(dt,entry.body.gear)) return;
+      const data=wheelData(race,entry,replay);
       const key=Object.values(data).join('|');
       if(key===last) return;
       last=key;

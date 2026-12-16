@@ -6,13 +6,12 @@ export const TURN_IN = 28;
 export const BOX_CUE = TURN_IN + 6; // give the driver time to tap before the arrows bend
 export const BOX_LENGTH = 2.2; // allowable error either side of the centre, metres
 export const BOX_WIDTH = 1.35;
-export const SPEED_WAIT = 3;
 export const JUMP_WAIT = 1.5;
 export const SERVICE_TIME = 2.15;
 export const ASSIST_MARGIN = .35;
 export const ASSIST_DECEL = 11;
 
-// Use the same rounding tolerance for the dashboard, limiter and penalty.
+// Use the same rounding tolerance for the dashboard and the limiter.
 export function overPitLimit(P, speed) {
   return speed > P.speed + 1e-6;
 }
@@ -57,6 +56,12 @@ export function brakingDistance(e, target = 0) {
   const grip = b.gripMul * tyreGrip(b.tyreWear);
   const decel = brakingDecel(car, grip, v, target) + G * e.grade;
   return (v * v - target * target) / (2 * Math.max(3, decel)) + .045 * v;
+}
+
+// Full braking at one speed (brakingDistance is this, averaged over a stop).
+export function brakingAt(e, v) {
+  const b = e.body;
+  return Math.max(3, brakingDecel(b.p, b.gripMul * tyreGrip(b.tyreWear), v, v) + G * e.grade);
 }
 
 export function boxBrakeDistance(e) {

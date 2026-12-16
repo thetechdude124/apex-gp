@@ -6,20 +6,20 @@ import { CARS, defaultDesign } from '../src/render/designs/catalog.js';
 import { CLASSES, VEHICLES, carParams, roomVehicle, rivalVehicle, vehicleId } from '../src/sim/vehicles.js';
 import { voiceFor } from '../src/sound/voices.js';
 
-test('the racing models load with the game import map', {
-  skip: !nodeModule.registerHooks && 'Import map resolution needs Node 22.15 or newer',
-}, async t => {
+test('the racing models load with the game import map', async t => {
   const page = new URL('../index.html', import.meta.url);
   const html = readFileSync(page, 'utf8');
   const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
-  const hooks = nodeModule.registerHooks({
+  // Node 22.15+ resolves through the page's own import map. Older versions cannot, so they load the
+  // same vendored Three.js through the loader the other suites use instead of skipping every subtest.
+  const hooks = nodeModule.registerHooks ? nodeModule.registerHooks({
     resolve(specifier, context, next) {
       const key = Object.keys(imports).find(k => k === specifier || (k.endsWith('/') && specifier.startsWith(k)));
       if (!key) return next(specifier, context);
       return { shortCircuit: true, url: new URL(imports[key] + specifier.slice(key.length), page).href };
     },
-  });
-  t.after(() => hooks.deregister());
+  }) : (nodeModule.register('./three-loader.mjs', import.meta.url), null);
+  t.after(() => hooks?.deregister());
   await t.test('all rival models have valid running gear, lights and camera anchors', async () => {
     const { buildDesign } = await import('../src/render/designs/index.js');
     for (const [id,car] of Object.entries(CARS)) for (const i of car.options.keys()) {

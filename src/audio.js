@@ -6,6 +6,8 @@ import { voiceFor, CLOSED } from './sound/voices.js';
 import { carParams } from './sim/vehicles.js';
 import { tyreContacts } from './sound/contacts.js';
 import { SurfaceSynth } from './sound/surface.js';
+const PARKED = 4;  // voices kept ready for a car that comes back into earshot
+const REST = 0.8;  // seconds of silence before the audio thread is stopped (longer than any fade or one-off sound here)
 export class Audio {
   constructor() {
     this.ctx = null;
@@ -13,8 +15,13 @@ export class Audio {
     this.volume = 0.7;
   }
   init() {
-    if (this.ctx) return;
+    if (this.ctx) { if (!this.resting && this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const ctx = (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    // made outside a click or key press (an online start, a link that starts the session) it is not allowed to run: the next one starts it
+    if (typeof addEventListener === 'function') {
+      const go = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); if (!this.resting && ctx.state === 'suspended') ctx.resume(); };
+      addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+    }
     this.master = ctx.createGain(); this.master.gain.value = this.volume;
     const comp = (this.comp = ctx.createDynamicsCompressor());
     comp.threshold.value = -14; comp.ratio.value = 6;
@@ -39,7 +46,8 @@ export class Audio {
     // front tyres scrubbing (understeer): a higher, hissier note than the rear squeal
     this.scrub = this.makeNoise('bandpass', 2600, 2.2);
     this.spool = 0; this.lastThr = 0; this.popT = 0; this.blipUntil = 0;
-    this.turboAir = this.makeNoise('bandpass', 900, 1.1);
+    this.turboAir = null; // (the oscillator engine's turbo: made with it, see fallback())
+    this.idle = [];
     // floor scraping the road when the car bottoms out
     this.scrape = this.makeNoise('bandpass', 1500, 1.3);
     this.rain = this.makeNoise('highpass', 2400, 0.3);
@@ -53,18 +61,20 @@ export class Audio {
     src.start();
     return { src, f, g };
   }
-  makeEngine(level) {
+  makeEngine(level) { return { level, out: null }; }
+  // The oscillator engine of one slot, for browsers that cannot run the modelled voices. Built the first time
+  // it has to sound: where the voices do run, four oscillators and a noise loop no longer turn over at zero gain.
+  fallback(e) {
     const ctx = this.ctx;
-    const out = ctx.createGain(); out.gain.value = 0;
-    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0;
-    const oscillator = ctx.createOscillator();
+    const out = (e.out = ctx.createGain()); out.gain.value = 0;
+    const pan = (e.pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null);
+    const lp = (e.lp = ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.Q.value = 0;
+    const oscillator = (e.oscillator = ctx.createOscillator());
     oscillator.connect(lp);
     if (pan) lp.connect(pan).connect(out);
     else lp.connect(out);
     out.connect(this.master);
     oscillator.start();
-    return { out, oscillator, lp, pan, level };
   }
   // Fourier series of one 720° cycle. The pressure of each bank and runner
   // travel time are audible even in this fallback.
@@ -86,31 +96,39 @@ export class Audio {
     if (!this.ctx.audioWorklet || this.noRigs) return null;
     if (e.rigCar !== vehicle) {
       // the voice this slot had is parked, not thrown away: the next slot that needs that car takes it over at once
-      const idle = (this.idle ||= {});
-      if (e.rig) { e.rig.sleep(); (idle[e.rigCar] ||= []).push(e.rig); }
+      const was = e.rig, wasCar = e.rigCar;
       e.rigCar = vehicle; e.rig = null; e.rigCam = '';
-      const my = (e.rigGen = (e.rigGen || 0) + 1), parked = idle[vehicle]?.pop();
-      if (parked) { parked.wake(); e.rig = parked; }
-      else {
+      const my = (e.rigGen = (e.rigGen || 0) + 1), at = this.idle.findLastIndex((o) => o.car === vehicle);
+      if (at >= 0) { const [{ rig }] = this.idle.splice(at, 1); rig.wake(); e.rig = rig; }
+      if (was) this.park(wasCar, was);
+      if (at < 0) {
         const p = carParams(vehicle);
         createRig(this.ctx, { voice: voiceFor(vehicle), car: { rpmMax: p.rpmMax, rpmIdle: p.rpmIdle, gears: p.gears, closed: !!CLOSED[vehicle] }, out: this.rigOut })
-          .then((r) => { if (e.rigGen !== my) { r.sleep(); (idle[vehicle] ||= []).push(r); return; } e.rig = r; e.rigCam = ''; })
+          .then((r) => { if (this.noRigs) { r.dispose(); return; } if (e.rigGen !== my) { this.park(vehicle, r); return; } e.rig = r; e.rigCam = ''; })
           .catch(() => {
             this.noRigs = true;
-            for (const slot of [this.player, ...this.rivals]) slot.rig?.mute();
+            for (const slot of [this.player, ...this.rivals]) { slot.rig?.dispose(); slot.rig = null; }
+            for (const o of this.idle.splice(0)) o.rig.dispose();
           });
       }
     }
     return e.rig;
   }
+  // Only the last few parked voices are kept. Each is a processor with its own copy of the car's recording, four
+  // noise loops and four echo lines, and over a long multi-class race they used to pile up for good.
+  park(car, rig) {
+    rig.sleep(); this.idle.push({ car, rig });
+    while (this.idle.length > PARKED) this.idle.shift().rig.dispose();
+  }
   // x (optional): { gear, speed, brake, drs, hybrid, dist } for the modelled voice
   setEngine(e, rpm, throttle, gain, panv = 0, doppler = 1, vehicle = 'formA', x = null) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    if (this.quiet && gain > 0) this.live();
     const can = !!this.ctx.audioWorklet && !this.noRigs;
     const rig = can ? (gain > 0 ? this.rigFor(e, vehicle) : e.rig) : null;
     // (while a voice is still being built its slot stays quiet: the oscillator engine below is only for browsers that cannot run the new one)
-    if (can && !rig) { e.out.gain.setTargetAtTime(0, t, 0.03); return; }
+    if (can && !rig) return;
     if (rig) {
       const mine = e === this.player, cam = mine ? this.camera : 'CHASE';
       if (e.rigCam !== cam) { rig.camera(cam); e.rigCam = cam; }
@@ -119,9 +137,9 @@ export class Audio {
       rig.set({ rpm, throttle, gear: gear >= 1 ? gear : 0, speed, drive: throttle > 0.05 ? throttle : speed > 2 ? -(0.3 + 0.45 * rf + 0.25 * brake) : 0,
         cut: mine && t < (this.cutUntil || 0), regen: x?.hybrid ? (brake > 0.1 ? Math.min(1, 0.4 + brake) : throttle < 0.05 && speed > 20 ? 0.3 : 0) : 0,
         drs: !!x?.drs, pitch: doppler, dist: x?.dist, pan: panv, gain: mine ? 1 : gain * e.level * 0.7 });
-      e.out.gain.setTargetAtTime(0, t, 0.03);
       return;
     }
+    if (!e.out) { if (!gain) return; this.fallback(e); }
     if (gain && e.fallbackCar !== vehicle) {
       e.fallbackCar = vehicle;
       e.voice = voiceFor(vehicle);
@@ -180,6 +198,7 @@ export class Audio {
     const revs = Math.min(1, rpm / rpmMax);
     const want = voice.turbo ? throttle * revs : 0;
     this.spool += (want - this.spool) * Math.min(1, dt * (want > this.spool ? 3 : 4.5));
+    this.turboAir ||= this.makeNoise('bandpass', 900, 1.1);
     this.turboAir.f.frequency.setTargetAtTime(800 + this.spool * 1400, t, .06);
     this.turboAir.g.gain.setTargetAtTime(this.spool ** 2 * .045, t, .06);
     if (this.lastThr > .7 && throttle < .25 && this.spool > .45) this.blowOff(this.spool);
@@ -191,6 +210,7 @@ export class Audio {
     this.lastThr = throttle;
   }
   blowOff(level) {
+    if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
@@ -238,6 +258,7 @@ export class Audio {
   // a hard impact: the bang, the crunch of bodywork, and the low thud of the car stopping
   crash(level = 0.6) {
     if (!this.ctx) return;
+    this.stir();
     const ctx = this.ctx, t = ctx.currentTime;
     for (const [hz, q, dur, g0] of [[2400, 0.7, 0.35, 0.9], [700, 0.8, 0.5, 1.1], [140, 0.9, 0.6, 1.4]]) {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
@@ -248,6 +269,7 @@ export class Audio {
   }
   crack(level = 0.4) {
     if (!this.ctx) return;
+    this.stir();
     const ctx = this.ctx, t = ctx.currentTime;
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1;
@@ -256,6 +278,7 @@ export class Audio {
   }
   thump(level) {
     if (!this.ctx) return;
+    this.stir();
     const ctx = this.ctx, t = ctx.currentTime;
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.25);
     const g = ctx.createGain(); g.gain.setValueAtTime(Math.min(1, level), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
@@ -264,12 +287,20 @@ export class Audio {
   }
   beep(freq = 880, dur = 0.12, level = 0.25) {
     if (!this.ctx) return;
+    this.stir();
     const ctx = this.ctx, t = ctx.currentTime;
     const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = freq;
     const g = ctx.createGain(); g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
-  setMaster(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v * (this.radioOn ? 0.6 : 1), this.ctx.currentTime, 0.02); }
+  setMaster(v) {
+    this.volume = v;
+    if (!this.master) return;
+    const t = this.ctx.currentTime, k = v / 0.7;
+    this.master.gain.setTargetAtTime(v * (this.radioOn ? 0.6 : 1), t, 0.02);
+    // the engineer and his static do not pass through the master: the volume (and the mute key) reaches them here
+    if (this.radioOut) { this.radioOut.gain.setTargetAtTime(1.3 * k, t, 0.02); this.hiss.gain.setTargetAtTime(this.radioOn ? 0.02 * k : 0, t, 0.02); }
+  }
   // Pit radio. radio(true) opens the channel and returns the node to play the engineer's clips
   // into: a narrow telephone band with some grit, squeezed hard, the way a team radio sounds. A
   // beep and a slight static sit either side of and under the voice, and the rest of the sound
@@ -297,6 +328,7 @@ export class Audio {
     }
     if (!!this.radioOn === !!on) return this.radioIn;
     this.radioOn = !!on;
+    this.stir();
     const v = this.volume / 0.7;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setTargetAtTime(this.volume * (on ? 0.6 : 1), t, on ? 0.04 : 0.2);
@@ -315,11 +347,28 @@ export class Audio {
   silence() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    for (const e of [this.player, ...this.rivals]) { e.out.gain.setTargetAtTime(0, t, 0.05); e.rig?.mute(); }
+    for (const e of [this.player, ...this.rivals]) { e.out?.gain.setTargetAtTime(0, t, 0.05); e.rig?.mute(); }
     this.setSqueal(0); this.setWind(0); this.setScrub(0);
     this.sendSurface?.({ mute: true });
     this.surfaceActive = false;
-    this.turboAir.g.gain.setTargetAtTime(0, t, 0.05);
+    this.turboAir?.g.gain.setTargetAtTime(0, t, 0.05);
     this.setScrape(0); this.setRain(0); this.spool = 0;
+    if (!this.quiet) { this.quiet = true; this.nap(); }
+  }
+  // Nothing left to hear (the menu, a pause, the results): once the fades have run out the audio thread itself is
+  // stopped, voices, noise loops and all, and the next engine frame starts it again.
+  nap() {
+    clearTimeout(this.napT);
+    this.napT = setTimeout(() => { this.napT = 0; if (this.quiet && !this.radioOn) { this.resting = true; this.ctx.suspend(); } }, REST * 1000);
+  }
+  live() {
+    this.quiet = false; clearTimeout(this.napT); this.napT = 0;
+    if (this.resting) { this.resting = false; this.ctx.resume(); }
+  }
+  // a sound of its own while the rest is silent (a beep over the results, a late radio call): the thread runs for it, then stops again
+  stir() {
+    if (!this.quiet) return;
+    if (this.resting) { this.resting = false; this.ctx.resume(); }
+    this.nap();
   }
 }

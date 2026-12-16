@@ -7,7 +7,7 @@ register('./three-loader.mjs', import.meta.url);
 const { Vector3 } = await import('three');
 const { buildCar } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
-const ctx = new Proxy({createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};}},
+const ctx = new Proxy({measureText:s=>({width:7*String(s).length}), createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};}},
   {get:(o,k)=>k in o ? o[k] : ()=>ctx});
 globalThis.document = {createElement:()=>({getContext:()=>ctx})};
 globalThis.Path2D = class {};

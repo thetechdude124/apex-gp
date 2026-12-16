@@ -232,7 +232,7 @@ export class Studio {
     data.driver.visible=pod;
     const gt296=id==='volante' && data.cockpit;
     const oreca=data.cockpit?.oreca;
-    if(data.cockpit?.sf21 || data.cockpit?.f2 || data.cockpit?.cadillac || data.cockpit?.vantage || data.cockpit?.evo || gt296 || oreca || id==='mercedes') {
+    if(data.cockpit?.sf21 || data.cockpit?.f2 || data.cockpit?.cadillac || data.cockpit?.vantage || data.cockpit?.evo || gt296 || oreca || id==='mercedes' || (id==='falke' && data.cockpit)) {
       if(this.wingCar!==mesh) this.wingViews(mesh);
     } else {
       for (const {mesh,side} of data.mirrors) mesh.material=this.reflections[side+1];

@@ -11,7 +11,7 @@ const { showModel } = await import('../showroom/models.js');
 const { Mirror } = await import('../src/render/mirror.js');
 const { DynamicDrawUsage, PerspectiveCamera, Raycaster, Vector3 } = await import('three');
 
-const ctx = new Proxy({createImageData(w,h) {return {data:new Uint8ClampedArray(w*h*4)};}},
+const ctx = new Proxy({measureText:s=>({width:7*String(s).length}), createImageData(w,h) {return {data:new Uint8ClampedArray(w*h*4)};}},
   {get:(o,k) => k in o ? o[k] : () => ctx});
 globalThis.document = {createElement:()=>({getContext:()=>ctx})};
 

@@ -14,7 +14,7 @@ const T = buildTrack(TRACKS.find(t => t.id === 'styria'));
 
 test('Styria keeps the outer barriers and grandstands around the open meadow', t => {
   const pixels = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
-  const ctx = new Proxy({ createImageData: pixels, getImageData: (x, y, w, h) => pixels(w, h) },
+  const ctx = new Proxy({ measureText:s=>({width:7*String(s).length}), createImageData: pixels, getImageData: (x, y, w, h) => pixels(w, h) },
     { get: (obj, key) => obj[key] ?? (() => ctx) });
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
   t.after(() => { delete globalThis.document; });

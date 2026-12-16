@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VOICES, ROUNDS, REFERENCES, PICKS, voiceFor } from '../src/sound/voices.js';
+import { VOICES, ROUNDS, REFERENCES, PICKS, PICK_KEY, readPicks, voiceFor } from '../src/sound/voices.js';
 import { carParams, VEHICLES } from '../src/sim/vehicles.js';
 import { meshHz } from '../src/sound/rig.js';
 import { createDrive } from '../sound/drive.js';
@@ -19,11 +19,12 @@ test('each round builds on the correct pair of ranked references', () => {
     formA: ['cu25', 'cu24'], formB: ['intake24', 'deep24'],
     proto1: ['v6-boost', 'v8-boost'], proto2: ['v6-boost', 'v8-boost'],
     falke: ['touring', 'trumpets'], marlow: ['bass'], volante: ['bank'], ashford: ['low', 'vanguard'],
+    mercedes: ['m159-banks', 'm159-short'],
   }, {
     formA: ['cu-flow', 'cu-paired'], formB: ['fb-long', 'fb-roll'],
     proto1: ['proto6-distance', 'proto8-pull'], proto2: ['proto6-distance', 'proto8-pull'],
     falke: ['boxer-resonance', 'boxer-road'], marlow: ['long-pulse', 'long-depth'],
-    volante: ['split-pulse', 'split-depth'], ashford: ['low-cruise', 'low-bark'],
+    volante: ['split-pulse', 'split-depth'], ashford: ['low-cruise', 'low-bark'], mercedes: ['m159-pulse', 'm159-hard'],
   }];
   for (const [i, picks] of expected.entries()) {
     for (const [car, ids] of Object.entries(picks)) {
@@ -41,7 +42,8 @@ test('each round builds on the correct pair of ranked references', () => {
 });
 
 test('races use the selected profiles unless the player saved another sound', () => {
-  const selected = { formA: [3, 1], formB: [3, 2], proto1: [3, 5], proto2: [3, 5], falke: [3, 4], marlow: [3, 1], volante: [3, 4], ashford: [3, 2] };
+  const selected = { formA: [3, 1], formB: [3, 2], proto1: [3, 5], proto2: [3, 5], falke: [3, 4], marlow: [3, 1], volante: [3, 4], ashford: [3, 2], mercedes: [3, 4] };
+  assert.deepEqual(Object.keys(selected).sort(), Object.keys(VOICES).sort()); // (every car on the grid, so a new one cannot be left out)
   for (const [car, [round, number]] of Object.entries(selected)) {
     const choice = ROUNDS[round][car][number - 1];
     assert.equal(voiceFor(car, {}), choice);
@@ -49,6 +51,38 @@ test('races use the selected profiles unless the player saved another sound', ()
     const override = ROUNDS[2][car][0];
     assert.equal(voiceFor(car, { [car]: override.id }), override);
   }
+});
+
+test('sounds saved under the cars\' and engines\' earlier names are carried over, every one of them', () => {
+  // every id a player could have saved before the internal names changed (commit 2e8e6ed), by the car key of the time
+  const before = {
+    f1: 'rb20 amr24 rb19 amr25 am-plenum am-paired am-flow am-torque am-sweep am-swell am-sync am-trail',
+    f2: 'race24 bark24 deep24 intake24 meca-pulse meca-pull meca-long meca-roll meca-valley meca-punch meca-drum meca-blip',
+    lmp1: 'v8-race v6-boost v8-boost v8-sprint proto6-charge proto6-distance proto8-pull proto8-inlet proto6-stint proto6-exit proto8-bank proto8-stint',
+    lmp2: 'v8-race v6-boost v8-boost v8-sprint proto6-charge proto6-distance proto8-pull proto8-inlet proto6-stint proto6-exit proto8-bank proto8-stint',
+    porsche: 'rsr trumpets unequal touring boxer-road boxer-pipes boxer-six boxer-resonance boxer-sequential boxer-sprint boxer-coast boxer-crown',
+    mclaren: 'gt gate bass plenum long-pulse long-depth long-air long-snap long-beat long-edge low-cylinder low-inlet',
+    ferrari: 'rosso corsa bank boosted split-pulse split-depth split-inlet split-braking split-beat split-torque split-resonance split-lift',
+    aston: 'vantage sides linked low low-roll low-cruise low-crossover low-bark vantage-roll vantage-bank vantage-thump vantage-lift',
+  };
+  const now = { f1: 'formA', f2: 'formB', lmp1: 'proto1', lmp2: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford' };
+  let saved = null;
+  globalThis.localStorage = { getItem: (key) => (key === PICK_KEY ? saved : null) };
+  try {
+    for (const [old, ids] of Object.entries(before)) for (const [k, id] of ids.split(' ').entries()) {
+      saved = JSON.stringify({ [old]: id });
+      const picks = readPicks(), car = now[old];
+      assert.deepEqual(Object.keys(picks), [car], old + ' ' + id + ' was dropped');
+      // the same place in the same round as before
+      const all = [...Object.values(ROUNDS).flatMap(set => set[car].slice(0, 4))];
+      assert.equal(voiceFor(car, picks).id, id === 'am-sweep' ? 'cu-sweep' : all[k].id === 'sf21-onboard' ? 'cu-sweep' : all[k].id, old + ' ' + id);
+    }
+    // a pick saved since then wins over an old one, and rubbish is ignored
+    saved = JSON.stringify({ aston: 'vantage-roll', ashford: 'low-bark', f1: 'nonsense', hybrid: 'v8-boost' });
+    assert.deepEqual(readPicks(), { proto1: 'v8-boost', ashford: 'low-bark' });
+    saved = '{';
+    assert.deepEqual(readPicks(), {});
+  } finally { delete globalThis.localStorage; }
 });
 
 test('original four profiles per round plus both prototype onboards retain distinct save IDs and rev ranges', () => {

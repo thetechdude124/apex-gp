@@ -65,7 +65,8 @@ test('online service and drive-throughs give control back under the signs on eve
       assert.equal(pitGateStatus(r, e)[0], 'req');
       let countdown = false;
       for (let k = 0; k < 80 / SUBSTEP && e.pit; k++) {
-        assert.ok(e.pit.r < P.lim1 && e.body.speed() <= P.speed + .001, T.id);
+        // (it arrives 2 m before the line at 34 m/s: there is no clamp at the line any more, so it is braked in the first metres of the lane)
+        assert.ok(e.pit.r < P.lim1 && (e.body.speed() <= P.speed + .001 || e.pit.r < P.lim0 + 30), T.id);
         if (P.lim1 - e.pit.r < 10) countdown ||= pitGateStatus(r, e)[1].startsWith('CONTROL IN');
         r.substep(SUBSTEP, drive);
       }

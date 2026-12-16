@@ -20,9 +20,9 @@ import { sf21Fov } from './render/designs/sf21/cockpit.js';
 import { seatFov, seatMotion } from './render/designs/oreca/view.js';
 import { Mirror } from './render/mirror.js';
 import { Tutorial } from './tutorial.js';
-import { prefs } from './prefs.js';
+import { prefs, esc } from './prefs.js';
 import { bindings } from './bindings.js';
-import { Options, view, cfg, resolveSessionTime } from './options.js';
+import { Options, view, cfg, resolveSessionTime, AIDS } from './options.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
@@ -44,10 +44,7 @@ import { InputFilter } from './inputfilter.js';
 import { aiParams } from './sim/difficulty.js';
 import { Net, cleanProfile } from './net/session.js';
 import { Lobby } from './lobby.js';
-import { finalsBreak } from './finals-break.js';
-
-// A browser can still have the previous index.html cached when it loads this entry.
-await finalsBreak;
+import { BUILD } from './net/link.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -211,8 +208,26 @@ function waterOnGlass(speed) {
   return race.rain > 0.02 ? race.rain : race.wetness > 0.3 && speed > 20 ? race.wetness * 0.3 : 0;
 }
 
+// A rival just outside the picture still throws its shadow into it. prepareRivals hides every car the
+// camera cannot see, and a hidden car is skipped by the shadow pass too, so its shadow vanished the
+// moment the car left the frame. Cars close beside the view are switched back on as their one-mesh
+// shell (it casts the car's shadow; the full rig is not posed or drawn for it): the main pass culls
+// that mesh, the sun's near cascade draws it.
+const _shFrustum = new THREE.Frustum(), _shProj = new THREE.Matrix4(), _shBall = new THREE.Sphere(new THREE.Vector3(), 14); // (the car's own 3.8 m plus a long evening shadow)
+function keepShadowCasters() {
+  const reach = quality.shadowHalf * 2;
+  _shFrustum.setFromProjectionMatrix(_shProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const c of rivalCars) {
+    const r = c.mesh.userData.rival;
+    if (!r || r.group.visible || !c.mesh.visible || c.mesh.position.distanceToSquared(camera.position) > reach * reach) continue;
+    _shBall.center.copy(c.mesh.position);
+    if (_shFrustum.intersectsSphere(_shBall)) { r.group.visible = r.mid.visible = true; r.detail.visible = r.far.visible = r.tiny.visible = false; } // (prepareRivals sets all of these again when the car is in view)
+  }
+}
+
 function updatePost(now) {
   prepareRivals(rivalCars, camera, quality.rivals, false, replay ? player : null);
+  keepShadowCasters();
   const v = player.body.speed();
   const mode = CAMS[camMode], onboard = mode === 'TV POD' || mode === 'COCKPIT';
   const frozen = paused || podium || rewind || (replay && !replay.playing);
@@ -434,6 +449,8 @@ function vehicleOptions(onlyClass) {
 const diffLabel = (v) => `${+v < 15 ? 'Beginner' : +v < 40 ? 'Easy' : +v < 65 ? 'Medium' : +v < 90 ? 'Hard' : 'Expert'} · ${v}`;
 // Select direct links before drawing the cards so Quit to Menu shows the circuit just driven.
 const AUTO = new URLSearchParams(location.search);
+let buildNote = ''; // (lobby.checkBuild, asked from the menu: a newer build is out and the one reload did not get it)
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname); // served from this machine: development and the browser tests
 // Bookmarks shared during the circuit test still point at the selected layout.
 for (const key of ['auto', 'track']) {
   if (AUTO.has(key)) AUTO.set(key, trackId(AUTO.get(key)));
@@ -573,6 +590,8 @@ function setupMenu() {
     if (id === 'laps' && !prefs.get('gfxAuto')) { prefs.set('gfxAuto', 1); cfg.reset(['quality']); } // Ultra was the default: everyone starts on AUTO once
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
     if (id === 'laps' && !prefs.get('pitsOn')) { prefs.set('pitsOn', 1); cfg.reset(['pits', 'pitAssist']); } // pit stops and pit assist are on for everyone once; a later choice is kept
+    // (the Pro preset used to switch pit assist off with everything else: whoever is on that exact preset gets it back once)
+    if (id === 'laps' && !prefs.get('pitAssistPro')) { prefs.set('pitAssistPro', 1); if (cfg.get('pitAssist') === 'off' && Object.entries(AIDS.pro).every(([k, v]) => cfg.get(k) === v)) cfg.reset(['pitAssist']); }
     if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
     if (id !== 'weather') el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
@@ -672,7 +691,7 @@ function goLabel(rivals = rivalModels(fieldSettings()).length) {
 }
 
 function driverProfile() {
-  const name = String(prefs.get('driverName', '')).trim().replace(/[<>&]/g, '').slice(0, 24);
+  const name = String(prefs.get('driverName', '')).replace(/[<>&"|]/g, '').trim().slice(0, 24); // (the name is shown in markup on every timing screen, here and on the other machines)
   if (!name) return { name: 'You', short: 'YOU' };
   const last = name.split(/\s+/).pop().replace(/[^A-Za-zÀ-ÿ]/g, '');
   return { name, short: (last || name).slice(0, 3).toUpperCase() };
@@ -680,10 +699,11 @@ function driverProfile() {
 
 // one-line key summary on the menu (always the current bindings)
 function renderHelp() {
-  const t = (id) => `<b>${bindings.text(id)}</b>`;
-  $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${bindings.text('left')} · ${bindings.text('right')}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
+  const t = (id) => `<b>${esc(bindings.text(id))}</b>`;
+  $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${esc(bindings.text('left'))} · ${esc(bindings.text('right'))}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
     + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.<br>'
-    + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT).';
+    + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0). <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a>.'
+    + (buildNote ? `<br><b>${esc(buildNote)}</b>` : '');
 }
 // A factory SF21 travels through the existing two-colour multiplayer
 // profile. Keep saved team paint and the driver's chosen number intact.
@@ -726,6 +746,25 @@ function applyLive() {
   if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = pickQuality(s.quality); onResize(); applyWorldQuality(); }
 }
 
+// Everything a session holds on the graphics card: the circuit, the cars, the sun's shadow maps.
+// Freed on the way to the menu as well as before the next session (which builds all of it again
+// either way, so a restart costs the same): the menu used to sit on a whole circuit and its field.
+function freeSession() {
+  disposeWorldFx();
+  if (headlights) { headlights.dispose(); headlights = null; }
+  if (world) { world.dispose(); world = null; }
+  flagFx?.dispose(); flagFx = null; scCar?.dispose(); scCar = null;
+  for (const c of cars) { scene.remove(c.mesh); c.mesh.userData.dispose?.(); }
+  playerRig = null;
+  if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
+  if (mfd) { mfd.tex.dispose(); mfd.mat.dispose(); mfd = null; }
+  if (sideGlass) { for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); } sideGlass = null; }
+  effects.clear();
+  cars = [];
+  rivalCars.length = 0;
+  rivalSlot.fill(null); podium = null; pitFx = null;
+}
+
 function toMenu() {
   onlineTrial = null;
   syncSharing();
@@ -738,8 +777,27 @@ function toMenu() {
   $('podium').style.display = 'none';
   $('replaybar').style.display = 'none'; $('rewind').style.display = 'none';
   replay = null; rewind = null; radio.reset(null);
+  if (flight) { flight.close(); flight = null; } // (an online race that ends while the free camera is open)
+  camera.clearViewOffset();
+  freeSession();
+  $('tags').textContent = '';
   $('time').value = cfg.get('time');
   $('menu').classList.remove('hidden');
+  checkBuildOnce();
+}
+
+// A page left open (or served from the browser's cache) can be a build behind. The lobby checked when
+// it was opened; most players never open it, so the menu checks too, once it is first shown and not
+// in a session. (lobby.checkBuild fetches the files afresh and reloads, once per build per tab.)
+let buildChecked = false;
+async function checkBuildOnce() {
+  if (buildChecked || location.protocol === 'file:' || ['auto', 'host', 'room', 'bench'].some((k) => AUTO.has(k))) return;
+  buildChecked = true;
+  try {
+    const got = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout?.(4000) })).json();
+    // (only from the bare menu: never under a race that started meanwhile, a dialog or the lobby)
+    if (got.build > BUILD && !running && !lobby.isOpen && !options.isOpen && !tutorial.isOpen && !leaders.dialog.open && $('loading').classList.contains('hidden')) lobby.checkBuild(() => !running && !lobby.isOpen && !options.isOpen && !tutorial.isOpen && !leaders.dialog.open && $('loading').classList.contains('hidden'));
+  } catch (e) { /* offline, or no version file: carry on with what we have */ }
 }
 
 // ---------------------------------------------------------------- online
@@ -753,6 +811,7 @@ const netProfile = () => {
 const lobby = new Lobby({
   net, tracks: TRACKS, teams: TEAMS, vehicleOptions, profile: netProfile, audio: () => audio.init(),
   setName(v) { prefs.set('driverName', String(v).trim()); syncSharing(); },
+  notice(text) { buildNote = text; renderHelp(); },
   setTeam(i) { $('team').value = i; cfg.set('team', i); },
   setVehicle(v) {
     $('vehicle').value = vehicleId(v);
@@ -936,18 +995,11 @@ function startSession(s, inspectionPose) {
   const isQuali = s.mode === 'race' && !s.net && s.grid === 'quali' && s.field.length > 0 && !s.qualiResult;
   $('loadtxt').textContent = isQuali ? 'QUALIFYING · RIVALS ARE SETTING THEIR TIMES' : 'BUILDING CIRCUIT';
   setTimeout(() => {
+    // (the room closed, or its host ended the race, while this screen was coming up: back to the menu, where
+    // the lobby already says why, instead of starting a race nobody else is in)
+    if (s.net && !net.inRace) { $('loading').classList.add('hidden'); toMenu(); return; }
     let T = getTrack(s.track);
-    // teardown
-    disposeWorldFx();
-    if (headlights) { headlights.dispose(); headlights = null; }
-    if (world) world.dispose();
-    flagFx?.dispose(); flagFx = null; scCar?.dispose(); scCar = null;
-    for (const c of cars) { scene.remove(c.mesh); c.mesh.userData.dispose?.(); }
-    playerRig = null;
-    if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
-    effects.clear();
-    cars = [];
-    rivalCars.length = 0;
+    freeSession(); // teardown
     rendererStarted = true;
     onResize();
     renderer.shadowMap.needsUpdate = true;
@@ -1035,6 +1087,7 @@ function startSession(s, inspectionPose) {
     setupPlayerCar();
     recorder = new Recorder(race.entries.length);
     snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
+    holdT = 0; bottoming = 0; shake = 0; lastCamDist = null; pitCam = false; // (left over from the session before: a flashback's hold, a crash's shake)
     hud.mapMode = view.map;
     onlineTrial = recordRec = null;
     if (race.isTimeTrial) {
@@ -1072,7 +1125,7 @@ function startSession(s, inspectionPose) {
     $('loading').classList.add('hidden');
     if (s.net) {
       net.attach(race); // tells the room this machine is ready; the host then sets the lights going for everyone
-      if (AUTO.get('autopilot')) setTimeout(() => window.__apex.autopilot(), 300);
+      if (LOCAL && AUTO.get('autopilot')) setTimeout(() => window.__apex.autopilot(), 300); // (two-browser tests on this machine only: never for a player in a real room)
     }
     const wxNote = { wet: 'RAIN', raining: 'DRY NOW · RAIN EXPECTED', drying: 'WET NOW · DRYING LATER' }[weather];
     if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
@@ -1092,16 +1145,14 @@ function startSession(s, inspectionPose) {
 function setupPlayerCar() {
   const ud = cars.find((c) => c.e === player).mesh.userData;
   playerRig = ud;
-  if (mfd) { mfd.tex.dispose(); mfd.mat.dispose(); mfd = null; }
   if (!ud.cockpit) {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     mfd = { cv, g: cv.getContext('2d'), tex, mat: new THREE.MeshBasicMaterial({ map: tex }), key: '' };
     ud.screen.material = mfd.mat;
   }
-  if (sideGlass) for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); }
   const gt296 = ud.vehicle === 'volante' && ud.cockpit;
-  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.f2 || ud.cockpit?.oreca || ud.cockpit?.cadillac || ud.cockpit?.evo || gt296 || ud.cockpit?.vantage || ud.vehicle === 'mercedes' ? ud.mirrors : null);
+  mirror.setWings(ud.cockpit?.sf21 || ud.cockpit?.f2 || ud.cockpit?.oreca || ud.cockpit?.cadillac || ud.cockpit?.evo || gt296 || ud.cockpit?.vantage || ud.vehicle === 'mercedes' || (ud.vehicle === 'falke' && ud.cockpit) ? ud.mirrors : null);
   const views = [...ud.mirrors];
   if (ud.cockpit?.rightMonitor) views.push({mesh:ud.cockpit.rightMonitor, side:1});
   sideGlass = views.map(({ mesh, side }) => {
@@ -1326,7 +1377,7 @@ function emitEffects(dt) {
     if (dCam > 320) continue;
     // contact: sparks, and bodywork from a hard hit; a wreck goes on smoking for a while
     if (hv > 2.5) effects.impact(_v.set(2.2, 0.1, 0).applyQuaternion(mesh.quaternion).add(mesh.position), _w.set(b.vx * Math.cos(b.psi) - b.vy * Math.sin(b.psi), 0, -(b.vx * Math.sin(b.psi) + b.vy * Math.cos(b.psi))), hv, e.color, mesh.position.y + 0.01);
-    if (e.crashed && !e.gone && race.time - e.wreckT < 30 && Math.random() < dt * 14) effects.wreckSmoke(mesh.position);
+    if (e.crashed && !e.gone && (replay ? replay.t : race.time) - e.wreckT < 30 && Math.random() < dt * 14) effects.wreckSmoke(mesh.position); // (a replay runs on its own clock: race.time stays at the present)
     if (e.dmg > 0.15 && !e.dnf && v > 25 && Math.random() < dt * 40 * e.dmg) effects.spark(_v.set(2.6, 0.04, (Math.random() - 0.5) * 1.2).applyQuaternion(mesh.quaternion).add(mesh.position), _w.set(b.vx * Math.cos(b.psi), 0, -b.vx * Math.sin(b.psi)), mesh.position.y + 0.02); // the broken wing drags
     if (v < 3 || dCam > 220) continue;
     const vel = _w.set(b.vx * Math.cos(b.psi) - b.vy * Math.sin(b.psi), 0, -(b.vx * Math.sin(b.psi) + b.vy * Math.cos(b.psi)));
@@ -1531,6 +1582,7 @@ function updateCamera(dt) {
       const score = Math.abs(di + 25);
       if (score < bd) { bd = score; best = s; }
     }
+    if (best !== tvSpot) { tvSpot = best; lastCamDist = null; } // (a cut to the next camera is not the car moving: no Doppler jump)
     camera.position.copy(best.p);
     camLook.lerp(m.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 1 - Math.exp(-dt * 12));
     camera.lookAt(camLook);
@@ -1554,9 +1606,9 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- audio mix
-let lastCamDist = null;
+let lastCamDist = null, tvSpot = null;
 const rivalSlot = [null, null, null];
-function updateAudio() {
+function updateAudio(dt) {
   if (!audio.ctx || paused || (player.dsq && !replay)) return;
   const b = player.body;
   // where the sound is heard from follows the camera; from trackside the car is at a distance and moving past
@@ -1565,7 +1617,7 @@ function updateAudio() {
   let pDist, pPitch = 1, pPan = 0;
   if (camName === 'TRACKSIDE' && pMesh) {
     pDist = pMesh.position.distanceTo(camera.position);
-    if (lastCamDist != null) pPitch = clamp(343 / (343 + (pDist - lastCamDist) * 60), 0.75, 1.35);
+    if (lastCamDist != null) pPitch = clamp(343 / (343 + (pDist - lastCamDist) / Math.max(dt, 1e-3)), 0.75, 1.35); // (closing speed from the real frame time, not an assumed 60 Hz)
     pPan = pMesh.position.clone().sub(camera.position).normalize().dot(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion));
   }
   lastCamDist = pDist ?? null;
@@ -1576,7 +1628,7 @@ function updateAudio() {
     else if (b.gear < lastGear && b.gear >= 1) audio.downshift(0.3);
     lastGear = b.gear;
   }
-  audio.setTurbo(b.rpm, player.input?.throttle ?? 0, 1 / 60);
+  audio.setTurbo(b.rpm, player.input?.throttle ?? 0, dt);
   // the two ends of the car sound different: the rear squeals, the front scrubs
   const rolling = b.speed() > 6;
   audio.setSqueal(rolling && player.surfR.drag === 0 ? Math.max(b.spinR ? 0.8 : 0, b.slideR * 0.9) : 0);
@@ -1590,11 +1642,11 @@ function updateAudio() {
   player.impact = 0;
   for (const c of cars) if (!c.e.isPlayer) c.e.impact = 0;
   // nearest rivals
-  const nearest = cars.filter((c) => !c.e.isPlayer && !c.e.dsq && !c.e.dnf).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d).slice(0, 3);
   // each rival keeps the engine slot it was given for as long as it stays among the nearest: slots are
   // not reshuffled every time two of them swap places (a slot that changes car has to rebuild its voice)
   const near = [null, null, null];
   const ranked = cars.filter((c) => !c.e.isPlayer && !c.e.dsq && !c.e.dnf).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d);
+  const nearest = ranked.slice(0, 3); // (one sort of the field a frame: this list used to be filtered, measured and sorted a second time)
   // (a car keeps its slot until it has dropped to sixth nearest or is well out of earshot: two cars trading fourth place do not trade engines)
   for (let k = 0; k < 3; k++) { const i = ranked.findIndex((n) => n.c === rivalSlot[k]); if (i >= 0 && i < 5 && ranked[i].d < 160) { near[k] = ranked[i]; const j = nearest.findIndex((n) => n.c === rivalSlot[k]); if (j >= 0) nearest.splice(j, 1); } }
   for (let k = 0; k < 3; k++) { if (!near[k]) { while (nearest.length && near.some((n) => n && n.c === nearest[0].c)) nearest.shift(); if (nearest.length) near[k] = nearest.shift(); } rivalSlot[k] = near[k]?.c || null; }
@@ -1772,7 +1824,7 @@ function liveFrame(dt, hit, handsOff = false) {
   world.weather?.setState(race.wetness, race.rain);
   world.weather?.update(dt, camera, cars); // rain + spray
   updateCamera(dt);
-  if (!podium && !race.quali?.done) updateAudio();
+  if (!podium && !race.quali?.done) updateAudio(dt);
   followSun();
   hud.boost = boosting;
   hud.update(race, player, dt);
@@ -1863,7 +1915,10 @@ function rewindFrame(dt) {
 const fmtClock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function startReplay(from) {
   if (!recorder || recorder.count < 60 || replay) return;
-  replay = { t: recorder.start, speed: 1, playing: true, focus: race.player.id, save: takeSnapshot(race), cam: camMode, from, hud: $('hud').style.display, paused };
+  // (what the replay hides is put back as it was by endReplay: the session is paused behind it, nothing else would)
+  replay = { t: recorder.start, speed: 1, playing: true, focus: race.player.id, save: takeSnapshot(race), cam: camMode, from, hud: $('hud').style.display, paused,
+    pod: $('podium').style.display, line: world.line.mesh.visible, guide: pitFx.guide.visible, box: pitFx.boxGuide.visible, crews: pitFx.crews.map((g) => g.visible), sc: scCar?.mesh.visible,
+    surf: race.entries.map((e) => [e.surfF, e.surfR]) };
   paused = false;
   camMode = CAMS.indexOf('TRACKSIDE');
   $('pause').style.display = 'none'; $('results').style.display = 'none'; $('podium').style.display = 'none';
@@ -1875,6 +1930,9 @@ function startReplay(from) {
   world.line.mesh.visible = false;
   $('replaybar').style.display = 'flex';
   audio.silence();
+  // smoke, dust and noises of the present do not belong to the recording
+  effects.clear(); bottoming = 0; shake = 0; lastCamDist = null;
+  for (const e of race.entries) e.impact = e.hitFx = 0;
 }
 
 function endReplay() {
@@ -1884,12 +1942,18 @@ function endReplay() {
   player = race.player;
   camMode = r.cam;
   for (const c of cars) { c.parked = c.parkedWas; setCompound(c.mesh, (COMPOUNDS[c.e.body.compound] || COMPOUNDS.M).color); }
+  race.entries.forEach((e, k) => { [e.surfF, e.surfR] = r.surf[k]; }); // (surfaces are not part of a snapshot)
   if (podium) podium.group.visible = true;
+  world.line.mesh.visible = r.line; pitFx.guide.visible = r.guide; pitFx.boxGuide.visible = r.box;
+  pitFx.crews.forEach((g, k) => { g.visible = r.crews[k]; });
+  if (scCar) scCar.mesh.visible = r.sc;
   $('replaybar').style.display = 'none';
   $('hud').style.display = r.hud;
-  audio.silence();
+  $('podium').style.display = r.pod;
+  audio.silence(); effects.clear(); bottoming = 0; shake = 0; lastCamDist = null;
   lastGear = player.body.gear;
   syncCars(0); snapCamera();
+  updateCamera(1); followSun(); // (the paused picture behind the menu is the player's own view again, not the replay's last camera)
   if (r.from === 'results') $('results').style.display = 'block';
   else { paused = true; $('pause').style.display = 'flex'; }
 }
@@ -1910,14 +1974,18 @@ function replayFrame(dt) {
   r.t = clamp(r.t + step, recorder.start, end);
   if (r.t >= end) r.playing = false;
   recorder.apply(race, r.t, step);
+  // The recording holds no surfaces: each car is given the one under it at the recorded moment, or it
+  // kept the one it stood on when the replay was opened (gravel dust and rumble down the main straight).
+  for (const e of race.entries) e.surfF = e.surfR = e.replayPit ? race.surf.track : race.surfaceAt(e.idx, e.d);
   player = race.entries[r.focus];
   for (const c of cars) if (c.shown !== c.e.replayCompound) { c.shown = c.e.replayCompound; setCompound(c.mesh, (COMPOUNDS[c.shown] || COMPOUNDS.M).color); }
   syncCars(step); if (scCar) scCar.mesh.visible = false; // (the replay does not record the safety car)
   if (snapSoon) { snapSoon = false; snapCamera(); }
   emitEffects(step);
+  world.weather?.setState(race.wetness, race.rain); // (the recorded weather: recorder.apply)
   world.weather?.update(step, camera, cars);
   updateCamera(Math.max(step, 1e-3));
-  if (r.playing) updateAudio(); else audio.silence();
+  if (r.playing) updateAudio(dt); else audio.silence();
   followSun();
   const el = $('replaybar');
   const key = `${Math.floor(r.t)}|${r.playing}|${r.speed}|${r.focus}|${camMode}`;
@@ -1925,8 +1993,8 @@ function replayFrame(dt) {
     r.key = key;
     const e = race.entries[r.focus];
     el.innerHTML = `<b>REPLAY</b><span class="rt">${fmtClock(r.t - recorder.start)} / ${fmtClock(recorder.duration)}</span><div class="rbar"><i style="width:${(((r.t - recorder.start) / Math.max(1, recorder.duration)) * 100).toFixed(1)}%"></i></div>`
-      + `<span class="rc" style="border-color:${e.color}">${e.name}</span><span>${CAMS[camMode]}</span><span>${r.playing ? r.speed + '×' : 'PAUSED'}</span>`
-      + `<small><kbd>SPACE</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>↑</kbd><kbd>↓</kbd> car · <kbd>${bindings.text('camera')}</kbd> camera · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>ESC</kbd> exit</small>`;
+      + `<span class="rc" style="border-color:${esc(e.color)}">${esc(e.name)}</span><span>${CAMS[camMode]}</span><span>${r.playing ? r.speed + '×' : 'PAUSED'}</span>`
+      + `<small><kbd>SPACE</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>↑</kbd><kbd>↓</kbd> car · <kbd>${esc(bindings.text('camera'))}</kbd> camera · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>ESC</kbd> exit</small>`;
   }
 }
 let snapSoon = false;
@@ -1945,7 +2013,8 @@ function pitFlow() {
     return pitFx.guide.visible;
   }
   const wrong = race.wrongTyres(player); // the weather has turned: these tyres no longer suit the track
-  const due = race.mode === 'race' && race.pitRule !== 'off' && race.racing && (player.stops === 0 || wrong) && player.finishedAt == null && !player.pit && !player.autopilot;
+  // (a stop is only owed under the one-stop rule; 'optional', a race of one or two laps, asks for one only when the weather has turned)
+  const due = race.mode === 'race' && race.pitRule !== 'off' && race.racing && ((race.pitRule === 'required' && player.stops === 0) || wrong) && player.finishedAt == null && !player.pit && !player.autopilot;
   const lap = Math.max(1, player.lap), [w0, w1] = player.plan.window;
   const penalty = player.driveThroughDue && player.finishedAt == null;
   const open = !!penalty || due && (wrong || lap >= w0);
@@ -1985,7 +2054,7 @@ function startPodium(top) {
   audio.silence();
   [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => audio.beep(f, k === 3 ? 0.5 : 0.16, 0.16), 300 + k * 170)); // fanfare
   const lead = top[0];
-  const card = (e, k) => `<div class="pc p${k + 1}${e.isPlayer ? ' me' : ''}"><i>${k + 1}</i><b>${e.name}</b><span style="border-color:${e.color}">${e.team}</span><em>${k === 0 ? fmtTime(e.finishedAt - race.raceStart) : (lead.finLaps ?? 0) > (e.finLaps ?? 0) ? '+1 LAP' : fmtTime(e.finishedAt - lead.finishedAt, true)}</em></div>`;
+  const card = (e, k) => `<div class="pc p${k + 1}${e.isPlayer ? ' me' : ''}"><i>${k + 1}</i><b>${esc(e.name)}</b><span style="border-color:${esc(e.color)}">${esc(e.team)}</span><em>${k === 0 ? fmtTime(e.finishedAt - race.raceStart) : (lead.finLaps ?? 0) > (e.finLaps ?? 0) ? '+1 LAP' : fmtTime(e.finishedAt - lead.finishedAt, true)}</em></div>`;
   const order = [top[1], top[0], top[2]].filter(Boolean);
   $('podium').innerHTML = `<h2>${T.name.toUpperCase()} · PODIUM</h2><div class="pcs">${order.map((e) => card(e, top.indexOf(e))).join('')}</div>`
     + `<div class="pyou">${player.pos <= 3 ? 'YOU ARE ON THE PODIUM' : `YOU FINISHED P${player.pos}`}</div><button id="podGo">CLASSIFICATION ▸</button>`;
@@ -2117,6 +2186,7 @@ function timeTrial() {
 }
 
 setupMenu();
+checkBuildOnce();
 // menu music: on unless switched off with the button beside Settings (remembered)
 {
   const btn = $('musicBtn'), show = () => { btn.textContent = music.enabled ? '♪ Music on' : '♪ Music off'; btn.setAttribute('aria-pressed', music.enabled); };
@@ -2128,13 +2198,15 @@ setupMenu();
 requestAnimationFrame(frame);
 // an invite link (?room=CODE) opens the join screen with the code filled in
 // (tests: ?host=CODE&players=n creates a room and starts when n drivers are in; ?room=CODE&autojoin=1 joins unasked)
-if (AUTO.get('name')) lobby.api.setName(AUTO.get('name'));
-if (AUTO.get('host')) {
+// (These three act without a click, so they only work on a page served from this machine: a link must
+// not be able to rename the player, open a room or join one unasked. ?room=CODE alone fills in the code.)
+if (LOCAL && AUTO.get('name')) lobby.api.setName(AUTO.get('name'));
+if (LOCAL && AUTO.get('host')) {
   lobby.open();
   net.host(netProfile(), lobby.api.roomDefaults(), AUTO.get('host')).then(() => {
     const t = setInterval(() => { if (net.players.length >= (+AUTO.get('players') || 1) && !net.inRace) { clearInterval(t); setTimeout(netStart, 1500); } }, 300);
   });
-} else if (AUTO.get('room')) { lobby.open(AUTO.get('room')); if (AUTO.get('autojoin')) lobby.join(AUTO.get('room')); }
+} else if (AUTO.get('room')) { lobby.open(AUTO.get('room')); if (LOCAL && AUTO.get('autojoin')) lobby.join(AUTO.get('room')); }
 // ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Bird's Eye links add &inspect=x,y,z,heading,pitch.
 {
   const q = AUTO;
@@ -2224,5 +2296,8 @@ if (FXQ.get('bench')) {
     window.__benchDone = true;
   }, 200);
 }
-window.__apex = { get race() { return race; }, mergeCheck: () => (world ? mergeCheck(world.root) : []), net, get cars() { return cars; }, renderer, scene, camera, audio, radio, cfg,
-  autopilot() { player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); } }; // test hook
+// test hook: only for local development and automated runs (a page served from this machine, or a link
+// that starts its own session with ?auto=). Ordinary players do not get the race, the room and an
+// AI driver for their car on the console; and the AI never drives a car in a real online race.
+if (LOCAL || AUTO.has('auto')) window.__apex = { get race() { return race; }, mergeCheck: () => (world ? mergeCheck(world.root) : []), net, get cars() { return cars; }, renderer, scene, camera, audio, radio, cfg,
+  autopilot() { if (settings?.net && !LOCAL) return; onlineTrial = null; player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); } }; // (onlineTrial: a lap the AI drove is not posted to the leaderboard)

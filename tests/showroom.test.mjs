@@ -9,20 +9,20 @@ import { readReview, writeReview, report, draftId } from '../showroom/review.js'
 import { lineup, parseSelection } from '../showroom/catalog.js';
 import { CLASSES, VEHICLES, carParams, vehicleSlug, vehicleId } from '../src/sim/vehicles.js';
 
-test('the 3D showroom and its cockpit scenery load with the page import map', {
-  skip: !nodeModule.registerHooks && 'Import map resolution needs Node 22.15 or newer',
-}, async t => {
+test('the 3D showroom and its cockpit scenery load with the page import map', async t => {
   const page = new URL('../showroom/index.html', import.meta.url);
   const html = readFileSync(page, 'utf8');
   const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
-  const hooks = nodeModule.registerHooks({
+  // Node 22.15+ resolves through the page's own import map. Older versions cannot, so they load the
+  // same vendored Three.js through the loader the other suites use instead of skipping every subtest.
+  const hooks = nodeModule.registerHooks ? nodeModule.registerHooks({
     resolve(specifier, context, next) {
       const key = Object.keys(imports).find(k => k === specifier || (k.endsWith('/') && specifier.startsWith(k)));
       if (!key) return next(specifier, context);
       return { shortCircuit: true, url: new URL(imports[key] + specifier.slice(key.length), page).href };
     },
-  });
-  t.after(() => hooks.deregister());
+  }) : (nodeModule.register('./three-loader.mjs', import.meta.url), null);
+  t.after(() => hooks?.deregister());
   const { Studio, views } = await import('../showroom/studio.js');
   assert.equal(typeof Studio, 'function');
   assert.ok(views.cockpit && views.pod && views.bottom[1] < -89);
@@ -43,7 +43,7 @@ test('the 3D showroom and its cockpit scenery load with the page import map', {
   assert.throws(() => buildDesign('formA',4), RangeError);
 
   await t.test('the studio loads the race body for every car and reuses only the selected model', t=>{
-    const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},
+    const ctx=new Proxy({measureText:s=>({width:7*String(s).length}), createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})},
       {get:(o,key)=>key in o?o[key]:()=>ctx});
     globalThis.document={createElement:()=>({getContext:()=>ctx})};
     globalThis.Path2D=class {};

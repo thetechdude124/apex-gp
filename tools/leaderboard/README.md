@@ -28,7 +28,7 @@ npx wrangler d1 execute DB --local --file drizzle/0000_times.sql
 npx wrangler dev --local --ip 127.0.0.1 --port 8792
 ```
 
-Run `python3 tools/dev/serve.py` in the game root and visit [the local test board](http://127.0.0.1:8123/?boards=local&leaderboard=1). Only localhost and 127.0.0.1 can select the test API. Without `boards=local` the local game uses the live board.
+Run `python3 tools/dev/serve.py` in the game root and visit `http://127.0.0.1:8123/?boards=local&leaderboard=1`. Only localhost and 127.0.0.1 can select the test API. Without `boards=local` the local game uses the live board.
 
 ## Updating the service
 

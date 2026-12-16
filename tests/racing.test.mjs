@@ -240,6 +240,9 @@ test('DRS still needs the zone and eligibility, and braking closes the flap', ()
     assert.equal(e.body.drsOpen, false);
     e.drsAvail = true;
     r.update(1 / 60, {...gas, drs:true});
+    assert.equal(e.body.drsOpen, false, 'DRS given for another zone does not open in this one');
+    e.drsArmedFor = z.start;
+    r.update(1 / 60, {...gas, drs:true});
     assert.equal(e.body.drsOpen, vehicle === 'formA' || vehicle === 'formB');
     r.update(1 / 60, {...idle, brake:0.8});
     assert.equal(e.body.drsOpen, false);

@@ -26,10 +26,13 @@ export const ACTIONS = [
 const DEFAULTS = Object.fromEntries(ACTIONS.map(([id, , keys]) => [id, keys]));
 let map = load();
 
+// A key is a KeyboardEvent.code: letters and digits only ("KeyW", "ArrowUp", "Numpad1"). Saved bindings
+// are untrusted and their labels are written into markup, so anything else is dropped as unbound.
+function keyCode(k) { return typeof k === 'string' && /^[A-Za-z0-9]{1,32}$/.test(k) ? k : null; }
 function load() {
   const saved = prefs.get('keys', null);
   const m = {};
-  for (const [id, , keys] of ACTIONS) m[id] = saved && Array.isArray(saved[id]) ? saved[id].slice(0, 2) : keys.slice();
+  for (const [id, , keys] of ACTIONS) m[id] = saved && typeof saved === 'object' && Array.isArray(saved[id]) ? [keyCode(saved[id][0]), keyCode(saved[id][1])] : keys.slice();
   return m;
 }
 const save = () => prefs.set('keys', map);
@@ -39,7 +42,9 @@ export const bindings = {
   held(id, down) { const k = map[id]; return !!k && ((k[0] && down.has(k[0])) || (k[1] && down.has(k[1]))); },
   hit(id, pressed) { const k = map[id]; return !!k && ((k[0] && pressed.has(k[0])) || (k[1] && pressed.has(k[1]))); },
   // assign `code` to slot 0/1 of an action; the key is taken away from any other action that had it
-  set(id, slot, code) {
+  set(id, slot, key) {
+    const code = keyCode(key);
+    if (!map[id] || (slot !== 0 && slot !== 1)) return;
     if (code) for (const a of Object.keys(map)) map[a] = map[a].map((k) => (k === code ? null : k));
     const k = map[id].slice(); k[slot] = code || null;
     map[id] = [k[0] || null, k[1] || null];

@@ -2,7 +2,7 @@
 // Advanced overlay (race rules, assists, controls, view, car), and is remembered in this browser.
 import { DIFF_DEFAULT, diffPercent } from './sim/physics.js';
 import { GRID_SIZE } from './sim/grid.js';
-import { prefs } from './prefs.js';
+import { prefs, esc, hexColor } from './prefs.js';
 import { bindings, ACTIONS } from './bindings.js';
 
 export const CAM_FOV = { 'TV POD': 50, COCKPIT: 68, CHASE: 60, 'FAR CHASE': 60 };
@@ -19,17 +19,33 @@ const DEFAULTS = {
   // car
   sf21Paint: 'factory', livery: 'team', color: '#1f4fff', color2: '#ffd400', number: '',
 };
+const NONE = {};
+const saved = () => { const c = prefs.get('cfg', NONE); return c && typeof c === 'object' && !Array.isArray(c) ? c : NONE; };
+// Saved settings are untrusted (see prefs.js) and end up in markup, in lookups by name and in the
+// simulation: a value is used only if this menu could have written it, otherwise the default is.
+let CHOICES = null; // the allowed values of every either/or setting, from ROWS
+function clean(k, v) {
+  const d = DEFAULTS[k];
+  if (v == null) return d;
+  if (k === 'color' || k === 'color2') return hexColor(v, d);
+  if (k === 'number') return /^\d{1,2}$/.test(String(v)) ? String(v) : d;
+  CHOICES ??= Object.fromEntries(ROWS.filter((r) => r[3] === 'seg').map((r) => [r[1], r[4].map((o) => o[0])]));
+  if (CHOICES[k]) return CHOICES[k].includes(v) ? v : d;
+  if (typeof d === 'number') { const n = typeof v === 'number' ? v : typeof v === 'string' && v !== '' ? +v : NaN; return Number.isFinite(n) ? n : d; }
+  if (typeof d === 'string') return typeof v === 'string' && /^[\w.-]{0,32}$/.test(v) ? v : d;
+  return typeof v === 'object' ? v : d; // (trackTimes, rivalCounts: looked up by name, never written into markup here)
+}
 export const cfg = {
   get(k) {
-    const saved = prefs.get('cfg', {});
+    const c = saved();
     if (k === 'diffOpen') {
       // A new key distinguishes a saved 1% from level 1 in an older checkout.
-      return diffPercent(saved.diffOpen ?? ((saved.rotation ?? 3) - 1) * 25);
+      return diffPercent(c.diffOpen ?? ((c.rotation ?? 3) - 1) * 25);
     }
-    return saved[k] ?? DEFAULTS[k];
+    return clean(k, c[k]);
   },
-  set(k, v) { prefs.set('cfg', { ...prefs.get('cfg', {}), [k]: v }); },
-  reset(keys) { const c = { ...prefs.get('cfg', {}) }; for (const k of keys) delete c[k]; prefs.set('cfg', c); },
+  set(k, v) { prefs.set('cfg', { ...saved(), [k]: v }); },
+  reset(keys) { const c = { ...saved() }; for (const k of keys) delete c[k]; prefs.set('cfg', c); },
 };
 
 // Effective time-of-day for a session: explicit override > per-circuit option (e.g. Dunes Night/Day) > track default.
@@ -44,8 +60,8 @@ export function resolveSessionTime(trackDef, { time = '', trackTimes = null, wea
 }
 
 export const view = {
-  fov(cam) { const v = prefs.get('fov', {})[cam]; return typeof v === 'number' ? v : CAM_FOV[cam] ?? 60; },
-  setFov(cam, deg) { const f = { ...prefs.get('fov', {}) }; f[cam] = Math.max(35, Math.min(110, Math.round(deg))); prefs.set('fov', f); return f[cam]; },
+  fov(cam) { const v = prefs.get('fov', NONE)[cam]; return typeof v === 'number' && v >= 35 && v <= 110 ? v : CAM_FOV[cam] ?? 60; },
+  setFov(cam, deg) { const f = { ...prefs.get('fov', NONE) }; f[cam] = Math.max(35, Math.min(110, Math.round(deg))); prefs.set('fov', f); return f[cam]; },
   get map() { return cfg.get('map'); },
   set map(v) { cfg.set('map', v); },
   get ers() { return cfg.get('ers'); },
@@ -78,10 +94,12 @@ const ROWS = [
 ];
 const TABS = [['assists', 'DRIVING AIDS'], ['race', 'RACE RULES'], ['view', 'GRAPHICS & VIEW'], ['controls', 'CONTROLS'], ['car', 'DRIVER & CAR']];
 // one click sets every driving aid; the rows underneath still change one at a time
-const AIDS = {
+// (Pit assist is the default for pitting everywhere, online rooms included: Pro leaves it as it is,
+// and it only goes off when the player switches its own row off.)
+export const AIDS = {
   relaxed: { line: 'on', pitAssist: 'on', brakeAssist: 'on', stability: 'on', tc: 'on', abs: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto' },
   standard: { line: 'on', pitAssist: 'on', brakeAssist: 'off', stability: 'on', tc: 'on', abs: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto' },
-  pro: { line: 'off', pitAssist: 'off', brakeAssist: 'off', stability: 'off', tc: 'off', abs: 'off', drs: 'manual', ers: 'manual', gearbox: 'manual' },
+  pro: { line: 'off', brakeAssist: 'off', stability: 'off', tc: 'off', abs: 'off', drs: 'manual', ers: 'manual', gearbox: 'manual' },
 };
 const aidsPreset = () => Object.keys(AIDS).find((id) => Object.entries(AIDS[id]).every(([k, v]) => cfg.get(k) === v)) || '';
 
@@ -152,7 +170,7 @@ export class Options {
     const row = ([, key, label, type, o, note]) => {
       const cur = cfg.get(key);
       const ctl = type === 'seg' ? seg(key, cur, o)
-        : `<div class="orange"><input type="range" aria-label="${label}" min="${o[0]}" max="${o[1]}" step="${o[2]}" value="${cur}" data-key="${key}" data-unit="${o[3] || ''}"><b>${cur}${o[3] || ''}</b></div>`;
+        : `<div class="orange"><input type="range" aria-label="${label}" min="${o[0]}" max="${o[1]}" step="${o[2]}" value="${esc(cur)}" data-key="${key}" data-unit="${o[3] || ''}"><b>${esc(cur)}${o[3] || ''}</b></div>`;
       return `<div class="oset"><div class="olab">${label}${note ? `<small>${note}</small>` : ''}</div>${ctl}</div>`;
     };
     let body = '';
@@ -161,25 +179,25 @@ export class Options {
       const keyBtn = (id, slot) => {
         const code = bindings.keys(id)[slot];
         const wait = cap && cap.id === id && cap.slot === slot;
-        return `<button class="kb${wait ? ' wait' : ''}${code ? '' : ' empty'}" data-act="bind" data-id="${id}" data-slot="${slot}">${wait ? 'press a key…' : code ? bindings.label(code) : '+'}</button>`;
+        return `<button class="kb${wait ? ' wait' : ''}${code ? '' : ' empty'}" data-act="bind" data-id="${id}" data-slot="${slot}">${wait ? 'press a key…' : code ? esc(bindings.label(code)) : '+'}</button>`;
       };
       body = `<p class="onote">Click a key to change it, then press the new key. Backspace clears. Each control can have two keys.</p>
         <div class="okeys">${ACTIONS.map(([id, label]) => `<div class="orow"><span>${label}</span>${keyBtn(id, 0)}${keyBtn(id, 1)}</div>`).join('')}</div>
         <button class="olink" data-act="resetkeys">Reset controls to default</button>`;
     } else if (this.tab === 'car') {
-      const name = String(prefs.get('driverName', '')).replace(/[<>&"]/g, '');
+      const name = esc(String(prefs.get('driverName', '')).slice(0, 24));
       body = `<div class="oset"><div class="olab">Driver name<small>Shown in races and on global leaderboards when sharing laps.</small></div><input type="text" class="otext" maxlength="24" value="${name}" data-pref="driverName" placeholder="Your name" autocomplete="off" spellcheck="false"></div>
         ${row(['car', 'sf21Paint', 'Cinderlark Redshift', 'seg', [['factory', 'FACTORY'], ['grid', 'TEAM DESIGN']], 'Use the 2021 red finish or your team design. Your personal colours take priority.'])}
         ${row(['car', 'livery', 'Paint', 'seg', [['team', 'TEAM COLOURS'], ['custom', 'MY COLOURS']], 'My colours repaints your team\'s design in the two colours below.'])}
-        <div class="oset"><div class="olab">Main colour</div><input type="color" value="${cfg.get('color')}" data-key="color"></div>
-        <div class="oset"><div class="olab">Accent colour</div><input type="color" value="${cfg.get('color2')}" data-key="color2"></div>
-        <div class="oset"><div class="olab">Race number<small>Leave empty to use the team's number.</small></div><input type="text" inputmode="numeric" maxlength="2" value="${cfg.get('number')}" data-key="number" placeholder="–" class="onum"></div>
+        <div class="oset"><div class="olab">Main colour</div><input type="color" value="${esc(cfg.get('color'))}" data-key="color"></div>
+        <div class="oset"><div class="olab">Accent colour</div><input type="color" value="${esc(cfg.get('color2'))}" data-key="color2"></div>
+        <div class="oset"><div class="olab">Race number<small>Leave empty to use the team's number.</small></div><input type="text" inputmode="numeric" maxlength="2" value="${esc(cfg.get('number'))}" data-key="number" placeholder="–" class="onum"></div>
         <div class="oswatch"></div>`;
     } else {
       body = ROWS.filter((r) => r[0] === this.tab).map(row).join('');
       if (this.tab === 'assists') {
         const cur = aidsPreset();
-        body = `<div class="oset opreset"><div class="olab">Preset<small>Relaxed brakes for you. Standard is how the game starts. Pro switches every aid off, with a manual gearbox.</small></div>
+        body = `<div class="oset opreset"><div class="olab">Preset<small>Relaxed brakes for you. Standard is how the game starts. Pro switches every driving aid off, with a manual gearbox; pit assist stays as you have set it.</small></div>
           <div class="seg">${[['relaxed', 'RELAXED'], ['standard', 'STANDARD'], ['pro', 'PRO']].map(([v, l]) => `<button data-act="aids" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` + body;
       }
       if (this.tab === 'view') {
@@ -187,7 +205,7 @@ export class Options {
           <button class="inspectBtn" data-act="inspect">Open Bird’s Eye</button></div>` + body;
         const fovRow = (cam, label) => `<div class="oset"><div class="olab">${label} field of view</div><div class="orange"><input type="range" min="35" max="110" step="1" value="${view.fov(cam)}" data-fov="${cam}"><b>${view.fov(cam)}°</b></div></div>`;
         body += fovRow('COCKPIT', 'Cockpit') + fovRow('TV POD', 'TV pod') + fovRow('CHASE', 'Chase') + fovRow('FAR CHASE', 'High chase')
-          + `<button class="olink" data-act="resetfov">Reset field of view</button><p class="onote">While driving, <kbd>${bindings.text('fovDown')}</kbd> and <kbd>${bindings.text('fovUp')}</kbd> change the current camera's field of view.</p>`;
+          + `<button class="olink" data-act="resetfov">Reset field of view</button><p class="onote">While driving, <kbd>${esc(bindings.text('fovDown'))}</kbd> and <kbd>${esc(bindings.text('fovUp'))}</kbd> change the current camera's field of view.</p>`;
       }
     }
     this.el.innerHTML = `

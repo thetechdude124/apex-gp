@@ -3,6 +3,7 @@ import { workshop, canvasMap, PI, sides, sin, cos } from '../surfaces.js';
 import { fittings, face } from '../cockpit/controls.js';
 import { steering, pushButton } from './wheel.js';
 import { drawDisplay, telemetry } from './instruments.js';
+import { cadence } from '../cockpit/readings.js';
 
 // Chassis tubes are in car space. Leave the cage in the exterior model too.
 export function dashboard(k,spec) {
@@ -215,6 +216,7 @@ export function ferrariCockpit(body,spin,team,car,fine) {
   const rightMonitor=rightCamera(k,hardware);
   const shift=steering(k,spin,accent);
   let last;
+  const due=cadence();
   return {
     screen,rightMonitor,dispose:k.dispose,
     // Match the showroom at rest. Open the default view on 4:3 displays
@@ -223,11 +225,12 @@ export function ferrariCockpit(body,spin,team,car,fine) {
     fov:(aspect,base=68)=>base+Math.min(10,Math.max(0,(1.6-aspect)*34)),
     update(race,entry,replay,night,dt) {
       shift(entry.body.gear,dt);
-      const data=telemetry(race,entry,replay);
-      const key=Object.values(data).join('|');
       const {material}=screen;
       material.color.setScalar(night ? .63 : 1.26);
       m.caps.color.setScalar(night ? .54 : 1.3);
+      if(!due(dt,entry.body.gear)) return;
+      const data=telemetry(race,entry,replay);
+      const key=Object.values(data).join('|');
       if(key===last) return;
       last=key;
       drawDisplay(material.map.image.getContext('2d'),data);

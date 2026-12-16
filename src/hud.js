@@ -3,6 +3,7 @@
 import { CLASSES, VEHICLES, damagePart } from './sim/vehicles.js';
 import { qualifyingGrid } from './sim/grid.js';
 import { bindings } from './bindings.js';
+import { esc } from './prefs.js';
 import { BOX_CUE, BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance, overPitLimit } from './sim/pit.js';
 import { COMPOUNDS } from './sim/physics.js';
 
@@ -17,14 +18,13 @@ export function pitGateStatus(race, player) {
   const distance = race.pitEntryDistance(player);
   if (distance != null) {
     const action = race.pitAssist ? 'Assist' : 'Entry line';
-    const fast = race.pitLimit && overPitLimit(P, player.body.speed());
-    if (race.pitLimit && !fast) return ['approach', 'LIMITER ON', `Entry line in ${Math.ceil(distance)} m`];
-    return ['approach', fast ? 'TOO FAST' : 'PIT ENTRY', `${action} in ${Math.ceil(distance)} m`];
+    // (arriving fast is not an offence: the limiter takes the car down to the lane speed at the line)
+    if (race.pitLimit && !overPitLimit(P, player.body.speed())) return ['approach', 'LIMITER ON', `Entry line in ${Math.ceil(distance)} m`];
+    return ['approach', 'PIT ENTRY', `${action} in ${Math.ceil(distance)} m`];
   }
   if (p) {
     const remaining = Math.max(0, Math.ceil(P.lim1 - p.r));
     const status = race.pitLimit ? 'Limiter on' : 'No speed limit';
-    if (p.exitHold) return ['req', 'PIT SPEEDING', 'Wait for release'];
     if (p.phase === 'stop') {
       const mark = p.assisted ? 'Pit assist' : p.extra < .05 ? 'Perfect stop' : `Off mark +${p.extra.toFixed(1)}s`;
       return ['req', `BOX ${player.box + 1} · ${COMPOUNDS[p.to].name.toUpperCase()}`, mark];
@@ -32,8 +32,9 @@ export function pitGateStatus(race, player) {
     if (p.serviced && remaining <= 110 && p.assisted) {
       return ['req', `CONTROL IN ${remaining} M`, P.takeoverAtLimit ? 'At the exit signal' : 'At the green exit sign'];
     }
-    const action = p.driveThrough ? 'Drive-through' : p.serviced ? `Exit in ${remaining} m` : `Box ${player.box + 1} · ${Math.ceil(Math.abs(p.box - p.r))} m`;
-    return ['req', p.assisted ? 'PIT ASSIST ON' : status.toUpperCase(), p.wait ? 'Speeding · 3s hold' : action];
+    // (a late dive into the lane is given back at half the lane speed, race.laneSpeed: say why the car is slow)
+    const action = p.owed > .2 && p.cap < P.speed ? 'Late entry · limiter holding' : p.driveThrough ? 'Drive-through' : p.serviced ? `Exit in ${remaining} m` : `Box ${player.box + 1} · ${Math.ceil(Math.abs(p.box - p.r))} m`;
+    return ['req', p.assisted ? 'PIT ASSIST ON' : status.toUpperCase(), action];
   }
   if (race.time - player.pitOutT < 3) {
     const divided = P.wall[Math.round(P.lim1 / race.T.ds)];
@@ -58,17 +59,18 @@ export function pitSignal(race, e) {
       const v = e.body.speed(), fast = overPitLimit(P, v);
       const limit = Math.round(P.speed * 3.6), speed = Math.round(v * 3.6);
       const brake = fast && distance < brakingDistance(e, P.speed) + 8;
-      const action = brake ? (assisted ? 'ASSIST BRAKING' : 'BRAKE') : fast ? 'TOO FAST' : 'LIMITER ON';
-      // A fraction over the limit can still earn a hold even when the dash rounds down.
-      return [brake ? 'red' : fast ? 'amber' : 'green', action, `ENTRY LINE IN ${Math.ceil(distance)} M`,
+      // No speeding penalty: above the lane speed the cue only says where the limiter takes over.
+      // (assist on or off, it is the limiter that brakes for the line: race.pitApproachInput)
+      const action = brake ? (assisted ? 'ASSIST BRAKING' : 'LIMITER BRAKING') : fast ? 'LIMITER WILL BRAKE' : 'LIMITER ON';
+      // (a fraction over the limit reads "60+": the limiter has not picked the car up yet)
+      return [brake ? 'red' : fast ? 'blue' : 'green', action, `ENTRY LINE IN ${Math.ceil(distance)} M`,
         { limit, speed: fast && speed === limit ? `${speed}+` : speed }];
     }
     if (e.driveThroughDue || race.pitRule === 'off') return null;
     entry = distance;
   }
-  if (p?.phase === 'stop' || p?.exitHold) {
+  if (p?.phase === 'stop') {
     if (p.jump > 0) return ['red', 'EARLY RELEASE', `HOLD · ${p.jump.toFixed(1)} s`];
-    if (p.wait > 0) return ['red', 'SPEEDING', `HOLD · ${p.wait.toFixed(1)} s`];
     const hold = p.assisted ? 'HOLD' : 'HOLD BRAKE';
     if (p.stopT >= p.dur) return ['red', hold, 'TRAFFIC IN PIT LANE'];
     return ['red', p.assisted ? 'TYRE CHANGE' : hold, `${p.assisted ? 'PIT ASSIST' : 'TYRE CHANGE'} · ${(p.dur - p.stopT).toFixed(1)} s`];
@@ -130,7 +132,7 @@ export class HUD {
   }
 
   setTrack(T) {
-    this.T = T; this.position = null;
+    this.T = T;
     // minimap transform
     let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
     for (let i = 0; i < T.N; i++) { minx = Math.min(minx, T.x[i]); maxx = Math.max(maxx, T.x[i]); miny = Math.min(miny, T.y[i]); maxy = Math.max(maxy, T.y[i]); }
@@ -171,12 +173,21 @@ export class HUD {
 
   show(on) { this.el.style.display = on ? 'block' : 'none'; }
 
+  // Readouts that are set every frame but change a few times a second at most: the element is only
+  // written when its text is different (a write, even of the same text, makes the browser lay it out again).
+  put(id, text, html = false) {
+    const shown = this.shown ??= {};
+    if (shown[id] === text) return;
+    shown[id] = text;
+    if (html) $(id).innerHTML = text; else $(id).textContent = text;
+  }
+
   update(race, player, dt) {
     const T = race.T;
     const b = player.body;
     const v = b.speed() * 3.6;
-    $('speed').textContent = Math.round(v);
-    $('gear').textContent = b.gear === -1 ? 'R' : b.gear === 0 ? 'N' : b.gear;
+    this.put('speed', Math.round(v));
+    this.put('gear', b.gear === -1 ? 'R' : b.gear === 0 ? 'N' : b.gear);
     const rpmF = (b.rpm / b.p.rpmMax - 0.56) / 0.44;
     const lit = Math.max(0, Math.min(15, Math.round(rpmF * 15)));
     const flash = rpmF > 0.97 && Math.floor(performance.now() / 70) % 2 === 0;
@@ -187,7 +198,7 @@ export class HUD {
     $('ers').hidden = $('ersbar').parentElement.hidden = !b.p.ersCap;
     if (b.p.ersCap) $('ersbar').style.width = `${(b.ers / b.p.ersCap) * 100}%`;
     $('ers').classList.toggle('on', b.deploying);
-    $('ers').textContent = this.boost && b.deploying ? 'OVERTAKE' : 'ERS';
+    this.put('ers', this.boost && b.deploying ? 'OVERTAKE' : 'ERS');
     const drs = $('drs');
     drs.hidden = !b.p.drsCd;
     const inZone = b.p.drsCd && race.inDrsZone(player.idx);
@@ -214,7 +225,7 @@ export class HUD {
     }
     $('thr').style.height = `${(player.input?.throttle || 0) * 100}%`;
     $('brk').style.height = `${(player.input?.brake || 0) * 100}%`;
-    $('tyre').textContent = `${COMPOUNDS[b.compound].name[0]} ${Math.round((1 - b.tyreWear) * 100)}%`;
+    this.put('tyre', `${COMPOUNDS[b.compound].name[0]} ${Math.round((1 - b.tyreWear) * 100)}%`);
     $('tyre').style.color = COMPOUNDS[b.compound].color;
 
     // lap / position
@@ -222,14 +233,14 @@ export class HUD {
     if (race.mode === 'race') {
       const classRank = race.mixed ? `<small>${CLASSES[player.classId]} · P${player.classPos}</small>` : '';
       const position = `<b>P${player.pos}</b><span>/${n}</span>${classRank}`;
-      if (this.position !== position) { $('pos').innerHTML = position; this.position = position; }
-      $('lap').innerHTML = `LAP <b>${Math.min(race.laps, Math.max(1, player.lap))}</b>/${race.laps}`;
+      this.put('pos', position, true);
+      this.put('lap', `LAP <b>${Math.min(race.laps, Math.max(1, player.lap))}</b>/${race.laps}`, true);
     } else if (race.quali) {
-      $('pos').innerHTML = `<b>Q</b>`;
-      $('lap').innerHTML = player.lap < 1 ? 'OUT <b>LAP</b>' : `FLYING LAP <b>${Math.min(2, race.quali.attempts + 1)}</b>/2`;
+      this.put('pos', '<b>Q</b>', true);
+      this.put('lap', player.lap < 1 ? 'OUT <b>LAP</b>' : `FLYING LAP <b>${Math.min(2, race.quali.attempts + 1)}</b>/2`, true);
     } else {
-      $('pos').innerHTML = `<b>TT</b>`;
-      $('lap').innerHTML = player.lapStart == null ? 'OUT <b>LAP</b>' : `LAP <b>${player.lap}</b>`;
+      this.put('pos', '<b>TT</b>', true);
+      this.put('lap', player.lapStart == null ? 'OUT <b>LAP</b>' : `LAP <b>${player.lap}</b>`, true);
     }
     // weather: what it is doing now and what the track is like
     {
@@ -238,11 +249,11 @@ export class HUD {
       if (txt !== this.wxTxt) { this.wxTxt = txt; const el = $('wx'); el.textContent = txt; el.style.display = txt ? 'block' : 'none'; el.className = 'panel' + (w > 0.5 || r > 0.5 ? ' wet' : ''); }
     }
     const cur = player.lapStart != null ? race.time - player.lapStart : 0;
-    $('curlap').textContent = fmtTime(cur);
+    this.put('curlap', fmtTime(cur));
     $('curlap').classList.toggle('invalid', !player.lapValid && player.lapStart != null);
     $('lapinv').style.display = !player.lapValid && player.lapStart != null && race.mode !== 'race' ? 'block' : 'none';
-    $('lastlap').textContent = fmtTime(player.lastLap);
-    $('bestlap').textContent = fmtTime(player.bestLap);
+    this.put('lastlap', fmtTime(player.lastLap));
+    this.put('bestlap', fmtTime(player.bestLap));
     // sectors
     for (let k = 0; k < 3; k++) {
       const el = $(`s${k + 1}`);
@@ -291,7 +302,7 @@ export class HUD {
         }
         const pit = e.driveThroughDue && !e.dsq ? '<em class="pen">DT</em>' : e.dmg > 0.15 && !e.dnf ? '<em class="pen">DMG</em>' : e.pit ? '<em class="pit">PIT</em>' : e.body.drsOpen ? '<em class="d">DRS</em>' : e.penalty ? `<em class="pen">+${e.penalty}s</em>` : '';
         const ty = `<span class="ty" style="border-color:${COMPOUNDS[e.body.compound].color}">${e.body.compound}</span>`;
-        html += `<div class="row${e.isPlayer ? ' me' : e.friend ? ' fr' : ''}"><span class="p">${e.pos}</span><span class="c" style="background:${e.color}"></span><span class="n">${e.short}</span>${race.mixed ? '<small>' + towerClass[e.classId] + '</small>' : ''}${pit}${ty}<span class="g">${gap}</span></div>`;
+        html += `<div class="row${e.isPlayer ? ' me' : e.friend ? ' fr' : ''}"><span class="p">${e.pos}</span><span class="c" style="background:${esc(e.color)}"></span><span class="n">${esc(e.short)}</span>${race.mixed ? '<small>' + towerClass[e.classId] + '</small>' : ''}${pit}${ty}<span class="g">${gap}</span></div>`;
       }
       this.tower.innerHTML = html;
       this.tower.style.display = 'block';
@@ -302,7 +313,7 @@ export class HUD {
       this.tower.innerHTML = qualifyingGrid(q.board, player, q.time).map((r, i) => {
         const time = r.time != null ? fmtTime(r.time) : player.lap >= 1 && q.endT == null ? fmtTime(cur).slice(0, -2) : 'no time';
         const cls = q.mixed ? `<small>${towerClass[VEHICLES[r.vehicle].classId]}</small>` : '';
-        return `<div class="row${r.isPlayer ? ' me' : ''}"><span class="p">${r.time != null ? i + 1 : '–'}</span><span class="c" style="background:${r.color}"></span><span class="n">${r.short}</span>${cls}<span class="g">${time}</span></div>`;
+        return `<div class="row${r.isPlayer ? ' me' : ''}"><span class="p">${r.time != null ? i + 1 : '–'}</span><span class="c" style="background:${esc(r.color)}"></span><span class="n">${esc(r.short)}</span>${cls}<span class="g">${time}</span></div>`;
       }).join('');
       this.tower.style.display = 'block';
     } else if (race.mode !== 'race' && !race.quali) this.tower.style.display = 'none';
@@ -370,7 +381,7 @@ export class HUD {
       sl.style.display = 'flex';
       $('launchHint').textContent = race.state === 'lights'
         ? (player.driveThroughDue ? 'False start · release the throttle' : race.lightsOn === 5 ? 'Five reds · wait for lights out' : 'Launch on lights out')
-        : (player.launchHeld ? 'Release the throttle, then press to launch' : `Lights out · press ${bindings.text('throttle')} or the throttle trigger`);
+        : (player.launchHeld ? 'Lights out · launching' : `Lights out · press ${bindings.text('throttle')} or the throttle trigger`);
       sl.querySelectorAll('div').forEach((d, k) => d.classList.toggle('on', race.state === 'lights' && k < race.lightsOn));
     } else sl.style.display = 'none';
 
@@ -397,7 +408,7 @@ export class HUD {
         if (player.pitReq || (r > T.pit.e0 - 500 && r < (T.pit.entryEnd ?? T.pit.nose0))) {
           cls = 'req';
           const prompt = player.pitReq ? 'Follow the blue arrows' : 'Setup &amp; lap times';
-          html = `<div class="h">PIT ENTRY <span>${side}</span></div><div class="s">${prompt} · <kbd>${key}</kbd> ${player.pitReq ? 'cancel' : 'show guide'}</div>`;
+          html = `<div class="h">PIT ENTRY <span>${side}</span></div><div class="s">${prompt} · <kbd>${esc(key)}</kbd> ${player.pitReq ? 'cancel' : 'show guide'}</div>`;
         }
       } else if (player.driveThroughDue && !player.dsq) {
         cls = 'late';
@@ -409,11 +420,15 @@ export class HUD {
         const what = { S: 'fastest tyre, for a sprint to the flag', M: 'balanced pace, lasts to the flag', H: 'a little slower, lasts to the flag', W: 'grooved tyres for a wet track' }[next] || '';
         const tyre = `<div class="t"><i class="on ${next}">${next}</i><span>You will get <b>${COMPOUNDS[next].name.toUpperCase()}</b> tyres: ${what}</span></div>`;
         const done = player.stops > 0;
+        // (a race of one or two laps has no compulsory stop, race.pitRule 'optional': nothing here may say a stop
+        // is required or threaten the +20 s; only a real reason to come in, the weather, is shown)
+        const must = race.pitRule === 'required';
         const side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
         const how = `At the end of the lap keep <b>${side}</b> and follow the blue arrows into the pit lane.`;
         const wrong = race.wrongTyres(player);
         if (player.pit) { cls = 'req'; html = `<div class="h"><span>IN THE PIT LANE</span></div>${done && !wrong ? '' : tyre}`; }
         else if (wrong && race.state === 'racing') { cls = 'late'; html = `<div class="h"><span class="need">${race.wantWets() ? 'PIT FOR WET TYRES' : 'PIT FOR SLICK TYRES'}</span><small>weather</small></div><div class="s">${how}</div>${tyre}`; }
+        else if (!must) html = '';
         else if (done) html = '<div class="h">PIT STOP <span class="ok">DONE ✓</span></div><div class="s">No more stops needed. Race to the flag.</div>';
         else if (race.state !== 'racing' || lap < w0) html = `<div class="h">PIT STOP<small>${win}</small></div><div class="s">One stop is required, on ${win}. The pit lane opens for you then.</div>`;
         else if (lap > w1) { cls = 'late'; html = `<div class="h"><span class="need">PIT NOW</span><small>overdue</small></div><div class="s">${lap >= race.laps ? 'Too late to stop: +20s at the flag.' : how}</div>${tyre}`; }
@@ -464,7 +479,7 @@ export class HUD {
         this.flagWas = fl;
         const [k, t, sub, sub2] = fl.split('|'); const el = $('flag');
         el.className = k || ''; el.style.display = fl ? 'block' : 'none';
-        el.innerHTML = fl ? `<b>${t}</b>${sub ? `<span>${sub}</span>` : ''}${sub2 ? `<small>${sub2}</small>` : ''}` : '';
+        el.innerHTML = fl ? `<b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${sub2 ? `<small>${esc(sub2)}</small>` : ''}` : ''; // (driver names and key names are in here)
       }
     }
     // qualifying banner
@@ -484,7 +499,8 @@ export class HUD {
     if (race.events.length > this.lastEvt) {
       const ev = race.events[race.events.length - 1];
       this.lastEvt = race.events.length;
-      if (!ev.pitRelease) this.toast(ev.text, ev.type);
+      // (pit stops off: a weather call must not send the driver to a pit lane that will not change the tyres)
+      if (!ev.pitRelease) this.toast(race.pitRule === 'off' ? ev.text.replace(/: PIT FOR (WET|SLICK) TYRES$/, '') : ev.text, ev.type);
     }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('toast').classList.remove('show'); }
   }
@@ -504,7 +520,7 @@ export class HUD {
       const { name, classId } = VEHICLES[r.vehicle];
       const first = classId !== lastClass;
       if (first) { pole = r.time; lastClass = classId; }
-      html += `<tr class="${r.isPlayer ? 'me' : ''}"><td>${k + 1}</td><td><span class="c" style="background:${r.color}"></span>${r.name}</td><td>${name}${mixed ? ' · ' + CLASSES[classId] : ''}</td><td class="${first && r.time != null ? 'purple' : ''}">${r.time != null ? fmtTime(r.time) : 'no time'}</td><td>${first || r.time == null ? '' : fmtTime(r.time - pole, true)}</td></tr>`;
+      html += `<tr class="${r.isPlayer ? 'me' : ''}"><td>${k + 1}</td><td><span class="c" style="background:${esc(r.color)}"></span>${esc(r.name)}</td><td>${name}${mixed ? ' · ' + CLASSES[classId] : ''}</td><td class="${first && r.time != null ? 'purple' : ''}">${r.time != null ? fmtTime(r.time) : 'no time'}</td><td>${first || r.time == null ? '' : fmtTime(r.time - pole, true)}</td></tr>`;
     });
     const me = rows.findIndex((r) => r.isPlayer) + 1;
     html += `</table><div class="qnote">You start <b>P${me}</b> of ${rows.length}${rows[me - 1].time == null ? ' (no valid lap)' : ''}</div>`
@@ -521,7 +537,7 @@ export class HUD {
     for (const e of race.order) {
       const tm = e.dsq ? 'DSQ · false start' : e.dnf ? 'DNF' : e === lead ? fmtTime(e.finishedAt - race.raceStart) : e.finishedAt != null ? ((lead.finLaps ?? 0) > (e.finLaps ?? 0) ? `+${lead.finLaps - e.finLaps} LAP` : fmtTime(e.finishedAt - lead.finishedAt, true)) : 'on track';
       const gained = e.startPos - e.pos;
-      html += `<tr class="${e.isPlayer ? 'me' : ''}"><td>${e.dsq ? '–' : e.pos}</td><td><span class="c" style="background:${e.color}"></span>${e.name}</td><td>${e.team}<br><small>${VEHICLES[e.vehicle].name}</small></td>${race.mixed ? '<td>' + CLASSES[e.classId] + (e.dsq || e.dnf ? ' –' : ' P' + e.classPos) + '</td>' : ''}<td>${tm}${e.penalty ? ` <em>(+${e.penalty}s${e.noStop ? ' no stop' : ''})</em>` : ''}</td><td>${[...e.used].join(' → ')}</td><td class="${e.bestLap === fastest ? 'purple' : ''}">${fmtTime(e.bestLap)}</td><td class="${gained > 0 ? 'up' : gained < 0 ? 'down' : ''}">${gained > 0 ? '▲' + gained : gained < 0 ? '▼' + -gained : '–'}</td></tr>`;
+      html += `<tr class="${e.isPlayer ? 'me' : ''}"><td>${e.dsq ? '–' : e.pos}</td><td><span class="c" style="background:${esc(e.color)}"></span>${esc(e.name)}</td><td>${esc(e.team)}<br><small>${VEHICLES[e.vehicle].name}</small></td>${race.mixed ? '<td>' + CLASSES[e.classId] + (e.dsq || e.dnf ? ' –' : ' P' + e.classPos) + '</td>' : ''}<td>${tm}${e.penalty ? ` <em>(+${e.penalty}s${e.noStop ? ' no stop' : ''})</em>` : ''}</td><td>${[...e.used].join(' → ')}</td><td class="${e.bestLap === fastest ? 'purple' : ''}">${fmtTime(e.bestLap)}</td><td class="${gained > 0 ? 'up' : gained < 0 ? 'down' : ''}">${gained > 0 ? '▲' + gained : gained < 0 ? '▼' + -gained : '–'}</td></tr>`;
     }
     html += '</table><div class="btns"><button id="resRestart">RESTART</button><button id="resReplay">WATCH REPLAY</button><button id="resMenu">MAIN MENU</button></div>';
     el.innerHTML = html;

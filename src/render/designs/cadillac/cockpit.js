@@ -3,6 +3,7 @@ import { workshop, canvasMap, PI, sides } from '../surfaces.js';
 import { fittings, face } from '../cockpit/controls.js';
 import { cadillacWheel, cadillacSleeve } from './wheel.js';
 import { drawWheel, drawLights, drawStatus, telemetry, parked } from './instruments.js';
+import { cadence } from '../cockpit/readings.js';
 
 export function cadillacFov(setting,aspect) {
   // Preserve the driver's adjustment. Give the two outer displays some
@@ -53,12 +54,13 @@ export function cadillacCockpit(body,spin,team,car,fine=1) {
       map.needsUpdate=true;
     };
   }
-  const wheel=painter(screen,drawWheel), arc=painter(lights,drawLights), panel=painter(status,drawStatus);
+  const wheel=painter(screen,drawWheel), arc=painter(lights,drawLights), panel=painter(status,drawStatus), due=cadence();
   return {
     cadillac:true, screen, rightMonitor, status, lights, sleeve:cadillacSleeve(k,team.color), dispose:k.dispose,
     pitch:-8.7, fov:(aspect,base=68)=>cadillacFov(base,aspect),
     update(race,entry,replay,night,dt) {
       pull(entry.body.gear,dt);
+      if(!due(dt,entry.body.gear)) return;
       const d=telemetry(race,entry,replay);
       wheel(d,[d.gear,d.speed,d.rpm,d.shift,d.throttle,d.brake,d.time,d.compound,d.tyre,d.charge].join('|'),night);
       arc(d,d.shift ? (d.flash ? 14:13) : d.leds,night);

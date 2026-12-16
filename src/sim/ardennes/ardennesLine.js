@@ -4,9 +4,17 @@
  * to the TUMFTM racetrack-database Ardennes survey (LGPL-3.0, github.com/TUMFTM/racetrack-database).
  * Manually tied through shadows, grid boxes and pit splits. Filtered tangents with
  * short windows in tight bends, resampled at 4 m, normalised to the FIA 7,004 m lap.
+ *
+ * Licence notice (this data file only). This file is a modified work based on the racetrack-database
+ * published by TUMFTM, Technical University of Munich (https://github.com/TUMFTM/racetrack-database),
+ * which is licensed under the GNU Lesser General Public License, version 3. Copyright in the original
+ * data remains with its authors. Modified for Kerbstone GP on 2026-12-11 (the changes described above)
+ * and renamed on 2026-12-13. The modified data in this file remains under the LGPL v3, which
+ * incorporates the GPL v3: the full texts are LGPL-3.0.txt and GPL-3.0.txt beside this file.
+ * It is distributed without any warranty; see those licences for details.
  */
 // prettier-ignore
-export const SPA_LINE = [
+export const ARDENNES_LINE = [
   -176.046, -316.043, -176.643, -319.999, -177.220, -323.957, -177.781, -327.918, -178.326, -331.880, -178.860, -335.845,
   -179.383, -339.811, -179.897, -343.778, -180.405, -347.746, -180.909, -351.714, -181.409, -355.683, -181.908, -359.652,
   -182.404, -363.621, -182.898, -367.591, -183.387, -371.561, -183.868, -375.532, -184.341, -379.504, -184.806, -383.477,

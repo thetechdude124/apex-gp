@@ -47,7 +47,7 @@ class Mecachrome extends AudioWorkletProcessor {
     for (const [i, row] of this.rows.entries()) {
       row.index = i;
       row.gain = row.target = 0;
-      row.cross = this.rows.map(other => covariance(row.pcm, other.pcm, 2*period));
+      row.cross ||= this.rows.map(other => covariance(row.pcm, other.pcm, 2*period)); // (the loader has normally measured these already)
       row.norm = Math.sqrt(row.cross[i]);
     }
     this.active = [];

@@ -101,7 +101,12 @@ export function workshop(colors, low, number, partner, density = 0, fine = 1, de
     for (const [mat, pieces] of batches) {
       const geom = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces);
       const mesh = new T.Mesh(geom, mat);
-      mesh.castShadow = !mat.transparent && !mat.emissive?.getHex();
+      // Hub nuts, bolts and switch caps are smaller than the shadow map's depth bias (about 3 cm):
+      // they leave no shadow, only a draw call in every cascade.
+      geom.computeBoundingSphere();
+      let size = geom.boundingSphere.radius;
+      for (let o = group; o; o = o.parent) size *= Math.max(Math.abs(o.scale.x), Math.abs(o.scale.y), Math.abs(o.scale.z));
+      mesh.castShadow = size > .04 && !mat.transparent && !mat.emissive?.getHex();
       mesh.receiveShadow = true;
       group.add(mesh); meshes.set(mat, mesh); own.add(geom);
     }

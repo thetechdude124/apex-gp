@@ -53,7 +53,7 @@ function number(k,at) {
     g.fillStyle=red; g.fillRect(0,0,w,h);
     g.fillStyle=black;g.fillRect(0,0,w,.135*h);
     g.textAlign='center';g.textBaseline='middle';
-    g.fillStyle=white;g.font='900 65px Arial';g.fillText('A P E X   G P',w*.5,h*.075);
+    g.fillStyle=white;g.font='900 65px Arial';g.fillText('K E R B S T O N E',w*.5,h*.075,w*.92);
     g.fillStyle=white;
     g.font='bold 557px Arial';g.fillText(k.number,w*.496,h*.548,w*.912);
     g.fillStyle=black;g.fillRect(0,.869*h,w,.131*h);

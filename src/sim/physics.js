@@ -174,6 +174,7 @@ export class CarBody {
 
   // inp: {throttle, brake, steer (-1..1, +left), keySteer (keyboard only), ers, drs, shiftUp, shiftDown}
   // env: {front, rear (surface objects), grade, slip (0..1), dirty (0..1), tc, abs, speedLimit (m/s)}
+  //       optional: pit, reverse (brake pedal backs the car up once stopped), kerbDir, camber, verticalCurve, esc
   step(dt, inp, env) {
     const p = this.p;
     const m = p.mass, L = p.L, a = p.a, b = p.b;
@@ -185,7 +186,7 @@ export class CarBody {
     const delta0 = this.delta;
     this.delta += clamp(target - this.delta, -rate * dt, rate * dt);
     const delta = this.delta;
-    const steerRate = Math.abs(delta - delta0) / dt; // rad/s the front wheels are being turned
+    const steerRate = dt > 0 ? Math.abs(delta - delta0) / dt : 0; // rad/s the front wheels are being turned (a zero-length step must not leave NaN in settleS)
 
     // gearbox
     const vabs = Math.abs(vx);
@@ -194,7 +195,9 @@ export class CarBody {
       this.stopT = (this.stopT || 0) + dt;
       if (this.stopT > 0.6) { this.gear = -1; this.stopT = 0; }
     } else this.stopT = 0;
-    if (this.gear === -1 && inp.throttle > 0.1 && (vx > -1 || env.pit)) this.gear = 1;
+    // env.reverse: the driver may back the car up on the brake pedal anywhere, as in the pit lane
+    const back = env.pit || env.reverse;
+    if (this.gear === -1 && inp.throttle > 0.1 && (vx > -1 || back)) this.gear = 1;
     if (this.gear >= 1) {
       if (this.manual) {
         if (inp.shiftUp && this.gear < p.gears.length) { this.gear++; this.shiftT = 0.05; }
@@ -291,7 +294,8 @@ export class CarBody {
     else if (this.gear === -1) {
       // Holding the brake after stopping selects reverse. In the pit lane
       // the same pedal backs up to a missed mark, throttle selects first.
-      Fdrive = env.pit ? -4000 * inp.brake : -Math.min(4000 * throttle, Pw / 4);
+      // (reverse runs out of revs at gTop: without that it kept pulling to 240 km/h backwards)
+      Fdrive = back ? -4000 * clamp(inp.brake, 0, 1) * clamp((gTop + vx) / 2, 0, 1) : -Math.min(4000 * throttle, Pw / 4);
     }
     // engine braking off-throttle
     if (pedal < 0.05 && vx > 2 && this.gear >= 1) Fdrive -= 1400;
@@ -301,7 +305,7 @@ export class CarBody {
     const sgn = vx >= 0 ? 1 : -1;
     let Fbf = brake * p.brakeForce * p.brakeBias;
     let Fbr = brake * p.brakeForce * (1 - p.brakeBias);
-    if (this.gear === -1 && brake > 0) { Fbf = Fbr = 0; }
+    if (this.gear === -1 && brake > 0 && vx < 0.6) { Fbf = Fbr = 0; } // (in reverse the pedal drives; still rolling forwards it brakes)
     // harvest under braking
     this.harvest = 0;
     if (p.ersP && brake > 0.1 && vx > 10) {
@@ -347,7 +351,8 @@ export class CarBody {
       lf *= brakeX;
       lr *= brakeX;
       if (Math.abs(FxF) > lf) FxF = Math.sign(FxF) * lf;
-      if (FxR < 0 && -FxR > lr && brake > 0) FxR = -lr + Math.max(0, Fdrive);
+      // (FxR already holds the drive: adding it again turned braking into thrust with both pedals down)
+      if (FxR < 0 && -FxR > lr && brake > 0) FxR = -lr;
     }
     if (env.speedLimit && FxR > 0) {
       // Leave grip for steering into the stall even on cold wets with TC off.
@@ -393,7 +398,9 @@ export class CarBody {
     // Apply the reaction at each axle so the nose and tail respond in turn.
     let Mz = 0;
     if (env.front.kerbSlope || env.rear.kerbSlope) {
-      const ramp = clamp((vabs - 2) / 6, 0, 1) * .5;
+      // kerbDir: cosine of the car's heading against the road, so a spun car is pushed back toward
+      // the road like any other instead of further over the kerb
+      const ramp = clamp((vabs - 2) / 6, 0, 1) * .5 * (env.kerbDir ?? 1);
       const pushF = -Fzf * ramp * (env.front.kerbSlope || 0);
       const pushR = -Fzr * ramp * (env.rear.kerbSlope || 0);
       Fy += pushF + pushR;
@@ -457,7 +464,9 @@ export class CarBody {
     r += ar * dt;
     // low-speed settling
     if (Math.abs(vx) < 1.5 && throttle < 0.05) { vy *= 1 - Math.min(1, dt * 4); r *= 1 - Math.min(1, dt * 4); }
-    if (brake > 0 && Math.abs(vx) < 0.4 && this.gear !== -1) vx *= 1 - Math.min(1, dt * 10);
+    // (a car that may not reverse is held the same way once the gearbox has dropped into R: a wreck
+    // left on a hill with the brake on used to creep down it)
+    if (brake > 0 && Math.abs(vx) < 0.4 && (this.gear !== -1 || !back)) vx *= 1 - Math.min(1, dt * 10);
     // A downhill or lateral impulse can still add speed with the engine cut.
     if (env.speedLimit) {
       const v = Math.hypot(vx, vy);

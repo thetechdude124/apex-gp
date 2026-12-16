@@ -11,7 +11,7 @@ const { Mirror } = await import('../src/render/mirror.js');
 const { telemetry } = await import('../src/render/designs/vantage/instruments.js');
 const { Vector3, PerspectiveCamera, DynamicDrawUsage, Raycaster } = await import('three');
 
-const ctx = new Proxy({createImageData(w,h) {return {data:new Uint8ClampedArray(4*w*h)};}},
+const ctx = new Proxy({measureText:s=>({width:7*String(s).length}), createImageData(w,h) {return {data:new Uint8ClampedArray(4*w*h)};}},
   {get:(o,k)=>k in o ? o[k] : ()=>ctx});
 globalThis.document = {createElement:()=>({getContext:()=>ctx})};
 
@@ -153,7 +153,7 @@ test('Vantage screen uploads, paddle, night dimming, water and blade respond ind
   const {screen,cockpit:dash,wiper,steeringWheel,dispose}=car.userData;
   const {race,entry,body}=session();
   try {
-    const tick=(night=false)=>dash.update(race,entry,false,night,1/60);
+    const tick=(night=false,dt=1/60)=>dash.update(race,entry,false,night,dt);
     tick();
     const map=screen.material.map,version=map.version, day=screen.material.color.r;
     tick(true);
@@ -168,7 +168,10 @@ test('Vantage screen uploads, paddle, night dimming, water and blade respond ind
     tick();
     assert.ok(paddles[0].rotation.y>0);
     race.time+=.2;
-    tick();
+    // The lap time waits for the next 30 Hz instrument tick.
+    tick(false,1/240);
+    assert.equal(map.version,version+2);
+    tick(false,1/30);
     assert.equal(map.version,version+3);
     const water=car.children.find(c=>c.material?.uniforms?.phase && c.material?.uniforms?.amount).material;
     const blade=car.children.find(c=>c.geometry?.attributes.position.usage===DynamicDrawUsage);

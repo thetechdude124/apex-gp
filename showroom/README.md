@@ -1,6 +1,6 @@
 # Kerbstone GP showroom
 
-Choose a car in the game menu, then open **Showroom**. For local development, run `python3 tools/dev/serve.py 8127` from the repository root and open [the showroom](http://127.0.0.1:8127/showroom/).
+Choose a car in the game menu, then open **Showroom**. For local development, run `python3 tools/dev/serve.py 8127` from the repository root and open `http://127.0.0.1:8127/showroom/`.
 
 ## Choose a car
 
@@ -22,7 +22,7 @@ Select a thumbnail at the bottom of the showroom to inspect the same model you c
 
 - Drag to orbit, scroll or pinch to zoom, and Shift-drag or right-drag to pan. Double-click to reset. With the viewer focused, the arrow keys rotate, **+** and **−** zoom and **Home** resets the view.
 - **Floor** or **End** shows the underside. **Cockpit** and **Onboard** put the car on a reference straight with working mirrors. Drag to look around. Choose **¾** to return to the studio.
-- Choose **Close-ups** to inspect a part. Try the [Flintmere lights](http://127.0.0.1:8127/showroom/?car=porsche&view=headlamp) or the [Redshift front wing](http://127.0.0.1:8127/showroom/?car=f1&view=splitter). **Neutral paint** makes it easier to see surface details.
+- Choose **Close-ups** to inspect a part. Try the [Flintmere lights](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&view=headlamp) or the [Redshift front wing](https://thetechdude124.github.io/apex-gp/showroom/?car=f1&view=splitter). **Neutral paint** makes it easier to see surface details.
 - Open **Feedback**, choose **Like**, **Change** or **Note** and select an aspect. **Pin on car** attaches a comment to the active model. **View pin** restores the camera and location.
 - Notes, drafts and livery choices stay in the current browser for this host and port. Both prototypes and all five GT3 cars each keep a draft per finish. **Export** offers a summary and a JSON file containing camera positions and earlier reviews. Old pins stay with their original surfaces.
 
@@ -30,7 +30,7 @@ Select a thumbnail at the bottom of the showroom to inspect the same model you c
 
 The following notes identify the real vehicles, photographs, measurements and historical paint references that informed the procedural models. Original names in these notes identify the sources. Current game liveries use fictional lettering and neutral badges.
 
-The [Redshift cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=f1&view=cockpit) uses the 2021 No. 16 wheel. The [front controls](https://cdn-6.motorsport.com/images/mgl/0a9nARG0/s8/steering-wheel-of-charles-lecl-1.jpg) and [rear paddles](https://cdn-9.motorsport.com/images/mgl/2QznBRNY/s8/steering-wheel-for-charles-lec-1.jpg) follow photos from [Motorsport’s technical review](https://au.motorsport.com/f1/news/f1-mclaren-ferrari-tech-photos/7026305/). The LCD uses an Kerbstone GP layout. The showroom shows sample telemetry and the view from each wing mirror while parked. In a session the display and both mirrors update as you drive.
+The [Redshift cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=f1&view=cockpit) uses the 2021 No. 16 wheel. The [front controls](https://cdn-6.motorsport.com/images/mgl/0a9nARG0/s8/steering-wheel-of-charles-lecl-1.jpg) and [rear paddles](https://cdn-9.motorsport.com/images/mgl/2QznBRNY/s8/steering-wheel-for-charles-lec-1.jpg) follow photos from [Motorsport’s technical review](https://au.motorsport.com/f1/news/f1-mclaren-ferrari-tech-photos/7026305/). The LCD uses a Kerbstone GP layout. The showroom shows sample telemetry and the view from each wing mirror while parked. In a session the display and both mirrors update as you drive.
 
 The [Vesperweald Pike](https://thetechdude124.github.io/apex-gp/showroom/?car=cadillac&livery=2) opens in the blue No. 2 Le Mans finish. No. 3, No. 311 and IMSA No. 01 are alternate race-inspired finishes. The [body](../src/render/designs/cadillac/body.js) follows GM’s [side elevation](https://media.cadillac.com/content/dam/Media/images/US/Racing/Cadillac/2023/0112-V-LMDh-Livery/cadillac-v-lmdh-race-car-blue-002.jpg), [front three-quarter view](https://media.cadillac.com/content/dam/Media/images/US/Racing/Cadillac/2023/0112-V-LMDh-Livery/cadillac-v-lmdh-race-car-blue-001.jpg) and [race photographs](https://media.cadillac.com/content/dam/Media/images/US/Racing/Cadillac/2023/0623-CadillacLeMans/1PFI4706.jpg). The model uses a [5,100 mm length, 2,000 mm body width and 3,148 mm wheelbase](https://s100.iracing.com/wp-content/uploads/2025/01/Cadillac-V-Series.R-GTP-V2.pdf#page=4). See also the [2023 LMDh regulations](https://www.fia.com/sites/default/files/lmdh-technical-regulations-2023.10.17_blackline.pdf) for the wheel sizes and lighting. The aero sections, underfloor, cockpit fittings and small graphics are estimates from photographs. The game retains the original prototype’s handling, deployment and online class ID.
 
@@ -40,11 +40,11 @@ In the [Toll cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=mer
 
 The [Toll model](../src/render/designs/amg/body.js) follows the [Mercedes-AMG customer racing photos](https://www.mercedes-amg.com/en/mercedes-amg-gt3) and [2020 launch gallery](https://www.netcarshow.com/mercedes-benz/2020-amg_gt3/). The [technical brochure](https://www.mercedes-amg.com/media/files/e64bc3b65b061813a1b8754734dce54aa0a9ff63.pdf) lists a 4,746 × 2,049 × 1,238 mm envelope, 325/680-18 front and 325/705-18 rear tyres, and 390/355 mm brake discs. The hand-built surfaces use metres and a 2,630 mm wheelbase. The lamp internals, ducts, cockpit layout and wing sections are estimates from photographs.
 
-The [Sablewick Swift](http://127.0.0.1:8127/showroom/?car=mclaren&livery=2) comes in four finishes. The default uses the papaya and carbon split from the launch car with number 59. Inspect the [headlamp recesses](http://127.0.0.1:8127/showroom/?car=mclaren&view=headlamp), [rear lighting and exhaust](http://127.0.0.1:8127/showroom/?car=mclaren&view=lights) and [swan-neck wing](http://127.0.0.1:8127/showroom/?car=mclaren&view=wing).
+The [Sablewick Swift](https://thetechdude124.github.io/apex-gp/showroom/?car=mclaren&livery=2) comes in four finishes. The default uses the papaya and carbon split from the launch car with number 59. Inspect the [headlamp recesses](https://thetechdude124.github.io/apex-gp/showroom/?car=mclaren&view=headlamp), [rear lighting and exhaust](https://thetechdude124.github.io/apex-gp/showroom/?car=mclaren&view=lights) and [swan-neck wing](https://thetechdude124.github.io/apex-gp/showroom/?car=mclaren&view=wing).
 
 Open the [Swift cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=mclaren&livery=2&view=cockpit) to inspect the fixed instrument hood, open handgrips and carbon switch console. The [2023 EVO photos](https://racecarsdirect.com/Advert/Details/161276/mclaren-720s-gt3-evo-2023) and [720S GT3 interior views](https://racecarsdirect.com/Advert/Details/156091/2020-mclaren-720s-gt3) guided the layout. The [display guide](https://s100.iracing.com/wp-content/uploads/2024/09/Mclaren-720S-GT3_V2.pdf) informed the gear column and shift lights. Kerbstone GP uses the monitor beside the cluster for the right mirror and displays compound and remaining tyre life for the whole set. The parked car shows sample readings. In a session the display follows the car, lap clock and race flags.
 
-The four Quill finishes share a body derived from the RSR-19. The race model adds a [full-width rear light bar](http://127.0.0.1:8127/showroom/?car=porsche&view=lights), a [stepped splitter with twin dive planes](http://127.0.0.1:8127/showroom/?car=porsche&view=splitter) and a [five-channel rear diffuser](http://127.0.0.1:8127/showroom/?car=porsche&view=diffuser).
+The four Quill finishes share a body derived from the RSR-19. The race model adds a [full-width rear light bar](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&view=lights), a [stepped splitter with twin dive planes](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&view=splitter) and a [five-channel rear diffuser](https://thetechdude124.github.io/apex-gp/showroom/?car=porsche&view=diffuser).
 
 ### Kitewake Cadet references
 
@@ -56,7 +56,7 @@ The [driver view](https://thetechdude124.github.io/apex-gp/showroom/?car=f2&view
 
 In the race, the left bar shows brake input and the right bar shows throttle. Blue shift lights prompt an upshift. The lower row shows tyre compound and set life alongside lap delta, DRS or a priority warning. A compact backup readout appears in tight turns and at small display sizes. With this open cockpit, rain beads on the helmet visor, with more detailed water trails on Medium and Ultra. There is no windscreen to wipe.
 
-The Cadet has exposed wheels and a single rear rain light. Both open-wheel classes have unobstructed cockpits in the game and in the showroom. The game retains its night lighting for visibility on dark circuits. Inspect the [front wing](http://127.0.0.1:8127/showroom/?car=f2&view=splitter), [diffuser](http://127.0.0.1:8127/showroom/?car=f2&view=diffuser) and [cockpit](http://127.0.0.1:8127/showroom/?car=f2&view=cockpit).
+The Cadet has exposed wheels and a single rear rain light. Both open-wheel classes have unobstructed cockpits in the game and in the showroom. The game retains its night lighting for visibility on dark circuits. Inspect the [front wing](https://thetechdude124.github.io/apex-gp/showroom/?car=f2&view=splitter), [diffuser](https://thetechdude124.github.io/apex-gp/showroom/?car=f2&view=diffuser) and [cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=f2&view=cockpit).
 
 ### Bodywork and cockpit references
 
@@ -78,6 +78,6 @@ The [Gale cockpit](https://thetechdude124.github.io/apex-gp/showroom/?car=aston&
 
 ## Development
 
-The [showroom catalog](catalog.js) uses the [game lineup](../src/sim/vehicles.js). Both the showroom and races use the preferred body in the [design catalog](../src/render/designs/catalog.js). The [inspection sheet](http://127.0.0.1:8127/tools/dev/showroom_views.html) renders multiple angles and finishes.
+The [showroom catalog](catalog.js) uses the [game lineup](../src/sim/vehicles.js). Both the showroom and races use the preferred body in the [design catalog](../src/render/designs/catalog.js). The [inspection sheet](../tools/dev/showroom_views.html) renders multiple angles and finishes.
 
 With the server running, regenerate the shared showroom and race picker previews using `python3 tools/dev/showroom_previews.py 8127`. Run `node --test tests/race-models.test.mjs tests/showroom.test.mjs` to check the models, previews and review storage.

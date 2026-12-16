@@ -2,7 +2,7 @@
 // Survey lateral offsets point right, opposite to the simulator's normal.
 import { Vector3 } from '../../vendor/three/build/three.module.js';
 import { lineFromOffsets } from './trackgen.js';
-import { SPA_LINE } from './ardennes/ardennesLine.js';
+import { ARDENNES_LINE } from './ardennes/ardennesLine.js';
 import { SPA_ELEVATION } from './ardennes/ardennesSurvey.js';
 import { ArdennesSurface, SURF } from './ardennes/ardennesSurface.js';
 
@@ -43,7 +43,7 @@ function planCorners(T) {
 function surveyPoint(s) {
   const u = wrap(s + start) / 4, k = Math.floor(u), t = u - k;
   function coord(axis) {
-    const at = j => SPA_LINE[(2 * (k + j) + axis + SPA_LINE.length) % SPA_LINE.length];
+    const at = j => ARDENNES_LINE[(2 * (k + j) + axis + ARDENNES_LINE.length) % ARDENNES_LINE.length];
     const a = at(-1), b = at(0), c = at(1), d = at(2);
     return b + .5 * t * (c - a + t * (2*a - 5*b + 4*c - d + t * (3*(b-c) + d-a)));
   }

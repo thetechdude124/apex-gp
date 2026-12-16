@@ -1,8 +1,8 @@
 # Circuit de Barcelona-Catalunya
 
-The 2025 layout uses local east, south and elevation coordinates. In the survey, T1 turn-in is at 0 m, the control stripe at 3,844 m and the starting grid at 3,970 m. The game uses the grid as its single timing line. [The game adapter](../track_barcelona.js) shifts timing, reverses the lateral sign and maps the survey onto the existing `montmelo` ID. The road, venue and scenery are in [the Barcelona renderer](../../render/barcelona/).
+The 2025 layout uses local east, south and elevation coordinates. In the survey, T1 turn-in is at 0 m, the control stripe at 3,844 m and the starting grid at 3,970 m. The game uses the grid as its single timing line. [The game adapter](../track_valles.js) shifts timing, reverses the lateral sign and maps the survey onto the `valles` ID (older `montmelo` links still resolve to it). The road, venue and scenery are in [the Barcelona renderer](../../render/barcelona/).
 
-Run `node --test tests/barcelona*.test.mjs` from the repository root to check the triangles, kerbs, barriers, timing, race laps and pit service.
+Run `node --test tests/valles*.test.mjs` from the repository root to check the triangles, kerbs, barriers, timing, race laps and pit service.
 
 ## Pit lane
 
@@ -14,7 +14,7 @@ The [pit wall aerial view](https://geoserveis.icgc.cat/icc_mapesmultibase/utm/wm
 
 ## Night sessions
 
-Choose **Night** under **Barcelona lighting**. The circuit’s [24H of Barcelona photograph](https://www.circuitcat.com/en/news/24-horas-de-automovilismo-en/tickets-on-sale-now-for-the-24h-of-barcelona/) shows the illuminated garage frontage, pit wall and timing tower. The additional floodlights are a racing configuration designed for the game. Their exact positions are estimates. [The lighting plan](../../render/barcelona/lightplan.js) places paired banks along both DRS straights, with the closest spacing along the main straight. It uses the grandstand and garage roof edges alongside the grid. The light map is generated once per night session and shared by the track, terrain and structures.
+Choose **Night** under **Vallès lighting**. The circuit’s [24H of Barcelona photograph](https://www.circuitcat.com/en/news/24-horas-de-automovilismo-en/tickets-on-sale-now-for-the-24h-of-barcelona/) shows the illuminated garage frontage, pit wall and timing tower. The additional floodlights are a racing configuration designed for the game. Their exact positions are estimates. [The lighting plan](../../render/valles/lightplan.js) places paired banks along both DRS straights, with the closest spacing along the main straight. It uses the grandstand and garage roof edges alongside the grid. The light map is generated once per night session and shared by the track, terrain and structures.
 
 ## Evidence and precision
 

@@ -3,8 +3,8 @@
 import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, tyreGrip, warmGrip, WARM } from './physics.js';
 import { SETUPS, VEHICLES, vehicleId, carParams, damagePart } from './vehicles.js';
 import {
-  ASSIST_DECEL, ASSIST_MARGIN, BOX_LENGTH, BOX_WIDTH, JUMP_WAIT, SERVICE_TIME, SPEED_WAIT,
-  boxBrake, boxError, boxOffset, brakingDistance, bypassBraking, manualBoxInput, overPitLimit, pitProjection,
+  ASSIST_DECEL, ASSIST_MARGIN, BOX_LENGTH, BOX_WIDTH, JUMP_WAIT, SERVICE_TIME,
+  boxBrake, boxError, boxOffset, brakingAt, brakingDistance, bypassBraking, manualBoxInput, overPitLimit, pitProjection,
 } from './pit.js';
 import { lineFromOffsets, project } from './trackgen.js';
 import { AIDriver, laneOf } from './ai.js';
@@ -25,11 +25,13 @@ const DAMAGE = {
 };
 const CIRCLES = [1.75, 0.2, -1.6];
 const IDLE = { throttle: 0, brake: 0, steer: 0 };
-const WRECK = { throttle: 0, brake: 1, steer: 0, ers: false, drs: false };
+const WRECK = { throttle: 0, brake: 1, steer: 0, hold: true, ers: false, drs: false }; // (hold: a wreck sits on its brakes, it does not select reverse)
 
 const sm01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// How hard the reference car of a late pit entry brakes, as a share of the braking estimate (see entryRef).
+const REF_BRAKE = 0.9;
 const HELD_LAUNCH = 0.35; // seconds after lights out before a held throttle launches the car
 export class Race {
   constructor(T, opts) {
@@ -161,7 +163,12 @@ export class Race {
       e.gridD = side;
       let v0 = rolling ? (opts.rollV ?? (runUp && this.wet ? 34 : 40)) : 0, yaw = 0;
       if (flying) {
-        v0 = computeProfile(T, T.rl, body.p, 0.93, this.wet ? 0.8 : 1, 0.6).v[gi] * (this.wet ? 0.92 : 1);
+        const pv = computeProfile(T, T.rl, body.p, 0.93, this.wet ? 0.8 : 1, 0.6).v;
+        v0 = pv[gi];
+        // No straight anywhere near the line: the car is put down with its wheels straight on a bend, so it
+        // gets the slowest speed of the next 60 m less a margin, not the speed of a car already turning.
+        if (this.flyingK > 1 / 600) { for (let q = 1; q * T.ds <= 60; q++) v0 = Math.min(v0, pv[(gi + q) % T.N]); v0 *= 0.85; }
+        v0 *= this.wet ? 0.92 : 1;
         yaw = Math.atan2(T.rl.alpha[(gi + 1) % T.N] - T.rl.alpha[(gi - 1 + T.N) % T.N], 2 * T.ds);
       }
       this.place(e, e.gridS, side, v0, yaw);
@@ -192,15 +199,34 @@ export class Race {
 
   // How far before the line a qualifying lap begins: at least `min` metres, moved back until the racing
   // line is straight there and for the next 120 m (never into a corner, as 280 m is at some circuits).
+  // Where the last corner ends inside `min` (Hallberg: 280 m is still Turn 15, and there is no straight
+  // for 900 m behind it) the start moves toward the line instead, onto the pit straight; and if there
+  // is no straight at all, to the straightest stretch there is. this.flyingK: the tightest curvature of
+  // the stretch chosen, for the start speed.
   flyingStart(min) {
     const T = this.T, k = T.rl.kappa, ahead = Math.round(120 / T.ds);
-    for (let back = min; back <= min + 900; back += T.ds) {
+    const worst = (back) => {
       const i = Math.round((T.length - back) / T.ds);
-      let ok = true;
-      for (let q = -2; q <= ahead && ok; q++) if (Math.abs(k[((i + q) % T.N + T.N) % T.N]) > 1 / 600) ok = false;
-      if (ok) return back;
+      let w = 0;
+      for (let q = -2; q <= ahead; q++) w = Math.max(w, Math.abs(k[((i + q) % T.N + T.N) % T.N]));
+      return w;
+    };
+    let best = min, bestK = Infinity;
+    for (let back = min; back <= min + 900; back += T.ds) {
+      const w = worst(back);
+      if (w <= 1 / 600) { this.flyingK = w; return back; }
+      if (w < bestK) { bestK = w; best = back; }
     }
-    return min;
+    // (toward the line the road only gets straighter, so go on to where it really is: 150 m, two seconds, at the least)
+    let near = 0, nearK = 0;
+    for (let back = min - T.ds; back >= Math.min(min, 150); back -= T.ds) {
+      const w = worst(back);
+      if (w <= 1 / 2000) { this.flyingK = w; return back; }
+      if (w <= 1 / 600 && !near) { near = back; nearK = w; }
+      if (w < bestK) { bestK = w; best = back; }
+    }
+    this.flyingK = near ? nearK : bestK;
+    return near || best;
   }
 
   poleSide() {
@@ -313,7 +339,8 @@ export class Race {
       const prog = lead ? Math.max(0, lead.dist / this.T.length - 1) / eventLaps : 0;
       const say = (text, type = 'radio') => this.events.push({ t: this.time, type, text });
       if (!this.changing && !this.warned && prog >= this.changeAt - 0.07) { this.warned = true; say(plan === 'raining' ? 'RAIN IS ON THE WAY' : 'THE RAIN IS EASING: TRACK WILL DRY'); }
-      if (!this.changing && prog >= this.changeAt && prog < 0.9) { this.changing = true; say(plan === 'raining' ? 'RAIN: PIT FOR WET TYRES' : 'TRACK IS DRYING: PIT FOR SLICK TYRES', 'warn'); }
+      // (with pit stops off nobody can change tyres, the driver included: say what is happening, not to come in)
+      if (!this.changing && prog >= this.changeAt && prog < 0.9) { this.changing = true; const box = this.pitRule !== 'off'; say(plan === 'raining' ? (box ? 'RAIN: PIT FOR WET TYRES' : 'RAIN') : (box ? 'TRACK IS DRYING: PIT FOR SLICK TYRES' : 'TRACK IS DRYING'), 'warn'); }
       if (this.changing) {
         const to = plan === 'raining' ? 1 : 0, step = (v, rate) => v + Math.max(-dt * rate, Math.min(dt * rate, to - v));
         this.rain = step(this.rain, 1 / 8);
@@ -395,10 +422,9 @@ export class Race {
   recover(e) {
     this.recoveries = (this.recoveries || 0) + 1;
     // put the car back on the racing line, ghosted for a moment
-    const T = this.T;
-    const s = (e.idx + 2) * T.ds;
-    const i = (e.idx + 2) % T.N;
-    this.place(e, s, T.rl.alpha[i], 12);
+    // (never over the start line: place() does no timing, so the lap just driven would not be counted)
+    const T = this.T, i = Math.min(e.idx + 2, T.N - 1);
+    this.place(e, i * T.ds, T.rl.alpha[i], 12);
     e.ghost = 3;
   }
 
@@ -408,6 +434,12 @@ export class Race {
       if (z.start <= z.end ? i >= z.start && i < z.end : i >= z.start || i < z.end) return true;
     }
     return false;
+  }
+
+  // start index of the DRS zone at i (what e.drsArmedFor holds), or -1
+  drsZoneStart(i) {
+    for (const z of this.T.drs) if (z.start <= z.end ? i >= z.start && i < z.end : i >= z.start || i < z.end) return z.start;
+    return -1;
   }
 
   updateTrackPos(e) {
@@ -544,26 +576,79 @@ export class Race {
     return P.lim0 - r;
   }
 
+  // Metres before the entry line at which a car following the pit lane path is first clear of the
+  // circuit, which is where braking for the line can begin (at Vallmar, less than a fast car needs).
+  entryRun() {
+    if (this._entryRun != null) return this._entryRun;
+    const T = this.T, P = T.pit;
+    let run = P.lim0 - P.nose0;
+    if (P.bypass) run = (1 - P.bypass.split) * P.bypass.len + P.lim0 - P.e1;
+    else for (let r = P.e0; r < P.nose0; r += 2) {
+      const i = Math.floor((((r % T.length) + T.length) % T.length) / T.ds) % T.N;
+      if (P.lat(r) > (T.halfWidth?.[i] ?? T.width / 2) + 1.8) { run = P.lim0 - r; break; }
+    }
+    return this._entryRun = run;
+  }
+
+  // A car that dives into the lane later than that cannot be braked in time, and is braked in the lane
+  // instead (no clamp). So that the dive is not the quick way in, the time it gains is measured against
+  // a reference car that began braking where it should have (A metres before the line) and brakes as
+  // this car can, down to the lane speed. e.entryRef / pit.ref hold that car: vr, its speed where this
+  // car now is, and gain, the seconds this one is ahead of it; the lane gives them back afterwards (see
+  // laneSpeed). `distance`: metres to the line (negative in the lane).
+  entryRef(e, distance, v) {
+    const vp = this.T.pit.speed;
+    const A = Math.min(1.15 * brakingDistance(e, vp) + 2, this.entryRun());
+    if (distance > A) return null;
+    // First seen already x metres past that point (it came off the circuit late): the reference has been
+    // braking since, this car has not. Its speed back there, from how hard it is accelerating now.
+    const x = A - distance, V = Math.sqrt(Math.max(vp * vp, v * v - 2 * Math.max(0, e.body.axS) * x));
+    let vr = V, t = 0;
+    for (let s = 0; s < x; s += 2) { const ds = Math.min(2, x - s); t += ds / vr; vr = Math.sqrt(Math.max(vp * vp, vr * vr - 2 * REF_BRAKE * brakingAt(e, vr) * ds)); }
+    return { A, vr, gain: Math.max(0, t - 2 * x / (V + v)) };
+  }
+  // One step on. own: this car's deceleration if it is braking flat out, which the reference cannot
+  // better (the estimate is generous to some cars); cap: something else the reference would be slowing
+  // for (its box).
+  entryRefStep(e, g, distance, v, dt, own = e.input?.brake >= .99 ? -e.body.axS : Infinity, cap = Infinity) {
+    const vp = this.T.pit.speed;
+    if (distance < g.A && g.vr > vp) g.vr = Math.sqrt(Math.max(vp * vp, g.vr * g.vr - 2 * Math.min(REF_BRAKE * brakingAt(e, g.vr), Math.max(3, own)) * v * dt));
+    return g.gain = Math.max(0, g.gain + dt * (v / Math.max(1, Math.min(g.vr, cap)) - 1));
+  }
+  // in the lane: the reference is soon down to the lane speed (and, driven by the assist, slows for its box)
+  lateStep(e, dt) {
+    const P = this.T.pit, p = e.pit;
+    p.owed = this.entryRefStep(e, p.ref, P.lim0 - p.r, p.v, dt, p.assisted ? p.decel : undefined, p.assisted && p.stop && !p.serviced ? Math.sqrt(2 * ASSIST_DECEL * Math.max(0, p.box - p.r)) + .35 : Infinity);
+    if (!overPitLimit(P, p.v)) p.ref = null;
+  }
+
   // Steering stays live until the sign. Only start braking once the car
   // has committed to the lane and would otherwise miss the target speed.
+  // With the lane limited, the limiter is what slows the car for the entry line whether the assist is
+  // on or off (there is no speeding penalty to make the driver do it), from the same braking point:
+  // arriving flat out and being clamped at the line was worth up to two seconds a stop.
   pitApproachInput(e, input) {
     const P = this.T.pit, distance = this.pitEntryDistance(e);
-    if (distance == null) { e.entryBrake = null; return input; }
+    if (distance == null) { e.entryBrake = e.entryRef = null; return input; }
+    if (this.pitLimit) {
+      const v = e.body.speed(), g = e.entryRef ??= overPitLimit(P, v) ? this.entryRef(e, distance, v) : null;
+      if (g) this.entryRefStep(e, g, distance, v, SUBSTEP);
+    }
     const stopping = !e.driveThroughDue && this.pitRule !== 'off';
     const toBox = P.boxes[e.box] - P.lim0;
     if (!this.pitAssist) {
       if (stopping && !this.pitLimit) e.entryBrake ??= boxBrake(e, input, distance + toBox);
-      return input;
+      if (!this.pitLimit) return input;
     }
     const committed = e.bypassU != null ? e.bypassU > P.bypass.split :
       e.d * P.side > (this.T.halfWidth?.[e.idx] ?? this.T.width / 2) + 1.8;
     if (!committed) return input;
-    if (e.bypassU != null && bypassBraking(e, P.bypass)) return { ...input, throttle: 0, brake: 1, ers: false };
-    const boxSpeed = stopping ? Math.sqrt(2 * ASSIST_DECEL * toBox) : Infinity;
+    if (this.pitAssist && e.bypassU != null && bypassBraking(e, P.bypass)) return { ...input, throttle: 0, brake: 1, ers: false };
+    const boxSpeed = stopping && this.pitAssist ? Math.sqrt(2 * ASSIST_DECEL * toBox) : Infinity;
     const target = this.pitLimit ? Math.min(P.speed, boxSpeed) : boxSpeed;
     const v = e.body.speed();
     if (v <= target || distance > 1.15 * brakingDistance(e, target) + 2) return input;
-    return { ...input, throttle: 0, brake: 1, ers: false };
+    return { ...input, throttle: 0, brake: 1, ers: false , forced: true };
   }
 
   // Latch assist per visit. Changing a preference cannot take over in the box.
@@ -586,11 +671,14 @@ export class Race {
     }
     const assisted = !e.isPlayer || e.autopilot || this.pitAssist;
     const v = e.body.speed();
+    // over the lane speed at the line: see entryRef (a car never seen in the approach is measured from here)
+    const ref = !this.pitLimit || !e.isPlayer || e.autopilot || r >= P.lim1 || !overPitLimit(P, v) ? null : e.entryRef ?? this.entryRef(e, 0, v);
+    e.entryRef = null;
     if (assisted) e.input = IDLE;
     e.pit = { phase: 'in', assisted, driveThrough, r, r0: r, off: entry?.off ?? dl - P.lat(r),
       blend: r >= P.lim0 ? 24 : Math.max(12, Math.min(70, P.nose0 - 6 - r)), v, box, stop, serviced: !stop,
       stopT: 0, dur: this.isTimeTrial ? SERVICE_TIME : this.stopDuration(e, stop), t: 0, lat: dl,
-      to: stop ? this.nextCompound(e) : null, wait: 0, jump: 0, limiter: false,
+      to: stop ? this.nextCompound(e) : null, jump: 0, limiter: false, ref, owed: ref ? ref.gain : 0, cap: P.speed, free: 0,
       decel: Math.min(45, Math.max(12, (v*v - P.speed*P.speed) / (2 * Math.max(1, brakingDistance(e, P.speed))))) };
     e.drsAvail = e.body.drsOpen = false;
     e.drsNote = null;
@@ -603,17 +691,26 @@ export class Race {
     this.limitPitSpeed(e);
   }
 
+  // No speeding penalty, and no clamp either (288 to 60 km/h in one step was a 1500 g stop): a car that is
+  // over the lane speed inside the lane is braked as hard as it can brake (manualPitStep, assistedPitStep).
   limitPitSpeed(e) {
-    const P = this.T.pit, p = e.pit, b = e.body;
+    const P = this.T.pit, p = e.pit;
     p.limiter = this.pitLimit && p.r >= P.lim0 && p.r < P.lim1;
-    if (!p.limiter) return;
-    // No speeding penalty: the limiter simply holds the car to the lane speed from the entry line on.
-    p.crossed = true;
-    if (p.v > P.speed) {
-      const scale = P.speed / p.v;
-      b.vx *= scale; b.vy *= scale;
-      p.v = P.speed;
-    }
+  }
+
+  // The lane speed for a car that owes time for a late dive into the lane (p.owed, seconds): once it has
+  // no stop still to make, the limiter holds half the lane speed until the time is given back. Nothing is
+  // announced and nothing is added to the race time: the dive is simply not quicker than braking for the line.
+  // p.free is the speed the car would be doing without this (it also has to get up to speed after its
+  // stop): only the difference counts as time given back, and the hold lets go early by what getting
+  // back up to the lane speed will still cost.
+  laneSpeed(e, dt) {
+    const P = this.T.pit, p = e.pit, vp = P.speed;
+    if ((p.stop && !p.serviced) || overPitLimit(P, p.v)) { p.free = Math.min(vp, p.v); return p.cap = vp; }
+    p.free = Math.min(vp, Math.max(p.free, p.v) + 6 * dt);
+    p.owed = Math.max(0, p.owed - (p.free - p.v) / vp * dt);
+    // (the first 0.2 s is let go: nobody follows the lane path exactly)
+    return p.cap = p.owed > .2 + (vp - p.v) * (vp - p.v) / (12 * vp) ? Math.max(vp / 2, p.cap - 8 * dt) : vp;
   }
 
   stopDuration(e, stop) {
@@ -661,16 +758,22 @@ export class Race {
     b.gripMul = COMPOUNDS[b.compound].mu * warmGrip(b.warm) * this.tyreFit(b.compound);
     // A slow entry can use the limiter before the stripe. A fast entry
     // still has to brake and is judged at the stripe by limitPitSpeed.
-    const limited = e.pit ? e.pit.limiter :
+    // (the limiter clamps to its speed: it is only given a car that is already down to the lane speed)
+    const limited = e.pit ? e.pit.limiter && !overPitLimit(T.pit, vNow) :
       e.isPlayer && this.pitLimit && !overPitLimit(T.pit, vNow) && this.pitEntryDistance(e) != null;
+    // The road's slope seen from the car: along its own x axis and (as a roll angle) across it. Both the
+    // gradient and the banking turn with the car, so a car sideways on a hill is pulled along its y axis.
+    const sh = Math.sin(herr), ch = Math.cos(herr), tc = e.camber ? Math.tan(e.camber) : 0;
     const throttle = b.step(dt, inp, {
       front: e.surfF, rear: e.surfR,
-      grade: e.grade * Math.cos(herr),
-      speedLimit: limited ? T.pit.speed : 0,
+      grade: e.grade * ch + tc * sh,
+      speedLimit: limited ? (e.pit?.owed > 0 ? e.pit.cap : T.pit.speed) : 0,
       pit: !!e.pit, verticalCurve: e.pit ? 0 : T.verticalCurve?.[e.idx],
-      camber: (e.camber || 0) * Math.cos(herr),
+      camber: tc || e.grade ? Math.atan(tc * ch - e.grade * sh) : 0, kerbDir: ch,
+      // (the brake pedal backs a stopped car up, as the key list says: only for a driver, never a scripted input)
+      reverse: e.isPlayer && !e.autopilot && !e.dnf && e.finishedAt == null,
       slip: e.slip, dirty: e.dirty + 1.7 * e.dmg, // (a broken wing: up to a third of the downforce gone)
-      tc: e.assists.tc, abs: e.assists.abs, esc: !!e.assists.esc,
+      tc: e.assists.tc, abs: e.assists.abs || !!inp.forced, esc: !!e.assists.esc, // (braking the game applies for the driver in the pit lane never locks a wheel, ABS setting or not)
     });
     // Sound, HUD and remote cars see the governed pedal.
     if (limited) e.input = { ...inp, throttle, ers: false };
@@ -721,7 +824,6 @@ export class Race {
       p.jump = Math.max(0, p.jump - dt);
       return;
     }
-    if (p.wait > 0) { p.wait = Math.max(0, p.wait - dt); return; }
     p.stopT += dt;
     if (p.stopT < p.dur) return;
     // A moving car in the fast lane delays release. A stationary queue
@@ -751,6 +853,10 @@ export class Race {
     input = manualBoxInput(P, e, input);
     // Holding the brake short of the mark should not back the car away.
     if (p.holdBrake || (p.align && db > BOX_LENGTH)) input = { ...input, hold: true };
+    // Over the lane speed in the lane (see pitApproachInput): the brakes, at what the tyres will take.
+    if (p.limiter && overPitLimit(P, p.v)) input = { ...input, throttle: 0, brake: 1, ers: false, forced: true };
+    if (p.ref) this.lateStep(e, dt);
+    if (p.owed > 0) this.laneSpeed(e, dt);
     e.input = input;
     this.drive(e, dt, input, b.psi - (p.psi ?? b.psi));
     const q = pitProjection(P, b, p.r);
@@ -782,14 +888,6 @@ export class Race {
     p.t += dt;
     e.surfF = e.surfR = this.surf.track;
     e.input = p.assisted ? IDLE : input;
-    // Serve a drive-through's hold shortly after entry. If the driver
-    // missed the box, collect the outstanding hold safely before exit.
-    if (p.wait > 0 && (p.exitHold || (!p.stop && p.r > P.lim0 + 3) || p.r >= P.lim1 - 3)) {
-      p.wait = Math.max(0, p.wait - dt);
-      p.v = b.vx = b.vy = b.r = 0;
-      p.exitHold = p.wait > 0;
-      return;
-    }
     if (p.phase === 'stop') this.serviceStep(e, dt, input);
     else if (p.assisted) this.assistedPitStep(e, dt);
     else this.manualPitStep(e, dt, input);
@@ -816,6 +914,8 @@ export class Race {
     let vmax = 110;
     if (this.pitLimit && p.r < P.lim1) {
       vmax = Math.sqrt(P.speed * P.speed + 2 * p.decel * Math.max(0, P.lim0 - p.r - .5));
+      if (p.ref) this.lateStep(e, dt);
+      if (p.owed > 0) vmax = Math.min(vmax, this.laneSpeed(e, dt));
     } else if (!this.pitLimit && p.serviced && p.r < P.lim1) {
       // Hand the car back at a speed the driver can carry into this
       // circuit's merge, even with the limiter disabled.
@@ -864,7 +964,11 @@ export class Race {
     if (p.phase !== 'stop') {
       const acc = this.pitLimit && p.r < P.lim1 ? 7 : onExit ? b.p.P / (b.p.mass * Math.max(p.v, 10))
         : Math.max(2, Math.min(12.5, b.p.P / (b.p.mass * Math.max(p.v, 10)) - 0.0011 * p.v * p.v));
-      p.v = Math.max(0, p.v + Math.max(-70 * dt, Math.min(acc * dt, vmax - p.v)));
+      // (a driver who arrived over the lane speed is slowed at what the car can brake at, not at 7 g)
+      // (or harder, if its box is nearer than that allows)
+      let dec = 70;
+      if (p.limiter && e.isPlayer && !e.autopilot && overPitLimit(P, p.v)) dec = Math.min(70, Math.max(p.decel, p.stop && !p.serviced ? p.v * p.v / (2 * Math.max(.5, p.box - p.r - .5)) : 0));
+      p.v = Math.max(0, p.v + Math.max(-dec * dt, Math.min(acc * dt, vmax - p.v)));
       const S0 = posAt(p.r, this._pa || (this._pa = {}));
       const S1 = posAt(p.r + 1, this._pb || (this._pb = {}));
       const stepLen = Math.max(0.25, Math.hypot(S1.x - S0.x, S1.y - S0.y));
@@ -1269,7 +1373,7 @@ export class Race {
       e.input = inp;
       // DRS state
       const inZone = this.inDrsZone(e.idx);
-      if (b.p.drsCd > 0 && e.drsAvail && inZone && inp.drs && !b.drsOpen) b.drsOpen = true;
+      if (b.p.drsCd > 0 && e.drsAvail && inZone && inp.drs && !b.drsOpen && this.drsZoneStart(e.idx) === e.drsArmedFor) b.drsOpen = true; // (only in the zone it was given for)
       if (b.drsOpen && (!inZone || inp.brake > 0.05)) b.drsOpen = false;
 
       // surfaces per axle
@@ -1471,7 +1575,9 @@ export class Race {
     const back = prevIdx < N * 0.2 && e.idx > N * 0.8;
     if (back) {
       e.lap--;
-      if (this.isTimeTrial) e.lapStart = null; // re-crossing the line cannot set a time
+      // Re-crossing the line cannot set a time, in any mode: the lap clock was started at the first
+      // crossing, so coming back over it a few seconds later was a five-second fastest lap.
+      e.lapStart = e.lapTrace = null;
     }
     if (crossed) {
       e.lap++;
@@ -1524,12 +1630,15 @@ export class Race {
       if (prevIdx < z.detect && e.idx >= z.detect && e.idx - prevIdx < 50) {
         e.drsAvail = false;
         if (this.mode === 'trial') e.drsAvail = true;
-        else if (this.drsEnabled && this.racing && e.interval > 0 && e.interval < 1.0 && e.pos > 1) e.drsAvail = true;
+        // (e.pos > 1 is what excludes the leader; an interval of exactly 0, nose to tail at the last checkpoint, is within a second)
+        else if (this.drsEnabled && this.racing && e.interval < 1.0 && e.pos > 1) e.drsAvail = true;
         e.drsArmedFor = z.start;
         // tell the HUD why: the gap to the car ahead at the detection line
         e.drsNote = { t: this.time, ok: e.drsAvail, gap: e.pos > 1 ? e.interval : null, enabled: this.drsEnabled && this.racing };
       }
-      if (prevIdx < z.end && e.idx >= z.end && e.idx - prevIdx < 50) e.drsAvail = false;
+      // The end of a zone only ends that zone's DRS. Styria's second detection line is 70 m before the
+      // first zone ends: clearing it here regardless wiped the second zone on every lap.
+      if (prevIdx < z.end && e.idx >= z.end && e.idx - prevIdx < 50 && e.drsArmedFor === z.start) e.drsAvail = false;
     }
     this.checkpoint(e, prevIdx);
     e.dist = e.lap * T.length + e.s;
@@ -1717,8 +1826,10 @@ export class Race {
     if (this.mode === 'race' && this.state === 'racing' && (this.finishOrder.length > 0 || es.every((e) => e.dsq))) {
       // the rivals still out are classified 90 s after the winner; a driver still racing is waited
       // for (up to four minutes) to take the flag, a lap down or not, instead of being given a DNF
+      // (90 s is less than the gap between classes on a long lap: a healthy GT car 150 s behind the prototypes
+      // on a wet Ardennes lap was given a DNF. A car that is lapping is given one lap of its own, with a margin.)
       const since = this.time - (this.finishOrder[0]?.finishedAt ?? this.time);
-      const allDone = this.entries.every((e) => e.finishedAt != null || since > (e.isPlayer && !e.autopilot && !e.dsq ? 240 : 90));
+      const allDone = this.entries.every((e) => e.finishedAt != null || since > Math.max(e.isPlayer && !e.autopilot && !e.dsq ? 240 : 90, Math.min(360, 1.15 * (e.lastLap || 0))));
       if (allDone && this.state !== 'finished') {
         this.state = 'finished';
         for (const e of this.entries) if (e.finishedAt == null) {

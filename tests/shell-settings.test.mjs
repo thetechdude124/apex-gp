@@ -1,0 +1,92 @@
+// Saved settings and key bindings are untrusted: whatever is in the browser's storage, nothing
+// from it may reach the page as markup, and the defaults the owner asked for must hold.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const evil = '"><img src=x onerror=alert(1)>';
+const stored = { cfg: { color: evil, color2: `#fff${evil}`, number: evil, tyres: evil, laps: evil, quality: { a: 1 }, steerSpeed: 'NaN', opps: '7', team: 4, time: 'night',
+  mode: '<b>', pitAssist: null }, keys: { throttle: [evil, 'KeyT'], brake: [{ toString: 1 }, 42], camera: 'KeyC', left: ['ArrowLeft'] }, driverName: evil, fov: { COCKPIT: evil, CHASE: 500 } };
+globalThis.localStorage = { data: JSON.stringify(stored), getItem() { return this.data; }, setItem(k, v) { this.data = v; } };
+const box = { style: {}, innerHTML: '', addEventListener() {}, querySelector: () => null };
+globalThis.document = { getElementById: () => box };
+
+const { cfg, view, Options, AIDS } = await import('../src/options.js');
+const { bindings } = await import('../src/bindings.js');
+const { prefs, esc } = await import('../src/prefs.js');
+
+test('a poisoned setting falls back to its default', () => {
+  assert.equal(cfg.get('color'), '#1f4fff');
+  assert.equal(cfg.get('color2'), '#ffd400');
+  assert.equal(cfg.get('number'), '');
+  assert.equal(cfg.get('tyres'), 'M');
+  assert.equal(cfg.get('laps'), 5);
+  assert.equal(cfg.get('quality'), 'auto');
+  assert.equal(cfg.get('steerSpeed'), 100);
+  assert.equal(cfg.get('mode'), 'race');
+  assert.equal(view.fov('COCKPIT'), 68);
+  assert.equal(view.fov('CHASE'), 60);
+  // what the menus themselves write is kept
+  assert.equal(cfg.get('opps'), 7);
+  assert.equal(cfg.get('team'), 4);
+  assert.equal(cfg.get('time'), 'night');
+  cfg.set('color', '#12abEF'); cfg.set('number', '7'); cfg.set('tyres', 'S'); cfg.set('laps', 12);
+  assert.deepEqual(['color', 'number', 'tyres', 'laps'].map((k) => cfg.get(k)), ['#12abEF', '7', 'S', 12]);
+});
+
+test('saved key bindings can only be key codes', () => {
+  assert.deepEqual(bindings.keys('throttle'), [null, 'KeyT']);
+  assert.deepEqual(bindings.keys('brake'), [null, null]);
+  assert.deepEqual(bindings.keys('camera'), ['KeyC']); // (not a list: the default)
+  for (const [id] of Object.entries({ throttle: 1, brake: 1, left: 1 })) assert.ok(!/[<>"]/.test(bindings.text(id)), bindings.text(id));
+  bindings.set('drs', 0, evil);
+  assert.ok(!/[<>"]/.test(bindings.text('drs')));
+  bindings.set('drs', 0, 'KeyX');
+  assert.equal(bindings.text('drs'), 'X');
+  bindings.set('drs', 7, 'KeyY'); bindings.set('nope', 0, 'KeyY'); // (neither throws nor binds)
+  assert.equal(bindings.text('drs'), 'X');
+  bindings.reset();
+});
+
+test('the settings pages carry no markup from storage', () => {
+  prefs.set('cfg', { ...stored.cfg });
+  const options = new Options();
+  for (const tab of ['assists', 'race', 'view', 'controls', 'car']) {
+    options.open(tab);
+    assert.ok(!box.innerHTML.includes('<img'), tab);
+    assert.ok(!/value="[^"]*"[^>]*onerror/.test(box.innerHTML), tab);
+  }
+  options.open('car');
+  assert.match(box.innerHTML, /value="&quot;&gt;&lt;img src=x onerror=ale" data-pref="driverName"/); // (the saved name, cut to 24 characters, as text)
+  assert.equal(esc(`<a href="x" onclick='y'>&`), '&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;');
+  assert.equal(esc(null), '');
+});
+
+test('storage that is not a settings object at all is ignored', async () => {
+  for (const data of ['null', '"text"', '[1,2]', '{"cfg":null,"fov":null,"keys":"x"}', '{broken']) {
+    globalThis.localStorage.data = data;
+    const o = await import('../src/options.js?fresh=' + encodeURIComponent(data)); // (its prefs.js is the shared, already loaded one: read through a fresh copy too)
+    const p = await import('../src/prefs.js?fresh=' + encodeURIComponent(data));
+    assert.equal(p.prefs.get('cfg', 'dflt') ?? 'dflt', 'dflt');
+    p.prefs.set('x', 1);
+    assert.equal(p.prefs.get('x'), 1);
+    assert.equal(o.cfg.get('laps'), 5);
+  }
+});
+
+test('pit assist is on by default and no preset switches it off', () => {
+  prefs.set('cfg', {});
+  assert.equal(cfg.get('pitAssist'), 'on');
+  assert.equal(cfg.get('pits'), 'required');
+  for (const [id, aids] of Object.entries(AIDS)) assert.notEqual(aids.pitAssist, 'off', id);
+  // PRO: every driving aid off, pit assist untouched
+  const options = new Options();
+  options.open('assists');
+  options.click({ target: { closest: () => ({ dataset: { act: 'aids', v: 'pro' } }) } });
+  assert.equal(cfg.get('tc'), 'off');
+  assert.equal(cfg.get('gearbox'), 'manual');
+  assert.equal(cfg.get('pitAssist'), 'on');
+  // the player's own choice is the only thing that turns it off, and PRO then leaves that alone too
+  cfg.set('pitAssist', 'off');
+  options.click({ target: { closest: () => ({ dataset: { act: 'aids', v: 'pro' } }) } });
+  assert.equal(cfg.get('pitAssist'), 'off');
+});

@@ -1,4 +1,4 @@
-// Autodromo Enzo e Dino Volante. East, north in metres from the control line.
+// Millrace Steps (the Santerno river circuit). East, north in metres from the control line.
 // Reprojected and refit against the painted boundaries in World Imagery.
 // Extra knots ease the fast sweeps. Scale includes the loss at the chicanes
 // in trackgen's 100 smoothing passes. Source for the initial line:

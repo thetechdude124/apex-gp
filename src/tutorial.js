@@ -60,7 +60,7 @@ const PAGES = [
         <div>${key('[')} ${key(']')}<span>Field of view of the current camera</span></div>
         <div>${key('ESC', 'w')}<span>Pause: replay, options, this guide</span></div>
       </div>
-      <p class="tnote">These are the defaults. Every key can be changed under Options · Controls, where you can also set the field of view for each camera and the track map style.</p>
+      <p class="tnote">These are the defaults. Every key can be changed under Settings · Controls, where you can also set the field of view for each camera and the track map style.</p>
       <p class="tnote">A gamepad works too: triggers for pedals, left stick to steer, A for DRS, X for ERS, follow the arrows for pit entry.</p>`,
   },
   {
@@ -78,7 +78,7 @@ const PAGES = [
       <p><b>Grid position.</b> Choose Random to draw a starting spot or Custom to pick a position from P1 to the back of your field.</p>
       <div class="tlights"><i></i><i></i><i></i><i></i><i></i></div>
       <p><b>The start.</b> Five red lights come on one by one. When all five go <b>out</b>, press your accelerator key or squeeze the trigger.
-      Pressing while all five reds are lit earns a drive-through. Earlier presses are free. If you held the throttle, release and press again after lights-out to launch. To serve a penalty, follow the pit-entry arrows by the end of lap three (or the final lap on a shorter race).
+      Pressing while all five reds are lit earns a drive-through. Earlier presses are free. A throttle held from before the lights still gets you away, a moment after lights-out: a press timed on the lights is the quicker start. To serve a penalty, follow the pit-entry arrows by the end of lap three (or the final lap on a shorter race).
       Missing the deadline disqualifies you. A drive-through clears at pit exit and tyre service takes a separate visit.
       Turn 1 on the opening lap is crowded: brake earlier than usual and leave room.</p>
       <p class="tnote">The mirror at the top of the screen shows who is right behind you. Finish in the top three and you are on the podium.</p>`,
@@ -98,7 +98,7 @@ const PAGES = [
     title: 'The pit stop',
     body: `${pitSvg}
       <p>Follow the <b class="b">blue arrows</b>. <b>Pit assist</b> brakes on approach and drives between the entry and exit lines.
-      Slow to <b>60 km/h</b> on the approach to engage the limiter. Crossing the line faster costs three seconds. Choose <b>Unlimited</b> to remove this rule.</p>
+      The limiter holds the car to <b>60 km/h</b> between those lines. There is no penalty for arriving fast: the limiter brakes the car for the entry line itself, assist on or off. Dive in too late and it brakes in the lane, then holds the car slower for a moment. Choose <b>Unlimited</b> under Settings to switch the limiter off.</p>
       <p>With assist off, steer into your box. On keyboard, tap toward the box when prompted to line up, or steer away to cancel.
       Brake on the red cue and stop on the yellow mark.
       Hold the brake on red and <b class="g">go on green</b>. An early launch costs 1.5 seconds.</p>
@@ -126,11 +126,11 @@ const PAGES = [
     title: 'Track limits, flags and assists',
     body: `
       <p><b>Track limits.</b> The white lines are the edge of the track. Put all four wheels beyond them and the lap is flagged:
-      three warnings, then a 5 second penalty each time. Kerbs are fine; grass and gravel are very slippery.</p>
+      three warnings, then a 3 second penalty on every fourth offence. Kerbs are fine; grass and gravel are very slippery.</p>
       <p><b>Stuck or facing the wrong way?</b> Press ${key('R')} to be put back on the track.</p>
-      <p><b>Assists</b> (main menu): traction control and ABS stop wheelspin and lock-ups, stability assist catches slides,
+      <p><b>Assists</b>: traction control and ABS stop wheelspin and lock-ups, stability assist catches slides,
       brake assist slows you for corners if you miss the braking point, DRS assist opens the wing for you and ERS assist
-      spends the battery for you. They live under Advanced settings; turn them off one at a time as you get quicker.</p>
+      spends the battery for you. They live under Settings · Driving aids; turn them off one at a time as you get quicker.</p>
       <p class="tnote">Start with AI difficulty around 30. If you are winning from the midfield every time, raise it by 10.</p>`,
   },
 ];

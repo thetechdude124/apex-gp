@@ -558,7 +558,7 @@ export function readPicks() {
     if (picks?.hybrid && !picks.proto1) picks.proto1 = picks.hybrid;
     // picks saved under the cars' and engines' earlier ids
     const cars = { f1: 'formA', f2: 'formB', lmp1: 'proto1', lmp2: 'proto2', porsche: 'falke', mclaren: 'marlow', ferrari: 'volante', aston: 'ashford' };
-    const voice = (v) => String(v).replace(/^rb(?=\d)/, 'wk').replace(/^amr(?=\d)/, 'cu').replace(/^am-/, 'cu-').replace(/^meca-/, 'fb-').replace(/^r911$/, 'frs');
+    const voice = (v) => String(v).replace(/^rb(?=\d)/, 'wk').replace(/^amr(?=\d)/, 'cu').replace(/^am-/, 'cu-').replace(/^meca-/, 'fb-').replace(/^vantage(?=$|-)/, 'vanguard');
     if (picks) for (const [old, now] of Object.entries(cars)) if (picks[old] && !picks[now]) picks[now] = voice(picks[old]);
     return Object.fromEntries(Object.keys(available).filter(car => available[car].some(v => v.id === picks?.[car]))
       .map(car => [car, picks[car]]));

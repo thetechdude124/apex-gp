@@ -6,7 +6,7 @@ import { TEAMS } from '../src/teams.js';
 
 register('./three-loader.mjs', import.meta.url);
 // Full-detail cars paint carbon weave and lettering on canvases: a do-nothing 2D context will do.
-const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ctx), set: (o, k, v) => { o[k] = v; return true; } });
+const ctx = new Proxy({ measureText:s=>({width:7*String(s).length}) }, { get: (o, k) => (k in o ? o[k] : () => ctx), set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 globalThis.Path2D ??= class {}; // SF21 vector artwork, consumed by the same canvas mock.
 const { buildDesign } = await import('../src/render/designs/index.js');

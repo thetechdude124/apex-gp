@@ -12,7 +12,7 @@ const { showModel } = await import('../showroom/models.js');
 const { DynamicDrawUsage, PerspectiveCamera, Quaternion, Vector3 } = await import('three');
 
 // Exercise real meshes and texture uploads with the same canvas stub as livery.test.
-const ctx = new Proxy({ createImageData(w,h) { return {data:new Uint8ClampedArray(w*h*4)}; } },
+const ctx = new Proxy({ measureText:s=>({width:7*String(s).length}), createImageData(w,h) { return {data:new Uint8ClampedArray(w*h*4)}; } },
   { get:(o,k) => k in o ? o[k] : () => ctx });
 globalThis.document = {createElement:()=>({getContext:()=>ctx})};
 
@@ -138,4 +138,31 @@ test('the showroom fits the 911 RSR with a sampled display and three mirrors',()
       if(part.geometry) assert.ok(part.geometry.attributes.position.array.every(Number.isFinite));
     });
   } finally { data.dispose(); }
+});
+
+test('the showroom gives the 911 its own wing-mirror cameras, shared with the right monitor',async()=>{
+  const { Studio } = await import('../showroom/studio.js');
+  const car=showModel('falke',{onboard:true});
+  const data=car.userData;
+  const body=[], fixed=[-1,0,1].map(()=>({}));
+  const renderer={setRenderTarget(){},clear(){},render(scene){ if(scene===car) body.push(scene); }};
+  const studio=Object.assign(Object.create(Studio.prototype),{renderer,scene:car,track:{},ground:{},display:null,
+    reflections:fixed,driverCamera:new PerspectiveCamera(),view:'cockpit',yaw:0,lift:-10.5,zoom:1});
+  try {
+    studio.driverView(car,'falke',1600,900);
+    assert.equal(studio.wingCar,car);
+    const wings=data.mirrors.filter(m=>m.side), centre=data.mirrors.find(m=>!m.side);
+    assert.equal(wings.length,2);
+    // Each glass has its own view from its own origin; the centre mirror keeps the rear camera.
+    assert.equal(centre.mesh.material,fixed[1]);
+    assert.ok(wings.every(({mesh})=>mesh.material.map?.isRenderTargetTexture && !fixed.includes(mesh.material)));
+    assert.notEqual(wings[0].mesh.material,wings[1].mesh.material);
+    assert.equal(data.cockpit.rightMonitor.material,wings.find(m=>m.side>0).mesh.material);
+    // Like the game's cabin mirrors, the car itself is left out of them.
+    assert.equal(body.length,0);
+    assert.ok(data.mirrors.every(m=>m.mesh.visible) && data.cockpit.rightMonitor.visible);
+  } finally {
+    for(const view of studio.wingTargets ?? []) { view.target.dispose(); view.material.dispose(); }
+    data.dispose();
+  }
 });

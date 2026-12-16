@@ -385,7 +385,7 @@ export function cabin(k,spec,roof,deck) {
     }
   }
   surface(m.trim,52,8,(u,v)=>window(1,u*2-1,1-(proto?.092:(am?.261:.184)+.047*(2*u-1)**6)*(1-v),.004));
-  const logo=proto ? 'A P E X   •   '+spec.tab : 'A P E X    R A C I N G';
+  const logo=proto ? 'K E R B   •   '+spec.tab : 'K E R B S T O N E';
   if(ferrari) wordmark(k,(u,t)=>window(1,(.5-u)*.959,.823+.163*t,.012));
   else if(evo) mclarenMark(k,(u,t)=>window(1,(.5-u)*1.198,.819+.176*t,.012));
   else if(amg) amgMark(k,(u,t)=>window(1,(.5-u)*1.491,.81+.175*t,.011),spec.livery===2?k.colors[1]:k.colors[0]);

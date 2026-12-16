@@ -16,9 +16,9 @@ The voice is synthetic: [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (o
 
 3. From the repository root (needs `ffmpeg`):
 
-       node --experimental-default-type=module tools/radio/list.mjs > /tmp/clips.json
+       node tools/radio/list.mjs > /tmp/clips.json
        ~/kokoro/bin/python tools/radio/render.py /tmp/clips.json ~/kokoro/model assets/radio
-       node --experimental-default-type=module tools/radio/pack.mjs
+       node tools/radio/pack.mjs
 
    Only lines whose words changed are recorded again; recordings for lines that no longer exist are removed. `--voice` and `--speed` pick another voice (add `--all` to redo everything).
 

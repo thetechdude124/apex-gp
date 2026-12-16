@@ -52,7 +52,11 @@ export function macroNoise() {
 // One grey channel stretched across the full track width and tiled every `TRACK_DET_LEN`
 // metres: 0.5 = untouched, darker = rubber / tar / oil (also glossier), lighter = polished.
 export const TRACK_DET_LEN = 128;
+// Painted once and shared: it is the same on every circuit, and it is bound as a shader uniform,
+// where world.dispose() cannot see it (a fresh one per load leaked 5 MB of texture each time).
+let TRACK_DET = null;
 export function trackDetail() {
+  if (TRACK_DET) return TRACK_DET;
   const W = 512, H = 2048, r = rng(4242);
   const [c, g] = canvas(W, H);
   g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, W, H);
@@ -109,9 +113,9 @@ export function trackDetail() {
     const x = r() * W, y = r() * H, rad = 4 + r() * 14;
     wrapY(() => { const grd = g.createRadialGradient(x, y, 0, x, y, rad); grd.addColorStop(0, `rgba(0,0,0,${0.12 + r() * 0.2})`); grd.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grd; g.fillRect(x - rad, y - rad * 2, rad * 2, rad * 4); });
   }
-  const t = tex(c, true, false);
-  t.anisotropy = 16;
-  return t;
+  TRACK_DET = tex(c, true, false);
+  TRACK_DET.anisotropy = 16;
+  return TRACK_DET;
 }
 
 

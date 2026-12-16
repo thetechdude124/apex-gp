@@ -3,6 +3,7 @@ import { workshop, canvasMap, PI, sides, mix, cos, sin } from '../surfaces.js';
 import { fittings, face } from '../cockpit/controls.js';
 import { amgWheel } from './wheel.js';
 import { drawDDU, amgReadings, parked } from './instruments.js';
+import { cadence } from '../cockpit/readings.js';
 import { amgMark } from './identity.js';
 
 // Millimetres from the driver's eye. +X right, +Y up, -Z towards the nose.
@@ -31,18 +32,20 @@ export function amgCockpit(body, spin, team, car, fine) {
   const rightMonitor=passengerPanel(k,hardware);
   const shift=amgWheel(k,spin,hardware,accent);
   let last;
+  const due=cadence();
   return {
     screen, rightMonitor, pitch: -11.8, dispose:k.dispose,
     update(race,entry,replay,night,dt) {
       shift(entry.body.gear,dt);
-      const data=amgReadings(race,entry,replay);
-      const key=Object.values(data).join('|');
       const {material}=screen;
       material.color.setScalar(night?.68:1.38);
       m.caps.color.setScalar(night?.38:1);
       m.chrome.emissiveIntensity=night?.6:1;
       // Automatic gain on the LCD only. The wing glass stays at scene exposure.
       if(rightMonitor.material.map) rightMonitor.material.color.setScalar(night?2.85:1.13);
+      if(!due(dt,entry.body.gear)) return;
+      const data=amgReadings(race,entry,replay);
+      const key=Object.values(data).join('|');
       if(key===last) return;
       last=key;
       drawDDU(material.map.image.getContext('2d'),data);

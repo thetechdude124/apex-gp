@@ -4,7 +4,7 @@ import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
 import { GRID_SIZE, roomRivals } from './sim/grid.js';
 import { createRivalPicker } from './rivalPicker.js';
 import { cleanCode, supported, MAX_PLAYERS } from './net/session.js';
-import { meetStatus, relayStatus, relayParam, BUILD } from './net/link.js';
+import { meetStatus, relayStatus, relayParam, relayAsk, allowRelay, BUILD } from './net/link.js';
 
 const CHECK = 'If it keeps happening, try a phone hotspot on one side: that rules out a network that blocks games.';
 const WHY = {
@@ -22,10 +22,14 @@ const VIA = {
   relay: { tag: 'VIA SERVER', text: 'Connected through the game\'s relay server (a direct connection is not possible between your two networks, or is still being set up).' },
   mesh: { tag: 'VIA PUBLIC SERVERS', text: 'Connected through public servers, because a direct connection is not possible between your two networks. Rivals\' cars update less often (15 times a second) and may look a little less smooth.' },
 };
+// A link can ask the page to join unasked (?autojoin=1, for the two-browser tests). Opening a link
+// must never put somebody in a room, so that is only honoured where the tests run: a page served
+// from this same machine, or the same-browser transport.
+const testPage = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || /[?&]net=local/.test(location.search);
 const timeout = (ms) => { if (AbortSignal.timeout) return AbortSignal.timeout(ms); const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }; // (Safari before 16)
 
 export class Lobby {
-  // api: { net, tracks, teams, profile(), setName(v), setTeam(i), roomDefaults(), start(), audio() }
+  // api: { net, tracks, teams, profile(), setName(v), setTeam(i), roomDefaults(), start(), audio(), notice(text) }
   constructor(api) {
     this.api = api; this.net = api.net;
     this.el = document.getElementById('lobby');
@@ -48,6 +52,7 @@ export class Lobby {
         </div>
         <div id="lRoom">
           <div class="lroom"><div><small>ROOM CODE</small><b id="lCodeBig"></b></div><div class="linv"><button id="lCopy">COPY INVITE LINK</button><small id="lLink"></small></div></div>
+          <div id="lRelayNote" style="display:none;margin-top:6px;font-size:12px;line-height:1.4;color:#e8c26a"></div>
           <div class="lcols">
             <div><h3>Drivers <span id="lCount"></span></h3><div id="lPlayers"></div></div>
             <div class="lset"><h3>Race <span id="lWho"></span></h3>
@@ -63,6 +68,10 @@ export class Lobby {
           </div>
           <div class="lbtns"><button id="lLeave">LEAVE ROOM</button><button id="lStart" class="lbig">START RACE ▸</button></div>
         </div>
+        <div id="lRelayAsk" style="display:none;margin-top:14px;padding:12px 14px;border:1px solid #e8c26a;border-radius:6px">
+          <p class="lnote" id="lRelayText" style="margin-bottom:12px;overflow-wrap:anywhere"></p>
+          <div class="lbtns" style="margin-top:0"><button id="lRelayNo">NO: THE GAME'S OWN SERVERS</button><button id="lRelayYes">YES, USE IT</button></div>
+        </div>
         <div id="lStatus"></div>
         <button id="lRetry" style="display:none;margin-top:8px">TRY AGAIN</button>
         <div id="lNet" style="margin-top:8px;font-size:11.5px;letter-spacing:.04em;color:#5d6b7c"></div>
@@ -77,7 +86,8 @@ export class Lobby {
     q('lCode').oninput = () => { q('lCode').value = cleanCode(q('lCode').value); };
     q('lCode').onkeydown = (e) => { if (e.key === 'Enter') q('lJoin').click(); };
     q('lCreate').onclick = () => this.create();
-    q('lJoin').onclick = () => this.join(q('lCode').value);
+    q('lJoin').onclick = () => this.join(q('lCode').value, true);
+    for (const [id, yes] of [['lRelayYes', true], ['lRelayNo', false]]) q(id).onclick = () => { allowRelay(yes); const f = this.asking; this.asking = null; q('lRelayAsk').style.display = 'none'; this.refresh(); f?.(); };
     q('lLeave').onclick = () => { this.net.leave(); this.status(''); this.refresh(); };
     q('lCopy').onclick = () => this.copy();
     q('lRetry').onclick = () => { const r = this.retry; this.retry = null; q('lRetry').style.display = 'none'; r?.(); };
@@ -109,6 +119,20 @@ export class Lobby {
     return `${location.origin}${location.pathname}?room=${this.net.code}${extra}`;
   }
 
+  // The page's address names a relay server that is not the game's own (?relay=): nothing connects
+  // to it until the player has said yes here. True if the question is now on screen; `then` runs
+  // when it is answered (with the game's own servers if the answer is no).
+  relayGate(then) {
+    const u = relayAsk();
+    if (!u) return false;
+    this.asking = then;
+    this.q('lRelayText').textContent = `The link you opened asks the game to connect through a server that is not the game's own: ${u.slice(0, 120)} · Whoever runs it sees your network address and everything sent in the room. Say yes only if somebody you trust set it up for you.`;
+    this.q('lRelayAsk').style.display = '';
+    this.status('');
+    this.refresh();
+    return true;
+  }
+
   // which meeting servers this room is reachable through, and the build of the game that is running
   netLine() {
     if (!this.el || !this.isOpen) return;
@@ -118,15 +142,21 @@ export class Lobby {
   }
   // Browsers keep the game's files for a while, so a page can be running an older build than the
   // one that is out: fetch every file of the page afresh and load it again (once; never in a room).
-  async checkBuild() {
+  async checkBuild(canReload) {
     try {
       const got = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: timeout(4000) })).json();
       if (!(got.build > BUILD) || this.net.active || this.busy) return;
-      if (sessionStorage.getItem('agpUpdate') === String(got.build)) { this.status('A newer version of the game is out. Close this tab and open the game again to get it.', 'err'); return; }
+      if (sessionStorage.getItem('agpUpdate') === String(got.build)) {
+        const text = 'A newer version of the game is out. Close this tab and open the game again to get it.';
+        this.status(text, 'err');
+        if (!this.isOpen) this.api.notice?.(text); // (asked from the menu: the status line above is in the hidden lobby)
+        return;
+      }
       sessionStorage.setItem('agpUpdate', String(got.build));
       this.status('Getting the latest version of the game…');
       const files = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && /\.(js|mjs|css)$/.test(u.split('?')[0]));
       await Promise.allSettled([...new Set([location.href.split('#')[0], ...files])].map((u) => fetch(u, { cache: 'reload' })));
+      if (this.net.active || this.busy || (canReload && !canReload())) return; // (a race or the lobby opened while the files were fetched)
       location.reload();
     } catch (e) { /* offline, or no version file: carry on with what we have */ }
   }
@@ -150,11 +180,11 @@ export class Lobby {
 
   // shown again after a race, or when the room was lost (why: a message to show)
   show(why) { this.open(); if (why) this.status(why, 'err'); }
-  hide() { clearInterval(this.netT); this.isOpen = false; if (this.el) this.el.style.display = 'none'; }
+  hide() { clearInterval(this.netT); this.isOpen = false; if (this.el) { this.el.style.display = 'none'; this.asking = null; this.q('lRelayAsk').style.display = 'none'; } }
   close() { if (this.net.active) this.net.leave(); this.status(''); this.hide(); }
 
   async create() {
-    if (this.busy) return;
+    if (this.busy || this.asking || this.relayGate(() => this.create())) return;
     this.busy = true; this.api.audio();
     this.status('Creating the room…');
     try {
@@ -166,10 +196,12 @@ export class Lobby {
     this.busy = false; this.refresh();
   }
 
-  async join(code) {
+  // asked: the player pressed JOIN (see testPage)
+  async join(code, asked = false) {
     code = cleanCode(code);
-    if (this.busy) return;
+    if (this.busy || this.asking || (!asked && !testPage())) return;
     if (code.length < 5) { this.status('Type the five-character room code your friend sent you.', 'err'); return; }
+    if (this.relayGate(() => this.join(code, true))) return;
     this.busy = true; this.api.audio();
     this.status(`Connecting to room ${code}…`);
     this.refresh();
@@ -180,7 +212,7 @@ export class Lobby {
       this.net.setProfile(this.api.profile());
       this.status('');
     }
-    catch (e) { this.failed((WHY[e.message] || WHY.blocked)(code), () => this.join(code)); }
+    catch (e) { this.failed((WHY[e.message] || WHY.blocked)(code), () => this.join(code, true)); }
     clearTimeout(slow);
     this.busy = false; this.refresh();
   }
@@ -200,7 +232,7 @@ export class Lobby {
     q('lEntry').style.display = inRoom ? 'none' : '';
     q('lRoom').style.display = inRoom ? '' : 'none';
     q('lClose').style.display = inRoom ? 'none' : '';
-    for (const id of ['lCreate', 'lJoin', 'lCode']) q(id).disabled = this.busy || !supported();
+    for (const id of ['lCreate', 'lJoin', 'lCode']) q(id).disabled = this.busy || !!this.asking || !supported();
     const hostDriver = net.players.find(p => p.host);
     const hostCar = vehicleId(hostDriver?.vehicle);
     const rule = net.cfg?.fieldType;
@@ -218,6 +250,10 @@ export class Lobby {
     if (!inRoom) return;
     q('lCodeBig').textContent = net.code;
     q('lLink').textContent = this.link();
+    // (an invite that carries a server address says so: friends are asked before it is used)
+    const relay = /^wss?:/.test(relayParam()) ? relayParam() : '', note = q('lRelayNote');
+    note.style.display = relay ? '' : 'none';
+    note.textContent = relay ? `This invite also carries the address of the relay server this room uses (${relay.slice(0, 120)}). Friends who open it are asked before their game connects to it.` : '';
     q('lCount').textContent = `${net.players.length} / ${MAX_PLAYERS}`;
     const list = q('lPlayers');
     list.textContent = '';

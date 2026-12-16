@@ -13,7 +13,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export function aiParams(diff, teamPace = 1, driverIdx = 0, rnd = Math.random) {
   // Centre both the team advantage and the personal draw on the slider.
   // Narrow the spread at the ends so the whole field remains competitive at 110.
-  const base = clamp(Number(diff), 0, 110);
+  const base = clamp(Number.isFinite(+diff) ? +diff : 50, 0, 110); // (a missing or garbled setting must not make every trait NaN)
   const team = (5.5 - teamPace) * 0.5 + (0.5 - driverIdx) * 0.5;
   const offset = team + (rnd() - 0.5) * 11; // -8..8 points, including team
   const lo = Math.max(0, base - 8), hi = Math.min(110, base + 8);

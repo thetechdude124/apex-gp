@@ -35,5 +35,15 @@ export function decodeF2Bank(buffer) {
     }
     return rows;
   });
+  // How much each pair of recorded cycles cancels when blended. Measured here, once, on the page: in the
+  // processor's constructor the same sums held the audio thread for most of a render quantum per car.
+  const rows = layers.flat(), n = 2 * period;
+  for (const row of rows) row.cross = new Array(rows.length);
+  for (let i = 0; i < rows.length; i++) for (let j = i; j < rows.length; j++) {
+    const a = rows[i].pcm, b = rows[j].pcm;
+    let sum = 0;
+    for (let k = 0; k < n; k++) sum += a[k] * b[k];
+    rows[i].cross[j] = rows[j].cross[i] = sum;
+  }
   return { period, layers };
 }

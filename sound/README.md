@@ -2,11 +2,11 @@
 
 Open [Engine Lab](https://thetechdude124.github.io/apex-gp/sound/) or choose **Engine Lab** beside **How to play** in the game menu.
 
-For local listening, run `python3 tools/dev/serve.py 8123` from the repository root. Open [the local lab](http://127.0.0.1:8123/sound/) in a browser with AudioWorklet support. Use localhost or HTTPS so the browser can load the audio processor.
+For local listening, run `python3 tools/dev/serve.py 8123` from the repository root. Open `http://127.0.0.1:8123/sound/` in a browser with AudioWorklet support. Use localhost or HTTPS so the browser can load the audio processor.
 
 ## Round 3
 
-Start with the [Flintmere Quill Spa cockpit](http://127.0.0.1:8123/sound/?round=3&car=porsche&cam=1&opt=4&mode=auto) and press **Start engine**. Switch between **Full mix**, **Gears only** and **Gears off** while the same lap plays. The gears are silent at a standstill and in Free rev. These listening controls only affect the lab.
+Start with the [Flintmere Quill Spa cockpit](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=porsche&cam=1&opt=4&mode=auto) and press **Start engine**. Switch between **Full mix**, **Gears only** and **Gears off** while the same lap plays. The gears are silent at a standstill and in Free rev. These listening controls only affect the lab.
 
 | Flintmere Quill profile | What to listen for |
 | --- | --- |
@@ -19,7 +19,7 @@ Press **1–4** for the original options or **5** for the Vesperweald and Rillst
 
 | Car | Race default (Round 3 unless marked) | A · Round 2 favorite | B · Round 2 runner-up |
 | --- | --- | --- | --- |
-| Cinderlark Redshift | 1 · Onboard | 3 · Alderrook Long inlet | 2 · Alderrook Paired pulses |
+| Cinderlark Redshift | 1 · Onboard | 3 · Customer V6 Long inlet | 2 · Customer V6 Paired pulses |
 | Kitewake Cadet | 2 · Cadet Onboard | 3 · Cadet Long inlet | 4 · Cadet Overrun |
 | Vesperweald Pike | 5 · Pike V8 onboard | 2 · V6 Endurance | 3 · V8 Low boost |
 | LMP2 | 5 · Rillstone Dart onboard | 2 · V8 Endurance | 3 · V8 Low end |
@@ -56,7 +56,7 @@ Round 3 adds a reflected pressure wave from the exhaust collector and varies its
 
 ## Ferrari SF21 onboard
 
-[Round 3, option 1](http://127.0.0.1:8123/sound/?round=3&car=f1&cam=1&opt=1&mode=auto) uses the supplied 489-second `f1.m4a`. There is no telemetry or confirmed chassis ID in the source. RPM and load are estimates. The game retains its existing 4,000–12,500 rpm range, ratios and simulation. The earlier `cu-sweep` selection still works.
+[Round 3, option 1](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=f1&cam=1&opt=1&mode=auto) uses the supplied 489-second `f1.m4a`. There is no telemetry or confirmed chassis ID in the source. RPM and load are estimates. The game retains its existing 4,000–12,500 rpm range, ratios and simulation. The earlier `cu-sweep` selection still works.
 
 The [builder](tools/build-sf21.py) follows the harmonic peaks in selected pull, part-load and lift passages. It resamples in crank angle, measures integer orders over eight cycles and subtracts the local inter-order floor. Only phase-aligned cycles are stored, with eight measured phase patterns for each of 15 RPM points and three loads. The game interpolates them on a continuous crank clock. This keeps the timing of speech, road impacts and kerbs out of the asset. Tyre contacts still come from `src/sound/contacts.js`. The transmission, pressure noise, shifts and spool are modeled separately. A clear low idle was unavailable, so the lowest measured spectrum is extended below about 6,000 rpm. High partial throttle blends the two load extremes above 11,640 rpm.
 
@@ -83,7 +83,7 @@ The sustained test measures ten seconds at each band and every adjacent midpoint
 
 ## Ferrari 296 GT3 onboard
 
-[Round 3, option 4](http://127.0.0.1:8123/sound/?round=3&car=ferrari&cam=1&opt=4&mode=auto) is the default for the 2,992 cc, 120° twin-turbo V6. Start in **Cockpit**. The scripted lap goes through a standing start, upshifts, braking, downshifts, coasting and a partial-throttle exit. Use **Gears only** to isolate the transmission. A saved selection for another profile still takes precedence.
+[Round 3, option 4](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=ferrari&cam=1&opt=4&mode=auto) is the default for the 2,992 cc, 120° twin-turbo V6. Start in **Cockpit**. The scripted lap goes through a standing start, upshifts, braking, downshifts, coasting and a partial-throttle exit. Use **Gears only** to isolate the transmission. A saved selection for another profile still takes precedence.
 
 The supplied stereo `ferrari.m4a` changes character around 156 seconds. The [extraction script](tools/build-296.py) uses 17 loaded and 12 trailing-throttle excerpts from the opening section. It tracks harmonic spacing every 5 ms and resamples into 720° cycles. Six firing pulses per cycle put the main firing order at 350 Hz around 7,000 rpm. The 15th harmonic of the same cycle reaches 875 Hz there. The falling and rising lines near 1.36, 2.72 and 4.09 kHz informed the separate speed-driven whine.
 
@@ -95,7 +95,7 @@ To rebuild `assets/sound/296.bin`, run `python3 sound/tools/build-296.py path/to
 
 ## Dallara F2 2024 onboard
 
-[Round 3, option 2](http://127.0.0.1:8123/sound/?car=f2&round=3&opt=2&cam=1&mode=auto) is the race default. It retains the saved `fb-punch` ID. Other selections still work. If the bank or processor fails to load, the game uses the V6 synthesizer.
+[Round 3, option 2](https://thetechdude124.github.io/apex-gp/sound/?car=f2&round=3&opt=2&cam=1&mode=auto) is the race default. It retains the saved `fb-punch` ID. Other selections still work. If the bank or processor fails to load, the game uses the V6 synthesizer.
 
 The [builder](tools/build-f2.py) follows a weighted harmonic comb through clean parts of the supplied stereo `f2.m4a`. Six firings per 720 degrees put the main line at RPM divided by 20. It measures 96 harmonics in overlapping eight-cycle windows, subtracts the local noise floor and takes medians across nearby windows. A shared phase reference keeps the firing pulses aligned across all loads. Only periodic pressure data and variation components enter the bank. No timed excerpts, including shift recordings, enter playback.
 
@@ -107,7 +107,7 @@ To regenerate `assets/sound/f2.bin` with FFmpeg, NumPy and SciPy installed, run 
 
 ## McLaren 720S GT3 EVO onboard
 
-[Round 3, option 1](http://127.0.0.1:8123/sound/?round=3&car=mclaren&cam=1&opt=1&mode=auto) uses the supplied stereo onboard. The player, nearby opponents and Engine Lab use the same [worklet](../src/sound/marlow-worklet.js). The car retains its internal ID `marlow`, profile key `long-beat`, ratios and 7,950 rpm limit. The previous V8 synthesizer remains available if the bank cannot load.
+[Round 3, option 1](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=mclaren&cam=1&opt=1&mode=auto) uses the supplied stereo onboard. The player, nearby opponents and Engine Lab use the same [worklet](../src/sound/marlow-worklet.js). The car retains its internal ID `marlow`, profile key `long-beat`, ratios and 7,950 rpm limit. The previous V8 synthesizer remains available if the bank cannot load.
 
 The [builder](tools/build-marlow.py) tracks a 720° cycle with 32 half-orders in overlapping 4,096-sample windows. It resamples ten pulls and ten lift passages against crank angle, measures the median energy at 148 orders over five-cycle windows and subtracts a local spectral noise estimate. The first strong pulse at 7,200 rpm is 240 Hz, with the eight-cylinder firing order at 480 Hz. The stereo cycles share phases across load and speed. The processor varies upper harmonics and synthesizes intake turbulence. There are no lap loops or recorded gear-change clips. The gear tone tracks engine speed and the higher whine follows road speed through a shift. Their ratios are estimates from the recording.
 
@@ -154,13 +154,13 @@ The game fetches `assets/sound/falke.bin` only when this profile is used. If the
 
 ## Aston Martin Vantage GT3 onboard
 
-Choose [Round 3, option 2 in the cockpit](http://127.0.0.1:8123/sound/?round=3&car=aston&cam=1&opt=2&mode=auto). Try the gearbox on its own and with the engine. Coasting brings out the two main whine lines. The game drives those lines from wheel speed and the shift cut from the actual gearchange. The former synthesized V8 remains the fallback if the bank or processor cannot load.
+Choose [Round 3, option 2 in the cockpit](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=aston&cam=1&opt=2&mode=auto). Try the gearbox on its own and with the engine. Coasting brings out the two main whine lines. The game drives those lines from wheel speed and the shift cut from the actual gearchange. The former synthesized V8 remains the fallback if the bank or processor cannot load.
 
 The [Vantage builder](tools/build-vantage.py) tracks 27 harmonics of the 720° cycle. It resamples clean pulls, part load and overrun into crank angle, measures six cycles at a time, then takes the median at each of twelve speeds. Each stereo waveform keeps the measured order amplitudes, pulse phase and microphone delay. The texture between lines uses new random phases. No recorded time segments or impacts play back. The coherent cycles share a phase reference across all loads and speeds. Paired sidebands introduce small variations in firing time. Only the generated variation changes playback offsets.
 
 The original AAC file has no tachometer, pedal or wheel telemetry. The load groups and gearing are estimates. Below roughly 3,500 rpm the timbre extends the lowest clean cycles to idle. In the original pull starting around 120 seconds the 1.5, 4 and 5.5 crank orders are particularly strong. At 6,000 rpm those are 150, 400 and 550 Hz.
 
-Rebuild with `python3 sound/tools/build-vantage.py /path/to/aston.m4a` using FFmpeg, NumPy and SciPy. Keep the recording outside the repository. Bump `vantageRevision` in `src/sound/vantage-bank.js` when changing the processor or bank. The [steady-state analyser](http://127.0.0.1:8123/sound/tools/measure.html?car=aston&opt=2&steady=6000,1,3&gearbox=off&secs=10) renders the game rig. Run `node --test tests/vantage-sound.test.mjs tests/surfaceSound.test.mjs` for ten-second holds, transition sweeps and separate wheel-contact checks.
+Rebuild with `python3 sound/tools/build-vantage.py /path/to/aston.m4a` using FFmpeg, NumPy and SciPy. Keep the recording outside the repository. Bump `vantageRevision` in `src/sound/vantage-bank.js` when changing the processor or bank. The [steady-state analyser](https://thetechdude124.github.io/apex-gp/sound/tools/measure.html?car=aston&opt=2&steady=6000,1,3&gearbox=off&secs=10) renders the game rig. Run `node --test tests/vantage-sound.test.mjs tests/surfaceSound.test.mjs` for ten-second holds, transition sweeps and separate wheel-contact checks.
 
 ## Development
 
@@ -169,4 +169,4 @@ Rebuild with `python3 sound/tools/build-vantage.py /path/to/aston.m4a` using FFm
 - `sound/drive.js` exercises the engines with the game’s gear ratios, power, mass and drag. No race physics changes are needed.
 - `sound/tools/renders.html` creates the static car art from the game models. Click a car to save its WebP into `sound/cars/`.
 
-Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/marlow-sound.test.mjs tests/gibson-sound.test.mjs tests/sf21-sound.test.mjs tests/racing.test.mjs` on Node 22.7 or newer. To inspect a profile, open the [scripted-lap spectrogram](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](http://127.0.0.1:8123/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.
+Run `node --test tests/sound.test.mjs tests/falke-sound.test.mjs tests/ferrari-sound.test.mjs tests/marlow-sound.test.mjs tests/gibson-sound.test.mjs tests/sf21-sound.test.mjs tests/racing.test.mjs` on Node 22.16 or newer. To inspect a profile, open the [scripted-lap spectrogram](https://thetechdude124.github.io/apex-gp/sound/tools/measure.html?car=porsche&opt=4&cam=COCKPIT&secs=22) or a [fixed-RPM spectrum](https://thetechdude124.github.io/apex-gp/sound/tools/measure.html?car=porsche&opt=4&steady=8075,1,4). The option numbers match the keys in Round 3. Add `&round=1` or `&round=2` to measure an earlier version.

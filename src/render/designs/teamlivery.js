@@ -28,10 +28,10 @@ const LAYOUT = {
   prototype: { word: [.28, .41, .9, .22], num: [.66, .37, .5, .25], top: [1.07, .4, .2] },
 };
 
-const decals = new Map();
+const decals = new Map(), DECAL_LIMIT = 64;
 function decalTexture(partner, font, spacing, number) {
   const key = partner + '|' + font + '|' + spacing + '|' + number;
-  if (decals.has(key)) return decals.get(key);
+  if (decals.has(key)) { const tex = decals.get(key); decals.delete(key); decals.set(key, tex); return tex; } // (most recently worn last)
   if (typeof document === 'undefined') return null; // (tests run without a page)
   const c = document.createElement('canvas');
   c.width = 512; c.height = 256;
@@ -51,6 +51,8 @@ function decalTexture(partner, font, spacing, number) {
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = 8;
   decals.set(key, tex);
+  // A full grid wears a few dozen. The oldest belong to earlier grids, online rivals and numbers the player has since changed.
+  if (decals.size > DECAL_LIMIT) { const [stale, old] = decals.entries().next().value; decals.delete(stale); old.dispose(); }
   return tex;
 }
 

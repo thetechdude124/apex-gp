@@ -2,6 +2,7 @@ import * as T from 'three';
 import { workshop, canvasMap, PI, sides, sin, cos, mix, sections } from '../surfaces.js';
 import { fittings, face } from '../cockpit/controls.js';
 import { drawEvo, evoReadings, sample } from './instruments.js';
+import { cadence } from '../cockpit/readings.js';
 import { cockpitFov, pitch } from './view.js';
 import { evoWheel, racingSleeve } from './wheel.js';
 
@@ -25,13 +26,12 @@ export function evoCockpit(body, spin, team, car, fine) {
   const shift = evoWheel(k,spin,hardware,accent);
   const sleeve=racingSleeve(k,team.color,accent);
   let last;
+  const due = cadence();
   return {
     // Toe the glass about 20 degrees out from the rear centreline.
     evo:true, pitch, fov:cockpitFov, wingToe:.365, screen, rightMonitor, sleeve:{material:sleeve}, dispose:k.dispose,
     update(race,entry,replay,night,dt) {
       shift(entry.body.gear,dt);
-      const data = evoReadings(race,entry,replay);
-      const key = Object.values(data).join('|');
       const {material} = screen;
       material.color.setScalar(night ? .74 : 1.38);
       // Night exposure for the video display. The exterior glass keeps
@@ -39,6 +39,9 @@ export function evoCockpit(body, spin, team, car, fine) {
       rightMonitor.material.color.setScalar(night ? 2.15 : 1);
       m.caps.color.setScalar(night ? .4 : 1);
       m.rubber.emissiveIntensity = night ? 1.65 : 1;
+      if (!due(dt,entry.body.gear)) return;
+      const data = evoReadings(race,entry,replay);
+      const key = Object.values(data).join('|');
       if (key === last) return;
       last = key;
       drawEvo(material.map.image.getContext('2d'),data);

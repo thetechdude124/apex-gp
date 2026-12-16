@@ -39,7 +39,10 @@ export function unrankedReason(race) {
 }
 
 export function ghostFrames(record) {
-  return record.trace.map(([t, x, y, yaw, h]) => [t / 1000, x / 100, y / 100, yaw / 1000, h / 100]);
+  // (the record comes from the server: a trace that is not rows of numbers is no ghost (null: the
+  // player's own best lap is shown instead), not a crash on every frame)
+  const rows = (Array.isArray(record?.trace) ? record.trace : []).filter((r) => Array.isArray(r) && r.length >= 5 && r.slice(0, 5).every(Number.isFinite));
+  return rows.length < 2 ? null : rows.map(([t, x, y, yaw, h]) => [t / 1000, x / 100, y / 100, yaw / 1000, h / 100]);
 }
 
 // Kept outside Race so a flashback cannot restore a previous start ticket.

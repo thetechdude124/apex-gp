@@ -28,7 +28,13 @@ export const MAX_FRAME = 16384;    // bytes
 // browser that comes back after a drop sends everything that was not acknowledged at once).
 const RATE = (role) => (role === 'host' ? 45 * MAX_PLAYERS + 60 : 150);
 const BURST = 5;
-const buckets = new WeakMap();
+const MAX_ID = 250;                // a player's id is one byte on the wire (and at most three digits)
+// (kept by key, not by connection: closing and opening again does not earn a fresh burst. Forgotten
+// if the room sleeps, which only happens when it is quiet anyway.)
+const bucketsOf = (room) => room.buckets || (room.buckets = new Map());
+// keys come from the address of the request: "constructor" is a legal one, and must not find
+// Object.prototype's
+const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 
 const ctl = (sock, obj) => { try { sock.send(JSON.stringify(obj)); } catch (e) { /* closed */ } };
 const fail = (sock, why) => { ctl(sock, { op: 'err', why }); try { sock.close(4000, why); } catch (e) { /* closed */ } };
@@ -45,32 +51,36 @@ export async function open(room, sock, q) {
   if (role === 'host') {
     const was = await room.get('host');
     if (host && room.meta(host).key !== key) return fail(sock, 'taken');
-    if (!host && was && was !== key && pend[was]) return fail(sock, 'taken'); // the host is only away
+    if (!host && was && was !== key && own(pend, was)) return fail(sock, 'taken'); // the host is only away
     if (host) { room.setMeta(host, { ...room.meta(host), replaced: true }); try { host.close(4001, 'replaced'); } catch (e) { /* closed */ } }
     room.setMeta(sock, { role: 'host', key, id: 0 });
-    const back = !!pend[key]; delete pend[key];
+    delete pend[key];
     await room.put('host', key); await room.put('pend', pend);
     ctl(sock, { op: 'ok', id: 0 });
     // (players are only here without a host when it is coming back after a drop)
     for (const s of live) if (room.meta(s)?.role === 'join') { ctl(s, { op: 'back' }); ctl(sock, { op: 'join', id: room.meta(s).id }); }
-    void back;
     return;
   }
   const hostKey = await room.get('host');
-  if (!host && !(hostKey && pend[hostKey])) return fail(sock, 'noroom');
+  if (!host && !(hostKey && own(pend, hostKey))) return fail(sock, 'noroom');
+  if (key === hostKey) return fail(sock, 'bad'); // (a player's connection must not stand in for the host's)
   const ids = (await room.get('ids')) || {};
-  let id = ids[key];
-  const same = live.find((s) => room.meta(s)?.key === key);
+  let id = own(ids, key);
+  const same = live.find((s) => room.meta(s)?.role === 'join' && room.meta(s).key === key);
   if (same) { room.setMeta(same, { ...room.meta(same), replaced: true }); try { same.close(4001, 'replaced'); } catch (e) { /* closed */ } }
   if (id == null) {
     const players = new Set(live.filter((s) => room.meta(s)?.role === 'join').map((s) => room.meta(s).id));
-    for (const k of Object.keys(pend)) if (k !== hostKey) players.add(ids[k]);
+    for (const k of Object.keys(pend)) if (k !== hostKey && own(ids, k) != null) players.add(ids[k]);
     if (players.size >= MAX_PLAYERS - 1) return fail(sock, 'full');
-    id = ((await room.get('next')) || 1);
-    await room.put('next', id + 1 > 250 ? 1 : id + 1);
+    // the next id nobody holds: after MAX_ID the count starts again at 1, and a player who has
+    // been in the room since then still has theirs (two players on one id hear each other's messages)
+    const held = new Set(Object.values(ids));
+    id = (await room.get('next')) || 1;
+    for (let n = 0; n < MAX_ID && held.has(id); n++) id = id >= MAX_ID ? 1 : id + 1;
+    await room.put('next', id >= MAX_ID ? 1 : id + 1);
     ids[key] = id; await room.put('ids', ids);
   }
-  const back = !!pend[key]; delete pend[key]; await room.put('pend', pend);
+  const back = Object.hasOwn(pend, key); delete pend[key]; await room.put('pend', pend);
   room.setMeta(sock, { role: 'join', key, id });
   ctl(sock, { op: 'ok', id });
   if (!host) ctl(sock, { op: 'away' });
@@ -82,10 +92,9 @@ export function message(room, sock, data) {
   if (!m || m.replaced) return;
   const size = typeof data === 'string' ? data.length : data.byteLength;
   if (size > MAX_FRAME) return fail(sock, 'bad');
-  // rate: a leaky bucket per connection (forgotten if the room sleeps, which only happens when it
-  // is quiet anyway)
-  const now = room.now();
-  let b = buckets.get(sock); if (!b) buckets.set(sock, (b = { n: 0, t: now }));
+  // rate: a leaky bucket per browser
+  const now = room.now(), buckets = bucketsOf(room);
+  let b = buckets.get(m.key); if (!b) buckets.set(m.key, (b = { n: 0, t: now }));
   b.n = Math.max(0, b.n - (now - b.t) * RATE(m.role) / 1000) + 1; b.t = now;
   if (b.n > RATE(m.role) * BURST) return fail(sock, 'rate');
   const live = room.sockets();
@@ -120,30 +129,34 @@ export async function close(room, sock) {
   pend[m.key] = room.now() + (room.grace ?? GRACE);
   await room.put('pend', pend);
   if (m.role === 'host') for (const s of room.sockets()) if (s !== sock && room.meta(s)?.role === 'join') ctl(s, { op: 'away' });
-  await room.setAlarm(room.now() + (room.grace ?? GRACE) + 50);
+  // (the alarm is for whoever is due first: setting it for this one would put off everybody who
+  // left before, for as long as connections keep dropping)
+  await room.setAlarm(Math.min(...Object.values(pend)) + 50);
 }
 
 // Whoever did not come back in time has gone: tell the others.
 export async function alarm(room) {
   const pend = (await room.get('pend')) || {}, now = room.now(), ids = (await room.get('ids')) || {};
   const hostKey = await room.get('host');
-  let next = Infinity;
+  let next = Infinity, gone = false;
   const live = room.sockets().filter((s) => !room.meta(s)?.replaced && !room.meta(s)?.done);
   for (const [key, at] of Object.entries(pend)) {
     if (at > now) { next = Math.min(next, at); continue; }
-    delete pend[key];
+    delete pend[key]; room.buckets?.delete(key);
     if (key === hostKey) {
       for (const s of live) if (room.meta(s)?.role === 'join') fail(s, 'gone');
       await room.put('host', null); await room.put('ids', {}); await room.put('next', 1);
       for (const k of Object.keys(pend)) delete pend[k];
+      room.buckets?.clear();
+      gone = true; next = Infinity;
       break;
     }
     const host = live.find((s) => room.meta(s)?.role === 'host');
-    if (host && ids[key] != null) ctl(host, { op: 'leave', id: ids[key] });
+    if (host && own(ids, key) != null) ctl(host, { op: 'leave', id: ids[key] });
     delete ids[key];
   }
   await room.put('pend', pend);
-  if (hostKey) await room.put('ids', ids);
+  if (hostKey && !gone) await room.put('ids', ids); // (the room has just been emptied: the old list must not come back)
   if (next < Infinity) await room.setAlarm(next + 50);
 }
 

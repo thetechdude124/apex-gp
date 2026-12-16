@@ -43,6 +43,11 @@ export function takeSnapshot(race) {
 }
 
 export function restoreSnapshot(race, s) {
+  // Values the race only gained after the snapshot (leaderFinished, bestLap, bestSectors, warned…) must
+  // not survive the rewind: a leader's finish left behind ended the driver's race a lap early. They are
+  // set to undefined, as before they existed, not deleted (delete would put the race object, read on
+  // every physics step, in V8's slow dictionary mode).
+  for (const k of Object.keys(race)) if (!RACE_SKIP.has(k) && !(k in s.race) && cloneVal(race[k]) !== SKIP) race[k] = undefined;
   put(race, s.race);
   const byId = (id) => race.entries[id];
   race.finishOrder = s.finishOrder.map(byId);

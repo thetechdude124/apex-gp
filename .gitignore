@@ -1,2 +1,9 @@
 .DS_Store
 *.bundle
+node_modules/
+.wrangler/
+__pycache__/
+*.pyc
+*.m4a
+holds.csv
+dist/

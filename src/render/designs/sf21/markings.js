@@ -9,7 +9,7 @@ function lettering(g,word,x,y,width,h,font='900',ink=white) {
   g.font=font+' '+h+'px Arial, sans-serif';
   g.textAlign='center'; g.textBaseline='middle';
   g.save(); g.translate(x,y);
-  g.scale(width/g.measureText(word).width,1); g.fillText(word,0,0); g.restore();
+  g.scale(width/(g.measureText(word).width||width),1); g.fillText(word,0,0); g.restore();
 }
 export function wheelLetters(g) {
   lettering(g,'GP',50,50,80,60);
@@ -28,7 +28,7 @@ function designs(number,outlined) {
       if(outlined) {
         g.save();g.font='italic 900 124px Arial, sans-serif';
         g.textAlign='center';g.textBaseline='middle';g.translate(50,54);
-        g.scale(Math.min(96,value.length*48)/g.measureText(value).width,1);
+        g.scale(Math.min(96,value.length*48)/(g.measureText(value).width||1),1);
         g.lineWidth=10;g.strokeStyle=black;g.strokeText(value,0,0);g.restore();
       }
       lettering(g,value,50,54,Math.min(96,value.length*48),124,'italic 900');
