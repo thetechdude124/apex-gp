@@ -671,6 +671,7 @@
       </div>
       <label class="full" aria-label="Mode"><div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX<small id="rivalTotal"></small></button><button data-v="trial">TIME TRIAL<small>you against the clock</small></button></div></label>
       <div id="trialHint" class="full help" hidden>Pit to change downforce or compare times. Fixed weather and track limits are required for global laps.
+        <label class="shareLap"><input type="checkbox" id="showGhost">Show ghost car</label>
         <label class="shareLap"><input type="checkbox" id="postLaps"><span>Share times and record ghosts publicly as <b class="publicDriver"></b></span></label></div>
       <div class="full" id="quick">
         <div class="qk" id="qLaps"><span>Laps</span><div class="stepper"><button data-d="-1" aria-label="Fewer laps">−</button><b id="qLapsV">5</b><button data-d="1" aria-label="More laps">+</button></div></div>
@@ -772,6 +773,7 @@
         </table>
       </div>
       <div id="ghostTools">
+        <label class="shareLap"><input type="checkbox" id="showGlobalGhost">Show ghost car</label>
         <button id="raceGhost" hidden>Race record ghost</button>
         <button id="saveGhost" hidden>Download ghost</button>
         <button id="ownGhost" hidden>Use session ghost</button>
@@ -877,7 +879,7 @@
     icon.src = new URL('./assets/apex-gp.svg', link.href).href;
   } else {
     try {
-      await import('./src/main.js?v=48');
+      await import('./src/main.js?v=49');
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
     } catch (error) {

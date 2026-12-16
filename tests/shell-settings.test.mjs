@@ -73,6 +73,25 @@ test('storage that is not a settings object at all is ignored', async () => {
   }
 });
 
+test('Time Trial ghost visibility defaults to off and is remembered independently of lap sharing', () => {
+  prefs.set('cfg', {});
+  prefs.set('postLaps', true);
+  const options = new Options();
+  options.open('view');
+  assert.equal(cfg.get('showGhost'), 'off');
+  assert.match(box.innerHTML, /data-key="showGhost" data-v="off" class="on"/);
+  for (const v of ['on', 'off']) {
+    options.click({ target: { closest: () => ({ dataset: { act: 'seg', key: 'showGhost', v } }) } });
+    options.close();
+    options.open('view');
+    assert.equal(cfg.get('showGhost'), v);
+    assert.equal(JSON.parse(localStorage.data).cfg.showGhost, v);
+    assert.equal(prefs.get('postLaps'), true);
+  }
+  cfg.set('showGhost', 'invalid');
+  assert.equal(cfg.get('showGhost'), 'off');
+});
+
 test('pit assist is on by default and no preset switches it off', () => {
   prefs.set('cfg', {});
   assert.equal(cfg.get('pitAssist'), 'on');

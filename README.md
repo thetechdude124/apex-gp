@@ -62,6 +62,8 @@ Choose low, medium or high downforce before a session. In **Advanced settings �
 
 **Time Trial** starts on the approach to the final turns. At Rainbell Rise you start 100 m before the first apex of the final chicane. Cross the timing line to start your first flying lap.
 
+**Show ghost car** is off by default. Turn it on in the Time Trial menu or on the leaderboard to see your fastest valid lap this session or the record ghost you selected. You can also pause and change **Settings → Graphics & View → Time Trial ghost car**. Your browser remembers the choice. Hiding the car keeps your lap recordings and sharing settings intact.
+
 At Hallberg, Time Trial starts at the end of sector 2. T14 and T15 form one long left onto the pit straight. To enter the pits, take the left fork **before T14** and follow the white lines across the infield. The entry road has open grass verges until the pit wall separates it from the main straight.
 
 Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. Stop in your box to open the garage. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and wait for green. The clock restarts when you finish the out lap. Your best time and ghost carry over.

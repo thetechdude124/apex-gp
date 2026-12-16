@@ -29,7 +29,7 @@ export class TrialGarage {
     // Keep the car on its marks until the driver explicitly releases it.
     this.dialog.oncancel = event => { event.preventDefault(); $('trialReturn').focus(); };
     $('trialReturn').onclick = () => {
-      const choice = this.dialog.querySelector('input:checked');
+      const choice = $('trialWings').querySelector('input:checked');
       if (choice && onReturn(choice.value)) {
         leaders.leaveGarage();
         this.race = null;
@@ -68,7 +68,7 @@ export class TrialGarage {
     const p = race.player;
     $('trialVenue').textContent = `${race.T.name} · ${VEHICLES[p.vehicle].name}`;
     $('trialBest').textContent = fmtTime(p.bestLap);
-    for (const radio of this.dialog.querySelectorAll('input')) radio.checked = radio.value === p.body.p.downforce;
+    for (const radio of $('trialWings').querySelectorAll('input')) radio.checked = radio.value === p.body.p.downforce;
     const laps = race.trialLaps.slice().sort((a, b) => a.time - b.time);
     const table = $('sessionBoard').querySelector('table');
     $('trialEmpty').hidden = laps.length > 0;

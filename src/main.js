@@ -587,6 +587,11 @@ function setupMenu() {
     for (const id of ['laps', 'grid', 'fieldType', 'diff']) $(id).closest('label').style.display = v === 'trial' ? 'none' : '';
   };
   modeSeg.querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
+  for (const id of ['showGhost', 'showGlobalGhost']) $(id).onchange = () => {
+    cfg.set('showGhost', $(id).checked ? 'on' : 'off');
+    syncGhostVisibility();
+  };
+  syncGhostVisibility();
   for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'time']) {
     const el = $(id);
     // (the weather choice is deliberately not remembered: every visit starts on Dry; and a
@@ -746,6 +751,7 @@ function readSettings() {
 // settings changed in the overlay while a session is running: apply the ones that can change live
 function applyLive() {
   syncSharing();
+  syncGhostVisibility();
   renderHelp();
   hud.mapMode = view.map;
   if (!running || !settings) return;
@@ -1145,7 +1151,7 @@ function startSession(s, inspectionPose) {
       if (LOCAL && AUTO.get('autopilot')) setTimeout(() => window.__apex.autopilot(), 300); // (two-browser tests on this machine only: never for a player in a real room)
     }
     const wxNote = { wet: 'RAIN', raining: 'DRY NOW · RAIN EXPECTED', drying: 'WET NOW · DRYING LATER' }[weather];
-    if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
+    if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST${trialGhost ? '' : ' HIDDEN'} · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
     else if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote || T.name.toUpperCase()}`);
     else if (isQuali) hud.toast(wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP');
     else hud.toast(`${wxNote || T.name.toUpperCase()} · ${s.laps} LAPS`);
@@ -2134,16 +2140,25 @@ function frameGarage() {
 }
 addEventListener('resize', () => { if (garage.isOpen) frameGarage(); });
 
+function syncGhostVisibility() {
+  const show = cfg.get('showGhost') === 'on';
+  $('showGhost').checked = $('showGlobalGhost').checked = show;
+  if (running && race.isTimeTrial && show !== !!trialGhost) setTrialGhost(settings.record);
+}
+
 function setTrialGhost(record) {
+  const show = cfg.get('showGhost') === 'on';
   const vehicle = record?.vehicle ?? player.vehicle;
   settings.record = record;
-  recordRec = record ? ghostFrames(record) : null;
+  recordRec = show && record ? ghostFrames(record) : null;
   if (trialGhost) {
-    if (trialGhost.userData.vehicle === vehicle) return;
+    if (show && trialGhost.userData.vehicle === vehicle) return;
     scene.remove(trialGhost);
     trialGhost.userData.dispose?.();
     rivalCars.splice(rivalCars.findIndex(c => c.mesh === trialGhost), 1);
+    trialGhost = null;
   }
+  if (!show) return;
   trialGhost = buildCar(TEAMS[settings.team], player.number, '#ffffff', vehicle, true, readLivery(vehicle));
   rivalCars.push({ mesh: trialGhost });
   const ghostMaterials = new Map();
@@ -2181,7 +2196,7 @@ function timeTrial() {
   if (player.lapStart == null) {
     // Discard the in-lap and keep the existing best ghost for the next flying lap.
     if (trialRec.length) trialRec = [];
-    trialGhost.visible = false;
+    if (trialGhost) trialGhost.visible = false;
     return;
   }
   const t = race.time - player.lapStart;
