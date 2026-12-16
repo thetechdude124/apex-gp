@@ -325,6 +325,13 @@ const LensShader = {
       // touch warm, saturation trimmed so that painted kerbs and grass sit in the picture
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(l), col, sat);
+      // vegetation: real grass and leaves are far less pure than a screen's green. Where green leads the
+      // other two channels the colour is pulled toward its own grey and a little toward olive, in
+      // proportion to how far it leads, so turf and trees stop glowing while paint, cars and sky are untouched.
+      float veg = clamp((col.g - max(col.r, col.b)) * 4.0, 0.0, 1.0);
+      veg *= 1.0 - smoothstep(0.62, 0.82, col.g);                      // (bright greens are paint and lights, not plants: the racing line, green runoff, flags)
+      vec3 nat = mix(vec3(l), col, 0.6) * vec3(1.03, 0.93, 0.92);
+      col = mix(col, nat, veg * 0.85);
       vec3 x = clamp(col, 0.0, 1.0);
       const float pivot = 0.42;
       vec3 lo = pivot * pow(x / pivot, vec3(con)), hi = 1.0 - (1.0 - pivot) * pow((1.0 - x) / (1.0 - pivot), vec3(con));
