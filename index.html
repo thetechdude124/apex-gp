@@ -51,7 +51,9 @@
   .tcard:focus-visible, #go:focus-visible, .mhead nav :focus-visible, .carpick button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .tcard canvas { grid-row: 1 / 3; display: block; width: 46px; height: 34px; }
   .tcard h3 { margin: 0; font-size: 12.5px; font-style: italic; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .tcard .meta { color: #9aa0aa; font-size: 10px; text-transform: uppercase; letter-spacing: .8px; white-space: nowrap; }
+  .tcard .meta { color: #9aa0aa; font-size: 10px; text-transform: uppercase; letter-spacing: .8px; white-space: nowrap; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+  .tcard .lv { font-size: 9px; font-weight: 800; letter-spacing: .7px; padding: 1px 5px; border-radius: 3px; color: #0b0d12; }
+  .lv.novice { background: #57d08a; } .lv.amateur { background: #ffcf40; } .lv.hard { background: #ff6a5c; }
   .settings { background: rgba(9,11,16,.86); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 14px 16px 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; align-content: start; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
   .settings select, .settings input:not([type=checkbox]) { min-width: 0; width: 100%; }
   .carpick { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: center; background: radial-gradient(ellipse at 50% 70%, #262a36 0%, #12141b 70%); border-radius: 9px; padding: 6px 4px 8px; overflow: hidden; }
@@ -112,10 +114,10 @@
   .rivalPicker .stepper :focus-visible { outline: 2px solid white; outline-offset: -2px; }
   .rivalPicker button:disabled { cursor: default; background: #161922; color: #595f6f; }
   #setup summary { white-space: nowrap; }
-  @media (max-height: 800px) and (min-width: 861px) { .carpick img { max-height: 104px; } #mode button small { display: none; } .tstep { display: none; } #carStrip { margin-top: 4px; } }
-  @media (max-height: 940px) and (min-height: 801px) and (min-width: 861px) { .carpick img { max-height: 150px; } }
+  @media (max-height: 800px) and (min-width: 861px) { .carpick img { max-height: 66px; } #quick { gap: 5px 12px; } #quick .seg button { padding: 5px 2px; } #mode button small { display: none; } .tstep { display: none; } #carStrip { margin-top: 4px; } }
+  @media (max-height: 940px) and (min-height: 801px) and (min-width: 861px) { .carpick img { max-height: 96px; } }
   #quick.trial #qWx { grid-column: 1 / -1; }
-  #quick.trial #qLaps, #quick.trial #qDiff { display: none; }
+  #quick.trial #qLaps, #quick.trial #qDiff, #quick.trial #qGrid { display: none; }
   .step { font-size: 10.5px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #c9ced8; }
   .carpick .step { position: absolute; top: 8px; left: 10px; z-index: 1; }
   .tstep { flex-shrink: 0; margin: 0 2px -4px; text-shadow: 0 1px 6px #000; }
@@ -673,6 +675,7 @@
       <div class="full" id="quick">
         <div class="qk" id="qLaps"><span>Laps</span><div class="stepper"><button data-d="-1" aria-label="Fewer laps">−</button><b id="qLapsV">5</b><button data-d="1" aria-label="More laps">+</button></div></div>
         <div class="qk" id="qWx"><span>Weather</span><div class="seg"><button data-v="dry" title="Dry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button data-v="changing" title="Changeable: rain comes or goes"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M8 18h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 8 18z" class="f"/></svg></button><button data-v="wet" title="Rain all race"><svg viewBox="0 0 24 24"><path d="M7 14h10a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 7 14z" class="f"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg></button><button data-v="random" title="Random weather">?</button></div></div>
+        <div class="qk wide" id="qGrid"><span>Start</span><div class="seg"><button data-v="quali" title="One flying lap decides where you start">Qualify first</button><button data-v="random" title="Straight to the race from a random grid slot">Skip qualifying</button></div></div>
         <div class="qk wide" id="qDiff"><span>Rivals</span><div class="seg"><button data-v="8">Beginner</button><button data-v="30">Easy</button><button data-v="55">Medium</button><button data-v="80">Hard</button><button data-v="100">Expert</button></div></div>
       </div>
       <button id="go">RACE ▸<small id="goSub"></small></button>
@@ -819,6 +822,7 @@
   <div class="pkey">Press <kbd>ESC</kbd> to carry on</div>
   <div class="pnote" id="pNote" style="display:none">The race goes on while this menu is open.</div>
   <button id="pResume">RESUME</button>
+  <button id="pSkipQ" hidden>SKIP QUALIFYING · START THE RACE</button>
   <button id="pRestart">RESTART SESSION</button>
   <button id="pReplay">WATCH REPLAY</button>
   <button id="pInspect" hidden>BIRD’S EYE · FREE CAM</button>

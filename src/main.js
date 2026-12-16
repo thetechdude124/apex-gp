@@ -528,7 +528,7 @@ function setupMenu() {
   const showTrack = () => {
     const def = TRACKS.find((t) => t.id === selTrack);
     $('tiName').textContent = def.name;
-    $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '');
+    $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '') + ` · ${trackLevel(def.id)}`;
     $('tiBlurb').textContent = def.blurb;
     for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
     syncTrackTime(); goLabel(); showHero(def.id);
@@ -554,8 +554,9 @@ function setupMenu() {
   setInterval(() => { if (!running && !document.hidden && heroId && !$('menu').classList.contains('hidden')) showHero(heroId, 1 - heroShot); }, 7000);
   TRACKS.forEach((def) => {
     const card = document.createElement('button');
+    const lv = trackLevel(def.id);
     card.className = 'tcard'; card.dataset.id = def.id; card.title = def.name;
-    card.innerHTML = `<canvas width="92" height="68"></canvas><h3>${def.name}</h3><div class="meta">&nbsp;</div>`;
+    card.innerHTML = `<canvas width="92" height="68"></canvas><h3>${def.name}</h3><div class="meta"><span class="km">&nbsp;</span><b class="lv ${lv.toLowerCase()}">${lv}</b></div>`;
     card.onclick = () => { selTrack = def.id; showTrack(); };
     card.onpointerenter = () => { new Image().src = heroUrl(def.id, 0); }; // (fetched ahead, so the click changes the picture at once)
     tracksEl.appendChild(card);
@@ -563,7 +564,7 @@ function setupMenu() {
       const T = trackCache.get(def.id) || buildTrack(def, { lines: false }); // (outline only: not kept, a session builds the full track)
       drawTrackPreview(card.querySelector('canvas'), T);
       lengths[def.id] = (T.length / 1000).toFixed(3);
-      card.querySelector('.meta').textContent = `${lengths[def.id]} km`;
+      card.querySelector('.km').textContent = `${lengths[def.id]} km`;
       if (def.id === selTrack) showTrack();
     });
   });
@@ -638,11 +639,13 @@ function setupMenu() {
     $('qLapsV').textContent = clamp(+$('laps').value || 5, 1, 50);
     $('qDiff').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === level));
     $('qWx').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('weather').value));
+    $('qGrid').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('grid').value));
     $('quick').classList.toggle('trial', cfg.get('mode') === 'trial');
   };
   $('qLaps').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('laps').value = clamp((+$('laps').value || 5) + +b.dataset.d, 1, 50); fire($('laps')); }));
   $('qDiff').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('diff').value = b.dataset.v; fire($('diff')); }));
   $('qWx').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('weather').value = b.dataset.v; fire($('weather')); }));
+  $('qGrid').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('grid').value = b.dataset.v; fire($('grid')); }));
   $('setup').addEventListener('input', showQuick); $('setup').addEventListener('change', showQuick); $('mode').addEventListener('click', () => setTimeout(showQuick)); setTimeout(showQuick);
   picker.addEventListener('input', showCar);
   picker.addEventListener('input', syncGridSetup);
@@ -668,6 +671,8 @@ function setupMenu() {
   $('mpBtn').onclick = () => lobby.open();
   $('pResume').onclick = () => togglePause(false);
   $('pRestart').onclick = () => { togglePause(false); startSession(settings); };
+  // out of a qualifying lap you do not want: the race starts now, with you at the back of the grid
+  $('pSkipQ').onclick = () => { const q = race?.quali; if (!q) return; togglePause(false); settings.qualiResult = q.result || qualifyingGrid(q.board, player, null); startSession(settings); };
   $('pMenu').onclick = () => { togglePause(false); if (settings?.net) netQuit(); else toMenu(); };
   $('pReplay').onclick = () => startReplay('pause');
   $('inspectTrack')?.addEventListener('click', () => {
@@ -699,6 +704,12 @@ function driverProfile() {
   const last = name.split(/\s+/).pop().replace(/[^A-Za-zÀ-ÿ]/g, '');
   return { name, short: (last || name).slice(0, 3).toUpperCase() };
 }
+
+// How hard each circuit is to learn and to keep a car on: a guide for picking where to start.
+// Novice: wide, few corners, room for error. Amateur: more corners and some blind or technical ones.
+// Hard: long, fast, narrow or unforgiving.
+const TRACK_LEVEL = { vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard' };
+const trackLevel = (id) => TRACK_LEVEL[id] || 'Amateur';
 
 // one-line key summary on the menu (always the current bindings)
 function renderHelp() {
@@ -1219,6 +1230,7 @@ function togglePause(force) {
   $('pNote').style.display = mp ? '' : 'none';
   $('pRestart').style.display = $('pReplay').style.display = mp ? 'none' : '';
   if ($('pInspect')) $('pInspect').hidden = !canInspect();
+  $('pSkipQ').hidden = !race?.quali || mp;
   $('pMenu').textContent = !mp ? 'QUIT TO MENU' : net.isHost ? 'END THE RACE FOR EVERYONE' : 'LEAVE THE ROOM';
   if (!mp) {
     if (paused) { audio.silence(); if (greenShownAt != null && player.launchPending) pauseLaunchAt = performance.now(); }

@@ -638,14 +638,15 @@ test('damage: forgiving by default (a real nose hit breaks the wing, contact nev
   // forgiving
   let r = make('on'), p = r.player;
   r.hit(p, 9); assert.equal(p.dmg, 0);                                 // a scrape at an angle is nothing
+  r.time += 1; r.hit(p, 15); assert.equal(p.dmg, 0);                   // nor is a knock under about 60 km/h
   r.hit(p, 30, false); assert.equal(p.dmg, 0);                         // tail first, or hit from behind: nothing
   r.time += 1;
   // one touch is one blow: many readings of the same contact count once, at its hardest
-  for (let k = 0; k < 9; k++) r.hit(p, 14);
-  const once = p.dmg; assert.ok(once > 0.2 && once < 0.35, `one blow: ${once}`);
+  for (let k = 0; k < 9; k++) r.hit(p, 19);
+  const once = p.dmg; assert.ok(once >= 0.1 && once < 0.2, `one blow: ${once}`);
   assert.ok(r.events.some((e) => e.text === 'FRONT WING DAMAGE'));
   r.time += 1; r.hit(p, 60); r.time += 1; r.hit(p, 60);
-  assert.ok(!p.dnf && p.dmg <= 0.6, 'a forgiving race is never ended by a hit');
+  assert.ok(!p.dnf && p.dmg <= 0.5, 'a forgiving race is never ended by a hit, and never costs more than half');
   const rival = r.entries[3]; r.hit(rival, 60);
   assert.ok(!rival.dnf, 'nor is a rival\'s');
   // realistic

@@ -20,8 +20,10 @@ const CAR_R = 0.95;
 // A single touch is many contact points over several physics steps: it counts once, at its
 // hardest (see hit), instead of once per point per step as before.
 const DAMAGE = {
-  on: { wing: 13, carWing: 11, span: 14, out: Infinity, cap: 0.6, tail: false, startGrace: 15 },
-  full: { wing: 9, carWing: 8, span: 11, out: 20, cap: 1, tail: true, startGrace: 4 },
+  // (the default: a real knock is needed, about 60 km/h into a wall or 50 km/h closing on a car, a first touch costs a
+  //  tenth and not a quarter, and the car can never lose more than half)
+  on: { wing: 17, carWing: 14, span: 16, base: 0.1, gain: 0.4, out: Infinity, cap: 0.5, tail: false, startGrace: 15 },
+  full: { wing: 9, carWing: 8, span: 11, base: 0.25, gain: 0.55, out: 20, cap: 1, tail: true, startGrace: 4 },
 };
 const CIRCLES = [1.75, 0.2, -1.6];
 const IDLE = { throttle: 0, brake: 0, steer: 0 };
@@ -1305,7 +1307,7 @@ export class Race {
     e.blowV = v;
     if (v >= M.out) { this.crash(e); return; }
     const from = car ? M.carWing : M.wing;
-    const f = (x) => (x < from ? 0 : 0.25 + 0.55 * Math.min(1, (x - from) / M.span));
+    const f = (x) => (x < from ? 0 : M.base + M.gain * Math.min(1, (x - from) / M.span));
     const add = f(v) - f(peak);
     if (add <= 0) return;
     const was = e.dmg;
