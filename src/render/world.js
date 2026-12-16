@@ -79,7 +79,9 @@ const SCENERY = {
   // alpine meadows below wooded mountainsides; no town on the horizon
   alpine: { grass: [76, 116, 63], dry: 0.12, terrain: [66, 100, 55], hills: 112, kinds: ['pine', 'spruce', 'pine', 'oak'], count: 17500, treeCell: 800, sea: false, town: false, fields: 0.45 },
   // dry inland hills with umbrella pines and a low town skyline
-  catalan: { grass: [104, 110, 60], dry: 0.8, terrain: [118, 112, 70], hills: 34, kinds: ['umbrella', 'oak', 'cypress', 'umbrella'], count: 3000, sea: false, fields: 0.8 },
+  catalan: { grass: [104, 110, 60], dry: 0.8, terrain: [118, 112, 70], hills: 34, kinds: ['umbrella', 'oak', 'cypress', 'umbrella'], count: 3000, sea: false, fields: 0.8,
+    // a clear Catalan early afternoon: a higher, warmer sun and much more sky fill, so nothing in shade goes to black
+    day: { elev: 49, az: 128, sun: 4.3, sunCol: [1.0, 0.94, 0.83], hemi: 0.95, env: 1.35, cover: 0.24, fogD: 0.00034, fog: [0.6, 0.69, 0.8], hor: [0.58, 0.69, 0.82], zen: [0.05, 0.17, 0.47] } },
   // lush Belgian Ardennes: towering dark spruces, pines, European beeches and deep wooded valleys
   ardennes: { grass: [56, 86, 42], dry: 0.14, terrain: [46, 74, 35], hills: 110, kinds: ['spruce', 'spruce', 'pine', 'beech', 'oak'], count: 10500, sea: false, town: false, tightForest: true, fields: 0.2 },
 };

@@ -31,7 +31,7 @@ const shader = /* glsl */`
   vec4 chip = texture2D(stone, uvM*.141)-.5;
   float dust = texture2D(stone,uvM*vec2(.0012,.006)).g-.5;
   float seam = mark(mod(d+.73,3.21)-1.605,.012);
-  float wear = chip.r*.24+chip.g*.087+dust*.071;
+  float wear = chip.r*.34+chip.g*.12+dust*.1;
   wear += .075*(texture2D(stone,uvM*.0125).g-.5);
   vec3 ink = vec3(.80,.785,.735);
   vec3 red = vec3(.77,.014,.036);
@@ -40,10 +40,10 @@ const shader = /* glsl */`
   float tyre = abs(delta+wander)-.81;
   float tread = exp(-6.*tyre*tyre);
   float skid = texture2D(stone,vec2(s*.00032,d*.037)).r-.5;
-  float shade = broad*(.13+.11*dust)+tread*(.225+.28*skid);
+  float shade = broad*(.2+.13*dust)+tread*(.26+.3*skid);
   shade += .052*exp(-.128*delta*delta)*texture2D(stone,uvM*vec2(.003,.12)).r;
   float fine = texture2D(stone,uvM*vec2(.002,.064)).g-.5;
-  vec3 paint = vec3(.135,.136,.135);
+  vec3 paint = vec3(.094,.092,.09);
   if(faceCode<.5) {
     // Coarse resurfacing panels, joint lines, rubber, fine longitudinal scuffs
     // and loose rubber away from the two wheel paths.
@@ -89,7 +89,7 @@ const shader = /* glsl */`
     float scuff=texture2D(stone,uvM*vec2(.015,.142)).r;
     paint=mix(paint,vec3(.151,.14,.13),smoothstep(.61,.88,scuff)*broad*.68);
   } else if(faceCode<3.5) {
-    paint=vec3(.206,.202,.19);
+    paint=vec3(.17,.166,.158)*(1.+.5*chip.r+.16*dust);
     if(d<0. && s<215.) paint=vec3(.012,.38,.52);
     if(d>0. && s>3200. && s<${pit.entry}.) {
       paint=vec3(.014,.265,.146);
@@ -184,12 +184,12 @@ const shader = /* glsl */`
       if(d>${pit.wall} && lineDist<.48) paint=lineDist<.245?ink:vec3(.028);
     }
   } else if(faceCode<4.5) {
-    paint=vec3(.09,.168,.047)*turf(worldXZ);
+    paint=vec3(.082,.15,.04)*turf(worldXZ);
     shade=0.; wear=0.;
   } else if(faceCode<5.5) {
     float gravel=texture2D(stone,worldXZ*.215).b-.51;
-    paint=vec3(.565,.433,.298);
-    wear+=.76*gravel+.12*dust+.05*sin(s*4.+4.*dust);
+    paint=vec3(.5,.37,.24)*(1.+.22*(texture2D(stone,worldXZ*.011).g-.5));
+    wear+=.9*gravel+.16*dust+.07*sin(s*4.+4.*dust);
   } else if(faceCode<6.5) paint=red;
   else if(faceCode<7.5) paint=vec3(.017,.044,.19);
   else paint=vec3(.009,.335,.137);

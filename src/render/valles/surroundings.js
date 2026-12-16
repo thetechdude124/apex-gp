@@ -40,7 +40,7 @@ export function landscape(group,kit,stone) {
   const vertices=new T.BufferAttribute(new Float32Array(w*h*3),3);
   const colors=new T.BufferAttribute(new Float32Array(w*h*3),3);
   const indices=new Uint32Array((w-1)*(h-1)*6);
-  const meadow=new T.Color(0x627a40),grass=new T.Color(0x3f6638),color=new T.Color();
+  const meadow=new T.Color(0x7a8446),grass=new T.Color(0x3d6a34),color=new T.Color();
   const {rng}=kit;
   let n=0;
   for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
@@ -108,8 +108,12 @@ export function skyline(group,night) {
       const x=Math.cos(a)*radius,z=Math.sin(a)*radius;
       const k=v.length/3;
       v.push(x,-150,z,x,y,z);
-      const color=new T.Color((night?[0x080f19,0x0f1726,0x192636]:[0x3e523a,0x556955,0x647477])[layer]);
-      c.push(color.r*.4,color.g*.4,color.b*.4,color.r,color.g,color.b);
+      // Daylight hills: wooded slopes broken by drier, paler patches, each ridge hazier and bluer than the one in front,
+      // and a foot that fades into the haze, not into black.
+      const color=new T.Color((night?[0x080f19,0x0f1726,0x192636]:[0x5f7858,0x7d9388,0x9aacb8])[layer]);
+      const patch=night?1:.86+.14*Math.sin(41*a+layer*2)+.1*Math.sin(97*a+1.3*layer)+.06*Math.sin(233*a);
+      const foot=night?.4:.78+layer*.08;
+      c.push(color.r*foot,color.g*foot,color.b*foot,color.r*patch,color.g*patch*(night?1:.97+.03*patch),color.b*(night?1:patch*.96));
       if(i)idx.push(k-2,k-1,k,k,k-1,k+1);
     }
   }
