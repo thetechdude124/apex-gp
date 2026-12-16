@@ -31,7 +31,7 @@ const shader = /* glsl */`
   vec4 chip = texture2D(stone, uvM*.141)-.5;
   float dust = texture2D(stone,uvM*vec2(.0012,.006)).g-.5;
   float seam = mark(mod(d+.73,3.21)-1.605,.012);
-  float wear = chip.r*.34+chip.g*.12+dust*.1;
+  float wear = chip.r*.12+chip.g*.07+dust*.09;
   wear += .075*(texture2D(stone,uvM*.0125).g-.5);
   vec3 ink = vec3(.80,.785,.735);
   vec3 red = vec3(.77,.014,.036);
@@ -51,7 +51,7 @@ const shader = /* glsl */`
   float tarmac = 0.;
   if(faceCode<.5) {
     tarmac = 1.;
-    paint *= mix(1.,stones,.85)*(.55+.45*coarse)*(.8+.4*blotch);
+    paint *= mix(1.,stones,.3)*(.86+.14*coarse)*(.88+.24*blotch);
     // Coarse resurfacing panels, joint lines, rubber, fine longitudinal scuffs
     // and loose rubber away from the two wheel paths.
     float old = smoothstep(923.,928.,s)-smoothstep(1650.,1655.,s);
@@ -97,7 +97,7 @@ const shader = /* glsl */`
     paint=mix(paint,vec3(.151,.14,.13),smoothstep(.61,.88,scuff)*broad*.68);
   } else if(faceCode<3.5) {
     tarmac = .8;
-    paint=vec3(.17,.166,.158)*(1.+.16*dust)*mix(1.,stones,.8)*(.6+.4*coarse)*(.82+.36*blotch);
+    paint=vec3(.17,.166,.158)*(1.+.16*dust)*mix(1.,stones,.28)*(.88+.12*coarse)*(.9+.2*blotch);
     if(d<0. && s<215.) paint=vec3(.012,.38,.52);
     if(d>0. && s>3200. && s<${pit.entry}.) {
       paint=vec3(.014,.265,.146);
@@ -225,7 +225,7 @@ function roadMaterial(stone,speed) {
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
         if(tarmac>0.) {
           // the stones stand proud of the bitumen (the surface has no texture coordinates: build the frame from the lap coordinates)
-          vec3 stoneN=texture2D(aspNormal,uvM/7.).xyz*2.-1.; stoneN.xy*=.5*tarmac*(1.-.7*tread*step(faceCode,.5));
+          vec3 stoneN=texture2D(aspNormal,uvM/7.).xyz*2.-1.; stoneN.xy*=.22*tarmac*(1.-.7*tread*step(faceCode,.5));
           vec3 q0=dFdx(-vViewPosition), q1=dFdy(-vViewPosition); vec2 st0=dFdx(uvM), st1=dFdy(uvM);
           vec3 q1p=cross(q1,normal), q0p=cross(normal,q0);
           vec3 tT=q1p*st0.x+q0p*st1.x, tB=q1p*st0.y+q0p*st1.y;

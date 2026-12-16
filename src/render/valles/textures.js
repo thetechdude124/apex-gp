@@ -64,8 +64,8 @@ export const turfGLSL=/* glsl */`
     // lush and thin growth over tens of metres, with dry straw-coloured patches
     float growth=texture2D(macroMap,p*.0083+.37).r, patchy=texture2D(macroMap,mat2(.34,.94,-.94,.34)*p*.061+.11).r;
     float dry=smoothstep(.5,.78,growth*.55+patchy*.45)*.34;
-    vec3 c=hue*(1.+.2*cut+.2*clumps)*(.9+.4*broad+.24*tufts);
-    c*=mix(1.,fine,.6)*mix(1.,mid,.45)*(.76+.48*(growth*.6+patchy*.4));
-    return mix(c,c*vec3(1.5,1.18,.72),dry);
+    vec3 c=hue*(1.+.16*cut+.1*clumps)*(.94+.3*broad+.14*tufts);
+    c*=mix(1.,fine,.34)*mix(1.,mid,.22)*(.84+.32*(growth*.6+patchy*.4));
+    return mix(c,c*vec3(1.32,1.12,.78),dry*.55);
   }
 `;
