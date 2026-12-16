@@ -30,7 +30,7 @@ The measurements are described per circuit in the [main README](README.md#circui
 | --- | --- | --- | --- |
 | [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) v1.0, voice `bm_george` | The race engineer's voice. The clips are the model's output, pitched down 5%. The model itself is not distributed. | `assets/radio/` | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
-Nine engine sound banks in `assets/sound/` are derived from onboard recordings. Their sources are described in the [recording notes](sound/README.md#audio-source-provenance-and-construction). No licence for those recordings is recorded in this repository, and redistribution rights for them have not been established.
+Engine sounds are synthesized in the browser by the game's own engine model. Sound banks built from onboard recordings were used until build 43 and have been removed because redistribution rights for those recordings were never established. The project's own licence is in [LICENSE](LICENSE).
 
 ## Designs
 

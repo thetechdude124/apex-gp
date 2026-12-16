@@ -98,25 +98,9 @@ test('with the modelled voices running, no oscillator engine or turbo noise loop
   assert.equal(ctx.count('Oscillator'), 0);
   assert.equal(audio.turboAir, null);
   assert.equal(ctx.count('BufferSource'), loops + 4 * 4); // four air and road loops a voice, nothing else
-  assert.equal(worklets(ctx).filter((n) => n.name === 'apex-f2').length, 2);
-  // the F2 processor is handed the blend covariances: it does not measure them on the audio thread
-  const rows = worklets(ctx).find((n) => n.name === 'apex-f2').options.processorOptions.bank.layers.flat();
-  assert.ok(rows.every((r) => r.cross.length === rows.length && r.cross.every(Number.isFinite)));
+  // every voice is the synthesized engine: no recorded bank is loaded
+  assert.ok(worklets(ctx).length >= 3 && worklets(ctx).every((n) => n.name === 'apex-engine' && !n.options.processorOptions.bank));
   audio.silence();
-});
-
-test('the F2 bank measures the same blend covariances the processor would', async () => {
-  const file = readFileSync(new URL('../assets/sound/f2.bin', import.meta.url));
-  const bank = decodeF2Bank(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
-  const pre = bank.layers.flat().map((r) => r.cross);
-  for (const r of bank.layers.flat()) delete r.cross;
-  let Processor;
-  globalThis.AudioWorkletProcessor = class { port = {}; };
-  globalThis.sampleRate = 48000;
-  globalThis.registerProcessor = (name, type) => { Processor = type; };
-  await import('../src/sound/f2-worklet.js');
-  const node = new Processor({ processorOptions: { bank, seed: 5, start: { rpm: 3000, load: 0 } } });
-  assert.deepEqual(node.rows.map((r) => r.cross), pre);
 });
 
 test('a browser without AudioWorklet builds the oscillator engine only for a slot that has to sound', () => {

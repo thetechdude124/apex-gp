@@ -1878,6 +1878,7 @@ function updateProbe(dt, mayDraw) {
 // carries on from there as if the last ten seconds had not happened.
 function startRewind() {
   if (rewind || podium || !race.racing || (player.finishedAt != null && !player.dnf) || dsqResults || race.quali?.done) return;
+  if (race.quali) { hud.toast('NO FLASHBACK IN QUALIFYING', 'warn'); return; } // one lap means one lap
   if (snaps.length < 8) { hud.toast('FLASHBACK: NOTHING TO REWIND YET', 'warn'); return; }
   let to = 0;
   for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i].t <= race.time - 10) { to = i; break; }

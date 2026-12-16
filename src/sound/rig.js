@@ -107,6 +107,11 @@ function onboardSource({ model, bank, engine }) {
 
 export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js', import.meta.url) }) {
   let bank = null;
+  // Every engine is synthesized. The recorded banks that some voices used were built from other people's
+  // recordings and are not shipped; their loaders stay only so a bank made from our own recordings can be
+  // switched back on here.
+  const RECORDED = false;
+  if (!RECORDED && voice.onboard) voice = { ...voice, onboard: false };
   const source = voice.onboard && onboardSource(voice.onboard);
   if (source) {
     try {

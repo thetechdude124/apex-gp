@@ -73,6 +73,8 @@ export class Race {
     this.pitAssist = opts.pitAssist !== 'off' && opts.pitAssist !== false;
     this.pitRule = this.isTimeTrial ? 'optional' : this.mode === 'race' ? (opts.pits ?? 'off') : 'off';
     if (this.pitRule === 'required' && this.laps < 3) this.pitRule = 'optional';
+    // Weather that changes mid-race needs a tyre change to be possible: with stops switched off they become optional.
+    if (this.pitRule === 'off' && this.mode === 'race' && (this.weatherPlan === 'raining' || this.weatherPlan === 'drying')) this.pitRule = 'optional';
     // tyre life is scaled to the race distance; with pit stops switched off every set lasts the race
     this.wearLaps = Math.max(this.laps, 5) * (this.pitRule === 'off' ? 1.8 : 1);
     this.lightsT = 0;

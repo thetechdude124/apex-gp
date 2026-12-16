@@ -63,7 +63,9 @@ test('the one-stop rule still announces the stop and the penalty for missing it'
 });
 
 test('with pit stops off the weather call does not send the player to the pits', () => {
-  const { race, e } = session({ pits: 'off', weather: 'raining' });
+  // (changing weather now makes stops optional in the race itself; the HUD still must not relay a pit call when the rule is off)
+  assert.equal(session({ pits: 'off', weather: 'raining' }).race.pitRule, 'optional');
+  const { race, e } = session({ pits: 'off' });
   assert.equal(race.pitRule, 'off');
   race.events.push({ t: 0, type: 'warn', text: 'RAIN: PIT FOR WET TYRES' });
   const off = shown(race, e);
