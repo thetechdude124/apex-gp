@@ -9,7 +9,7 @@ import { floodlights } from './lighting.js';
 
 export function buildValles(root, T, limited=true, night=false) {
   const mesh = T.pavement();
-  const stone = aggregate(), assets = kit(root);
+  const stone = aggregate(), assets = kit(root, night);
   const speed = limited ? Math.round(T.pit.speed*3.6) : null;
   const track = addPavement(root, mesh, stone, speed);
   trackside(root, assets, mesh);

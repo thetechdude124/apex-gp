@@ -41,8 +41,9 @@ function spectators(rng) {
   return new T.MeshLambertMaterial({map,side:T.DoubleSide});
 }
 
-function seating(kit) {
+function seating(kit,night) {
   const {box,beam,picture,rng}=kit, crowd=spectators(rng);
+  if(!night) crowd.emissiveIntensity=.36; // (a crowd under a roof in daylight is in open shade, not in the dark)
   for(const [start,end,side,rows,h,roof,gap] of stands) {
     const count=start===22?3:Math.max(1,Math.round((end-start)/17)),main=start===3815;
     const step=(end-start)/count;
@@ -260,7 +261,7 @@ function rooftop(kit) {
 }
 
 export function venue(kit,night) {
-  seating(kit);paddock(kit,night);rooftop(kit);
+  seating(kit,night);paddock(kit,night);rooftop(kit);
   const {box,beam,picture,label}=kit;
   for(let i=0;i<17;i++) {
     const s=3609+i*6,p=site(s,-verge(s,-1).wall-2);

@@ -37,7 +37,7 @@ export function trees(kit) {
         for(let i=0;i<125;i++) {
           const u=(rand()+rand()+rand()-1.5)*35*scale,v=(rand()+rand()-1)*30*scale;
           const l=24+34*lit-v*.42+rand()*12;
-          ctx.fillStyle='hsl('+(70+rand()*27)+',33%,'+l+'%)';
+          ctx.fillStyle='hsl('+(74+rand()*30)+','+(38+rand()*14)+'%,'+l+'%)';
           ctx.beginPath();ctx.ellipse(x+u,y+v,scale*(1+rand()*7),scale*(2+rand()*3),rand()*2,0,Math.PI*2);ctx.fill();
         }
       }
@@ -46,17 +46,20 @@ export function trees(kit) {
     // A crown is a rounded mass lit from above, not three flat boards. Lighting each plane by its own
     // facing left every plane turned from the sun black; light them all as an upward-facing canopy.
     mat.onBeforeCompile=shader=>{
+      // darker and cooler under the crown, sunlit and warmer on top: the shading a round mass of leaves has
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n diffuseColor.rgb*=mix(vec3(.5,.56,.6),vec3(1.2,1.16,1.),smoothstep(.12,.95,vMapUv.y));');
       shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
         '#include <normal_fragment_begin>\n normal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.)*.85+normal*.15);');
     };
-    mat.customProgramCacheKey=()=>'valles-canopy';
+    mat.customProgramCacheKey=()=>'valles-canopy-2';
     return mat;
   });
   const id=new T.Quaternion();
   return (x,y,z,buried)=>{
     const pine=rng()>.31, height=pine?7+rng()*10:4+rng()*5;
     const radius=height*(pine?.28+rng()*.18:.39);
-    const color=[0x859377,0xa6af83,0x7d906e,0xa4a582,0x87947f][Math.floor(rng()*5)];
+    const color=[0x7f9a62,0xa2b472,0x70905a,0x9dab6c,0x7d9868][Math.floor(rng()*5)];
     const width=radius*2.6,depth=height*(pine?.85:1.22);
     // Use larger tiles for the two trunk batches, keeping crowns independently culled.
     place(buried?rooted:bark,solid,[x,y+height*.39,z],id,[height*.023,height*.8,height*.023],0x554536,true,240);

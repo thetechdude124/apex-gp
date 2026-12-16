@@ -22,9 +22,15 @@ export function local(p,x,y,z) {
 }
 
 // Instance static architecture by spatial tile and material, retaining culling.
-export function kit(group) {
+export function kit(group, night=false) {
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry();
   const solid=new T.MeshLambertMaterial(), batches=new Map(), art=new Map();
+  // By day, light bouncing off the ground and the stands opposite keeps shaded concrete and steel readable.
+  if(!night) solid.onBeforeCompile=sh=>{
+    sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(.105,.1,.092);');
+  };
+  if(!night) solid.customProgramCacheKey=()=>'valles-solid-day';
   const light=new T.MeshBasicMaterial({toneMapped:false});
   // Local fill from the strip lights in the covered work bays.
   const indoor=new T.MeshLambertMaterial();
