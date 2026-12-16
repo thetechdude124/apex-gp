@@ -36,13 +36,21 @@ export function trees(kit) {
         const scale=.56+rand()*.63;
         for(let i=0;i<125;i++) {
           const u=(rand()+rand()+rand()-1.5)*35*scale,v=(rand()+rand()-1)*30*scale;
-          const l=13+33*lit-v*.42+rand()*12;
+          const l=24+34*lit-v*.42+rand()*12;
           ctx.fillStyle='hsl('+(70+rand()*27)+',33%,'+l+'%)';
           ctx.beginPath();ctx.ellipse(x+u,y+v,scale*(1+rand()*7),scale*(2+rand()*3),rand()*2,0,Math.PI*2);ctx.fill();
         }
       }
     });
-    return new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.36});
+    const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.36});
+    // A crown is a rounded mass lit from above, not three flat boards. Lighting each plane by its own
+    // facing left every plane turned from the sun black; light them all as an upward-facing canopy.
+    mat.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\n normal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.)*.85+normal*.15);');
+    };
+    mat.customProgramCacheKey=()=>'valles-canopy';
+    return mat;
   });
   const id=new T.Quaternion();
   return (x,y,z,buried)=>{

@@ -184,7 +184,7 @@ const shader = /* glsl */`
       if(d>${pit.wall} && lineDist<.48) paint=lineDist<.245?ink:vec3(.028);
     }
   } else if(faceCode<4.5) {
-    paint=vec3(.118,.213,.059)*turf(worldXZ);
+    paint=vec3(.09,.168,.047)*turf(worldXZ);
     shade=0.; wear=0.;
   } else if(faceCode<5.5) {
     float gravel=texture2D(stone,worldXZ*.215).b-.51;

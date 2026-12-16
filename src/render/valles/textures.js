@@ -57,6 +57,6 @@ export const turfGLSL=/* glsl */`
     float blades=texture2D(stone,p/5.2).a-.5;
     float cut=smoothstep(-.45,.45,sin(field.x*.69+.15*broad+.038*tufts))-.5;
     vec3 hue=vec3(1.)+vec3(.34,.185,.055)*broad+vec3(.17,.135,.07)*tufts;
-    return hue*(1.+.104*cut+.127*clumps+.49*blades);
+    return hue*(1.+.15*cut+.2*clumps+.62*blades)*(.9+.34*broad);
   }
 `;

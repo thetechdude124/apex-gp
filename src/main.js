@@ -96,6 +96,9 @@ const pickQuality = (q) => {
   if (q === 'auto' || !QUALITY[q]) { autoLevel ??= weakGpu ? 'low' : 'high'; return QUALITY[autoLevel]; }
   return QUALITY[q];
 };
+// The picture is never traded away cheaply: resolution only drops when the frame rate is clearly low (under 48),
+// never below three quarters, and AUTO steps down one preset at most (to Medium), never to Low by itself.
+const MIN_SCALE = 0.75;
 const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, slow: 0, told: false, fixed: +FXQ.get('rs') || 0 };
 if (dyn.fixed) dyn.scale = dyn.fixed;
 function applyRenderScale() {
@@ -119,7 +122,7 @@ function adaptResolution(now) {
   // it back (the browser is capping frames: battery saver, Low Power Mode, a 30 Hz display; or the
   // slow part is not the graphics chip). The blur would cost sharpness for nothing, so the full
   // picture comes back and the scaler, and AUTO's preset drop, stand down for this visit.
-  if (dyn.probe && dyn.scale <= 0.6) {
+  if (dyn.probe && dyn.scale <= MIN_SCALE) {
     const before = dyn.probe; dyn.probe = 0;
     if (fps < before * 1.12) {
       dyn.scale = 1; dyn.capped = true; dyn.bad = dyn.good = dyn.slow = 0;
@@ -128,10 +131,10 @@ function adaptResolution(now) {
     }
   }
   if (dyn.capped) return;
-  if (fps < 54 && dyn.scale > 0.6) {
+  if (fps < 48 && dyn.scale > MIN_SCALE) {
     dyn.good = 0;
     if (++dyn.bad < 2) return; // one slow window can be a shader compile or a loading hitch
-    dyn.scale = Math.max(0.6, dyn.scale * (fps < 40 ? 0.8 : 0.9));
+    dyn.scale = Math.max(MIN_SCALE, dyn.scale * (fps < 36 ? 0.85 : 0.92));
     if (dyn.scale >= 0.999 || !dyn.probe) dyn.probe = fps; // the frame rate the descent started from
     // a step up that had to be taken straight back is not retried for a long while
     dyn.bad = 0; dyn.block = now - (dyn.upAt || -1e9) < 20000 ? 400 : 45;
@@ -141,16 +144,16 @@ function adaptResolution(now) {
   }
   dyn.bad = 0;
   // Already at the lowest resolution and still slow: say so once, and leave the choice to the player.
-  if (fps < 45 && dyn.scale <= 0.6 && quality !== QUALITY.low && running && !paused && cfg.get('quality') === 'auto' && ++dyn.slow >= 3) {
+  if (fps < 40 && dyn.scale <= MIN_SCALE && quality === QUALITY.high && running && !paused && cfg.get('quality') === 'auto' && ++dyn.slow >= 4) {
     // AUTO: one preset down, and start that one at full resolution again
-    autoLevel = quality === QUALITY.high ? 'med' : 'low'; quality = QUALITY[autoLevel]; dyn.slow = 0;
-    dyn.scale = 0.85; onResize(); applyWorldQuality();
+    autoLevel = 'med'; quality = QUALITY[autoLevel]; dyn.slow = 0;
+    dyn.scale = 0.9; onResize(); applyWorldQuality();
     hud.toast(`GRAPHICS LOWERED TO ${autoLevel === 'med' ? 'MEDIUM' : 'LOW'} FOR A SMOOTHER FRAME RATE`, 'warn');
-  } else if (fps < 45 && dyn.scale <= 0.6 && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
+  } else if (fps < 40 && dyn.scale <= MIN_SCALE && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
     dyn.told = true;
     hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN SETTINGS (ESC)`, 'warn');
-  } else if (fps >= 45) dyn.slow = 0;
-  if (fps >= 58.5 && dyn.scale < 1 && dyn.block <= 0) {
+  } else if (fps >= 40) dyn.slow = 0;
+  if (fps >= 56 && dyn.scale < 1 && dyn.block <= 0) {
     if (++dyn.good >= 6) { dyn.scale = Math.min(1, dyn.scale / 0.93); dyn.good = 0; if (dyn.scale >= 1) dyn.probe = 0; dyn.block = 20; dyn.upAt = now; applyRenderScale(); }
   } else dyn.good = 0;
   window.__renderScale = dyn.scale;

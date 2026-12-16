@@ -40,7 +40,7 @@ export function landscape(group,kit,stone) {
   const vertices=new T.BufferAttribute(new Float32Array(w*h*3),3);
   const colors=new T.BufferAttribute(new Float32Array(w*h*3),3);
   const indices=new Uint32Array((w-1)*(h-1)*6);
-  const meadow=new T.Color(0x71894a),grass=new T.Color(0x497341),color=new T.Color();
+  const meadow=new T.Color(0x627a40),grass=new T.Color(0x3f6638),color=new T.Color();
   const {rng}=kit;
   let n=0;
   for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
