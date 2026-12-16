@@ -68,6 +68,22 @@ const MIX_CADILLAC = Object.fromEntries(Object.entries(MIX_MEASURED).map(([cam, 
   }[cam];
   return [cam, { ...mix, g: [inside, 0, outside, ...mix.g.slice(3)], boom: 0 }];
 }));
+// A race voice with a tone map is one microphone's worth of engine: exhaust, intake, block and turbo are summed in
+// these proportions (the roof camera's balance), corrected by the map, and then placed by MIX_MEASURED.
+const PREMIX = { open: [0.85, 1.0, 0.35, 1.0], closed: [0.75, 0.6, 0.3, 0.8] };
+// The tone map: for each band, the correction in dB at three engine speeds, with the throttle open and shut.
+// The level of the engine against revs and load is in it too. Values were fitted so that the octave levels of the
+// synthesized engine sit where an onboard microphone hears them; they are settings of eight ordinary filters.
+export const TONE_HZ = [63, 125, 250, 500, 1000, 2000, 4000, 8000], TONE_RF = [0.5, 0.72, 0.93];
+export function toneGains(tone, rf, load, out = []) {
+  const x = rf <= TONE_RF[0] ? 0 : rf >= TONE_RF[2] ? 2 : rf < TONE_RF[1] ? (rf - TONE_RF[0]) / (TONE_RF[1] - TONE_RF[0]) : 1 + (rf - TONE_RF[1]) / (TONE_RF[2] - TONE_RF[1]);
+  const i = Math.min(1, Math.floor(x)), f = x - i, w = Math.max(0, Math.min(1, load)) ** (tone.curve ?? 0.6);
+  for (let b = 0; b < TONE_HZ.length; b++) {
+    const pull = tone.pull[i][b] + (tone.pull[i + 1][b] - tone.pull[i][b]) * f, coast = tone.coast[i][b] + (tone.coast[i + 1][b] - tone.coast[i][b]) * f;
+    out[b] = Math.round((coast + (pull - coast) * w) * 10) / 10;
+  }
+  return out;
+}
 export const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
 
 let noiseBuf = null;
@@ -126,7 +142,8 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
     }
   }
   if (!bank) await loadWorklet(ctx, voice.measured ? new URL('./orders-worklet.js', workletUrl) : workletUrl);
-  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : bank || voice.measured ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
+  const tone = !bank && !voice.measured && voice.tone;
+  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : bank || voice.measured || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
   if (bank && voice.onboard.finalTeeth) v.trans = { ...v.trans, finalTeeth: voice.onboard.finalTeeth };
@@ -140,23 +157,29 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   const split = ctx.createChannelSplitter(5);
   node.connect(split);
   const G = (val = 0) => { const g = ctx.createGain(); g.gain.value = val; return g; };
-  const F = (type, f, q = 0.7, gain = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = gain; return b; };
+  // (filter settings here move every frame, with the speed, the revs and the distance: they are worked out once per block, not once per sample)
+  const F = (type, f, q = 0.7, gain = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = gain; b.frequency.automationRate = b.gain.automationRate = 'k-rate'; return b; };
   const bus = G(1), master = G(0);
   // engine channels
   const ch = [0, 1, 2, 3, 4].map(() => G(0));
-  const exLp = F('lowpass', 8000, 0.5), boom = F('peaking', 115, 1.1, 0);
+  const exLp = F('lowpass', 8000, 0.5), boom = F('peaking', 115, 1.1, 0), eq = [], eqDb = [], lean = G(1);
   if (bank) {
     // Route both onboard microphones through the same camera filters.
     const stereo = ctx.createChannelMerger(2);
     split.connect(stereo, 0, 0);
     split.connect(stereo, 1, 1);
     stereo.connect(exLp);
+  } else if (tone) {
+    const pre = tone.mix || PREMIX[car.closed ? 'closed' : 'open'];
+    for (const hz of TONE_HZ) { const f = F('peaking', hz, 1.41, 0); eq.at(-1)?.connect(f); eq.push(f); }
+    [0, 1, 2, 4].forEach((c, i) => { const g = G(pre[i]); split.connect(g, c); g.connect(eq[0]); });
+    eq.at(-1).connect(lean).connect(exLp);
   } else {
     split.connect(exLp, 0);
     split.connect(ch[1], 1);
   }
   exLp.connect(boom).connect(ch[0]);
-  for (let i = 2; i < 5; i++) split.connect(ch[i], i);
+  for (let i = tone ? 3 : 2; i < (tone ? 4 : 5); i++) split.connect(ch[i], i);
   for (const c of ch) c.connect(bus);
   // air and road
   const srcs = [], src = (offset) => { const s = ctx.createBufferSource(); s.buffer = noise(ctx); s.loop = true; s.start(0, offset); srcs.push(s); return s; };
@@ -224,6 +247,11 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
       if (gone) return;
       const rpm = s.rpm * scale, rps = rpm / 60, wheel = s.speed / (2 * Math.PI * WHEEL_R), tr = v.trans;
       T(P('rpm'), rpm, 0.012); T(P('load'), s.throttle, 0.012); T(P('cut'), s.cut ? 1 : 0, 0.002);
+      if (tone) {
+        toneGains(tone, rpm / v.rpmMax, s.throttle, eqDb); for (let b = 0; b < eq.length; b++) T(eq[b].gain, eqDb[b], 0.02);
+        // (how much of the engine is still heard through the ignition cut of an upshift is the car's)
+        if (tone.fill) T(lean.gain, s.cut ? 10 ** (tone.fill / 20) : 1, 0.01);
+      }
       T(P('drive'), s.drive ?? 0, 0.02); T(P('regen'), s.regen ?? 0, 0.03); T(P('pitch'), s.pitch ?? 1, 0.03);
       if (bank && source.name === 'marlow') {
         // Input shaft and crown wheel tracks measured independently.
@@ -258,12 +286,17 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
         node.port.postMessage(dir > 0 ? 'up' : 'down');
         return;
       }
-      const k = mix.g[3], body = mix.g[2] + 0.2;
-      if (k) {
-        burst('bandpass', dir > 0 ? 2100 : 1700, 0, 1.4, 0.25 * k, 0.045, 0.002);
-        thud(dir > 0 ? 150 : 120, 55, 0.21 * body, 0.07);
+      // The dogs going home: a tick and a knock, kept well under the engine. Nothing here stands in for the engine:
+      // the gap of an upshift is its ignition cut, and the blip of a downshift is the engine itself, revs and
+      // throttle rising together (the game opens the throttle for it).
+      const k = mix.g[3] * (v.shift?.clack ?? 0.6), body = (tone ? 0.5 : mix.g[2] + 0.2) * (v.shift?.thud ?? 0.6);
+      if (k > 0.001) burst('bandpass', dir > 0 ? 2100 : 1700, 0, 1.4, 0.25 * k, 0.03, 0.002);
+      if (k && body > 0.001) thud(dir > 0 ? 150 : 120, 55, 0.21 * body, 0.06);
+      // how far the blip stands out of the overrun differs from car to car: the engine's own level is leaned on for a moment
+      if (dir < 0 && tone && v.shift?.blip) {
+        const t = ctx.currentTime;
+        lean.gain.cancelScheduledValues(t); lean.gain.setTargetAtTime(10 ** (v.shift.blip / 20), t, 0.012); lean.gain.setTargetAtTime(1, t + 0.1, 0.035);
       }
-      if (dir < 0) burst('lowpass', 500, 220, 0.6, 0.22 * mix.g[0], 0.11, 0.008);
     },
     // parked: silent and not computing, but ready to be handed to another car at once
     sleep() { if (gone) return; master.gain.setTargetAtTime(0, ctx.currentTime, 0.03); setTimeout(() => { if (asleep) node.port.postMessage('sleep'); }, 200); asleep = true; },

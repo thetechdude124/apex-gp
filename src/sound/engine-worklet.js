@@ -49,10 +49,14 @@ class Engine extends AudioWorkletProcessor {
     this.cutK = pole(230);
     this.gearK = pole(65);
     this.tickDecay = Math.exp(-1 / (.00053 * sampleRate));
+    // A voice may trim the pressure of each cylinder (the pattern sets how strong the orders below the firing
+    // frequency are) and pull its runner lengths toward their mean, without touching the crank it was built on.
+    const runner = voice.cyl.reduce((sum, c) => sum + c[3], 0) / voice.cyl.length, travel = voice.travel ?? 1;
     this.cyl = voice.cyl.map(([angle, bank, pressure, ms], i) => ({
-      angle: angle / 720, bank, pressure, runner: ms * .001, age: 1, width: 0, amp: 0, drift: 0,
+      angle: angle / 720, bank, pressure: voice.press?.[i] ?? pressure, runner: (runner + (ms - runner) * travel) * .001,
+      age: 1, width: 0, amp: 0, drift: 0,
       // Different paths through the block to the microphone.
-      coupling: [1.65, .62, .82, 1.26, .45, 1.12, .75, 1.43][i],
+      coupling: 1 + ([1.65, .62, .82, 1.26, .45, 1.12, .75, 1.43][i] - 1) * (voice.lump ?? 1),
     }));
     const ex = voice.ex;
     this.pipes = ex.pipeMs.map(ms => ({
@@ -113,11 +117,12 @@ class Engine extends AudioWorkletProcessor {
   fire(c, cyclesPerSec, overshoot, rf) {
     const { pulse, overrun } = this.v, load = this.load;
     const idle = clamp((.5 - rf) * 6) * (1 - load);
-    const coast = Math.max(0, -this.drive);
-    let a = .18 + .06 * idle + .82 * Math.sqrt(load) + .18 * this.attack;
+    const coast = Math.max(0, -this.drive), scatter = pulse.scatter ?? 1;
+    const base = pulse.coast ?? .18;
+    let a = base + .06 * idle + (1 - base) * Math.sqrt(load) + .18 * this.attack;
     let width = pulse.width + pulse.ms * .001 * cyclesPerSec;
     if (this.cut > .5) {
-      a *= .07;
+      a *= pulse.cut ?? .07;
     } else if (load < .1 && rf > .43) {
       // Weak pumping pulses on the overrun. A few stronger, closely spaced
       // firings as residual charge burns off, then just the driveline.
@@ -130,12 +135,12 @@ class Engine extends AudioWorkletProcessor {
         this.afterfire--;
         a += overrun.level * (.8 + .35 * this.rand()) * (.4 + .6 * this.lift);
         width *= .68;
-      } else if (this.rand() < -.35) a *= .21;
+      } else if (this.rand() < -.35) a *= 1 - (overrun.skip ?? .79);
     }
     c.drift += (this.rand() - c.drift) * .38;
-    c.amp = a * c.pressure * (1 + .49 * c.drift + (pulse.jitter + .15 * idle) * this.rand());
-    c.width = width * (1 + .115 * this.rand());
-    c.age = overshoot - c.runner * cyclesPerSec - (.013 + .006 * idle) * (1 + this.rand());
+    c.amp = a * c.pressure * (1 + (pulse.drift ?? .49) * c.drift + (pulse.jitter + .15 * idle) * this.rand());
+    c.width = width * (1 + .115 * scatter * this.rand());
+    c.age = overshoot - c.runner * cyclesPerSec - (.013 + .006 * idle) * (1 + scatter * this.rand());
     this.tick = .42 + .37 * c.amp;
   }
 
@@ -187,20 +192,22 @@ class Engine extends AudioWorkletProcessor {
     }
     this.lift *= Math.exp(-dt / this.v.overrun.hold);
     this.popGap -= dt;
-    this.attack = Math.max(this.attack * Math.exp(-dt / .083), loadT - this.load, this.cut - cutT);
+    // (how hard the exhaust barks as the throttle opens, and as the ignition comes back after a shift, is the voice's)
+    const snap = this.v.pulse.snap ?? 1, rebound = this.v.pulse.rebound ?? 1;
+    this.attack = Math.max(this.attack * Math.exp(-dt / .083), snap * (loadT - this.load), rebound * (this.cut - cutT));
     const rf = clamp(this.rpm / this.v.rpmMax);
     const [l0, l1, l2] = ex.lp;
     const lp = pole(l0 + l1 * this.load + l2 * rf);
-    const wobble = .25 + .52 * clamp((.52 - rf) * 5) * (1 - this.load);
+    const wobble = (.25 + .52 * clamp((.52 - rf) * 5) * (1 - this.load)) * (pulse.wobble ?? 1);
     const spoolTarget = tb ? Math.max(loadT * clamp((rf - .32) * 2.4), tb.held * rf) : 0;
     const releaseK = tb ? Math.exp(-1 / (sr * (tb.type === 'flutter' ? .24 : .12))) : 0;
     const [pipeL, pipeR] = this.pipes;
-    const response = this.v.response ?? 0;
+    const response = this.v.response ?? 0, churn = ex.churn ?? 1;
     // The pressure surge after a shift is short. Let it fall away even
     // while the driver keeps the pedal down through the next gear.
     if (this.runner) {
       this.recovery = Math.max(this.recovery * Math.exp(-dt / .085),
-        this.cut - cutT, 2.4 * (loadT - this.load));
+        rebound * (this.cut - cutT), 2.4 * (loadT - this.load));
     }
     const surge = response * Math.min(1, this.recovery || 0);
     for (let i = 0; i < size; i++) {
@@ -248,7 +255,7 @@ class Engine extends AudioWorkletProcessor {
       this.grain += (gas - this.grain) * this.grainK;
       this.rasp += (gas - this.rasp) * this.roughK;
       this.raspLow += (this.rasp - this.raspLow) * this.roughLowK;
-      const jet = 1 + ex.rasp * (3.6 * this.flow + 1.47 * this.grain + 1.48 * (this.rasp - this.raspLow));
+      const jet = 1 + ex.rasp * (3.6 * churn * this.flow + 1.47 * this.grain + 1.48 * (this.rasp - this.raspLow));
       const h = this.head;
       pipeL.wall += (pipeL.data[(h - pipeL.delay) & MASK] - pipeL.wall) * this.wallK;
       pipeR.wall += (pipeR.data[(h - pipeR.delay) & MASK] - pipeR.wall) * this.wallK;
@@ -309,7 +316,7 @@ class Engine extends AudioWorkletProcessor {
       const out = (tail - this.dc + ex.body * (body + vibration)) * (.35 + .15 * rf) * ex.gain;
       exhaust[i] = Math.tanh(out);
       const roar = tick(this.intake, inlet) + .69 * tick(this.trumpet, inlet) + resonance;
-      airbox[i] = -Math.tanh(roar * 1.45) * (.09 + .91 * load) * (1 - .61 * this.cut) * this.v.intake.gain * .36;
+      airbox[i] = -Math.tanh(roar * 1.45) * (.09 + .91 * load) * (1 - (this.v.intake.cut ?? .61) * this.cut) * this.v.intake.gain * .36;
       const valve = this.tick * this.rand();
       this.tick *= this.tickDecay;
       block[i] = (tick(this.valves, valve) + tick(this.knock, valve) + .4 * body) * this.v.mech.gain;

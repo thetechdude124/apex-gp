@@ -80,7 +80,8 @@ export class Audio {
   // travel time are audible even in this fallback.
   fallbackWave(voice, maxRpm) {
     const re = new Float32Array(65), im = new Float32Array(65);
-    for (const [angle, bank, pressure, ms] of voice.cyl) {
+    for (const [i, [angle, bank, p, ms]] of voice.cyl.entries()) {
+      const pressure = voice.press?.[i] ?? p;
       const delay = angle / 720 + ms * .001 * maxRpm * .75 / 120;
       for (let k = 1; k < re.length; k++) {
         const a = voice.ex.bal[bank] * pressure / (1 + (k / voice.pulse.decay) ** 1.5);

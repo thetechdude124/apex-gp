@@ -532,6 +532,189 @@ export const VOICES = {
   ],
 };
 
+// The settings of a race voice, applied over the profile it grew from. The crank and firing order stay the
+// profile's. `press` is the relative pressure of each cylinder in firing order (the pattern decides how strong the
+// orders below the firing frequency are), `travel` scales the differences between runner lengths and `bank` the
+// difference between the two exhaust banks (1 leaves them as the profile has them, 0 removes them). `open` is how
+// much of the exhaust's brightness under load is kept on a closed throttle (a microphone in the car hears far more
+// of it than the tailpipe model lets through), `pops` scales the afterfire on a closed throttle and `mesh` the gear
+// whine. The other groups replace single values of the same name.
+export function tuned(v, t) {
+  const { bank = 1, open = 0 } = t, [l0, l1, l2] = v.ex.lp;
+  return {
+    ...v,
+    press: t.press ?? v.press, travel: t.travel ?? v.travel, lump: t.lump ?? v.lump,
+    pulse: { ...v.pulse, ...t.pulse },
+    ex: { ...v.ex, bal: [.5 + (v.ex.bal[0] - .5) * bank, .5 + (v.ex.bal[1] - .5) * bank],
+      lp: [l0 + open * l1, (1 - open) * l1, l2], ...t.ex },
+    intake: { ...v.intake, ...t.intake }, mech: { ...v.mech, ...t.mech },
+    overrun: { ...v.overrun, level: v.overrun.level * (t.pops ?? 1), ...t.overrun },
+    turbo: v.turbo && { ...v.turbo, ...t.turbo },
+    trans: { ...v.trans, gain: v.trans.gain * (t.mesh ?? 1), ...t.trans, straight: v.trans.straight && { ...v.trans.straight, ...t.trans?.straight } },
+    response: t.response ?? v.response, tone: t.tone ?? v.tone, shift: t.shift ?? v.shift,
+  };
+}
+
+// The nine race voices. Each began as the profile above it and was then set against measurements of an onboard
+// microphone in a car of its kind: the level of each octave at three engine speeds on and off the throttle, how
+// strong the orders below the firing frequency are, how deep and how long the ignition cut of an upshift is and
+// how far the blip of a downshift stands out of the overrun. What is kept from the measurements is these settings,
+// a few dozen numbers a car: no recorded sound and no waveform taken from one is in the game. `tone` is read by
+// the rig (the correction in dB of each TONE_HZ band at each TONE_RF engine speed, throttle open and shut; `fill`
+// is what is left of the engine in an upshift's ignition cut), `shift` by its gear changes, the rest by tuned().
+const RACE = {
+  'sf21-onboard': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.368, rebound: 0.3, snap: 3 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, response: 0.3, pops: 0.5, open: 0.7, mesh: 4,
+    press: [1.4, 0.571, 1.06, 1.45, 0.536, 0.984], shift: { blip: 1.6, clack: 1, thud: 0.6 },
+    tone: {
+      pull: [
+        [2.3, -6.5, -9.6, 7.6, -17.8, -0.8, -3.3, -11.2],
+        [-1.9, -11, -6.9, 3.9, -8.3, -4.9, -3.4, -10.9],
+        [0.4, -4.7, -9.6, 11, -17.7, 6, 1.8, -4.3],
+      ],
+      coast: [
+        [5.5, 2.3, -7.6, 10.3, -15.5, 1.1, 3.1, -6.3],
+        [-0.6, 1.2, -10.8, 6.1, -9.1, -1.3, -3, -6.9],
+        [1, -3.7, 3.5, -2.1, -7.1, 0.3, 3, -6.2],
+      ],
+    },
+  },
+  'fb-punch': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.3, rebound: 0.3, snap: 1, width: 0.11, ms: 0.2 }, ex: { churn: 0.3, pipeMs: [1.6, 1.66], collector: { ms: 1.5, hz: 2190, amount: 0.3, bite: 1.1 } }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0, lump: 0.25, response: 0.35, pops: 0.5, open: 0.7, mesh: 0.8,
+    press: [1.03, 0.98, 1, 1.02, 0.97, 1], shift: { blip: 2.9, clack: 0.83, thud: 0.6 },
+    tone: {
+      fill: 1.2,
+      pull: [
+        [-1.3, 4.4, 10.4, -14.2, -15.5, -18, -12, -18],
+        [0.6, 5.2, 15.8, -8.4, -13.5, -7.3, -14.4, -11],
+        [4.3, 18, 2.2, 16, -17.2, -8.4, -10, -12.5],
+      ],
+      coast: [
+        [2.3, 5.5, 9.5, -14.6, -17.6, -18, -11.2, -13.6],
+        [3.2, 16.8, 7.1, -2.7, -15.5, -15.9, -11.4, -6.9],
+        [17.4, 21, 13.1, -4.7, -10.5, -13.4, -11.5, -15],
+      ],
+    },
+  },
+  'lmc55r': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.3, rebound: 0.3, snap: 1 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, pops: 0.5, open: 0.7, intake: { cut: 0.15 }, mesh: 1.2,
+    press: [2.101, 0.231, 1.139, 2.342, 0.231, 0.231, 0.231, 1.494], shift: { blip: -0.8, clack: 0.64, thud: 0.6 },
+    tone: {
+      fill: 2.5,
+      pull: [
+        [-3.6, 4.8, -18, 0, -5.3, -2.8, -3.4, -18],
+        [-6.1, -6.2, -2.1, -1.4, -1.2, -5.5, -3.1, -13.7],
+        [1.5, -9.1, 2.3, -0.9, 2.1, -0.7, -1.4, -12.2],
+      ],
+      coast: [
+        [-0.1, 3.8, -18, -2.4, -6.9, 0.8, -0.2, -12.1],
+        [-7.6, -7.2, -0.5, -6.6, -2.8, -1.5, 2.9, -6.7],
+        [1, -6.9, 0.8, -5.2, -1.7, -0.1, 4.4, -3.8],
+      ],
+    },
+  },
+  'gk428-onboard': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.331, rebound: 0.3, snap: 3 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, pops: 0.5, open: 0.7, mesh: 0.45,
+    press: [0.752, 1.666, 0.689, 1.679, 0.249, 0.955, 0.249, 1.76], shift: { blip: 1.9, clack: 0.46, thud: 0.6 },
+    tone: {
+      pull: [
+        [9.4, -16.5, 7.8, -4.8, -6.4, 0, 1.9, 3.8],
+        [6.2, 2.2, 4, -10.2, -11.5, -4.2, -0.6, -1.7],
+        [11.7, -3.5, 13.9, -4.2, -5.6, -6.1, -1.9, -4.9],
+      ],
+      coast: [
+        [4.1, -5.5, -1.2, -6.8, -14.3, 0.3, 4.4, 1.1],
+        [3.5, -1.5, 8.7, -16.2, -9.5, -2, 4.6, 4.7],
+        [9.2, -6.3, 15.5, -8.2, -9, -3.1, 0.4, 8.2],
+      ],
+    },
+  },
+  'boxer-crown': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.3, rebound: 0.3, snap: 3 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, pops: 0.5, open: 0.7, intake: { cut: 0.15 }, mesh: 0.5,
+    press: [0.986, 0.973, 1.22, 1.24, 0.79, 0.792], shift: { blip: 5.5, clack: 0.25, thud: 0.6 },
+    tone: {
+      fill: 3.5,
+      pull: [
+        [18, -1.7, -8.5, -11, 5.7, 2.1, 5.4, -14.9],
+        [14.7, -10, 4.6, -3.4, -3, 0, 4.6, -10.2],
+        [18, -7.1, 10.2, -5.3, 3.2, 1, 7.7, -0.3],
+      ],
+      coast: [
+        [18, 4.9, -17.5, -8.4, 4.7, 4.1, 2.3, -0.9],
+        [10.3, -1.2, 3.1, -4.6, -0.2, 2.4, 7.8, 6.6],
+        [14, 15.5, 5.6, -7.1, 3.4, 2, 9.2, 3.2],
+      ],
+    },
+  },
+  'long-beat': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.3, rebound: 0.3, snap: 3 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, pops: 0.5, open: 0.7, intake: { cut: 0.15 }, mesh: 1.2,
+    press: [0.287, 1.323, 0.241, 2.752, 0.241, 0.736, 0.241, 2.179], shift: { blip: 1.7, clack: 0.99, thud: 0.6 },
+    tone: {
+      fill: 7,
+      pull: [
+        [-4.8, -10, -5.7, -4.8, -0.4, 2.4, 7.7, 6.5],
+        [-8.4, -11.5, 3.1, -9, -3.3, 1, 5.9, 5.4],
+        [-4.4, -10.6, 7.3, -2.9, -3, 6.1, 3.8, 6],
+      ],
+      coast: [
+        [2.8, -9.5, 2.5, -4.1, -0.7, 2.4, 8.2, 10.5],
+        [2.3, -10.4, 15.5, -9, -2, 0.7, 8.3, 9.4],
+        [-1.5, -9.6, 10.9, -0.5, -2.6, 10.9, 7.2, 14.1],
+      ],
+    },
+  },
+  'split-lift': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.21, rebound: 0.3, snap: 1 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, pops: 0.5, open: 0.7, mesh: 0.4,
+    press: [1.227, 0.507, 1.666, 2.052, 0.249, 0.298], shift: { blip: 0.8, clack: 2, thud: 0.6 },
+    tone: {
+      pull: [
+        [4.1, -12.7, 7.5, -13.5, 0, -2.1, 6.7, -5.3],
+        [16.6, -17.7, 7.8, -2, 3.5, -0.4, 5.6, -3.6],
+        [8, -3.6, 2.2, -6.4, 3.2, 5.2, 7.1, -0.7],
+      ],
+      coast: [
+        [6, -0.5, -3.6, -6.3, -4.4, 5.7, 10.4, 0.9],
+        [17.9, -13, 8, -2.5, 0.5, -1, 9.5, 2.9],
+        [6.7, -4.8, 6.8, -4.1, 2.5, -2.8, 13, 5.2],
+      ],
+    },
+  },
+  'vanguard-bank': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.3, rebound: 0.3, snap: 1 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, pops: 0.5, open: 0.7, intake: { cut: 0.15 }, mesh: 1.6,
+    press: [2.091, 0.233, 0.967, 2.514, 0.233, 0.821, 0.233, 0.909], shift: { blip: -0.2, clack: 0.73, thud: 0.6 },
+    tone: {
+      fill: 2.6,
+      pull: [
+        [2.9, -10.1, 2.8, -0.5, 4.4, 11.1, 12, 0.2],
+        [1.5, -10, -3.4, 10.2, -3, 8.7, 12.8, 1],
+        [3.2, -10.5, 9.6, -3.3, 4.1, 6.3, 15.5, 8],
+      ],
+      coast: [
+        [-2.1, 2.3, 0.4, 0.8, 9, 12.2, 15.4, 3.8],
+        [0.5, -1, 6.9, -1, 5.9, 10.5, 18, 11.5],
+        [-1.9, -6, 14.4, -9, 3.9, 11.2, 18, 12.6],
+      ],
+    },
+  },
+  'm159-onboard': {
+    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.127, rebound: 0.3, snap: 1 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, pops: 0.5, open: 0.7, mesh: 0.4,
+    press: [1.968, 0.525, 1.447, 1.425, 0.248, 1.046, 0.472, 0.87], shift: { blip: 0.1, clack: 2, thud: 0.6 },
+    tone: {
+      pull: [
+        [12.1, -4.3, 3, -0.8, -3.4, -6.2, -2.3, -12.4],
+        [13, 1, -3.1, 6, -5.5, -3.3, 1.8, -9.8],
+        [15.2, -8.2, -0.6, -3.2, -0.9, 4.1, 5, -5.3],
+      ],
+      coast: [
+        [11.3, 0.1, -2.8, -7.1, -8.5, -7.7, -2.2, -7.8],
+        [11.5, -0.8, 1, -5.6, -2.5, -6.2, 2.1, -5.1],
+        [9, -6.4, 4.1, -10, -8.2, -2.5, 6.1, -0.7],
+      ],
+    },
+  },
+};
+for (const set of Object.values(VOICES)) for (const [i, v] of set.entries()) if (RACE[v.id]) set[i] = tuned(v, RACE[v.id]);
+
 export const ROUNDS = { 1: ORIGINALS, 2: roundTwo, 3: VOICES };
 // Race selections. Use stable profile IDs so reordering the lab or
 // adding a round won't change the sound of an existing car.
