@@ -107,15 +107,16 @@ hallberg.kerbZones = [
   ...hallberg.antiCuts.map(k => [k.side, k.start, k.end, sausage]),
 ];
 
+const wallTurn = -366, wallHalf = .25;
 hallberg.pitSpec = {
-  side: left, bypassPts, e0: 4232, entryEnd: 4316, e1: -260, lim0: -248, nose0: -245,
+  side: left, bypassPts, e0: 4232, entryEnd: 4316, e1: -260, lim0: -248, nose0: -262,
   nose1: 90, lim1: 96, x0: 96, x1: 242,
   laneD: 16.25, boxD: 21.75, garageD: 25.75,
   releaseAtLimit: true, followApron: true,
-  // Keep the pit entry open until the limiter. The perimeter fence
-  // runs behind the garages and returns alongside the exit lane.
+  // Bring the T15 barrier in to meet the pit wall before the two roads
+  // run parallel. Beyond the join the perimeter runs behind the garages.
   outerWall(r, P, smooth) {
-    if (r < P.e1) return hallberg.wallBase;
+    if (r < P.e1) return hallberg.wallBase + (P.wallD - wallHalf - hallberg.wallBase) * smooth((r - wallTurn) / 60);
     if (r < -210) return P.laneD + 4.5 + (P.outerD - P.laneD - 4.5) * smooth((r - P.e1) / 36);
     const lane = smooth((P.x1 - r) / (P.x1 - P.x0));
     const garages = smooth((111 - r) / 47);
@@ -174,20 +175,27 @@ function openPitEntry(T) {
     }
     return p;
   };
-  // The two shoulders are grass. At the fork the track and entry
-  // pavement still overlap on the driver's right.
+  // Join the pit wall to the last full section of circuit fence. Both
+  // share the same half-metre thickness and the same impact faces.
+  const join = Math.ceil((T.length + P.nose0) / T.ds);
+  P.nose0 = join * T.ds - T.length;
+  P.wallHalf = wallHalf;
+  // The shortcut has its own timing distance and lateral origin. Use
+  // the car's projection on the circuit for clearance to the fence back.
   bp.split = 55.5 / bp.len;
-  bp.bounds = (u, centre) => ({
-    wallL: Infinity, wallR: Infinity,
-    pavedL: centre + bp.halfW, pavedR: u < bp.split ? Infinity : bp.halfW - centre,
-  });
+  bp.bounds = (u, centre, road, offset) => {
+    const back = road.i < join ? road.wallL + 2 * wallHalf : P.wallD + wallHalf;
+    return {
+      wallL: Infinity, wallR: road.s < T.length + wallTurn ? Infinity : road.d - back - (centre + offset),
+      pavedL: centre + bp.halfW, pavedR: u < bp.split ? Infinity : bp.halfW - centre,
+    };
+  };
 
-  // Keep the circuit fence around T14 where the two roads are well
-  // apart. Leave the split and approach to the limiter unobstructed.
+  // Leave the fork open, then resume the outer fence beyond the pit gate.
   const end = index(P.e0 + 56);
   P.entryGap.fill(0);
   P.entryGap.fill(1, index(P.e0 + 20), index(P.e0 + 76) + 1);
-  P.entryGap.fill(1, index(-366), index(P.lim0) + 1);
+  P.entryGap.fill(1, join, index(P.lim0) + 1);
   // surfaceAt reads the segment's first sample, even on a partial apron.
   P.zone.fill(0, end + 1, Math.floor((T.length + P.e1) / T.ds));
   T.runoffPose = (track, e) => {
@@ -195,10 +203,10 @@ function openPitEntry(T) {
     const p = e.pr;
     if (P.entryGap[p.i] && P.entryGap[p.i + 1]) {
       p.wallL = Infinity;
-    } else if (e.s > track.length + P.e0 && e.s < track.length + P.e1 && e.d > p.wallL + .25) {
+    } else if (e.s > track.length + P.e0 && e.s < track.length + P.e1 && e.d > p.wallL + wallHalf) {
       // A driver on the grass behind the circuit fence can rejoin
       // the shortcut without being pushed through the fence onto T14.
-      p.wallR = -p.wallL - .5;
+      p.wallR = -p.wallL - 2 * wallHalf;
       p.wallL = Infinity;
     }
   };

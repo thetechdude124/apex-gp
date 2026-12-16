@@ -366,13 +366,15 @@ function buildPitStructures(root, T, teams, limited) {
   stripeTex.repeat.set(1, 1);
   add(wallStrip(T, P.nose0, P.nose1, () => P.wallD - 0.3, 0.72, 1.02, 3), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, side: THREE.DoubleSide }));
   // fine debris mesh, like the fence around the rest of the circuit (a faint veil, not a lattice)
-  const pitFence = add(wallStrip(T, P.nose0 + 14, P.nose1 - 14, wd, 1.05, 3.3, 1), new THREE.MeshStandardMaterial({ map: root.userData.pitFenceMap ?? fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false }), false);
+  const joined = T.id === 'hallberg';
+  const fenceStart = joined ? P.nose0 : P.nose0 + 14;
+  const pitFence = add(wallStrip(T, fenceStart, P.nose1 - 14, wd, 1.05, 3.3, 1), new THREE.MeshStandardMaterial({ map: root.userData.pitFenceMap ?? fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false }), false);
   pitFence.renderOrder = 3; pitFence.userData.noAO = true;
   const steel = new THREE.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.7, roughness: 0.4 });
   const o = {};
   {
     const posts = [];
-    for (let r = P.nose0 + 14; r <= P.nose1 - 14; r += 6) {
+    for (let r = fenceStart; r <= P.nose1 - 14; r += 6) {
       P.pos(r, side * P.wallD, o);
       const g = new THREE.CylinderGeometry(0.05, 0.05, 2.3, 5);
       g.translate(o.x, pitHeight(T, o, side * P.wallD, r) + 2.2, -o.y); posts.push(g);
@@ -381,7 +383,9 @@ function buildPitStructures(root, T, teams, limited) {
   }
   const barrelTex = !aerodrome && canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
   const barrelMat = barrelTex && new THREE.MeshStandardMaterial({ map: barrelTex, roughness: 0.6 });
-  const noses = aerodrome ? [] : [[P.nose0, -1, P.wallD], [P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]];
+  const noses = [];
+  if (!aerodrome && !joined) noses.push([P.nose0, -1, P.wallD]);
+  if (!aerodrome) noses.push([P.exitRail ? P.exitRail.end * T.ds : P.nose1, 1, P.wallD]);
   if (P.entryNose != null) noses.push([P.entryNose * T.ds, -1, wallArr[P.entryNose] + 0.25]);
   for (const [r, dir, d] of noses) {
     for (let k = 0; k < 3; k++) {
@@ -392,7 +396,7 @@ function buildPitStructures(root, T, teams, limited) {
     }
   }
 
-  // Hallberg’s independent pit entry has open grass shoulders.
+  // Hallberg’s independent pit entry has grass shoulders up to the pit wall.
   if (apron && P.bypass) {
     const bp = P.bypass;
     const bStrip = (u0, u1, latA, latB, y, uvScale = 1 / 7, farY = y) => {

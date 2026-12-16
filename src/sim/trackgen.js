@@ -688,7 +688,7 @@ function projectBypass(T, x, y, road, hint) {
   const centre = P.lat(station);
   bp.sample(u, offset, p); // include the crossfall on a banked fork
   const inner = u < bp.split ? Infinity : bp.halfW - centre, outer = centre + bp.halfW;
-  const bounds = bp.bounds?.(u, centre) ?? {
+  const bounds = bp.bounds?.(u, centre, road, offset) ?? {
     wallL: P.side > 0 ? outer : inner, wallR: P.side < 0 ? outer : inner,
   };
   const s = T.length + station, i = Math.floor(s / T.ds);

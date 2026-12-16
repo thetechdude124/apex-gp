@@ -8,16 +8,12 @@ export function markHallbergApron(P, line, bar, yellow, green) {
   while (finish > P.x0 && inside(finish - 1) === edge) finish--;
   line(start, finish, inside, .22);
 
-  // Size each diagonal at its lane-side endpoint. Leave a clear border
-  // against both lines, including at the narrow tips of the two triangles.
-  for (const [nose, dir] of [[P.nose0, -1], [P.nose1, 1]]) {
-    for (let r = nose + dir * 5; r > start && r < finish; r += dir * 4.5) {
-      const width = inside(r) - edge - .9;
-      if (width < .8) break;
-      const end = r + dir * width * .65;
-      if (end < start || end > finish) break;
-      line(Math.min(r, end), Math.max(r, end), s => edge + .45 + width * (end - s) / (end - r), .58);
-    }
+  // Only the exit has an open wedge. Keep the hatching inside both lines.
+  for (let r = P.nose1 + 5; r < finish; r += 4.5) {
+    const width = inside(r) - edge - .9;
+    const end = r + width * .65;
+    if (width < .8 || end > finish) break;
+    line(r, end, s => edge + .45 + width * (end - s) / (end - r), .58);
   }
 
   // Protected walkways run from the end garages to the signal posts.

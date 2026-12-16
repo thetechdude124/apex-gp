@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS, trackId } from '../src/sim/tracks.js';
-import { buildTrack } from '../src/sim/trackgen.js';
+import { buildTrack, project } from '../src/sim/trackgen.js';
 import { STRIP } from '../src/sim/kerbs.js';
 import { terrainGrid, keepTree, roadLight } from '../src/render/hallbergLandscape.js';
 import { markHallbergApron } from '../src/render/hallbergPits.js';
@@ -217,12 +217,13 @@ test('Hallberg kerbs keep the asphalt clear, with flat fast apexes and two raise
 
 const idle = { steer: 0, throttle: 0, brake: 0 };
 
-test('both sides of the pit shortcut allow grass excursions and re-entry without a wall impact', () => {
+test('the pit shortcut keeps both verges open across the infield and the left verge open to the gate', () => {
   const T = circuit, P = T.pit, bp = P.bypass;
   const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, vehicle: 'formA' }] });
   const e = race.player;
   for (const side of [-1, 1]) {
-    for (let s = 60; s < bp.len - 1; s += 5) {
+    const end = side < 0 ? bp.len - 100 : bp.len - 1;
+    for (let s = 60; s < end; s += 5) {
       const u = s / bp.len;
       race.place(e, P.e0 + u * (P.e1 - P.e0), 0, 20);
       for (const distance of [0, 4, 6, 8, 12, 6, 3, 0]) {
@@ -237,6 +238,41 @@ test('both sides of the pit shortcut allow grass excursions and re-entry without
       }
       assert.ok(e.bypassU != null && race.pitEntryDistance(e) > 0);
     }
+  }
+});
+
+test('the T15 fence joins the pit wall and stops cars on both sides of the straight', () => {
+  const T = circuit, P = T.pit, bp = P.bypass;
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true, vehicle: 'formA' }] });
+  const e = race.player, join = Math.round((T.length + P.nose0) / T.ds);
+  assert.equal(T.wallL[join], P.wallD - P.wallHalf);
+  assert.ok(P.wall[join] && P.nose0 <= P.e1);
+  for (let i = Math.round((T.length - 366) / T.ds); i * T.ds < T.length + P.lim0; i++) {
+    assert.ok(P.wall[i] || !P.entryGap[i] || !P.entryGap[i + 1], 'missing barrier at ' + i);
+    const face = P.wall[i] ? P.wallD - P.wallHalf : T.wallL[i];
+    for (const side of [-1, 1]) {
+      const edge = side < 0 ? face : face + 2 * P.wallHalf;
+      race.place(e, i * T.ds, edge + side * .5, 20);
+      race.walls(e, e.pr, 0);
+      const road = project(T, e.body.X, e.body.Y, i);
+      assert.ok(Math.abs(side * (road.d - edge) - 1) < .04, 'impact at ' + i + ', side ' + side);
+    }
+  }
+  // Follow the independent road into the narrowest part of the grass
+  // strip, where the car still uses pit coordinates at impact.
+  for (let s = bp.len - 100; s < bp.len; s += 2) {
+    const u = s / bp.len;
+    const p = bp.sample(u, -bp.halfW);
+    race.place(e, P.e0 + u * (P.e1 - P.e0), 0, 20);
+    const edge = project(T, p.x, p.y, e.idx);
+    const back = P.wall[edge.i] ? P.wallD + P.wallHalf : edge.wallL + 2 * P.wallHalf;
+    assert.ok(edge.d > back + .35, 'wall clear of pit asphalt at ' + s);
+    e.body.setPose(p.x, p.y, Math.atan2(p.ty, p.tx), 20);
+    const pr = race.updateTrackPos(e);
+    assert.ok(e.bypassU != null);
+    race.walls(e, pr, 0);
+    const road = project(T, e.body.X, e.body.Y, e.idx);
+    assert.ok(Math.abs(road.d - Math.max(edge.d, back + 1)) < .04, 'pit face at ' + s);
   }
 });
 
@@ -312,20 +348,17 @@ test('Hallberg pit paint stays within the tapers and tyres leave the apron on th
     assert.equal(race.surfaceAt(i, concrete(r) - .1, fi - i), race.surf.runoff);
     if (concrete(r) + .1 < T.wallL[i]) assert.equal(race.surfaceAt(i, concrete(r) + .1, fi - i), race.surf.grass);
   }
-  let entry = 0, exit = 0;
+  let exit = 0;
   markHallbergApron(P, (a, b, d, width) => {
     if (width !== .58) return;
-    if (b < P.nose0) {
-      assert.ok(a >= P.e1, 'entry hatching stays on the paved apron');
-      entry++;
-    }
-    if (a > P.nose1) exit++;
+    assert.ok(a > P.nose1, 'hatching starts beyond the wall');
+    exit++;
     for (const r of [a, (a + b) / 2, b]) {
       assert.ok(d(r) - width / 2 > edge + .11);
       assert.ok(d(r) + width / 2 < inside(r) - .11);
     }
   }, () => {});
-  assert.ok(entry >= 2 && exit > 2);
+  assert.ok(exit > 2);
 });
 
 test('all ten Hallberg pit boxes and drive-throughs release the player at 60 km/h at the green line', t => {
