@@ -700,6 +700,9 @@ function driverProfile() {
 // one-line key summary on the menu (always the current bindings)
 function renderHelp() {
   const t = (id) => `<b>${esc(bindings.text(id))}</b>`;
+  // the same keys, as chips, along the bottom of the screen while driving (they dim after the first half minute)
+  const k = (id, what) => `<span><kbd>${esc(bindings.text(id).split(' / ')[0])}</kbd>${what}</span>`;
+  $('camhint').innerHTML = k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>ESC</kbd>pause</span>';
   $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${esc(bindings.text('left'))} · ${esc(bindings.text('right'))}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
     + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.<br>'
     + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0). <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a>.'
