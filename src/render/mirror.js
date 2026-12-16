@@ -1,13 +1,35 @@
-// Rear-view mirror: the scene is drawn a second time from a camera looking backwards behind the
-// player's rear wing into a small off-screen target, and that image is put on screen (flipped
-// left-to-right, like a real mirror) in a strip at the top of the view.
+// The rear strip and centre glass share a camera. The right monitor shares
+// the right wing camera. Each bit represents one render, however many surfaces use it.
 import * as THREE from 'three';
+
+const CENTRE = 1, LEFT = 2, RIGHT = 4, BOTH = LEFT | RIGHT;
+const WING_ASPECT = 392 / 160;
+
+// One entry per game frame. GTs interleave three views. The other cars
+// can show the strip independently of their pair of wing mirrors.
+// Give the dashboard monitor more pixels than the small outboard glass.
+export const MIRROR_PRESETS = {
+  low: {
+    cabin: [CENTRE, LEFT, RIGHT], wings: [0, LEFT, RIGHT], strip: [CENTRE, 0],
+    width: 384, wingHeight: 80, monitorHeight: 100, far: 160,
+  },
+  med: {
+    cabin: [BOTH, CENTRE, LEFT, RIGHT, CENTRE], wings: [LEFT, RIGHT], strip: [CENTRE, 0, CENTRE],
+    width: 512, wingHeight: 100, monitorHeight: 120, far: 200,
+  },
+  high: {
+    cabin: [BOTH, CENTRE], wings: [BOTH, LEFT, RIGHT], strip: [CENTRE],
+    width: 576, wingHeight: 120, monitorHeight: 160, far: 240,
+  },
+};
 
 export class Mirror {
   constructor(renderer) {
     this.renderer = renderer;
-    this.rt = new THREE.WebGLRenderTarget(768, 192, { type: THREE.HalfFloatType, samples: 2 });
-    this.cam = new THREE.PerspectiveCamera(21, 4, 0.6, 700);
+    this.preset = MIRROR_PRESETS.high;
+    // Single-sampled HDR targets. The centre view no longer needs an MSAA resolve.
+    this.rt = new THREE.WebGLRenderTarget(this.preset.width, this.preset.width / 4, { type: THREE.HalfFloatType });
+    this.cam = new THREE.PerspectiveCamera(21, 4, 0.6, this.preset.far);
     this.hud = new THREE.Scene();
     this.hudCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const g = new THREE.PlaneGeometry(2, 2);
@@ -16,84 +38,94 @@ export class Mirror {
     this.quad = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.rt.texture, depthTest: false, depthWrite: false }));
     this.quad.frustumCulled = false;
     this.hud.add(this.quad);
-    this.tick = 0;
-    this.every = 2; // redraw the mirror every n-th frame
-    this.ready = false;
+    this.reset();
     this._v = new THREE.Vector3();
   }
 
-  // Each physical mirror has its own camera at the glass origin.
-  setWings(mirrors) {
-    for (const wing of this.wings || []) wing.target.dispose();
-    this.wingTick = this.tick = 0;
+  reset() {
+    this.active = this.tick = 0;
     this.ready = false;
+    this.canProbe = true;
+  }
+
+  // Resize in place so the glass, monitor and HUD keep their texture references.
+  configure(preset) {
+    this.preset = preset;
+    this.rt.setSize(preset.width, preset.width / 4);
+    this.cam.far = preset.far;
+    this.cam.updateProjectionMatrix();
+    for (const {mesh, side, camera, target} of this.wings || []) {
+      const {vehicle, cockpit} = mesh.parent.userData;
+      const height = side > 0 && cockpit?.rightMonitor ? preset.monitorHeight : preset.wingHeight;
+      target.setSize(Math.round(height * WING_ASPECT), height);
+      camera.far = vehicle === 'mercedes' ? Math.min(195, preset.far) : preset.far;
+      camera.updateProjectionMatrix();
+    }
+    this.reset();
+  }
+
+  setWings(mirrors) {
+    for (const wing of this.wings || []) {
+      wing.target.dispose();
+      for (const panel of wing.panels) panel.clipped.dispose();
+    }
     this.hasCenter = !!mirrors?.some(m => m.side === 0);
-    this.wings = mirrors?.filter(m => m.side).map(({mesh, side, aspect = 392 / 160}) => ({
-      side, mesh,
-      target: new THREE.WebGLRenderTarget(392, 160, { type: THREE.HalfFloatType }),
-      camera: new THREE.PerspectiveCamera(mesh.parent.userData.vehicle === 'volante' || mesh.parent.userData.cockpit?.evo ? 26 : 25, aspect, .065,
-        mesh.parent.userData.vehicle === 'mercedes' ? 195 : this.cam.far),
+    this.wings = mirrors?.filter(m => m.side).map(({mesh, side, aspect = WING_ASPECT}) => ({
+      side, mesh, panels: [],
+      target: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }),
+      camera: new THREE.PerspectiveCamera(mesh.parent.userData.vehicle === 'volante' || mesh.parent.userData.cockpit?.evo ? 26 : 25, aspect, .065),
     }));
+    this.configure(this.preset);
+    // Keep the rear bodywork as a distance cue in the Vantage, EVO,
+    // prototypes and single-seaters.
+    const cockpit = this.wings?.[0]?.mesh.parent.userData.cockpit;
+    this.hideBody = this.hasCenter && !cockpit?.vantage && !cockpit?.evo;
+    if (this.wings && !this.hideBody) {
+      for (const wing of this.wings) clipBodyPanels(wing);
+    }
   }
 
   texture(side) {
     return this.wings?.find(w => w.side === side)?.target.texture ?? this.rt.texture;
   }
 
-  updateWings(scene, prepare) {
-    // Prime both on entry, then stagger renders, leaving room for probe
-    // captures. Closed cars with centre glass use updateCabin below.
-    const period = this.every === 2 ? 3 : this.every === 3 ? 4 : 6;
-    const tick = this.wingTick++;
-    let drew = false;
-    for (const wing of this.wings) {
-      const {mesh, side, target, camera} = wing;
-      const slot = side > 0 ? 0 : Math.floor(period / 2);
-      if (tick && tick % period !== slot) continue;
-      if (camera.far !== this.cam.far) {
-        camera.far = this.cam.far;
-        camera.updateProjectionMatrix();
-      }
-      aimWing(camera, mesh, side, this._v);
-      this.renderView(scene, camera, target, prepare);
-      drew = true;
+  update(scene, car, psi, grade = 0, prepare, strip = !this.wings, wings = !!this.wings) {
+    const {cabin, strip: rear, wings: sides} = this.preset;
+    const inCabin = wings && this.hasCenter;
+    const active = (inCabin || strip ? CENTRE : 0) | (wings ? BOTH : 0);
+    // Prime newly visible feeds immediately, including on return from looking back.
+    const tick = this.tick++;
+    let views = active & ~this.active;
+    this.active = active;
+    if (inCabin) views |= cabin[tick % cabin.length];
+    else {
+      if (strip) views |= rear[tick % rear.length];
+      if (wings) views |= sides[tick % sides.length];
     }
-    return drew;
-  }
 
-  // With an inboard mirror, interleave all three views and leave one or
-  // more frames free for probe captures. Prime them together on entry.
-  updateCabin(scene, car, psi, grade, prepare) {
-    const first = this.wingTick === 0;
-    const slot = this.wingTick++ % (this.every + this.wings.length);
-    if (!slot) this.renderRear(scene, car.position, psi, grade, prepare);
-    if (!first && (!slot || slot > this.wings.length)) return !slot;
+    // Ultra's independent strip draws every frame. Let the reflection probe
+    // advance on the single-wing frames even when that strip is present.
+    const wingViews = views & BOTH;
+    this.canProbe = !wingViews || (wingViews !== BOTH && (!(views & CENTRE) || rear.length === 1));
+    if (views & CENTRE) this.renderRear(scene, car.position, psi, grade, prepare);
+    if (!wingViews) return;
 
     const visible = car.visible;
-    // Keep the Vantage and EVO rear bodywork as a distance cue.
-    if (!car.userData?.cockpit?.vantage && !car.userData?.cockpit?.evo) car.visible = false;
+    if (this.hideBody) car.visible = false;
     try {
-      for (const [i, wing] of this.wings.entries()) {
-        if (!first && i + 1 !== slot) continue;
-        const {camera, mesh, side, target} = wing;
-        if (mesh.parent.userData.vehicle !== 'mercedes' && camera.far !== this.cam.far) {
-          camera.far = this.cam.far;
-          camera.updateProjectionMatrix();
-        }
+      for (const {camera, mesh, side, target, panels} of this.wings) {
+        if (!(views & (side > 0 ? RIGHT : LEFT))) continue;
         aimWing(camera, mesh, side, this._v);
-        this.renderView(scene, camera, target, prepare);
+        for (const panel of panels) panel.mesh.geometry = panel.clipped;
+        try {
+          this.renderView(scene, camera, target, prepare);
+        } finally {
+          for (const panel of panels) panel.mesh.geometry = panel.original;
+        }
       }
     } finally {
       car.visible = visible;
     }
-    return true;
-  }
-
-  // pos: car position (three coords), psi: heading, grade: road gradient
-  update(scene, pos, psi, grade = 0, prepare, car) {
-    if (car && this.hasCenter) return this.updateCabin(scene, car, psi, grade, prepare);
-    if (this.tick++ % this.every && this.ready) return false;
-    return this.renderRear(scene, pos, psi, grade, prepare);
   }
 
   renderRear(scene, pos, psi, grade, prepare) {
@@ -103,7 +135,6 @@ export class Mirror {
     c.lookAt(this._v.set(pos.x - fx * 40, pos.y + 0.55 - grade * 40, pos.z - fz * 40));
     this.renderView(scene, c, this.rt, prepare);
     this.ready = true;
-    return true;
   }
 
   renderView(scene, c, target, prepare) {
@@ -113,7 +144,7 @@ export class Mirror {
     r.shadowMap.autoUpdate = false; // reuse this frame's shadow map
     try {
       r.setRenderTarget(target);
-      r.clear();
+      if (!r.autoClear) r.clear();
       r.render(scene, c);
     } finally {
       r.setRenderTarget(previous);
@@ -134,6 +165,40 @@ export class Mirror {
     r.setScissorTest(false);
     r.setViewport(0, 0, viewW, viewH);
     r.autoClear = ac;
+  }
+}
+
+// Glass and fixed body panels move together. Build an index per wing once
+// and share the original vertex buffers, materials and sorting bounds. Only
+// discard triangles whose three vertices lie outside the same side plane.
+// Ignore near/far so a preset change never invalidates the index.
+function clipBodyPanels({mesh: glass, side, camera, panels}) {
+  const car = glass.parent;
+  if (!car.userData.fixedPanels) return;
+  aimWing(camera, glass, side);
+  camera.updateMatrixWorld();
+  const projection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(car.matrixWorld);
+  const v = new THREE.Vector4();
+  for (const mesh of car.userData.fixedPanels) {
+    const original = mesh.geometry;
+    if (!original.index || original.index.count < 3000) continue;
+    const pos = original.attributes.position, outside = new Uint8Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      v.set(pos.getX(i), pos.getY(i), pos.getZ(i), 1).applyMatrix4(projection);
+      const w = v.w + .002; // margin for round-off as the car moves
+      outside[i] = (v.x < -w ? 1 : 0) | (v.x > w ? 2 : 0) | (v.y < -w ? 4 : 0) | (v.y > w ? 8 : 0);
+    }
+    const index = original.index.array, kept = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const a = index[i], b = index[i+1], c = index[i+2];
+      if (!(outside[a] & outside[b] & outside[c])) kept.push(a, b, c);
+    }
+    if (kept.length === index.length) continue;
+    const clipped = new THREE.BufferGeometry();
+    for (const key in original.attributes) clipped.setAttribute(key, original.attributes[key]);
+    clipped.setIndex(kept);
+    clipped.boundingSphere = original.boundingSphere;
+    panels.push({mesh, original, clipped});
   }
 }
 

@@ -88,7 +88,7 @@ export class EnvProbe {
 
   // pos: where to capture from (just above the player's car). hide: objects that must not appear
   // (the cars themselves: a capture is reused for a while, and a car would be reflected where it
-  // no longer is). mayDraw: false on frames that are already busy (the mirror's turn).
+  // no longer is). Defer capture on frames with a heavy rear-camera workload.
   update(dt, pos, hide = [], mayDraw = true) {
     if (!this.enabled || !this.ok || !this.base) return;
     this.t += dt;

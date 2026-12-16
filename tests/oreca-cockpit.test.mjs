@@ -143,16 +143,21 @@ test('07 mirrors look outboard from the glass and share no image with the opposi
     car.rotation.y=1.3;
     car.position.set(11,2,4);
     view.setWings(car.userData.mirrors);
-    view.updateWings({});
+    view.update({},car,0);
     assert.equal(targets.length,2);
     assert.notEqual(targets[0].texture,targets[1].texture);
-    for(const {mesh,side,camera} of view.wings) {
+    for(const {mesh,side,camera,panels} of view.wings) {
+      assert.ok(panels.length > 0);
+      for(const {mesh,original,clipped} of panels) {
+        assert.equal(mesh.geometry,original);
+        assert.ok(clipped.index.count < original.index.count);
+      }
       assert.ok(camera.position.distanceTo(mesh.getWorldPosition(new Vector3()))<1e-6);
       const dir=camera.getWorldDirection(new Vector3()).applyQuaternion(car.quaternion.clone().invert());
       assert.ok(dir.x<-.9 && dir.z*side>0 && dir.y<0);
     }
-    for(let i=0;i<3;i++) view.updateWings({});
-    assert.equal(targets.length,4);
+    for(let i=0;i<3;i++) view.update({},car,0);
+    assert.equal(targets.length,6);
   } finally {view.setWings(null);view.rt.dispose();car.userData.dispose();}
 });
 

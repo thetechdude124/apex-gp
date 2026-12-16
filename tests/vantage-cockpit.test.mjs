@@ -8,7 +8,7 @@ import { TEAMS } from '../src/teams.js';
 registerThree();
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
-const { Mirror } = await import('../src/render/mirror.js');
+const { Mirror, MIRROR_PRESETS } = await import('../src/render/mirror.js');
 const { telemetry } = await import('../src/render/designs/vantage/instruments.js');
 const { Vector3, PerspectiveCamera, DynamicDrawUsage, Raycaster } = await import('three');
 
@@ -113,10 +113,10 @@ test('Vantage mirrors use the actual glass origins and stagger all three live vi
   try {
     const glass=car.userData.mirrors.filter(m=>m.side);
     assert.equal(glass.length,2);
-    for(const [every,period] of [[2,4],[3,5],[4,6]]) {
-      mirror.every=every;
+    for(const preset of Object.values(MIRROR_PRESETS)) {
+      mirror.configure(preset);
       mirror.setWings(car.userData.mirrors);
-      const tick=()=>mirror.update(null,car.position,0,0,null,car);
+      const tick=()=>mirror.update(null,car,0);
       draws.length=0;
       tick();
       assert.equal(draws.length,3);
@@ -132,13 +132,13 @@ test('Vantage mirrors use the actual glass origins and stagger all three live vi
       assert.ok(Math.abs(new Vector3(-5,.95,3.2).project(left.camera).x)>1);
       draws.length=0;
       let free=0;
-      for (let i=1;i<=period;i++) {
+      for (let i=1;i<=preset.cabin.length;i++) {
         const before=draws.length;
-        if(!tick()) free++;
-        assert.ok(draws.length-before<=1,'more than one mirror drawn after startup');
+        tick();
+        if(mirror.canProbe) free++;
+        assert.ok(draws.length-before<=2,'all mirrors drawn after startup');
       }
-      assert.ok(free>=1,'environment probe needs a frame without a mirror render');
-      assert.equal(draws.length,3);
+      assert.ok(free>=1,'environment probe needs a lighter frame');
       assert.equal(new Set(draws).size,3);
     }
   } finally {

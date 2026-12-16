@@ -8,7 +8,7 @@ import { carParams } from '../src/sim/vehicles.js';
 registerThree();
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
-const { Mirror } = await import('../src/render/mirror.js');
+const { Mirror, MIRROR_PRESETS } = await import('../src/render/mirror.js');
 const { ferrariReadings } = await import('../src/render/designs/sf21/instruments.js');
 const { sf21Fov } = await import('../src/render/designs/sf21/cockpit.js');
 const { PerspectiveCamera, Vector3, Raycaster } = await import('three');
@@ -139,7 +139,7 @@ test('both enlarged SF21 mirrors stay in frame and clear of the driver under ste
   } finally { dispose(); }
 });
 
-test('wing cameras follow chassis pose, face rearward and refresh separately without leaking targets',()=>{
+test('wing cameras follow chassis pose, face rearward and stagger refreshes without leaking targets',()=>{
   const car=player();
   let calls=0, active=null;
   const r={shadowMap:{autoUpdate:true},getRenderTarget:()=>active,setRenderTarget:t=>active=t,
@@ -149,7 +149,7 @@ test('wing cameras follow chassis pose, face rearward and refresh separately wit
     car.position.set(6,2,-18);
     car.rotation.set(.07,.92,-.12);
     mirror.setWings(car.userData.mirrors);
-    mirror.updateWings({});
+    mirror.update({},car,0);
     assert.equal(calls,2);
     const [left,right]=mirror.wings;
     assert.notEqual(left.target.texture,right.target.texture);
@@ -160,11 +160,12 @@ test('wing cameras follow chassis pose, face rearward and refresh separately wit
     }
     assert.equal(active,null);
     assert.ok(r.shadowMap.autoUpdate);
-    for(const [every,n] of [[2,3],[3,4],[4,6]]) {
-      mirror.every=every;
+    for(const [tier,n] of [['high',8],['med',6],['low',4]]) {
+      mirror.configure(MIRROR_PRESETS[tier]);
+      mirror.update({},car,0);
       const previous=calls;
-      for(let i=0;i<n;i++) mirror.updateWings({});
-      assert.equal(calls-previous,2);
+      for(let i=0;i<6;i++) mirror.update({},car,0);
+      assert.equal(calls-previous,n);
     }
     let disposed=0;
     for(const wing of mirror.wings) wing.target.addEventListener('dispose',()=>disposed++);

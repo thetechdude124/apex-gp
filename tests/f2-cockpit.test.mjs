@@ -145,7 +145,7 @@ test('Dallara mirrors have independent, wider fields of view in the showroom and
     assert.equal(right.repeat.x,-1);
     mirror.setWings(mirrors);
     mirror.renderView=()=>{};
-    mirror.updateWings({});
+    mirror.update({},model,0);
     for(const [i,{camera,side}] of mirror.wings.entries()) {
       assert.ok(recorded[i].distanceTo(camera.position)<1e-6);
       const {width,height}=mirrors[i].mesh.geometry.parameters;

@@ -10,7 +10,7 @@ const { Vector3, PerspectiveCamera, Raycaster, Matrix4, DynamicDrawUsage } = awa
 const { amgReadings } = await import('../src/render/designs/amg/instruments.js');
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
-const { Mirror } = await import('../src/render/mirror.js');
+const { Mirror, MIRROR_PRESETS } = await import('../src/render/mirror.js');
 
 
 globalThis.document = mockDocument();
@@ -143,10 +143,9 @@ test('separate AMG wing views see nearby rivals on the correct side and share th
     assert.notEqual(left.target.texture,right.target.texture);
     car.rotation.y=.6;
     car.position.set(50,10,-20);
-    const update=()=>mirror.updateCabin(null,car,.6,0,null);
-    for(const every of [2,3,4]) {
-      mirror.every=every;
-      mirror.wingTick=0;
+    const update=()=>mirror.update(null,car,.6);
+    for(const preset of Object.values(MIRROR_PRESETS)) {
+      mirror.configure(preset);
       draws.length=0;
       update();
       assert.equal(draws.length,3);
@@ -155,10 +154,10 @@ test('separate AMG wing views see nearby rivals on the correct side and share th
       assert.ok(Math.abs(rival.clone().project(left.camera).x)>1);
       assert.ok(car.visible && renderer.shadowMap.autoUpdate);
       draws.length=0;
-      for(let frame=0;frame<every+2;frame++) {
+      for(let frame=0;frame<preset.cabin.length;frame++) {
         const before=draws.length;
         update();
-        assert.ok(draws.length-before<=1);
+        assert.ok(draws.length-before<=2);
       }
       assert.equal(new Set(draws).size,3);
     }

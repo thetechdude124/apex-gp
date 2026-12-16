@@ -9,7 +9,7 @@ import { cockpitFov, pitch } from '../src/render/designs/mclaren/view.js';
 registerThree();
 const { evoReadings } = await import('../src/render/designs/mclaren/instruments.js');
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
-const { Mirror } = await import('../src/render/mirror.js');
+const { Mirror, MIRROR_PRESETS } = await import('../src/render/mirror.js');
 const { showModel } = await import('../showroom/models.js');
 const { DynamicDrawUsage, Group, Mesh, PerspectiveCamera, Raycaster, Vector3 } = await import('three');
 
@@ -191,12 +191,11 @@ test('wing cameras use separate physical origins, point outboard and stagger wor
     mesh.position.set(.784,.844,side*1.044);
     chassis.add(mesh);
   }
-  const pos=new Vector3();
-  for(const period of [2,3,4]) {
-    mirror.every=period;
+  for(const preset of Object.values(MIRROR_PRESETS)) {
+    mirror.configure(preset);
     mirror.setWings(views);
     rendered.length=0;
-    const step=() => mirror.update(null,pos,0,0,null,chassis);
+    const step=() => mirror.update(null,chassis,0);
     step();
     assert.equal(rendered.length,3);
     assert.equal(new Set(rendered.map(v=>v.target)).size,3);
@@ -209,12 +208,12 @@ test('wing cameras use separate physical origins, point outboard and stagger wor
       assert.ok(dir.z*side>.25 && dir.x<-.85 && dir.y<0);
     }
     rendered.length=0;
-    for(let i=0;i<period+2;i++) {
+    for(let i=0;i<preset.cabin.length;i++) {
       const n=rendered.length;
-      assert.equal(step(),rendered.length>n);
-      assert.ok(rendered.length-n<=1);
+      step();
+      assert.ok(rendered.length-n>=1 && rendered.length-n<=2);
     }
-    assert.equal(rendered.length,3);
+    assert.equal(new Set(rendered.map(v=>v.target)).size,3);
     assert.equal(renderer.target,null);
     assert.ok(renderer.shadowMap.autoUpdate);
   }
@@ -223,7 +222,7 @@ test('wing cameras use separate physical origins, point outboard and stagger wor
   mirror.setWings(null);
   assert.equal(disposed,2);
   rendered.length=0;
-  mirror.update(null,pos,0);
+  mirror.update(null,chassis,0);
   assert.equal(rendered.length,1);
   assert.equal(rendered[0].target,mirror.rt);
 });

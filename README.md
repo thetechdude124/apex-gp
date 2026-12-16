@@ -50,6 +50,14 @@ Try the [Emberfin Rondo at Hallberg in the rain](https://thetechdude124.github.i
 
 Zoomed cameras keep more detail at a distance. The rear-view mirror chooses detail independently. A car moving closer crosses each threshold by 10% before switching back, so small changes in the gap don't make it flicker between models.
 
+**Graphics** also sets the resolution, viewing distance and refresh rate of the rear cameras. The dashboard monitor shares the right mirror. In GT3 cockpits the optional strip shares the centre mirror. The table shows updates per second at 60 game FPS. They scale with the game frame rate, and Auto follows the active preset.
+
+| Graphics | GT3 cockpit mirrors | Prototype and single-seater mirrors | Independent rear strip |
+| --- | ---: | ---: | ---: |
+| Low | 20 | 20 | 30 |
+| Medium | 24 | 30 | 40 |
+| Ultra | 30 | 40 | 60 |
+
 Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=overcast) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). **Hallberg lighting** defaults to an overcast day. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.890 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
 
 Select **Fly over this circuit** beside the circuit picker to open Bird’s Eye above the start/finish straight. Press **F** for the full circuit or click the map to jump. On Hallberg, use the buttons below the map to inspect the raised yellow kerb at Turn 5 and the wide one at Turn 13. The 100 m and 50 m braking boards before Turn 12 are on the left. **Esc** returns to the picker.

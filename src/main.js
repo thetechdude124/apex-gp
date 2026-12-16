@@ -18,7 +18,7 @@ import { buildPodium } from './render/podium.js';
 import { buildFlagPanels, buildSafetyCar } from './render/flags.js';
 import { sf21Fov } from './render/designs/sf21/cockpit.js';
 import { seatFov, seatMotion } from './render/designs/oreca/view.js';
-import { Mirror } from './render/mirror.js';
+import { Mirror, MIRROR_PRESETS } from './render/mirror.js?v=52';
 import { Tutorial } from './tutorial.js';
 import { prefs, esc } from './prefs.js';
 import { bindings } from './bindings.js';
@@ -68,9 +68,9 @@ let composer, post = null, sunShadows = null, frameNo = 0;
 // far / farEvery: wide cascade (map size, frames between redraws). ao: resolution divisor + samples.
 // blurTaps / blurMask: motion blur quality. probe: seconds between reflection captures (0 = static sky map).
 const QUALITY = {
-  low: { rivals: RIVAL_RANGES.low, pr: 1, samples: 0, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: { div: 3, samples: 6, radius: 1.0, intensity: 0.9 }, contact: false, bloom: false, blurTaps: 4, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrorEvery: 4, carFine: 0.5 },
-  med: { rivals: RIVAL_RANGES.med, pr: Math.min(1.5, devicePixelRatio), samples: 4, shadow: 2048, shadowHalf: 45, far: 2048, farEvery: 4, ao: { div: 3, samples: 6 }, contact: true, bloom: true, blurTaps: 6, blurMask: false, rainLens: true, heat: true, wetRefl: 3, probe: 1.6, mirrorEvery: 3, carFine: 0.62 },
-  high: { rivals: RIVAL_RANGES.high, pr: Math.min(2, devicePixelRatio), samples: 4, shadow: 4096, shadowHalf: 45, far: 2048, farEvery: 3, ao: { div: 3, samples: 9 }, contact: true, bloom: true, blurTaps: 8, blurMask: true, rainLens: true, heat: true, wetRefl: 2, probe: 0.6, mirrorEvery: 2, carFine: 1 },
+  low: { rivals: RIVAL_RANGES.low, pr: 1, samples: 0, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: { div: 3, samples: 6, radius: 1.0, intensity: 0.9 }, contact: false, bloom: false, blurTaps: 4, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrors: MIRROR_PRESETS.low, carFine: 0.5 },
+  med: { rivals: RIVAL_RANGES.med, pr: Math.min(1.5, devicePixelRatio), samples: 4, shadow: 2048, shadowHalf: 45, far: 2048, farEvery: 4, ao: { div: 3, samples: 6 }, contact: true, bloom: true, blurTaps: 6, blurMask: false, rainLens: true, heat: true, wetRefl: 3, probe: 1.6, mirrors: MIRROR_PRESETS.med, carFine: 0.62 },
+  high: { rivals: RIVAL_RANGES.high, pr: Math.min(2, devicePixelRatio), samples: 4, shadow: 4096, shadowHalf: 45, far: 2048, farEvery: 3, ao: { div: 3, samples: 9 }, contact: true, bloom: true, blurTaps: 8, blurMask: true, rainLens: true, heat: true, wetRefl: 2, probe: 0.6, mirrors: MIRROR_PRESETS.high, carFine: 1 },
 };
 let quality = QUALITY.high;
 const FXQ = new URLSearchParams(location.search); // rendering test hooks: ?rs= ?fxspeed= ?fx= ?bench= (see the end of this file)
@@ -193,8 +193,6 @@ function applyWorldQuality() {
   probe.enabled = quality.probe > 0 && !fxOff.has('noprobe');
   probe.interval = quality.probe;
   probe.attach(world.envRT?.texture ?? scene.environment);
-  mirror.every = quality.mirrorEvery;
-  mirror.cam.far = quality === QUALITY.high ? 700 : 320; mirror.cam.updateProjectionMatrix(); // (the mirror is a small strip: far scenery in it is a few pixels)
 }
 function disposeWorldFx() {
   probe.detach();
@@ -404,7 +402,10 @@ let podium = null, podiumT = 0, pitCam = false;
 let boosting = false, bottoming = 0;
 let playerRig = null, mfd = null, sideGlass = null;
 const mirror = new Mirror(renderer);
-const prepareMirror = cam => prepareRivals(rivalCars, cam, quality.rivals, true);
+// Keep wheel rigs for close passes, damage and pit stops. Beyond that the
+// small rear views use the existing team-coloured shells and working lights.
+const mirrorRanges = { mid: 7, far: 30, tiny: 75, hide: 440 };
+const prepareMirror = cam => prepareRivals(rivalCars, cam, mirrorRanges, true);
 const probe = new EnvProbe(renderer, scene);
 let mirrorOn = true, mirrorRect = null, extraMirror = false;
 const tutorial = new Tutorial();
@@ -778,6 +779,7 @@ function freeSession() {
   flagFx?.dispose(); flagFx = null; scCar?.dispose(); scCar = null;
   for (const c of cars) { scene.remove(c.mesh); c.mesh.userData.dispose?.(); }
   playerRig = null;
+  mirror.setWings(null);
   if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
   if (mfd) { mfd.tex.dispose(); mfd.mat.dispose(); mfd = null; }
   if (sideGlass) { for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); } sideGlass = null; }
@@ -1783,23 +1785,25 @@ function frame(now) {
   const fullDash = onDash && playerRig.cockpit.vantage && innerHeight >= 600 && camera.aspect >= 1.3
     && view.fov('COCKPIT') >= 62 && view.fov('COCKPIT') <= 76;
   $('hud').classList.toggle('fullDash', !!fullDash);
-  let mirrorDrew = false;
   const showMirror = driving && (usesCenterGlass() ? extraMirror : mirrorOn) && mirrorRect && race.entries.length > 1 && !lookBack && CAMS[camMode] !== 'TRACKSIDE';
   $('mirror').style.visibility = showMirror ? 'visible' : 'hidden';
   const inSeat = (driving || replay) && inCockpit(race.player);
   const wings = mirror.wings && (inSeat || (!mirror.hasCenter && !playerRig.cockpit?.cadillac && (driving || replay) && CAMS[camMode] === 'TV POD' && !lookBack));
-  if (!wings) mirror.wingTick = 0;
-  if ((showMirror || inSeat || wings) && !paused) {
+  if (!showMirror && !inSeat && !wings) mirror.reset();
+  else if (!paused) {
+    // AUTO may change tiers during the main pass. Resize just before the
+    // next mirror refresh, never between drawing a view and sampling it.
+    if (mirror.preset !== quality.mirrors) mirror.configure(quality.mirrors);
     const pm = cars.find((c) => c.e === race.player).mesh;
-    for (const g of sideGlass) g.mesh.visible = false; // never draw the mirror into itself
-    if (showMirror || !wings || mirror.hasCenter) {
-      mirrorDrew = mirror.update(scene, pm.position, race.player.rPsi ?? race.player.body.psi,
-        camGrade, prepareMirror, wings && mirror.hasCenter ? pm : null);
+    for (const g of sideGlass) g.mesh.visible = false;
+    try {
+      mirror.update(scene, pm, race.player.rPsi ?? race.player.body.psi, camGrade,
+        prepareMirror, showMirror || !wings, wings);
+    } finally {
+      for (const g of sideGlass) g.mesh.visible = true;
     }
-    if (wings && !mirror.hasCenter) mirrorDrew = mirror.updateWings(scene, prepareMirror) || mirrorDrew;
-    for (const g of sideGlass) g.mesh.visible = true;
   }
-  updateProbe(dt, !mirrorDrew);
+  updateProbe(dt, mirror.canProbe);
   updatePost(now);
   composer.render();
   if (fifthLightShownAt == null && race.state === 'lights' && race.lightsOn === 5) fifthLightShownAt = performance.now();

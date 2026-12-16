@@ -166,6 +166,9 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   const teamPaint = team && !clay && !((study || id==='volante' || spec.p2 || id==='proto1') && livery != null);
   if (!low) {
     if (teamPaint) applyLivery(m.paint, team, number ?? car.number, frame);
+    // Fixed in chassis space. Exclude articulated parts (flap, wheels, driver)
+    // from the wing cameras' one-time triangle cull.
+    body.userData.fixedPanels = [...meshes.values()].filter(mesh => mesh.parent === body);
     return body;
   }
   const data = body.userData;

@@ -9,7 +9,7 @@ registerThree();
 const { telemetry } = await import('../src/render/designs/296/instruments.js');
 const { buildCar, fitShowroomDriver } = await import('../src/render/carmodel.js');
 const { showModel } = await import('../showroom/models.js');
-const { Mirror } = await import('../src/render/mirror.js');
+const { Mirror, MIRROR_PRESETS } = await import('../src/render/mirror.js');
 const { DynamicDrawUsage, PerspectiveCamera, Raycaster, Vector3 } = await import('three');
 
 
@@ -146,7 +146,7 @@ test('296 screen upload, night dimming, shifter movement and wiper parking',()=>
   finally {other.userData.dispose();}
 });
 
-test('wing cameras see alongside the car and share one pass per refresh after priming',()=>{
+test('wing cameras see alongside the car and stagger the three views after priming',()=>{
   const frames=[];
   const renderer={shadowMap:{autoUpdate:true},getRenderTarget(){return this.target ?? null;},setRenderTarget(t){this.target=t;},clear(){},
     render(scene,cam){frames.push({pos:cam.position.clone(),dir:cam.getWorldDirection(new Vector3()),target:this.target});}};
@@ -156,12 +156,12 @@ test('wing cameras see alongside the car and share one pass per refresh after pr
     fitShowroomDriver(car,TEAMS[0],null);
     assert.ok(car.userData.cockpit.rightMonitor.isMesh);
     const glass=car.userData.mirrors;
-    for(const every of [2,3,4]) {
-      mirror.every=every;
+    for(const preset of Object.values(MIRROR_PRESETS)) {
+      mirror.configure(preset);
       mirror.setWings(glass);
-      const update=()=>mirror.update({},car.position,0,0,null,car);
+      const update=()=>mirror.update({},car,0);
       frames.length=0;
-      assert.ok(update());
+      update();
       assert.equal(frames.length,3);
       assert.equal(new Set(frames.map(f=>f.target)).size,3);
       for(const {mesh,side} of glass.filter(g=>g.side)) {
@@ -170,10 +170,10 @@ test('wing cameras see alongside the car and share one pass per refresh after pr
         assert.ok(frame.dir.x<-.8 && frame.dir.z*side>.25);
       }
       frames.length=0;
-      for(let i=0;i<every+2;i++) {
+      for(let i=0;i<preset.cabin.length;i++) {
         const count=frames.length;
-        const drew=update();
-        assert.equal(frames.length-count,Number(drew));
+        update();
+        assert.ok(frames.length-count>=1 && frames.length-count<=2);
       }
       assert.equal(new Set(frames.map(f=>f.target)).size,3);
       assert.ok(car.visible && renderer.shadowMap.autoUpdate && renderer.target===null);
@@ -182,7 +182,7 @@ test('wing cameras see alongside the car and share one pass per refresh after pr
     car.rotation.set(.12,1.3,-.13,'YZX');
     frames.length=0;
     mirror.setWings(glass);
-    mirror.update({},car.position,1.3,-.13,null,car);
+    mirror.update({},car,1.3,-.13);
     for(const {mesh,side} of glass.filter(g=>g.side)) {
       const frame=frames.find(f=>f.target.texture===mirror.texture(side));
       assert.ok(frame.pos.distanceTo(mesh.getWorldPosition(new Vector3()))<1e-8);

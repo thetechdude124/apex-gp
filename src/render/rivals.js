@@ -34,8 +34,8 @@ const bounds = new THREE.Sphere(new THREE.Vector3(), 3.8);
 export function prepareRivals(cars, camera, ranges, mirror = false, focus = null) {
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  // A telephoto trackside shot magnifies distant cars. The 192px-high
-  // rear-view strip needs less detail despite its narrow field of view.
+  // A telephoto trackside shot magnifies distant cars. The small rear
+  // views need less detail despite their narrow fields of view.
   const scale = mirror ? .55 : Math.max(.75, camera.projectionMatrix.elements[5] / Math.sqrt(3));
   const limit = ranges.hide * Math.min(2, scale);
   const key = mirror ? 'mirrorLevel' : 'mainLevel';
