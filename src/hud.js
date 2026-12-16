@@ -1,13 +1,14 @@
 // DOM HUD: timing tower, lap/sector timing, delta, speed/gear/rev lights, ERS/DRS,
 // pedal bars, minimap, toasts, start lights, results.
 import { CLASSES, VEHICLES, damagePart } from './sim/vehicles.js';
+import { qualifyingGrid } from './sim/grid.js';
 import { bindings } from './bindings.js';
 import { BOX_CUE, BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance, overPitLimit } from './sim/pit.js';
 import { COMPOUNDS } from './sim/physics.js';
 
 const $ = (id) => document.getElementById(id);
 // Keep the narrow timing tower compact beside tyre badges and gaps.
-const towerClass = { ...CLASSES, proto1: 'HYP', proto2: 'P2', gtc: 'GT' };
+const towerClass = { formA: 'GF', proto1: 'HYP', formB: 'FJ', proto2: 'P2', gtc: 'GT3' };
 
 // Keep the speed roundel beside the pit instructions once past the line.
 export function pitGateStatus(race, player) {
@@ -298,15 +299,11 @@ export class HUD {
       // qualifying: the times to beat
       this.towerT = 0.5;
       const q = race.quali;
-      const mine = q.time;
-      let html = '', placed = false, pos = 1;
-      const meRow = () => `<div class="row me"><span class="p">${mine != null ? pos : '–'}</span><span class="c" style="background:${player.color}"></span><span class="n">${player.short}</span><span class="g">${mine != null ? fmtTime(mine) : player.lap >= 1 && q.endT == null ? fmtTime(cur).slice(0, -2) : 'no time'}</span></div>`;
-      for (const r of q.board) {
-        if (!placed && mine != null && mine < r.time) { html += meRow(); placed = true; pos++; }
-        html += `<div class="row"><span class="p">${pos++}</span><span class="c" style="background:${r.color}"></span><span class="n">${r.short}</span><span class="g">${fmtTime(r.time)}</span></div>`;
-      }
-      if (!placed) html += meRow();
-      this.tower.innerHTML = html;
+      this.tower.innerHTML = qualifyingGrid(q.board, player, q.time).map((r, i) => {
+        const time = r.time != null ? fmtTime(r.time) : player.lap >= 1 && q.endT == null ? fmtTime(cur).slice(0, -2) : 'no time';
+        const cls = q.mixed ? `<small>${towerClass[VEHICLES[r.vehicle].classId]}</small>` : '';
+        return `<div class="row${r.isPlayer ? ' me' : ''}"><span class="p">${r.time != null ? i + 1 : '–'}</span><span class="c" style="background:${r.color}"></span><span class="n">${r.short}</span>${cls}<span class="g">${time}</span></div>`;
+      }).join('');
       this.tower.style.display = 'block';
     } else if (race.mode !== 'race' && !race.quali) this.tower.style.display = 'none';
 
@@ -475,9 +472,9 @@ export class HUD {
       let hb = '', hs = '';
       if (this.pitBanner && !player.pit) { hb = this.pitBanner[0]; hs = this.pitBanner[1]; }
       else if (race.quali && !race.quali.done && !player.pit && race.pitEntryDistance(player) == null) {
-        const pole = race.quali.board[0];
+        const pole = race.quali.board.find(r => VEHICLES[r.vehicle].classId === player.classId);
         hb = 'QUALIFYING';
-        hs = player.lap < 1 ? 'Your flying lap starts when you cross the line' : `One clean lap sets your grid slot${pole ? ` · pole is <b>${fmtTime(pole.time)}</b>` : ''} · stay inside the white lines`;
+        hs = player.lap < 1 ? 'Your flying lap starts when you cross the line' : `One clean lap sets your grid slot${pole ? ` · ${race.quali.mixed ? 'class ' : ''}pole is <b>${fmtTime(pole.time)}</b>` : ''} · stay inside the white lines`;
       }
       const k = hb + hs;
       if (k !== this.bannerHtml) { this.bannerHtml = k; $('banner').style.display = hb ? 'block' : 'none'; $('banner').className = 'panel' + (this.pitBanner ? ' pit' : ''); $('bannerb').textContent = hb; $('banners').innerHTML = hs; }
@@ -499,12 +496,15 @@ export class HUD {
     this.toastT = 2.5;
   }
 
-  qualiResults(rows, trackName) {
+  qualiResults(rows, trackName, mixed) {
     const el = $('results');
-    const pole = rows[0].time;
-    let html = `<h2>QUALIFYING · ${trackName.toUpperCase()}</h2><table><tr><th>POS</th><th>DRIVER</th><th>CAR</th><th>TIME</th><th>GAP</th></tr>`;
+    let pole, lastClass;
+    let html = `<h2>QUALIFYING · ${trackName.toUpperCase()}</h2><table><tr><th>POS</th><th>DRIVER</th><th>CAR</th><th>TIME</th><th>${mixed ? 'CLASS GAP' : 'GAP'}</th></tr>`;
     rows.forEach((r, k) => {
-      html += `<tr class="${r.isPlayer ? 'me' : ''}"><td>${k + 1}</td><td><span class="c" style="background:${r.color}"></span>${r.name}</td><td>${VEHICLES[r.vehicle].name}</td><td class="${k === 0 ? 'purple' : ''}">${r.time != null ? fmtTime(r.time) : 'no time'}</td><td>${k === 0 || r.time == null ? '' : fmtTime(r.time - pole, true)}</td></tr>`;
+      const { name, classId } = VEHICLES[r.vehicle];
+      const first = classId !== lastClass;
+      if (first) { pole = r.time; lastClass = classId; }
+      html += `<tr class="${r.isPlayer ? 'me' : ''}"><td>${k + 1}</td><td><span class="c" style="background:${r.color}"></span>${r.name}</td><td>${name}${mixed ? ' · ' + CLASSES[classId] : ''}</td><td class="${first && r.time != null ? 'purple' : ''}">${r.time != null ? fmtTime(r.time) : 'no time'}</td><td>${first || r.time == null ? '' : fmtTime(r.time - pole, true)}</td></tr>`;
     });
     const me = rows.findIndex((r) => r.isPlayer) + 1;
     html += `</table><div class="qnote">You start <b>P${me}</b> of ${rows.length}${rows[me - 1].time == null ? ' (no valid lap)' : ''}</div>`

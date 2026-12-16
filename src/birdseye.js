@@ -127,7 +127,7 @@ function nearest(t, x, y) {
 }
 
 export class BirdsEye {
-  constructor({ camera, canvas, hud, start, pose, time, weather, mode, vehicle, mixed, opponents, exit }) {
+  constructor({ camera, canvas, hud, start, pose, time, weather, mode, vehicle, mixed, opponents, rivals, exit }) {
     const $ = id => document.getElementById(id);
     const t = hud.T;
     this.hud = hud;
@@ -191,6 +191,7 @@ export class BirdsEye {
       if (mode === 'race') {
         link.searchParams.set('field', mixed ? 'mixed' : 'single');
         if (mixed) link.searchParams.set('opps', opponents);
+        if (mixed && rivals) link.searchParams.set('rivals', rivals.join(','));
       }
       try {
         await navigator.clipboard.writeText(link.href);

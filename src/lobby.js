@@ -1,6 +1,8 @@
 // "Play with friends": create a room or join one with its code, see who is in, and (as the host)
 // choose the circuit and start the race for everyone.
 import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
+import { GRID_SIZE, roomRivals } from './sim/grid.js';
+import { createRivalPicker } from './rivalPicker.js';
 import { cleanCode, supported, MAX_PLAYERS } from './net/session.js';
 import { meetStatus, relayStatus, relayParam, BUILD } from './net/link.js';
 
@@ -54,7 +56,8 @@ export class Lobby {
               <label>Laps<input type="number" id="lLaps" min="1" max="50"></label>
               <label>Weather<select id="lWeather">${opt('random', 'Random')}${opt('dry', 'Dry')}${opt('changing', 'Changeable')}${opt('wet', 'Rain all race')}</select></label>
               <label>Car class rule<select id="lField">${opt('mixed', 'Each driver chooses')}${opt('single', 'Lock to host’s class')}</select></label>
-              <label>Computer drivers<select id="lAi">${opt('full', 'Fill the grid (20 cars)')}${opt('none', 'None: friends only')}</select></label>
+              <label>Computer drivers<select id="lAi">${opt('full', `Fill the grid (${GRID_SIZE} cars)`)}${opt('custom', 'Choose by car')}${opt('none', 'None: friends only')}</select></label>
+              <div id="lRivals" hidden></div>
               <label id="lDiffL">Their skill: <span id="lDiffV"></span><input type="range" id="lDiff" min="0" max="110"></label>
             </div>
           </div>
@@ -66,6 +69,7 @@ export class Lobby {
       </div>`;
     const q = (id) => this.el.querySelector('#' + id);
     this.q = q;
+    this.updateRivals = createRivalPicker(q('lRivals'), rivalCounts => this.net.setCfg({ rivalCounts }));
     q('lClose').onclick = () => this.close();
     q('lName').oninput = () => { api.setName(q('lName').value); this.net.setProfile(api.profile()); };
     q('lVehicle').onchange = () => { api.setVehicle(q('lVehicle').value); this.net.setProfile(api.profile()); };
@@ -85,6 +89,10 @@ export class Lobby {
         if (key === 'track') {
           const def = api.tracks.find((t) => t.id === v);
           this.net.setCfg({ track: v, time: def?.timeOptions ? def.time : '' });
+          return;
+        }
+        if (key === 'fieldType' && v === 'single' && this.net.cfg.ai === 'custom') {
+          this.net.setCfg({ fieldType: v, ai: 'full' });
           return;
         }
         this.net.setCfg({ [key]: v });
@@ -251,12 +259,19 @@ export class Lobby {
     }
     q('lDiffV').textContent = c.diff ?? '';
     q('lDiffL').style.display = c.ai === 'none' ? 'none' : '';
+    const custom = q('lAi').querySelector('[value="custom"]');
+    custom.disabled = custom.hidden = rule !== 'mixed';
+    q('lRivals').hidden = rule !== 'mixed' || c.ai !== 'custom';
+    const capacity = GRID_SIZE - net.players.length;
+    const rivals = roomRivals(c, hostCar, net.players.length);
+    if (!q('lRivals').hidden) this.updateRivals(rivals, capacity, !c.rivalCounts, !host);
     const start = q('lStart');
     start.style.display = host ? '' : 'none';
-    start.disabled = net.inRace;
+    start.disabled = net.inRace || rivals.length > capacity;
     const me = net.me;
     if (!this.q('lStatus').classList.contains('err')) {
-      this.status(host ? (net.players.length < 2 ? 'Send your friends the invite link. You can start as soon as they are in (or right away, to try it alone).' : 'Everyone in? Press START RACE.')
+      this.status(rivals.length > capacity ? 'The host needs to reduce the AI field to fit everyone on the grid.'
+        : host ? (net.players.length < 2 ? 'Send your friends the invite link. You can start as soon as they are in (or right away, to try it alone).' : 'Everyone in? Press START RACE.')
         : (me?.waiting || net.hostRacing ? 'A race is running. You are in the next one: this screen changes when it ends.' : `Waiting for ${hostName} to start the race.`) + (VIA[net.via] ? ' ' + VIA[net.via].text : ''));
     }
   }
