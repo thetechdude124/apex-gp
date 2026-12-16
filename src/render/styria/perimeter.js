@@ -148,7 +148,8 @@ export function buildPerimeter(root, T) {
     add(ribbon(T, { d0: i => side * wall[i], d1: i => side * (wall[i] - 0.88),
       mask: i => closed(i) && !open?.[i - 1], compact: true, y: () => 0.005 }), shade);
     for (const [ad, zones] of adverts) {
-      const active = i => closed(i) && !(side === -1 && T.pit.zone[i])
+      // Follow the island right up to the striped pit wall.
+      const active = i => closed(i) && (side !== P.side || !P.zone[i] || (i >= P.entryNose && !P.wall[i]))
         && !(side === -1 && i * T.ds > 1222 && i * T.ds < 1314)
         && zones.some(([a, b]) => a <= i * T.ds && i * T.ds < b);
       add(ribbonWall(T, i => side * (wall[i] - 0.024), 0.13, 1.1, side * 8, 1, active, true), ad);

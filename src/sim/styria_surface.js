@@ -321,7 +321,10 @@ function pitDividers(T) {
   P.entryNose = station(P.entryEnd);
   P.entryGap.fill(0);
   P.entryGap.fill(1, station(P.e0 + 18), P.entryNose);
-  P.entryGap.fill(1, station(P.e1 - 54), station(P.e1));
+  // Only skip the segment where the perimeter jumps from the divider
+  // to the far side of the pit apron. The pit wall takes over here.
+  const last = station(P.e1) - 1;
+  P.entryGap[last] = 1;
   for (let i = 0; i < T.N; i++) {
     const s = i * T.ds, r = P.rel(s);
     if (s < 3680 || r > P.e1) continue;
@@ -338,7 +341,8 @@ function pitDividers(T) {
     }
     const start = s < 3780;
     if (!start && r < P.e1 - 65) continue;
-    const lat = start ? bp.halfW : -bp.halfW - 0.5;
+    // Leave room behind the impact face for the concrete and fence posts.
+    const lat = start ? bp.halfW : -bp.halfW - 0.7;
     // Monotone on the approach and departure, not around the apex.
     const along = u => {
       bp.sample(u, lat, point);
@@ -352,9 +356,21 @@ function pitDividers(T) {
       else b = mid;
     }
     const d = Math.abs((point.x - T.x[i]) * T.nx[i] + (point.y - T.y[i]) * T.ny[i]);
-    if (!start && d > T.wallR[i]) continue;
-    T.wallR[i] = start ? d + (17 - d) * ease(s, 3762, 3780) : d;
+    if (start) {
+      T.wallR[i] = d + (17 - d) * ease(s, 3762, 3780);
+    } else {
+      // Round the corner where the two limits cross, always staying
+      // inside both so the fence clears the full width of the bypass.
+      const wall = T.wallR[i], blend = Math.max(0, 2 - Math.abs(wall - d));
+      T.wallR[i] = Math.min(wall, d) - blend * blend / 8;
+    }
   }
+  // The perimeter's concrete is 54 cm wide with mesh at its back edge.
+  // Bring both onto the centre of the straight pit wall across the apron.
+  const start = last * T.ds - T.length;
+  const taper = d => r => d + (P.wallD - d) * ease(r, start, P.nose0);
+  P.entryWall = { start, offset: taper(T.wallR[last] + 0.27), fence: taper(T.wallR[last] + 0.53) };
+  P.wall.fill(1, last, station(P.nose0) + 1);
 }
 
 export function finishRoad(T) {

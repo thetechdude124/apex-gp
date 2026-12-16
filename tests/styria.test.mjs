@@ -36,14 +36,15 @@ test('Styria road, shoulder and collision strips remain ordered through the enti
     const a = T.pit.lanePos(s), b = T.pit.pos(s, -T.pit.lat(s));
     close(a.x, b.x, 0.001); close(a.y, b.y, 0.001); close(a.h, b.h, 0.01);
   }
-  for (const [s, lat] of [[3760, 4.5], [4020, -5]]) {
+  for (const [s, lat, gap] of [[3760, 4.5, 1], [4020, -5.2, 0]]) {
     const i = at(s), p = T.pit.pos(i * T.ds, -T.wallR[i]);
     let nearest = Infinity;
     for (let k = 0; k <= 4000; k++) {
       const q = T.pit.bypass.sample(k / 4000, lat);
       nearest = Math.min(nearest, Math.hypot(p.x - q.x, p.y - q.y));
     }
-    assert.ok(T.pit.entryGap[i] && nearest < 0.05, `divider offset at ${s} m`);
+    assert.equal(T.pit.entryGap[i], gap, `fence opening at ${s} m`);
+    assert.ok(nearest < 0.05, `divider offset at ${s} m`);
   }
 });
 
@@ -80,6 +81,22 @@ test('the full pit-entry road clears both ends of the main circuit fence', () =>
   assert.equal(entryGap[at(3760)], 1);
   assert.equal(entryGap[at(3800)], 0);
   assert.equal(entryGap[at(3980)], 0);
+});
+
+test('the pit wall separates both routes as the bypass meets the apron', () => {
+  const race = new Race(T, { mode: 'trial', grid: [{ isPlayer: true }] });
+  const e = race.player, P = T.pit;
+  for (let r = P.e1; r <= P.nose0; r++) {
+    const centre = P.entryWall.offset(r);
+    for (const side of [-1, 1]) {
+      race.place(e, r, -centre + side * 0.1);
+      race.walls(e, e.pr, 0);
+      close(e.d, -centre + side * 1.28, 0.01);
+    }
+    race.place(e, r, -P.laneD);
+    race.walls(e, e.pr, 0);
+    close(e.d, -P.laneD, 0.01);
+  }
 });
 
 test('both pit-entry stripes leave the track edge smoothly and meet the bypass after Turn 9', () => {

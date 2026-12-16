@@ -282,8 +282,8 @@ function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
   bar(P.lim0, P.laneD - P.laneHalf, P.laneD + P.laneHalf, exit || apron ? .9 : .5);
   if (!exit) bar(P.lim1, P.laneD - P.laneHalf, P.laneD + P.laneHalf, apron ? 1 : .5, apron ? new THREE.Color(0x15e684) : white);
   // hatching on the wedge ahead of the pit wall nose
-  const hatchStart = P.exitPath ? P.e1 - 10 : P.exitRail ? P.e1 : P.bypass ? P.nose0 - 18 : P.nose0 - 34;
-  for (let r = hatchStart; !apron && r < P.nose0 - 3; r += 4.5) {
+  const hatchStart = P.exitPath ? P.e1 - 10 : P.bypass ? P.nose0 - 18 : P.nose0 - 34;
+  for (let r = hatchStart; !apron && !P.entryWall && r < P.nose0 - 3; r += 4.5) {
     const half = 0.25 + ((r - hatchStart) / Math.max(10, P.nose0 - hatchStart)) * 1.4;
     bar(r, P.wallD - half, P.wallD + half, 0.7);
   }
@@ -354,30 +354,33 @@ function buildPitStructures(root, T, teams, limited) {
 
   // ---------- pit wall with debris fence, timing stands and nose markers
   const wallMat = new THREE.MeshStandardMaterial({ map: TX.concrete(), color: 0xe8e8e6, roughness: 0.85, side: THREE.DoubleSide });
-  const wd = () => P.wallD, halfWall = P.wallHalf ?? .28;
-  const trackFace = () => P.wallD - halfWall, pitFace = () => P.wallD + halfWall;
+  const wallStart = P.entryWall?.start ?? P.nose0;
+  const wd = P.entryWall?.offset ?? (() => P.wallD), halfWall = P.wallHalf ?? .28;
+  const trackFace = r => wd(r) - halfWall, pitFace = r => wd(r) + halfWall;
   const wg = [
-    wallStrip(T, P.nose0, P.nose1, trackFace, 0, 1.05),
-    wallStrip(T, P.nose0, P.nose1, pitFace, 0, 1.05),
-    strip(T, P.nose0, P.nose1, trackFace, pitFace, 1.05, 2, 1),
+    wallStrip(T, wallStart, P.nose1, trackFace, 0, 1.05),
+    wallStrip(T, wallStart, P.nose1, pitFace, 0, 1.05),
+    strip(T, wallStart, P.nose1, trackFace, pitFace, 1.05, 2, 1),
   ];
   add(mergeGeometries(wg), wallMat).castShadow = true;
   const stripeTex = canvasTex(64, 16, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#f1f1f1' : '#c8102e'; g.fillRect(k * 16, 0, 16, 16); } }, true);
   stripeTex.repeat.set(1, 1);
-  add(wallStrip(T, P.nose0, P.nose1, () => P.wallD - 0.3, 0.72, 1.02, 3), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, side: THREE.DoubleSide }));
+  add(wallStrip(T, wallStart, P.nose1, r => wd(r) - 0.3, 0.72, 1.02, 3), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, side: THREE.DoubleSide }));
   // fine debris mesh, like the fence around the rest of the circuit (a faint veil, not a lattice)
-  const joined = T.id === 'hallberg';
-  const fenceStart = joined ? P.nose0 : P.nose0 + 14;
-  const pitFence = add(wallStrip(T, fenceStart, P.nose1 - 14, wd, 1.05, 3.3, 1), new THREE.MeshStandardMaterial({ map: root.userData.pitFenceMap ?? fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false }), false);
+  const joined = T.id === 'hallberg' || !!P.entryWall;
+  const fenceStart = joined ? wallStart : wallStart + 14;
+  const fenceD = P.entryWall?.fence ?? wd;
+  const pitFence = add(wallStrip(T, fenceStart, P.nose1 - 14, fenceD, 1.05, 3.3, 1), new THREE.MeshStandardMaterial({ map: root.userData.pitFenceMap ?? fenceFine(), transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.3, depthWrite: false }), false);
   pitFence.renderOrder = 3; pitFence.userData.noAO = true;
   const steel = new THREE.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.7, roughness: 0.4 });
   const o = {};
   {
     const posts = [];
     for (let r = fenceStart; r <= P.nose1 - 14; r += 6) {
-      P.pos(r, side * P.wallD, o);
+      const d = side * fenceD(r);
+      P.pos(r, d, o);
       const g = new THREE.CylinderGeometry(0.05, 0.05, 2.3, 5);
-      g.translate(o.x, pitHeight(T, o, side * P.wallD, r) + 2.2, -o.y); posts.push(g);
+      g.translate(o.x, pitHeight(T, o, d, r) + 2.2, -o.y); posts.push(g);
     }
     add(mergeGeometries(posts), steel, false);
   }

@@ -1462,9 +1462,11 @@ export class Race {
     let divider = P.dividerAt ? P.dividerAt(r) : P.wall[e.idx] ? P.wallD : null;
     if (manual && !P.dividerAt) {
       const end = P.exitRail ? P.exitRail.end * this.T.ds : P.nose1;
-      // Include the three crash barrels at each end of the divider.
-      divider = e.bypassU == null && r >= P.nose0 - 2.8 && r <= end + 2.8 ? P.wallD : null;
+      // Include the crash barrels at exposed ends of the divider.
+      const start = P.entryWall?.start ?? P.nose0 - 2.8;
+      divider = e.bypassU == null && r >= start && r <= end + 2.8 ? P.wallD : null;
     }
+    if (divider != null && P.entryWall && r < P.nose0) divider = P.entryWall.offset(r);
     if (e.pit) divider = null; // walls in pit coordinates are supplied by manualPitStep
     const halfWall = P.wallHalf ?? (manual ? .28 : 0);
     // A car can be behind the wall before assist takes over and after release.

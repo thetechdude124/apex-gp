@@ -8,6 +8,7 @@ import { cutTerrain } from '../src/render/styria/landscape.js';
 
 registerThree();
 const THREE = await import('three');
+const { buildPitLane } = await import('../src/render/pitlane.js');
 const { buildPerimeter } = await import('../src/render/styria/perimeter.js');
 const { buildStyriaVenue } = await import('../src/render/styria/venue.js');
 const { ribbon, ribbonWall, profileStrip } = await import('../src/render/ribbons.js');
@@ -36,6 +37,26 @@ test('Styria keeps the outer barriers and grandstands around the open meadow', t
   buildStyriaVenue(root, T, () => ({ h: 0 }));
   assert.equal(root.getObjectByName('Mitte'), undefined);
   for (const name of ['Start-Ziel', 'T4 West', 'T4 Ost', 'T9', 'T10']) assert.ok(root.getObjectByName(name));
+});
+
+test('the Turn 10 barrier and fence run continuously into the pit wall', t => {
+  globalThis.document = mockDocument();
+  t.after(() => { delete globalThis.document; });
+  const root = new THREE.Group();
+  buildPerimeter(root, T);
+  buildPitLane(root, T);
+  root.updateMatrixWorld();
+  const meshes = root.children.filter(m => m.isMesh);
+  const ray = new THREE.Raycaster();
+  ray.far = 7;
+  for (let s = 3993; s < 4064; s += 2) {
+    const p = T.pit.pos(s, -7);
+    ray.ray.direction.set(-T.nx[p.i], 0, T.ny[p.i]);
+    for (const h of [0.6, 2.5]) {
+      ray.ray.origin.set(p.x, p.h + h, -p.y);
+      assert.ok(ray.intersectObjects(meshes, false).length, `missing barrier at ${s} m, height ${h}`);
+    }
+  }
 });
 
 function checkCompact(build) {
