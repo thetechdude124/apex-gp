@@ -68,6 +68,15 @@ const MIX_CADILLAC = Object.fromEntries(Object.entries(MIX_MEASURED).map(([cam, 
   }[cam];
   return [cam, { ...mix, g: [inside, 0, outside, ...mix.g.slice(3)], boom: 0 }];
 }));
+// Flat-six camera placement: warm cabin/trackside reflections, clear sequential transaxle inside
+// the shell, and fuller open-air twin-exit exhaust behind the car.
+const MIX_FLATSIX = {
+  'COCKPIT':   { g: [1.0, 0, 0, 0.68, 0, 0.14, 0.05, 0.25, 0.25], exLp: 15000, lp: 14500, boom: 2.0, wet: 0.12, windHz: 420 },
+  'TV POD':    { g: [1.02, 0, 0, 0.52, 0, 0.28, 0.08, 0.12, 0.15], exLp: 16500, lp: 15500, boom: 0.8, wet: 0.10, windHz: 1300 },
+  'CHASE':     { g: [1.14, 0, 0, 0.30, 0, 0.12, 0.04, 0.16, 0.18], exLp: 17000, lp: 16000, boom: 2.2, wet: 0.16, windHz: 900 },
+  'FAR CHASE': { g: [1.02, 0, 0, 0.22, 0, 0.08, 0.02, 0.12, 0.14], exLp: 11500, lp: 10500, boom: 1.5, wet: 0.20, windHz: 800 },
+  'TRACKSIDE': { g: [1.16, 0, 0, 0.22, 0, 0, 0, 0.12, 0.18], exLp: 14000, lp: 14500, boom: 0, wet: 0.28, windHz: 800 },
+};
 // A race voice with a tone map is one microphone's worth of engine: exhaust, intake, block and turbo are summed in
 // these proportions (the roof camera's balance), corrected by the map, and then placed by MIX_MEASURED.
 const PREMIX = { open: [0.85, 1.0, 0.35, 1.0], closed: [0.75, 0.6, 0.3, 0.8] };
@@ -121,7 +130,7 @@ function onboardSource({ model, bank, engine }) {
   return { name:'falke', load:() => loadOnboard(model), revision:onboardRevision };
 }
 
-export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js?v=48', import.meta.url) }) {
+export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js?v=54', import.meta.url) }) {
   let bank = null;
   // Every engine is synthesized. The recorded banks that some voices used were built from other people's
   // recordings and are not shipped; their loaders stay only so a bank made from our own recordings can be
@@ -143,7 +152,8 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   }
   if (!bank) await loadWorklet(ctx, workletUrl);
   const tone = !bank && voice.tone;
-  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : bank || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
+  const flatSix = !bank && voice.flatSix;
+  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : flatSix ? MIX_FLATSIX : bank || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
   if (bank && voice.onboard.finalTeeth) v.trans = { ...v.trans, finalTeeth: voice.onboard.finalTeeth };
@@ -179,6 +189,16 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
     split.connect(ch[1], 1);
   }
   exLp.connect(boom).connect(ch[0]);
+  if (flatSix) {
+    // Subtle phase-safe mid/side decorrelation above ~280 Hz so the flat-six wraps around the
+    // driver instead of sitting as a dead-center mono buzz, while summing cleanly to mono.
+    const apL = F('allpass', 520, 0.7), apR = F('allpass', 1180, 0.7), sideHp = F('highpass', 280, 0.6);
+    const sideL = G(0.18), sideR = G(-0.18), panL = ctx.createStereoPanner(), panR = ctx.createStereoPanner();
+    panL.pan.value = -0.85; panR.pan.value = 0.85;
+    ch[0].connect(sideHp);
+    sideHp.connect(apL).connect(sideL).connect(panL).connect(bus);
+    sideHp.connect(apR).connect(sideR).connect(panR).connect(bus);
+  }
   for (let i = tone ? 3 : 2; i < (tone ? 4 : 5); i++) split.connect(ch[i], i);
   for (const c of ch) c.connect(bus);
   // air and road

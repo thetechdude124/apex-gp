@@ -552,6 +552,7 @@ export function tuned(v, t) {
     turbo: v.turbo && { ...v.turbo, ...t.turbo },
     trans: { ...v.trans, gain: v.trans.gain * (t.mesh ?? 1), ...t.trans, straight: v.trans.straight && { ...v.trans.straight, ...t.trans?.straight } },
     response: t.response ?? v.response, tone: t.tone ?? v.tone, shift: t.shift ?? v.shift,
+    flatSix: t.flatSix ?? v.flatSix,
   };
 }
 
@@ -630,19 +631,29 @@ const RACE = {
     },
   },
   'boxer-crown': {
-    pulse: { scatter: 0.15, drift: 0.2, jitter: 0.05, wobble: 0.4, coast: 0.5, cut: 0.3, rebound: 0.3, snap: 3 }, ex: { churn: 0.3 }, overrun: { skip: 0.12 }, travel: 0.3, bank: 0.3, lump: 0.25, pops: 0.5, open: 0.7, intake: { cut: 0.15 }, mesh: 0.5,
-    press: [0.986, 0.973, 1.22, 1.24, 0.79, 0.792], shift: { blip: 5.5, clack: 0.25, thud: 0.6 },
+    flatSix: true,
+    pulse: { scatter: 0.12, drift: 0.18, jitter: 0.04, wobble: 0.25, coast: 0.54, cut: 0.16, rebound: 0.82, snap: 2.5 },
+    ex: { churn: 0.2, pipeMs: [1.88, 2.24], collector: { ms: 3.35, hz: 2650, amount: 0.26, bite: 0.72 } },
+    overrun: { skip: 0.22, rate: 0.06, level: 0.52, hold: 0.48 },
+    travel: 0.2, bank: 0.25, lump: 0.2, response: 0.55, pops: 0.78, open: 0.45,
+    intake: { cut: 0.18 },
+    mesh: 0.82,
+    trans: { straight: { caseHz: 1420, edge: 0.38, coast: 1.05, final: 0.88 } },
+    press: [1.03, 0.97, 1.01, 0.99, 1.02, 0.98],
+    shift: { blip: 5.2, clack: 0.72, thud: 0.88 },
     tone: {
-      fill: 3.5,
+      curve: 0.55,
+      fill: 0,
+      mix: [0.88, 0.68, 0.28, 0],
       pull: [
-        [18, -1.7, -8.5, -11, 5.7, 2.1, 5.4, -14.9],
-        [14.7, -10, 4.6, -3.4, -3, 0, 4.6, -10.2],
-        [18, -7.1, 10.2, -5.3, 3.2, 1, 7.7, -0.3],
+        [-2.0, 1.0, 2.0, 0.8, 0.5, 0.0, -1.0, -3.5],
+        [-2.0, 0.8, 1.8, 1.2, 1.6, 1.6, 0.0, -2.5],
+        [-2.0, 1.0, 1.8, 1.2, 2.4, 2.8, 0.5, -2.0],
       ],
       coast: [
-        [18, 4.9, -17.5, -8.4, 4.7, 4.1, 2.3, -0.9],
-        [10.3, -1.2, 3.1, -4.6, -0.2, 2.4, 7.8, 6.6],
-        [14, 15.5, 5.6, -7.1, 3.4, 2, 9.2, 3.2],
+        [-2.0, 1.0, 1.0, -0.5, -1.5, -2.5, -3.5, -5.0],
+        [-2.5, 1.0, 2.0, 0.5, -1.0, -2.0, -3.0, -4.5],
+        [-3.0, 0.5, 2.0, 1.0, -0.5, -1.5, -2.5, -4.0],
       ],
     },
   },
