@@ -537,7 +537,7 @@ function setupMenu() {
   // The circuit's pictures behind the menu: two frames of a race there, changing every few seconds.
   // Two layers: the new picture fades in over the old one once it has loaded.
   let heroOn = 0, heroId = '', heroShot = 0, heroKey = '';
-  const heroUrl = (id, k) => `./assets/menu/${id}${k ? '-2' : ''}.webp?v=58`;
+  const heroUrl = (id, k) => `./assets/menu/${id}${k ? '-2' : ''}.webp?v=59`;
   const showHero = (id, shot = 0) => {
     const key = id + ':' + shot;
     if (key === heroKey) return;
