@@ -6,6 +6,7 @@ import { bindings } from './bindings.js';
 import { esc } from './prefs.js';
 import { BOX_CUE, BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance, overPitLimit } from './sim/pit.js';
 import { COMPOUNDS } from './sim/physics.js';
+import { lapDelta } from './lapDelta.js';
 
 const $ = (id) => document.getElementById(id);
 // Keep the narrow timing tower compact beside tyre badges and gaps.
@@ -273,16 +274,13 @@ export class HUD {
       el.textContent = st != null ? st.toFixed(3) : '';
     }
     // delta to best lap
-    const dl = $('delta');
-    if (player.bestTrace && player.lapStart != null) {
-      const k = Math.floor(player.idx / 10);
-      const ref = player.bestTrace[k];
-      if (ref) {
-        const d = cur - ref;
-        dl.textContent = (d >= 0 ? '+' : '') + d.toFixed(2);
-        dl.className = d >= 0 ? 'slower' : 'faster';
-      }
-    } else { dl.textContent = ''; }
+    const delta = lapDelta(race, player);
+    if (delta !== this.deltaShown) {
+      this.deltaShown = delta;
+      const dl = $('delta');
+      dl.textContent = delta;
+      dl.className = !delta ? '' : delta[0] === '-' ? 'faster' : 'slower';
+    }
 
     // timing tower
     this.towerT = (this.towerT || 0) - dt;

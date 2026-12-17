@@ -1,4 +1,5 @@
 import { overPitLimit } from '../../../sim/pit.js';
+import { lapDelta } from '../../../lapDelta.js';
 import { clamp } from '../surfaces.js';
 
 // Quantise to the precision on the panel. Only changes to visible digits or
@@ -7,9 +8,6 @@ export function readings(race, entry, replay = false) {
   const b = entry.body, speed = b.speed(), rpm = b.rpm / b.p.rpmMax;
   const limit = race.pitLimit && (entry.pit?.limiter ??
     (!overPitLimit(race.T.pit, speed) && race.pitEntryDistance(entry) != null));
-  const reference = entry.bestTrace?.[Math.floor(entry.idx / 10)];
-  const timed = entry.lapStart != null;
-  const delta = timed && reference ? race.time - entry.lapStart - reference : null;
   const position = race.mode === 'race' ? 'P' + entry.pos : race.quali ? 'Q' : 'TT';
   const lap = race.mode === 'race' ? Math.min(race.laps, Math.max(1, entry.lap)) : entry.lap;
   return {
@@ -23,12 +21,12 @@ export function readings(race, entry, replay = false) {
     compound: replay ? entry.replayCompound ?? b.compound : b.compound,
     tyre: replay ? '' : Math.round(100 * clamp(1 - b.tyreWear)) + '%',
     status: replay ? '' : limit ? 'PIT ' + Math.round(race.T.pit.speed * 3.6)
-      : timed && !entry.lapValid ? 'INVALID' : delta == null ? '' : (delta >= 0 ? '+' : '') + delta.toFixed(2),
+      : entry.lapStart != null && !entry.lapValid ? 'INVALID' : lapDelta(race, entry),
   };
 }
 
-// Displays repaint at instrument cadence, always catching a shift immediately. The engine speed
-// and lap delta change every frame, and each repaint is a canvas upload plus a full mip chain.
+// Displays repaint at instrument cadence, always catching a shift immediately.
+// Engine speed can change every frame, and each repaint uploads a canvas and a full mip chain.
 export function cadence(rate = 30) {
   let next = 0, gear;
   return (dt, g) => {

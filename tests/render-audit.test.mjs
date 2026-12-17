@@ -107,7 +107,7 @@ test('instrument cadence holds 30 Hz at any frame rate and never delays a shift'
   assert.equal(n,20);
 });
 
-test('no cockpit uploads its displays faster than the instrument cadence',()=>{
+test('every cockpit keeps its instrument cadence while refreshing the delta every 0.8 seconds',()=>{
   for(const id of CARS) {
     const car=buildCar(TEAMS[0],92,'#fff',id,false,1,.5);
     const {cockpit,dispose}=car.userData;
@@ -120,6 +120,7 @@ test('no cockpit uploads its displays faster than the instrument cadence',()=>{
       const maps=new Set();
       car.traverse(o=>{ const map=o.material?.map; if(map?.isCanvasTexture) maps.add(map); });
       const total=()=>[...maps].reduce((sum,map)=>sum+map.version,0);
+      const firstWord=words.length;
       cockpit.update(race,entry,false,false,1/120);
       const start=total();
       // One second at 120 Hz with the revs and lap time moving on every frame, and no shift.
@@ -130,6 +131,10 @@ test('no cockpit uploads its displays faster than the instrument cadence',()=>{
       // (the Cadillac repaints its wheel display, shift-light arc and status panel separately)
       const uploads=total()-start;
       assert.ok(uploads>=20 && uploads<=(cockpit.cadillac ? 93 : 31),id+' '+uploads);
+      const deltas=new Set(words.slice(firstWord).filter(w=>/^[+-]\d+\.\d{2}$/.test(w)));
+      assert.equal(deltas.size,2,id);
+      assert.ok(deltas.has('-2.70'),id);
+      assert.ok(deltas.has('-1.90') || deltas.has('-1.89'),id); // allow one frame for the next repaint
       const before=total();
       body.gear++;
       cockpit.update(race,entry,false,false,1/1000);

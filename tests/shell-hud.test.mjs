@@ -111,6 +111,35 @@ test('readouts are written to the page only when their text changes', () => {
   assert.match(els.lap.innerHTML, /LAP <b>3<\/b>\/5/);
 });
 
+test('the HUD holds the best-lap delta for 0.8 seconds while the lap clock runs', () => {
+  const { race, e } = session();
+  e.bestTrace = [0, 10.25, 10.5];
+  e.idx = 10;
+  race.time = 10;
+  const { hud } = shown(race, e);
+  const initialWrites = writes.delta;
+  const update = time => {
+    race.time = time;
+    hud.update(race, e, 1 / 60);
+    return els.delta.textContent;
+  };
+  assert.equal(els.delta.textContent, '-0.25');
+  e.idx = 20;
+  assert.equal(update(10.799), '-0.25');
+  assert.equal(els.delta.className, 'faster');
+  assert.equal(writes.delta, initialWrites);
+  assert.equal(els.curlap.textContent, '10.799');
+  assert.equal(update(10.8), '+0.30');
+  assert.equal(els.delta.className, 'slower');
+  assert.equal(update(11.599), '+0.30');
+  assert.equal(update(11.6), '+1.10');
+  assert.equal(update(10.6), '+0.10'); // flashback
+  e.lapStart = 10.65;
+  e.idx = 0;
+  assert.equal(update(10.7), '');
+  assert.equal(els.delta.className, '');
+});
+
 test('names, colours and key names are escaped on the timing screens', () => {
   const { race, e } = session();
   e.name = '<img src=x onerror=alert(1)>'; e.short = '<b>'; e.color = '#fff"><script>'; e.team = '<i>T';
