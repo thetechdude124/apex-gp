@@ -879,7 +879,11 @@
     icon.src = new URL('./assets/apex-gp.svg', link.href).href;
   } else {
     try {
-      await import('./src/main.js?v=59');
+      const { platform } = await import('./src/platform.js');
+      await platform.init();
+      platform.loading(true);
+      await import('./src/main.js?v=60');
+      platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
     } catch (error) {

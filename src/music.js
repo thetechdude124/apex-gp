@@ -217,7 +217,7 @@ export const music = {
       playing = true; step = 0; nextT = ctx.currentTime + 0.08;
       bus.gain.cancelScheduledValues(ctx.currentTime);
       bus.gain.setValueAtTime(bus.gain.value, ctx.currentTime);
-      bus.gain.linearRampToValueAtTime(this.volume, ctx.currentTime + 1.2);
+      bus.gain.linearRampToValueAtTime(this.muted ? 0 : this.volume, ctx.currentTime + 1.2);
       run();
     } catch (e) { playing = false; } // (no audio device: the menu is simply silent)
   },
@@ -237,7 +237,8 @@ export const music = {
     const go = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); if (armed) { armed = false; this.play(); } };
     addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
   },
-  setMuted(on) { if (bus && playing) bus.gain.setTargetAtTime(on ? 0 : this.volume, ctx.currentTime, 0.05); },
+  muted: false, // the hosting site's sound switch, or an advert break
+  setMuted(on) { this.muted = !!on; if (bus && playing) bus.gain.setTargetAtTime(on ? 0 : this.volume, ctx.currentTime, 0.05); },
 };
 
 // Test hook: render the loop without playing it and report its level (peak and average), so a

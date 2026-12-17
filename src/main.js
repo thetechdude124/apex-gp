@@ -32,6 +32,7 @@ import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
+import { platform } from './platform.js';
 import { Audio } from './audio.js?v=56';
 import { music } from './music.js';
 import { Radio } from './radio.js';
@@ -792,7 +793,8 @@ function freeSession() {
 function toMenu() {
   onlineTrial = null;
   syncSharing();
-  running = false; resultsLive = false;
+  running = false; resultsLive = false; resultsOpen = false;
+  platform.gameplay(false);
   music.play();
   $('pause').style.display = 'none'; paused = false;
   audio.silence();
@@ -1012,6 +1014,8 @@ function startSession(s, inspectionPose) {
   $('results').style.display = 'none';
   $('podium').style.display = 'none';
   $('loading').classList.remove('hidden');
+  resultsOpen = false;
+  platform.gameplay(false); platform.loading(true);
   if (s.mode === 'race' && !s.field && !s.net) s.field = makeField(s);
   // Weather for the event (qualifying and the race share it). Draw once from the enabled forecasts.
   if (!s.wx) s.wx = pickWeather(s.weather, s.weatherPool); // 'dry' | 'wet' | 'raining' (dry start, rain arrives) | 'drying' (wet start, dries out)
@@ -1070,7 +1074,7 @@ function startSession(s, inspectionPose) {
     // The picker only needs the venue. A paused driving session keeps its own car and recorder.
     if (s.preview) {
       running = paused = true;
-      $('loading').classList.add('hidden');
+      $('loading').classList.add('hidden'); platform.loading(false);
       inspectTrack(inspectionPose);
       return;
     }
@@ -1147,6 +1151,7 @@ function startSession(s, inspectionPose) {
     syncCars(0);
     snapCamera();
     $('loading').classList.add('hidden');
+    platform.loading(false);
     if (s.net) {
       net.attach(race); // tells the room this machine is ready; the host then sets the lights going for everyone
       if (LOCAL && AUTO.get('autopilot')) setTimeout(() => window.__apex.autopilot(), 300); // (two-browser tests on this machine only: never for a player in a real room)
@@ -1694,7 +1699,7 @@ function updateAudio(dt) {
 // ---------------------------------------------------------------- main loop
 let last = performance.now();
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0, drs: false, ers: false, shiftUp: false, shiftDown: false };
-let resultsLive = false, resultsT = 0;
+let resultsLive = false, resultsT = 0, resultsOpen = false, siteMuted = false;
 let recorder = null, snaps = [], snapT = 0, rewind = null, replay = null, holdT = 0;
 
 // The AMG centre glass is in view at the default FOV. An explicit toggle
@@ -1711,6 +1716,8 @@ function frame(now) {
   window.__fps = (window.__fps || 60) * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
   if (tutorial.isOpen) { tutorial.keys(pressed); pressed.clear(); }
   if (!running) { pressed.clear(); padFlash = false; return; }
+  // tells the hosting site when the player is actually driving (online the race carries on behind the pause menu)
+  platform.gameplay(!flight && !replay && !podium && !resultsOpen && (!paused || !!settings?.net));
   if (flight) {
     if (pressed.has('Escape')) { flight.exit(); return; }
     flight.update(dt, keys, pressed);
@@ -2092,6 +2099,8 @@ function startPodium(top) {
 
 function showResults() {
   hud.results(race);
+  resultsOpen = true;
+  if (race.mode === 'race' && player.pos === 1 && !player.dsq) platform.celebrate();
   if (settings.net) {
     resultsLive = race.entries.some((e) => e.finishedAt == null); resultsT = 0;
     $('resRestart').style.display = $('resReplay').style.display = 'none';
@@ -2100,8 +2109,10 @@ function showResults() {
     if (!net.isHost) $('resMenu').insertAdjacentHTML('beforebegin', '<span class="qnote" style="margin:0 12px 0 0;font-size:13px">The host takes everyone back to the room for the next race.</span>');
     return;
   }
-  $('resRestart').onclick = () => startSession(settings);
-  $('resMenu').onclick = () => toMenu();
+  // on a games site a single-player race ends with a break before the next thing (never online: everyone restarts together)
+  const adBreak = () => platform.adBreak({ mute: (m) => { audio.setSiteMuted(m || siteMuted); music.setMuted(m || siteMuted); } });
+  $('resRestart').onclick = () => adBreak().then(() => startSession(settings));
+  $('resMenu').onclick = () => adBreak().then(toMenu);
   $('resReplay').onclick = () => startReplay('results');
 }
 
@@ -2244,6 +2255,10 @@ if (LOCAL && AUTO.get('host')) {
     const t = setInterval(() => { if (net.players.length >= (+AUTO.get('players') || 1) && !net.inRace) { clearInterval(t); setTimeout(netStart, 1500); } }, 300);
   });
 } else if (AUTO.get('room')) { lobby.open(AUTO.get('room')); if (LOCAL && AUTO.get('autojoin')) lobby.join(AUTO.get('room')); }
+else if (platform.inviteCode()) { lobby.open(platform.inviteCode()); lobby.join(platform.inviteCode()); } // opened from a friend's invite on the site
+else if (platform.instantMultiplayer) { lobby.open(); lobby.create(); }
+platform.onJoin((code) => { if (!running && !net.active) { lobby.open(code); lobby.join(code); } });
+platform.onMute((m) => { siteMuted = m; audio.setSiteMuted(m); music.setMuted(m); });
 // ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Bird's Eye links add &inspect=x,y,z,heading,pitch.
 {
   const q = AUTO;
