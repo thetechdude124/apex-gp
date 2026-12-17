@@ -1,6 +1,8 @@
 # Kerbstone GP leaderboard
 
-The game on GitHub Pages talks to the [public ChatGPT Site](https://kerbstone-gp-times.dascombe-2713.chatgpt.site) in `src/net/leaderboard.js`. The Site runs an ES module Worker with a managed D1 database. Its root redirects to the in-game leaderboard. The WebSocket room relay has no role here.
+GitHub Pages and CrazyGames share the [public ChatGPT Site](https://kerbstone-gp-times.dascombe-2713.chatgpt.site) in `src/net/leaderboard.js`. The Site runs an ES module Worker with a managed D1 database. Its root redirects to the in-game leaderboard. The WebSocket room relay has no role here.
+
+The Worker allows `https://thetechdude124.github.io` and `https://kerbstone-gp.game-files.crazygames.com`, plus localhost and 127.0.0.1 for development. If the hosting changes, check the Origin request header on the game's `/read` request before updating the exact list. The CrazyGames wrapper and SDK script have separate origins.
 
 ## Data and checks
 
@@ -32,4 +34,4 @@ Run `python3 tools/dev/serve.py` in the game root and visit `http://127.0.0.1:81
 
 ## Updating the service
 
-Pushing the game updates GitHub Pages. Deploy backend changes separately to the existing Kerbstone GP Time Trial Site. Run `node tools/leaderboard/build.mjs /path/to/site-checkout` from the game root to refresh its Worker and migrations. The build derives the centreline and pace thresholds from the current circuits and vehicle physics. Regenerate after changing those inputs. Keep the existing D1 binding `DB` and append migrations in `drizzle/`. The Site build copies those migrations into `dist/drizzle/` alongside the Worker and hosting manifest. Publish the Site, then verify board reads from the GitHub Pages origin.
+Pushing the game updates GitHub Pages. Deploy backend changes separately to the existing Kerbstone GP Time Trial Site. Run `node tools/leaderboard/build.mjs /path/to/site-checkout` from the game root to refresh its Worker and migrations. The build derives the centreline and pace thresholds from the current circuits and vehicle physics. Regenerate after changing those inputs. Keep the existing D1 binding `DB` and append migrations in `drizzle/`. The Site build copies those migrations into `dist/drizzle/` alongside the Worker and hosting manifest. Publish the Site, then verify board reads from both game origins.

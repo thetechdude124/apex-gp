@@ -1,6 +1,9 @@
 // One D1 database for all boards. build.mjs appends the circuit rules and default export.
 const game = 'https://thetechdude124.github.io/apex-gp/';
-const allowed = origin => typeof origin === 'string' && (origin === new URL(game).origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
+// Trust the document running Kerbstone GP, including its own CrazyGames iframe.
+const gameOrigins = new Set([new URL(game).origin, 'https://kerbstone-gp.game-files.crazygames.com']);
+const allowed = origin => typeof origin === 'string' &&
+  (gameOrigins.has(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
 const digest = async value => {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');

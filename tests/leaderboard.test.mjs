@@ -14,6 +14,8 @@ const hallberg = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
 const data = rules([hallberg]);
 const grid = [{ isPlayer: true, vehicle: 'formA', compound: 'S' }];
 const idle = { throttle: 0, brake: 0, steer: 0 };
+const pages = 'https://thetechdude124.github.io';
+const crazyGames = 'https://kerbstone-gp.game-files.crazygames.com';
 
 // Drive a real lap with the test driver, switching back to manual for the recorder.
 async function run(T, weather, vehicle, dt) {
@@ -117,11 +119,49 @@ function database() {
   return { db, DB: { prepare, batch: list => list.map(s => s.run()) } };
 }
 
+test('only the game origins and local development get leaderboard CORS access', async t => {
+  const worker = createWorker(data), env = database();
+  t.after(() => env.db.close());
+  const url = 'https://example.test/v1/hallberg/formA/dry/read';
+  const request = (origin, method) => {
+    const headers = new Headers();
+    if (origin !== undefined) headers.set('Origin', origin);
+    if (method === 'OPTIONS') {
+      headers.set('Access-Control-Request-Method', 'POST');
+      headers.set('Access-Control-Request-Headers', 'Content-Type');
+    }
+    const body = method === 'POST' ? JSON.stringify({ key: 'b'.repeat(64) }) : undefined;
+    return worker.fetch(new Request(url, { method, headers, body }), env);
+  };
+  for (const origin of [pages, crazyGames, 'http://127.0.0.1:8123', 'https://localhost:8123']) {
+    const preflight = await request(origin, 'OPTIONS');
+    assert.equal(preflight.status, 204, origin);
+    assert.equal(preflight.headers.get('Access-Control-Allow-Methods'), 'POST');
+    assert.equal(preflight.headers.get('Access-Control-Allow-Headers'), 'Content-Type');
+    const read = await request(origin, 'POST');
+    assert.equal(read.status, 200, origin);
+    for (const response of [preflight, read]) {
+      assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
+      assert.equal(response.headers.get('Vary'), 'Origin');
+      assert.equal(response.headers.has('Access-Control-Allow-Credentials'), false);
+    }
+  }
+  for (const origin of [undefined, 'null', 'https://www.crazygames.com', 'https://sdk.crazygames.com',
+    'https://other.game-files.crazygames.com', crazyGames + '.example.org', crazyGames + ':8443',
+    crazyGames.replace('https:', 'http:'), pages + '.example.org']) {
+    for (const method of ['OPTIONS', 'POST']) {
+      const response = await request(origin, method);
+      assert.equal(response.status, 403, origin);
+      assert.equal(response.headers.has('Access-Control-Allow-Origin'), false);
+    }
+  }
+});
+
 test('public boards, single-use starts, rate limits, personal ranks and winning ghost', async t => {
   const env = database(), worker = createWorker(data);
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
-  const call = async (action, key, body = {}, board = 'hallberg/formA/dry', origin = 'https://thetechdude124.github.io') => {
+  const call = async (action, key, body = {}, board = 'hallberg/formA/dry', origin = pages) => {
     const request = new Request('https://example.test/v1/' + board + '/' + action,
       { method: 'POST', headers: { Origin: origin }, body: JSON.stringify({ key, ...body }) });
     const response = await worker.fetch(request, env);
@@ -133,13 +173,14 @@ test('public boards, single-use starts, rate limits, personal ranks and winning 
   assert.equal(await call('start', a, {}, undefined, 'https://bad.example'), 403);
   assert.equal((await call('read', a, {}, 'hallberg/unknown/wet')).error, 'board');
   assert.equal((await call('ghost', a)).error, 'empty');
-  const { ticket } = await call('start', a);
+  const { ticket } = await call('start', a, {}, undefined, crazyGames);
   const body = { ...lap, ticket, name: '<Alex>' };
   assert.equal((await call('lap', a, body)).error, 'start');
   now += body.ms;
   assert.equal((await call('lap', b, body)).error, 'start');
   assert.equal((await call('lap', a, body, 'hallberg/formA/wet')).error, 'start');
-  assert.deepEqual(await call('lap', a, body), { improved: true, me: { rank: 1, ms: lap.ms } });
+  assert.deepEqual(await call('lap', a, body, undefined, crazyGames), { improved: true, me: { rank: 1, ms: lap.ms } });
+  assert.equal((await call('read', b)).rows[0].ms, lap.ms);
   assert.equal((await call('lap', a, body)).error, 'start');
   const submit = async (key, extra, offset) => {
     const { ticket } = await call('start', key);
