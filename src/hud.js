@@ -12,6 +12,13 @@ const $ = (id) => document.getElementById(id);
 // Keep the narrow timing tower compact beside tyre badges and gaps.
 const towerClass = { formA: 'GF', proto1: 'HYP', formB: 'FJ', proto2: 'P2', gtc: 'GT3' };
 
+// A full tower fits twenty rows. On larger grids keep the leaders and the cars around the player.
+function towerRows(order) {
+  if (order.length <= 20) return order;
+  const start = Math.min(order.length - 17, Math.max(3, order.findIndex(e => e.isPlayer) - 8));
+  return [...order.slice(0, 3), ...order.slice(start, start + 17)];
+}
+
 // Keep the speed roundel beside the pit instructions once past the line.
 export function pitGateStatus(race, player) {
   const P = race.T.pit, p = player.pit;
@@ -287,7 +294,7 @@ export class HUD {
     if (race.mode === 'race' && this.towerT <= 0) {
       this.towerT = 0.2;
       let html = '';
-      for (const e of race.order) {
+      for (const e of towerRows(race.order)) {
         let gap;
         if (e.dsq) gap = 'DSQ';
         else if (e.dnf) gap = 'OUT';
@@ -308,10 +315,11 @@ export class HUD {
       // qualifying: the times to beat
       this.towerT = 0.5;
       const q = race.quali;
-      this.tower.innerHTML = qualifyingGrid(q.board, player, q.time).map((r, i) => {
+      const order = qualifyingGrid(q.board, player, q.time);
+      this.tower.innerHTML = towerRows(order).map(r => {
         const time = r.time != null ? fmtTime(r.time) : player.lap >= 1 && q.endT == null ? fmtTime(cur).slice(0, -2) : 'no time';
         const cls = q.mixed ? `<small>${towerClass[VEHICLES[r.vehicle].classId]}</small>` : '';
-        return `<div class="row${r.isPlayer ? ' me' : ''}"><span class="p">${r.time != null ? i + 1 : '–'}</span><span class="c" style="background:${esc(r.color)}"></span><span class="n">${esc(r.short)}</span>${cls}<span class="g">${time}</span></div>`;
+        return `<div class="row${r.isPlayer ? ' me' : ''}"><span class="p">${r.time != null ? order.indexOf(r) + 1 : '–'}</span><span class="c" style="background:${esc(r.color)}"></span><span class="n">${esc(r.short)}</span>${cls}<span class="g">${time}</span></div>`;
       }).join('');
       this.tower.style.display = 'block';
     } else if (race.mode !== 'race' && !race.quali) this.tower.style.display = 'none';

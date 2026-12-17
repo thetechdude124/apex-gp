@@ -89,8 +89,8 @@ export class Radio {
     if (this.loaded || typeof fetch === 'undefined') return;
     this.loaded = true;
     this.packReady = Promise.all([
-      fetch(new URL('pack.json?v=48', BASE)).then((r) => (r.ok ? r.json() : Promise.reject(new Error('pack.json')))),
-      fetch(new URL('pack.bin?v=48', BASE)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('pack.bin')))),
+      fetch(new URL('pack.json?v=63', BASE)).then((r) => (r.ok ? r.json() : Promise.reject(new Error('pack.json')))),
+      fetch(new URL('pack.bin?v=63', BASE)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('pack.bin')))),
     ])
       .then(([at, bin]) => { this.packOk = true; for (const id in at) this.clips.set(id, bin.slice(at[id][0], at[id][0] + at[id][1])); })
       .catch(() => { this.packOk = false; /* no bundle: clips are fetched one by one if available */ });

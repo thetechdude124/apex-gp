@@ -4,7 +4,7 @@ import { createPipeline } from './render/post.js';
 import { EnvProbe } from './render/probe.js';
 import { TRACKS, OLD_TRACK_IDS, trackId } from './sim/tracks.js';
 import { VEHICLES, vehicleId, vehicleSlug, roomVehicle, CLASSES, SETUPS } from './sim/vehicles.js';
-import { GRID_SIZE, buildGrid, byClass, classSlots, makeField, modelCounts, qualifyingGrid, rivalModels, roomRivals, shuffle } from './sim/grid.js';
+import { GRID_SEATS, GRID_SIZE, buildGrid, byClass, classSlots, makeField, modelCounts, qualifyingGrid, rivalModels, roomRivals, shuffle } from './sim/grid.js';
 import { createRivalPicker } from './rivalPicker.js';
 import { buildTrack } from './sim/trackgen.js';
 import { Race } from './sim/race.js';
@@ -474,9 +474,9 @@ const updateRivals = createRivalPicker($('rivalCounts'), counts => {
   syncGridSetup();
 });
 
-function fieldSettings() {
-  return { vehicle: vehicleId($('vehicle').value), mixed: $('fieldType').value === 'mixed',
-    opps: cfg.get('opps'), rivalCounts: cfg.get('rivalCounts') };
+function fieldSettings(mixed = $('fieldType').value === 'mixed') {
+  return { vehicle: vehicleId($('vehicle').value), mixed,
+    opps: cfg.get(mixed ? 'mixedOpps' : 'opps'), rivalCounts: cfg.get('rivalCounts') };
 }
 
 function syncGridSetup() {
@@ -855,7 +855,7 @@ const lobby = new Lobby({
     const def = TRACKS.find((t) => t.id === track);
     const saved = (cfg.get('trackTimes') || {})[track];
     const time = AUTO.get('time') || (def?.timeOptions?.some((o) => o.value === saved) ? saved : def?.timeOptions ? def.time : '');
-    return { fieldType: 'mixed', track, time, laps: clamp(+(AUTO.get('laps') || $('laps').value) || 5, 1, 50), weather: AUTO.get('wx') || $('weather').value, ai: AUTO.get('ai') || 'full', diff: +$('diff').value };
+    return { fieldType: 'mixed', track, time, laps: clamp(+(AUTO.get('laps') || $('laps').value) || 5, 1, 50), weather: AUTO.get('wx') || $('weather').value, ai: AUTO.get('ai') || 'auto', diff: +$('diff').value };
   },
   start: netStart,
 });
@@ -868,7 +868,7 @@ function netStart() {
   const rivals = roomRivals(c, hostCar, net.players.length);
   if (net.players.length + rivals.length > GRID_SIZE) return;
   if (c.ai === 'custom') shuffle(rivals);
-  const seats = TEAMS.map(() => [null, null]), grid = [];
+  const seats = TEAMS.map(t => t.drivers.map(() => null)), grid = [];
   for (const p of net.players) {
     // your team if it has a free car (the number two seat first), otherwise the next team with one
     let t = p.team, seat = seats[t][1] == null ? 1 : seats[t][0] == null ? 0 : -1;
@@ -881,9 +881,12 @@ function netStart() {
     grid.push({ vehicle, downforce: p.downforce, o: p.id, ai: 0, team: t, seat, takeover: aiParams(c.diff, TEAMS[t].pace, seat),
       name: p.name, short: p.short, num: car.number || TEAMS[t].drivers[seat][2], custom: car.custom ? { color: car.color, color2: car.color2 } : null });
   }
-  TEAMS.forEach((team, t) => team.drivers.forEach((d, seat) => {
-    if (seats[t][seat] == null && rivals.length) grid.push({ vehicle: rivals.shift(), o: 0, ai: 1, team: t, seat, ...aiParams(c.diff, team.pace, seat), c: ['S', 'S', 'M', 'M', 'M', 'H'][Math.floor(Math.random() * 6)] });
-  }));
+  for (const { team, seat } of GRID_SEATS) {
+    if (!rivals.length) break;
+    if (seats[team][seat] != null) continue;
+    grid.push({ vehicle: rivals.shift(), o: 0, ai: 1, team, seat, ...aiParams(c.diff, TEAMS[team].pace, seat % 2),
+      c: ['S', 'S', 'M', 'M', 'M', 'H'][Math.floor(Math.random() * 6)] });
+  }
   shuffle(grid);
   if (c.fieldType === 'mixed') grid.sort(byClass);
   const trackDef = TRACKS.find((t) => t.id === c.track);
@@ -896,7 +899,7 @@ function netStart() {
 // host's machine also drives the AI, everything else follows the network)
 function netGrid(s) {
   return s.net.grid.map((g) => {
-    const team = TEAMS[clamp(g.team | 0, 0, TEAMS.length - 1)], seat = g.seat ? 1 : 0;
+    const team = TEAMS[g.team], seat = g.seat;
     if (g.ai) {
       const [name, short, number] = team.drivers[seat];
       return { vehicle: vehicleId(g.vehicle), name, short, number, team: team.name, color: team.color, color2: team.color2, skill: g.skill, brake: g.brake, aggression: g.aggression, consistency: g.consistency,
@@ -1059,7 +1062,7 @@ function startSession(s, inspectionPose) {
     lineGrip = 1; drsWas = '';
     const baseTime = resolveSessionTime(T.def, { time: s.time, trackTimes: s.trackTimes, weather });
     const sessionTime = baseTime === 'night' && weather !== 'dry' ? 'nightrain' : baseTime;
-    world = buildWorld(scene, renderer, T, { time: sessionTime, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide() });
+    world = buildWorld(scene, renderer, T, { time: sessionTime, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide(), gridSize: isQuali ? s.field.length + 1 : race.entries.length });
     if (fxOff.has('merge')) {
       // ?fx=merge: static scenery joined into one mesh per material, then cut into a few large pieces a
       // camera can cull (?fx=merge,nosplit: joined only). Measured on an M2 Pro it takes a third of the
@@ -2277,11 +2280,11 @@ platform.onMute((m) => { siteMuted = m; audio.setSiteMuted(m); music.setMuted(m)
       s.mode = q.get('field') === 'mixed' ? 'race' : 'trial';
       s.preview = s.mode === 'trial' && !!$('birdsEye');
     }
+    if (q.has('field')) Object.assign(s, fieldSettings(q.get('field') === 'mixed'));
     if (q.has('vehicle')) s.vehicle = vehicleId(q.get('vehicle'));
-    if (q.has('field')) s.mixed = q.get('field') === 'mixed';
     // The actual grid determines Ardennes's exit. Older mixed views omitted
     // the count, so include enough rivals to reach a non-Formula class.
-    if (pose != null && s.mode === 'race' && q.get('field') === 'mixed') {
+    if (s.mode === 'race' && (q.has('opps') || q.has('rivals') || (pose != null && q.get('field') === 'mixed'))) {
       s.opps = q.has('opps') ? clamp(parseInt(q.get('opps'), 10) || 0, 0, GRID_SIZE - 1) : Math.max(2, s.opps);
       s.rivalCounts = q.has('rivals') ? modelCounts(q.get('rivals').split(',', GRID_SIZE - 1).map(id => vehicleId(id, null)).filter(Boolean)) : null;
     }

@@ -1,7 +1,7 @@
 // Settings. The main menu shows only the essentials; everything else lives here, in the
 // Advanced overlay (race rules, assists, controls, view, car), and is remembered in this browser.
 import { DIFF_DEFAULT, diffPercent } from './sim/physics.js';
-import { GRID_SIZE } from './sim/grid.js';
+import { GRID_SIZE, defaultOpponents } from './sim/grid.js';
 import { prefs, esc, hexColor } from './prefs.js';
 import { bindings, ACTIONS } from './bindings.js';
 
@@ -11,7 +11,8 @@ const DEFAULTS = {
   // menu essentials
   mode: 'race', laps: 5, diff: 30, team: 3, grid: 'quali', gridPosition: 1, weather: 'dry',
   // race
-  opps: GRID_SIZE - 1, rivalCounts: null, pits: 'required', pitLimit: 'on', tyres: 'M', time: '', trackTimes: {}, limits: 'on', radio: 'voice', safetycar: 'off', damage: 'on',
+  opps: defaultOpponents(false), mixedOpps: defaultOpponents(true), rivalCounts: null,
+  pits: 'required', pitLimit: 'on', tyres: 'M', time: '', trackTimes: {}, limits: 'on', radio: 'voice', safetycar: 'off', damage: 'on',
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', pitAssist: 'on', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'formA', fieldType: 'single',
   // view
@@ -27,6 +28,10 @@ let CHOICES = null; // the allowed values of every either/or setting, from ROWS
 function clean(k, v) {
   const d = DEFAULTS[k];
   if (v == null) return d;
+  if (k === 'opps' || k === 'mixedOpps') {
+    const n = typeof v === 'string' && v.trim() ? +v : v;
+    return Number.isFinite(n) ? Math.max(0, Math.min(GRID_SIZE - 1, Math.floor(n))) : d;
+  }
   if (k === 'color' || k === 'color2') return hexColor(v, d);
   if (k === 'number') return /^\d{1,2}$/.test(String(v)) ? String(v) : d;
   CHOICES ??= Object.fromEntries(ROWS.filter((r) => r[3] === 'seg').map((r) => [r[1], r[4].map((o) => o[0])]));
@@ -70,7 +75,8 @@ export const view = {
 const ONOFF = [['on', 'ON'], ['off', 'OFF']];
 // [tab, key, label, type, options/range, note]
 const ROWS = [
-  ['race', 'opps', 'Opponents', 'range', [0, GRID_SIZE - 1, 1], 'Applies to single-class and automatic grids. For a custom multi-class field, set the counts under More options.'],
+  ['race', 'opps', 'Single-class opponents', 'range', [0, GRID_SIZE - 1, 1], 'Rivals in the same class as your car.'],
+  ['race', 'mixedOpps', 'Multi-class opponents', 'range', [0, GRID_SIZE - 1, 1], 'For an automatic mix. Choose Auto under More options to use this total.'],
   ['race', 'pits', 'Grand Prix pit stop', 'seg', [['required', 'ONE STOP'], ['off', 'NONE']], 'One stop requires a tyre change during the race. Time Trial always allows optional stops.'],
   ['race', 'tyres', 'Starting tyres', 'seg', [['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD']], 'Soft is fastest and wears soonest; hard is slowest and lasts longest.'],
   ['race', 'pitLimit', 'Pit speed limit', 'seg', [['on', '60 KM/H'], ['off', 'UNLIMITED']], 'The limiter holds the car to 60 km/h in the pit lane. There is no penalty for arriving fast. Applies from the next session.'],

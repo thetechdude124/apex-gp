@@ -109,3 +109,24 @@ test('pit assist is on by default and no preset switches it off', () => {
   options.click({ target: { closest: () => ({ dataset: { act: 'aids', v: 'pro' } }) } });
   assert.equal(cfg.get('pitAssist'), 'off');
 });
+
+test('race rules save the two opponent totals independently and cap each at 39', () => {
+  prefs.set('cfg', {});
+  const options = new Options();
+  options.open('race');
+  for (const [key, count] of [['opps', 19], ['mixedOpps', 29]]) {
+    assert.equal(cfg.get(key), count);
+    assert.ok(box.innerHTML.includes(`max="39" step="1" value="${count}" data-key="${key}"`));
+  }
+  cfg.set('opps', 7);
+  assert.equal(cfg.get('mixedOpps'), 29);
+  cfg.set('mixedOpps', 39);
+  assert.equal(cfg.get('opps'), 7);
+  for (const key of ['opps', 'mixedOpps']) {
+    cfg.set(key, 70);
+    assert.equal(cfg.get(key), 39);
+    cfg.set(key, -2);
+    assert.equal(cfg.get(key), 0);
+  }
+  prefs.set('cfg', {});
+});

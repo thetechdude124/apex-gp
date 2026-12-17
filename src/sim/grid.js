@@ -2,7 +2,12 @@ import { VEHICLES, rivalVehicle } from './vehicles.js';
 import { TEAMS } from '../teams.js';
 import { aiParams } from './difficulty.js';
 
-export const GRID_SIZE = TEAMS.reduce((n, team) => n + team.drivers.length, 0);
+// Keep the original driver pairs first, then add one car per team at a time.
+export const GRID_SEATS = TEAMS.flatMap((t, team) => t.drivers.map((_, seat) => ({ team, seat })))
+  .sort((a, b) => Math.max(1, a.seat) - Math.max(1, b.seat));
+export const GRID_SIZE = GRID_SEATS.length;
+export const defaultOpponents = mixed => mixed ? 29 : 19;
+
 const classOrder = ['formA', 'proto1', 'formB', 'proto2', 'gtc'];
 const rank = id => classOrder.indexOf(VEHICLES[id].classId);
 export const GRID_MODELS = Object.keys(VEHICLES).sort((a, b) => rank(a) - rank(b));
@@ -23,7 +28,7 @@ export function modelCounts(vehicles) {
 }
 
 // A missing mix means automatic selection. An empty mix means no rivals.
-export function rivalModels({ vehicle, mixed, opps, rivalCounts }) {
+export function rivalModels({ vehicle, mixed, opps = defaultOpponents(mixed), rivalCounts }) {
   if (!mixed || !rivalCounts) {
     return Array.from({ length: Math.min(opps, GRID_SIZE - 1) }, (_, i) => rivalVehicle(i, vehicle, mixed));
   }
@@ -37,7 +42,10 @@ export function rivalModels({ vehicle, mixed, opps, rivalCounts }) {
 
 export function roomRivals(config, hostCar, drivers) {
   if (config.ai === 'none') return [];
-  return rivalModels({ vehicle: hostCar, mixed: config.fieldType === 'mixed', opps: GRID_SIZE - drivers,
+  const mixed = config.fieldType === 'mixed', capacity = GRID_SIZE - drivers;
+  const opps = config.ai === 'full' ? capacity : Math.min(defaultOpponents(mixed), capacity);
+  // An explicit mix stays intact when a friend joins so the host can decide which car to remove.
+  return rivalModels({ vehicle: hostCar, mixed, opps,
     rivalCounts: config.ai === 'custom' ? config.rivalCounts : null });
 }
 
@@ -54,11 +62,13 @@ export function makeField(s) {
   // Don't assign the strongest drivers to the first model in the editor.
   if (s.mixed && s.rivalCounts) shuffle(models);
   const ai = [];
-  TEAMS.forEach((t) => t.drivers.forEach(([name, short, num], di) => {
-    if (t === TEAMS[s.team] && di === 1) return; // player replaces the team's second driver
-    ai.push({ name, short, number: num, team: t.name, color: t.color, color2: t.color2, teamObj: t,
-      ...aiParams(s.diff, t.pace, di), compound: ['S', 'S', 'M', 'M', 'M', 'H'][Math.floor(Math.random() * 6)] });
-  }));
+  for (const { team, seat } of GRID_SEATS) {
+    if (team === s.team && seat === 1) continue; // player replaces the team's second driver
+    if (seat >= 2 && ai.length >= models.length) break;
+    const t = TEAMS[team], [name, short, number] = t.drivers[seat];
+    ai.push({ name, short, number, team: t.name, color: t.color, color2: t.color2, teamObj: t,
+      ...aiParams(s.diff, t.pace, seat % 2), compound: ['S', 'S', 'M', 'M', 'M', 'H'][Math.floor(Math.random() * 6)] });
+  }
   // Sample across the rankings so a short grid still spans the chosen difficulty.
   ai.sort((a, b) => b.level - a.level);
   return models.map((vehicle, i) => ({
@@ -90,7 +100,7 @@ export function buildGrid(s, me) {
   const { first, last } = classSlots(me.vehicle, grid.map(g => g.vehicle));
   const position = s.grid === 'custom' ? s.gridPosition
     : s.grid === 'pole' ? first : s.grid === 'back' ? last
-    : s.grid === 'mid' ? (s.mixed ? Math.floor((first + last) / 2) : 10)
+    : s.grid === 'mid' ? Math.floor((first + last) / 2)
     : first + Math.floor(Math.random() * (last - first + 1));
   grid.splice(Math.max(first, Math.min(last, position)) - 1, 0, me);
   return grid;

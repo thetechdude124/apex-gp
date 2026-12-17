@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { TEAMS } from '../src/teams.js';
 import { VEHICLES, rivalVehicle } from '../src/sim/vehicles.js';
 import { GRID_SIZE, GRID_MODELS, buildGrid, byClass, classSlots, makeField, modelCounts, qualifyingGrid, rivalModels, roomRivals } from '../src/sim/grid.js';
 
@@ -9,7 +10,7 @@ const classes = entries => entries.map(e => VEHICLES[e.vehicle].classId);
 
 test('custom counts choose individual models and sample distinct drivers, even on a full grid', () => {
   assert.deepEqual(new Set(GRID_MODELS), new Set(Object.keys(VEHICLES)));
-  const rivalCounts = { formA: 3, proto1: 1, formB: 2, proto2: 1, ashford: 1, marlow: 4, mercedes: 2, falke: 2, volante: 3 };
+  const rivalCounts = { formA: 3, proto1: 1, formB: 2, proto2: 1, ashford: 1, marlow: 4, mercedes: 12, falke: 12, volante: 3 };
   const field = makeField({ ...config, opps: 2, rivalCounts });
   assert.equal(field.length, GRID_SIZE - 1);
   assert.equal(new Set(field.map(e => e.name)).size, field.length);
@@ -73,5 +74,38 @@ test('rooms count human drivers separately and group all drivers after the draw'
   assert.deepEqual(classes(grid.sort(byClass)), ['formA', 'formA', 'proto1', 'formB', 'gtc', 'gtc']);
   assert.equal(roomRivals({ ...room, ai: 'full' }, 'ashford', 5).length, GRID_SIZE - 5);
   assert.deepEqual(roomRivals({ ...room, ai: 'none' }, 'ashford', 2), []);
-  assert.deepEqual(roomRivals({ ...room, fieldType: 'single' }, 'formB', 3), Array(GRID_SIZE - 3).fill('formB'));
+  assert.deepEqual(roomRivals({ ...room, fieldType: 'single' }, 'formB', 3), Array(19).fill('formB'));
+});
+
+test('single-class and mixed grids default to 19 and 29 AI with an optional 40-car field', () => {
+  assert.equal(GRID_SIZE, 40);
+  for (const mixed of [false, true]) {
+    const s = { ...config, mixed, opps: undefined };
+    const standard = makeField(s);
+    assert.equal(standard.length, mixed ? 29 : 19);
+    assert.equal(new Set(standard.map(e => e.team)).size, 10);
+    for (const n of [0, 7, 19, 24, 29, 39, 40, 100]) {
+      const field = makeField({ ...s, opps: n });
+      assert.equal(field.length, Math.min(39, n));
+      const [name, short, number] = TEAMS[s.team].drivers[1];
+      const me = { ...player, name, short, number };
+      const grid = buildGrid({ ...s, field, grid: 'mid' }, me);
+      if (!mixed) assert.equal(grid.indexOf(me), Math.floor(field.length / 2));
+      for (const key of ['name', 'short', 'number']) assert.equal(new Set(grid.map(e => e[key])).size, grid.length);
+      const qualiResult = qualifyingGrid(field.map((e, i) => ({ ...e, time: 100 - i })), me, null);
+      const race = buildGrid({ ...s, field, qualiResult }, me);
+      assert.deepEqual(new Set(race), new Set(grid));
+    }
+  }
+});
+
+test('auto rooms use the class default, leave room for friends and offer a full grid', () => {
+  for (const [fieldType, total] of [['single', 19], ['mixed', 29]]) {
+    for (const players of [1, 2, 12]) {
+      const room = { fieldType, ai: 'auto' };
+      assert.equal(roomRivals(room, 'formA', players).length, Math.min(total, 40 - players));
+      assert.deepEqual(roomRivals({ fieldType }, 'formA', players), roomRivals(room, 'formA', players));
+      assert.equal(roomRivals({ ...room, ai: 'full' }, 'formA', players).length, 40 - players);
+    }
+  }
 });

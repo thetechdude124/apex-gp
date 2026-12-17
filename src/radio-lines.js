@@ -102,7 +102,7 @@ export const NAMED = {
 const READ = { SJO: 'Shurberg', IBA: 'Ee-barra', MAR: 'Marketty', MEH: 'Mayta', LEM: 'Luh-mair', WHI: 'Wittaker', FAB: 'Fabruh', VAR: 'Vargah' };
 export const DRIVERS = Object.fromEntries(TEAMS.flatMap((t) => t.drivers.map(([name, code]) => { const last = name.split(' ').pop(); return [code, [last, READ[code] || last]]; })));
 
-export const MAX_POS = 22, MAX_SEC = 40;
+export const MAX_POS = 40, MAX_SEC = 40;
 
 // a clip is { id, text }: the file assets/radio/<id>.mp3 and what the on-screen callout shows
 const memo = {};

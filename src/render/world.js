@@ -305,7 +305,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
   const gridMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
   const gridGeos = [];
   const pole = opts.poleSide ?? 1;
-  for (let k = 0; k < 20; k++) {
+  for (let k = 0; k < Math.max(20, opts.gridSize ?? 0); k++) {
     const s = T.length - (12 + k * 8) + 2.9;
     const i = Math.floor(s / T.ds) % N;
     const d = (k % 2 === 0 ? 1 : -1) * 2.7 * pole;

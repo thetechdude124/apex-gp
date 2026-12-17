@@ -9,7 +9,7 @@ const { buildTrack } = await import('../src/sim/trackgen.js');
 const { TRACKS } = await import('../src/sim/tracks.js');
 const { Race, SUBSTEP } = await import('../src/sim/race.js');
 const { Net, cleanGo, cleanCfg, PROTO } = await import('../src/net/session.js');
-const { GRID_SIZE } = await import('../src/sim/grid.js');
+const { GRID_SIZE, GRID_SEATS } = await import('../src/sim/grid.js');
 
 const idle = { steer: 0, brake: 0, throttle: 0 };
 const T = buildTrack(TRACKS[0]);
@@ -119,6 +119,31 @@ test('a car that arrives from further than it could have driven cannot be hit fo
   assert.ok(Math.hypot(T.x[far] - T.x[10], T.y[far] - T.y[10]) > 30);
 });
 
+test('a full room grid keeps every seat on the client and driving profiles on the host', () => {
+  const host = new Net(), client = new Net();
+  host.role = 'host'; host.players = [{ id: 0 }, { id: 1 }];
+  client.role = 'client'; client.id = 1; client.synced = true;
+  let start;
+  host.links.set(1, { send(m) {
+    const json = JSON.stringify(m);
+    if (m.t === 'go') start = json;
+    client._fromHost(JSON.parse(json));
+  } });
+  const grid = GRID_SEATS.map(({ team, seat }, i) => i < 2
+    ? { team, seat, ai: 0, o: i, vehicle: 'formA', name: 'Driver ' + i, takeover: { skill: .8 } }
+    : { team, seat, ai: 1, o: 0, vehicle: 'mercedes', c: 'H', skill: .9, level: 50 });
+  try {
+    host.startRace({ grid });
+    assert.ok(Buffer.byteLength(start) < 16 * 1024);
+    assert.deepEqual(client.go.grid.map(({ team, seat }) => ({ team, seat })), GRID_SEATS);
+    assert.deepEqual(client.owner, host.owner);
+    assert.equal(client.go.grid.at(-1).c, 'H');
+    assert.equal(client.go.grid.at(-1).skill, undefined);
+    assert.equal(host.go.grid.at(-1).skill, .9);
+    assert.equal(host.go.grid[1].takeover.skill, .8);
+  } finally { host.endRace(); }
+});
+
 test('a player page survives anything the host sends', () => {
   const mk = () => { const n = new Net(); n.role = 'client'; n.id = 1; n.link = { send() {}, close() {} }; n.synced = true; return n; };
   let net = mk(), gone = 0; net.on.go = () => gone++;
@@ -145,7 +170,7 @@ test('a player page survives anything the host sends', () => {
   assert.equal(cleanGo({ seq: 1, tGo: 0, grid: [seat] }, 2), null, 'this player is not on the grid');
   // room settings: known keys, known shapes
   const c = cleanCfg({ track: {}, laps: 1e9, ai: 'constructor', diff: 'x', fieldType: 7, rivalCounts: { formA: 1e9, toString: 4, nope: 2 }, extra: 'x'.repeat(1e5) });
-  assert.deepEqual({ ...c, rivalCounts: undefined }, { fieldType: 'mixed', track: '', time: '', laps: 50, weather: '', ai: 'full', diff: 50, rivalCounts: undefined });
+  assert.deepEqual({ ...c, rivalCounts: undefined }, { fieldType: 'mixed', track: '', time: '', laps: 50, weather: '', ai: 'auto', diff: 50, rivalCounts: undefined });
   assert.deepEqual(c.rivalCounts, { formA: GRID_SIZE });
   // the room closing while the circuit loads does not throw
   net = mk(); net.reset();

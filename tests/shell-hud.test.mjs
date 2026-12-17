@@ -150,3 +150,23 @@ test('names, colours and key names are escaped on the timing screens', () => {
   for (const id of ['tower', 'results']) assert.ok(!/<img|<script|<b>"|<i>T/.test(els[id].innerHTML), els[id].innerHTML);
   assert.match(els.results.innerHTML, /&lt;img src=x/);
 });
+
+test('large fields keep the player and leaders visible with the actual qualifying and race ranks', () => {
+  const rivals = Array.from({ length: 39 }, (_, i) => ({
+    name: 'Rival ' + i, short: 'R' + i, vehicle: 'formA', team: 'T' + (i % 10), skill: .8, time: 70 + i,
+  }));
+  const me = { name: 'You', short: 'YOU', vehicle: 'formA', team: 'T9', isPlayer: true };
+  const { race, e } = session({ grid: [...rivals, me] });
+  shown(race, e);
+  const check = () => {
+    const html = els.tower.innerHTML;
+    assert.equal(html.match(/class="row/g).length, 20);
+    assert.match(html, /class="p">1<\/span>/);
+    assert.match(html, /class="row me"><span class="p">40<\/span>/);
+  };
+  check();
+  race.mode = 'trial';
+  race.quali = { board: rivals, time: 120 };
+  shown(race, e);
+  check();
+});

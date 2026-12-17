@@ -264,7 +264,7 @@
   #hud.fullDash #minimap { top: 23vh; width: min(27vh, 215px); height: auto; }
   #hud.fullDash #radio { top: auto; bottom: 16px; width: min(30vw, 300px); }
   #hud.fullDash #toast:not(.go, .warn, .pen, .finish) { top: 12px; font-size: 15px; padding: 8px 15px; max-width: 40vw; white-space: normal; }
-  /* Cockpit views keep the whole timing tower: two short columns of ten in the top-left corner,
+  /* Cockpit views show up to two columns of ten in the top-left corner,
      above the mirrors, instead of one tall column that ran down over the left mirror. */
   #hud:is(.onDash, .f2View, .amgDash) #tower { display: grid !important; grid-template-rows: repeat(10, auto); grid-auto-flow: column; grid-auto-columns: 184px; column-gap: 2px; width: max-content; font-size: 12px; }
   #hud:is(.onDash, .f2View, .amgDash) #tower .row { height: 17px; padding: 0 6px; }
@@ -884,7 +884,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || new URLSearchParams(location.search).has('fit')) (await import('./src/fit.js')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=62');
+      await import('./src/main.js?v=63');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

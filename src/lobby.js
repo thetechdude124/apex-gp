@@ -1,7 +1,7 @@
 // "Play with friends": create a room or join one with its code, see who is in, and (as the host)
 // choose the circuit and start the race for everyone.
 import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
-import { GRID_SIZE, roomRivals } from './sim/grid.js';
+import { GRID_SIZE, defaultOpponents, roomRivals } from './sim/grid.js';
 import { createRivalPicker } from './rivalPicker.js';
 import { cleanCode, supported, MAX_PLAYERS } from './net/session.js';
 import { platform } from './platform.js';
@@ -62,7 +62,7 @@ export class Lobby {
               <label>Laps<input type="number" id="lLaps" min="1" max="50"></label>
               <label>Weather<select id="lWeather">${opt('random', 'Random')}${opt('dry', 'Dry')}${opt('changing', 'Changeable')}${opt('wet', 'Rain all race')}</select></label>
               <label>Car class rule<select id="lField">${opt('mixed', 'Each driver chooses')}${opt('single', 'Lock to host’s class')}</select></label>
-              <label>Computer drivers<select id="lAi">${opt('full', `Fill the grid (${GRID_SIZE} cars)`)}${opt('custom', 'Choose by car')}${opt('none', 'None: friends only')}</select></label>
+              <label>Computer drivers<select id="lAi">${opt('auto', 'Auto')}${opt('full', `Fill the grid (${GRID_SIZE} cars)`)}${opt('custom', 'Choose by car')}${opt('none', 'None: friends only')}</select></label>
               <div id="lRivals" hidden></div>
               <label id="lDiffL">Their skill: <span id="lDiffV"></span><input type="range" id="lDiff" min="0" max="110"></label>
             </div>
@@ -103,7 +103,7 @@ export class Lobby {
           return;
         }
         if (key === 'fieldType' && v === 'single' && this.net.cfg.ai === 'custom') {
-          this.net.setCfg({ fieldType: v, ai: 'full' });
+          this.net.setCfg({ fieldType: v, ai: 'auto' });
           return;
         }
         this.net.setCfg({ [key]: v });
@@ -301,6 +301,7 @@ export class Lobby {
     custom.disabled = custom.hidden = rule !== 'mixed';
     q('lRivals').hidden = rule !== 'mixed' || c.ai !== 'custom';
     const capacity = GRID_SIZE - net.players.length;
+    q('lAi').querySelector('[value="auto"]').textContent = `Auto (${Math.min(defaultOpponents(rule === 'mixed'), capacity)} AI)`;
     const rivals = roomRivals(c, hostCar, net.players.length);
     if (!q('lRivals').hidden) this.updateRivals(rivals, capacity, !c.rivalCounts, !host);
     const start = q('lStart');

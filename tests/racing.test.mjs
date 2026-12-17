@@ -536,6 +536,7 @@ test('the engineer only speaks with information, live, and every phrase has a re
       `missing or invalid radio bundle range for ${id}: run tools/radio/pack.mjs`);
   }
   assert.deepEqual(gap(0.42), { id: 'gap_4', text: '0.4.' }); assert.equal(gap(1.23).id, 'gap_12'); assert.equal(gap(14.2).id, 'sec_14'); assert.equal(pos(4).text, 'P4.');
+  assert.equal(pos(40).id, 'p_40'); assert.equal(named('ahead', { short: 'WES' }).id, 'ahead_WES');
   assert.equal(named('ahead', { short: 'VAR' }).text, 'Gap to Varga ahead,'); assert.equal(named('ahead', { short: 'VAR', remote: true }).id, 'ahead_X');
   const said = [], radio = new Radio({});
   radio.say = (segs) => { if (typeof segs === 'function') segs = segs(); for (const s of segs) assert.ok(ids.has(s.id), s.id); said.push(segs.map((s) => s.text).join(' ')); return true; };

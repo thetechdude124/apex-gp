@@ -7,11 +7,12 @@
 // are; everyone else shows them from that (Race.netState / Race.remoteStep). Lap times, pit stops
 // and the finish are reported by the car's owner twice a second (Race.netTiming).
 import { vehicleId, SETUPS, VEHICLES } from '../sim/vehicles.js';
+import { TEAMS } from '../teams.js';
 import { GRID_SIZE } from '../sim/grid.js';
 import { hostRoom, joinRoom, newCode, cleanCode, supported } from './link.js';
 
 export { cleanCode, supported };
-export const PROTO = 3;   // all peers must support the room class rule and the weekly closing time
+export const PROTO = 4;   // All peers need four seats per team and grids of up to 40 cars.
 export const MAX_PLAYERS = 12;
 const REC = 36;           // bytes per car in a position packet
 const CODES = ['S', 'M', 'H', 'W'];
@@ -39,7 +40,7 @@ export function cleanProfile(p) {
 export function cleanCfg(c) {
   if (!c || typeof c !== 'object') return null;
   const out = { fieldType: c.fieldType === 'single' ? 'single' : 'mixed', track: text(c.track, 40), time: text(c.time, 40), laps: clamp(Math.round(num(c.laps, 5)), 1, 50),
-    weather: text(c.weather, 16), ai: c.ai === 'none' || c.ai === 'custom' ? c.ai : 'full', diff: clamp(num(c.diff, 50), 0, 110) };
+    weather: text(c.weather, 16), ai: ['full', 'none', 'custom'].includes(c.ai) ? c.ai : 'auto', diff: clamp(num(c.diff, 50), 0, 110) };
   const rc = c.rivalCounts;
   if (rc && typeof rc === 'object') {
     out.rivalCounts = {};
@@ -61,7 +62,9 @@ export function cleanGo(m, me) {
     if (!g || typeof g !== 'object') return null;
     const ai = g.ai ? 1 : 0, o = ai ? 0 : Math.round(num(g.o, -1));
     if (!ai && o === me) mine++;
-    const base = { vehicle: vehicleId(g.vehicle), o, ai, team: clamp(Math.round(num(g.team, 0)), 0, 99), seat: g.seat ? 1 : 0 };
+    const team = clamp(Math.round(num(g.team, 0)), 0, TEAMS.length - 1);
+    const seat = clamp(Math.round(num(g.seat, 0)), 0, TEAMS[team].drivers.length - 1);
+    const base = { vehicle: vehicleId(g.vehicle), o, ai, team, seat };
     if (ai) {
       for (const k of ['skill', 'brake', 'aggression', 'consistency', 'racecraft', 'startDelay', 'level', 'lineBias']) { const v = num(g[k]); if (v != null) base[k] = v; }
       grid.push({ ...base, c: CODES.includes(g.c) ? g.c : 'M' });
@@ -262,7 +265,11 @@ export class Net {
     for (const p of this.players) { p.waiting = false; p.ready = false; }
     const msg = { t: 'go', seq: this.seq, tGo: this.now(), ...go };
     this.inRace = true;
-    this._broadcast(msg);
+    // Only the host runs the AI and takes over dropped cars. Keep the 40-car start
+    // message small enough for the relay by leaving those profiles on the host.
+    const grid = msg.grid.map(({ takeover, ...g }) => g.ai
+      ? { ai: 1, o: 0, team: g.team, seat: g.seat, vehicle: g.vehicle, c: g.c } : g);
+    this._broadcast({ ...msg, grid });
     this._broadcastLobby();
     this._go(msg);
     // if somebody's machine is still loading after a quarter of a minute, start without waiting
