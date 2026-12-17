@@ -1,5 +1,6 @@
 // Optional "how to play" guide: a few illustrated pages, opened from the menu, the pause
 // screen or with H. Shown once on the very first visit (and skippable straight away).
+import { platform } from './platform.js';
 const key = (k, wide = '') => `<kbd class="${wide}">${k}</kbd>`;
 
 const cornerSvg = `
@@ -58,7 +59,7 @@ const PAGES = [
         <div>${key('F')}<span>Flashback: rewind ten seconds after a mistake</span></div>
         <div>${key('C')} ${key('B')} ${key('V')} ${key('N')}<span>Camera · look back · mirror · track map</span></div>
         <div>${key('[')} ${key(']')}<span>Field of view of the current camera</span></div>
-        <div>${key('ESC', 'w')}<span>Pause: replay, options, this guide</span></div>
+        <div>${key(platform.active ? 'TAB' : 'ESC', 'w')}<span>Pause: replay, options, this guide</span></div>
       </div>
       <p class="tnote">These are the defaults. Every key can be changed under Settings · Controls, where you can also set the field of view for each camera and the track map style.</p>
       <p class="tnote">A gamepad works too: triggers for pedals, left stick to steer, A for DRS, X for ERS, follow the arrows for pit entry.</p>`,
@@ -117,7 +118,7 @@ const PAGES = [
       <p><b>The host</b> (whoever made the room) picks the circuit, the laps, the weather and whether computer drivers fill the rest of the grid,
       then presses START RACE. The grid is drawn at random and the lights go out at the same moment for everyone.</p>
       <p><b>In the race</b> everything works as usual: pit stops, DRS, weather, track limits. Friends have their name above their car and a blue row in the
-      timing tower. Two things are different: the race cannot be paused (${key('ESC', 'w')} opens the menu, the race carries on) and there are no flashbacks.</p>
+      timing tower. Two things are different: the race cannot be paused (${key(platform.active ? 'TAB' : 'ESC', 'w')} opens the menu, the race carries on) and there are no flashbacks.</p>
       <p>If someone leaves, the computer drives their car home. After the flag the host takes everyone back to the room for the next race.</p>
       <p class="tnote">The computer drivers run on the host's computer, so the host should keep the game in the front tab. Cannot connect? One of the two
       networks is blocking direct connections (some school and office networks do): try another network or a phone hotspot.</p>`,

@@ -33,6 +33,7 @@ import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
 import { platform } from './platform.js';
+const PAUSE_KEY = platform.active ? 'TAB' : 'ESC'; // (the key shown to the player; both work everywhere)
 import { Audio } from './audio.js?v=56';
 import { music } from './music.js';
 import { Radio } from './radio.js';
@@ -152,7 +153,7 @@ function adaptResolution(now) {
     hud.toast(`GRAPHICS LOWERED TO ${autoLevel === 'med' ? 'MEDIUM' : 'LOW'} FOR A SMOOTHER FRAME RATE`, 'warn');
   } else if (fps < 40 && dyn.scale <= MIN_SCALE && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
     dyn.told = true;
-    hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN SETTINGS (ESC)`, 'warn');
+    hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN SETTINGS (${PAUSE_KEY})`, 'warn');
   } else if (fps >= 40) dyn.slow = 0;
   if (fps >= 56 && dyn.scale < 1 && dyn.block <= 0) {
     if (++dyn.good >= 6) { dyn.scale = Math.min(1, dyn.scale / 0.93); dyn.good = 0; if (dyn.scale >= 1) dyn.probe = 0; dyn.block = 20; dyn.upAt = now; applyRenderScale(); }
@@ -297,6 +298,9 @@ addEventListener('keydown', (e) => {
   if (e.repeat && !keys.has(e.code)) return; // a key held across a camera switch or blur
   if (!keys.has(e.code) && !e.repeat) {
     pressed.add(e.code);
+    // Tab does everything Escape does (pause, leave a replay, close the guide): a games site's fullscreen takes
+    // Escape for itself, so a player there needs another key
+    if (e.code === 'Tab' && !flight) pressed.add('Escape');
     if (!flight && bindings.keys('throttle').includes(e.code)) throttleEdgeAt = e.timeStamp;
   }
   keys.add(e.code);
@@ -722,10 +726,13 @@ function renderHelp() {
   const t = (id) => `<b>${esc(bindings.text(id))}</b>`;
   // the same keys, as chips, along the bottom of the screen while driving (they dim after the first half minute)
   const k = (id, what) => `<span><kbd>${esc(bindings.text(id).split(' / ')[0])}</kbd>${what}</span>`;
-  $('camhint').innerHTML = k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>ESC</kbd>pause</span>';
+  $('camhint').innerHTML = k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>' + PAUSE_KEY + '</kbd>pause</span>';
+  if (platform.active) document.querySelector('#pause .pkey kbd').textContent = PAUSE_KEY;
   $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${esc(bindings.text('left'))} · ${esc(bindings.text('right'))}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
     + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.<br>'
-    + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0). <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a>.'
+    + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0).'
+    // (on a games site the page may not open other pages, and the licence file is not part of that upload)
+    + (platform.active ? '' : ' <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a>.')
     + (buildNote ? `<br><b>${esc(buildNote)}</b>` : '');
 }
 // A factory SF21 travels through the existing two-colour multiplayer
@@ -912,7 +919,7 @@ function nameTags() {
       const d = c.mesh.position.distanceTo(camera.position);
       _v.copy(c.mesh.position); _v.y += 1.3; _v.project(camera);
       show = d < 160 && d > 3 && _v.z < 1 && Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1;
-      if (show) c.tag.style.transform = `translate(${((_v.x + 1) * innerWidth / 2).toFixed(1)}px, ${((1 - _v.y) * innerHeight / 2).toFixed(1)}px) translate(-50%, -100%)`;
+      if (show) c.tag.style.transform = `translate(${((_v.x + 1) * innerWidth / 2 / (window.__fit || 1)).toFixed(1)}px, ${((1 - _v.y) * innerHeight / 2 / (window.__fit || 1)).toFixed(1)}px) translate(-50%, -100%)`;
       c.tag.style.opacity = d > 110 ? ((160 - d) / 50).toFixed(2) : '1';
     }
     const disp = show ? '' : 'none';

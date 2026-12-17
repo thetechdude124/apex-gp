@@ -881,8 +881,10 @@
     try {
       const { platform } = await import('./src/platform.js');
       await platform.init();
+      // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
+      if (platform.active || new URLSearchParams(location.search).has('fit')) (await import('./src/fit.js')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=60');
+      await import('./src/main.js?v=61');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
