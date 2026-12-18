@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Net, PROTO } from '../src/net/session.js';
-import { aiParams } from '../src/sim/difficulty.js';
+import { aiParams, driverRisk } from '../src/sim/difficulty.js';
+import { laneLat } from '../src/sim/ai.js';
+import { makeField } from '../src/sim/grid.js';
 import { Race } from '../src/sim/race.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { TRACKS } from '../src/sim/tracks.js';
@@ -110,6 +112,111 @@ test('a faster car can leave its column to pass once the other side clears', t =
   for (let i = 0; i < 10 * 30; i++) race.update(1 / 30, idle);
   assert.ok(chaser.dist > gt.dist + 10);
   assert.ok(race.entries.every(e => !e.impact));
+});
+
+// Start with a matched-speed tow. Only the initial poses are staged.
+function rolling(T, cars, s, speed) {
+  const grid = cars.map(({ vehicle, short, diff }) => ({ vehicle, short, ...aiParams(diff, 5, 0, () => 0.5) }));
+  const r = new Race(T, { mode: 'race', laps: 5, grid });
+  r.time = 60; r.raceStart = 0; r.racing = true; r.state = 'racing';
+  for (const e of r.entries) {
+    const { lead = 0, u = 0, lap = 2 } = cars[e.id];
+    const i = Math.floor((s + lead) / T.ds);
+    const yaw = Math.atan2(laneLat(T, u, i + 1) - laneLat(T, u, i - 1), 2 * T.ds);
+    e.lap = lap;
+    r.place(e, T.ds * i, laneLat(T, u, i), speed, yaw);
+    e.ai.startEnd = 0; e.ai.u = e.ai.uTarget = u;
+  }
+  return r;
+}
+
+test('only a minority gamble, and the same names keep their style across field draws', t => {
+  const draw = diff => {
+    t.mock.method(Math, 'random', seeded(diff));
+    const grid = makeField({ vehicle: 'formA', diff, team: 0, opps: 39, mixed: true });
+    return new Map(grid.map(g => [g.short, driverRisk(g.short, g.risk)]));
+  };
+  const risks = draw(110);
+  assert.deepEqual(risks, draw(50));
+  const bold = [...risks.values()].filter(risk => risk > 0.8);
+  assert.ok(bold.length >= 2 && bold.length < risks.size / 4);
+});
+
+test('a bold expert pulls out sooner and brakes later into Turn 1, leaving room alongside', t => {
+  function approach(short, diff) {
+    t.mock.method(Math, 'random', seeded(613));
+    const r = rolling(straight, [
+      { vehicle: 'formA', short: 'LEM', diff: diff - 7, lead: 14 },
+      { vehicle: 'formA', short, diff },
+    ], 360, 65);
+    const [a, b] = r.entries;
+    let pullOut, brake, gap = Infinity;
+    for (let i = 0; i < 30 * 8; i++) {
+      r.update(1 / 30, idle);
+      if (a.d - b.d > 2.5) pullOut ??= b.s;
+      if (b.input.brake > 0.1) brake ??= b.s;
+      gap = Math.min(gap, a.dist - b.dist);
+      if (Math.abs(a.dist - b.dist) < 5) assert.ok(a.d - b.d > 2.5);
+    }
+    assert.ok(!a.impact && !b.impact && !r.recoveries && !a.limits && !b.limits);
+    return { pullOut, brake, gap };
+  }
+  const bold = approach('ARA', 110), normal = approach('MAR', 110), patient = approach('VAR', 110);
+  const medium = approach('ARA', 50);
+  assert.ok(bold.pullOut + 20 < normal.pullOut && normal.pullOut < patient.pullOut);
+  assert.ok(bold.brake > normal.brake + 4 && normal.brake > patient.brake);
+  assert.ok(bold.gap < 0 && patient.gap > 0);
+  assert.ok(medium.brake < bold.brake - 30 && medium.gap > 5);
+});
+
+test('both prototypes clear a GT3 through the Ardennes bends, including when lapping', t => {
+  const T = track('ardennes');
+  for (const diff of [50, 110]) for (const vehicle of ['proto1', 'proto2']) for (const lap of [2, 3]) {
+    t.mock.method(Math, 'random', seeded(3143));
+    const r = rolling(T, [
+      { vehicle: 'falke', short: 'LEM', diff, lead: 14 },
+      { vehicle, short: 'MAR', diff, lap },
+    ], 2890, 23);
+    const [gt, proto] = r.entries;
+    let overlap = false;
+    for (let i = 0; i < 30 * 15; i++) {
+      r.update(1 / 30, idle);
+      assert.notEqual(gt.ai.mode, 'defend');
+      if (Math.abs(gt.s - proto.s) < 5) {
+        overlap = true;
+        assert.ok(Math.abs(gt.d - proto.d) > 2.4);
+      }
+    }
+    assert.ok(overlap && proto.s > gt.s + 7, [diff, vehicle, lap].join(' '));
+    assert.ok(!gt.impact && !proto.impact && !gt.limits && !proto.limits && !r.recoveries);
+  }
+});
+
+test('a Hypercar waits behind two GT3s occupying both lines', t => {
+  t.mock.method(Math, 'random', seeded(23));
+  const r = rolling(straight, [
+    { vehicle: 'falke', short: 'LEM', diff: 110, lead: 14, u: 1 },
+    { vehicle: 'falke', short: 'SJO', diff: 110, lead: 14, u: -1 },
+    { vehicle: 'proto1', short: 'ARA', diff: 110 },
+  ], 240, 55);
+  const [a, b, c] = r.entries;
+  for (let i = 0; i < 30 * 4; i++) {
+    r.update(1 / 30, idle);
+    assert.ok(c.dist + 6 < Math.min(a.dist, b.dist));
+    assert.ok(!c.ai.dive && c.ai.mode !== 'attack' && !c.impact);
+  }
+});
+
+test('a yellow flag cancels a clear-air braking gamble before turn-in', t => {
+  t.mock.method(Math, 'random', () => 0.95);
+  const r = rolling(straight, [{ vehicle: 'formA', short: 'ARA', diff: 110 }], 660, 82);
+  const [e] = r.entries;
+  e.ai.think(0.1);
+  assert.ok(e.ai.late > 0);
+  r.hazards.push(e.idx + 50);
+  e.ai.think(0.1);
+  assert.equal(e.ai.late, 0);
+  assert.equal(e.ai.dive, 0);
 });
 
 test('the host uses the profile assigned to each seat when friends disconnect', t => {

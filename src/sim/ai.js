@@ -8,6 +8,7 @@
 // yielding when beaten into a corner, plus DRS/ERS usage and occasional mistakes.
 
 import { G, RHO, brakingDecel, tyreGrip } from './physics.js';
+import { driverRisk } from './difficulty.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sm01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
@@ -50,6 +51,7 @@ export class AIDriver {
     this.e = entry;
     this.race = race;
     this.skill = opts.skill;
+    this.risk = driverRisk(entry.short, opts.risk ?? opts.aggression);
     this.aggr = opts.aggression ?? 0.5;
     this.consistency = opts.consistency ?? 0.95;
     this.brakeEffort = opts.brake ?? 1;
@@ -57,6 +59,7 @@ export class AIDriver {
     this.startDelay = opts.startDelay ?? 0;
     this.lineBias = opts.lineBias ?? 0;
     this.push = clamp(((opts.level ?? 70) - 70) / 40, 0, 1);
+    this.expert = this.push ** 1.6;
     this.form = 1;                          // lap-to-lap pace variation
     this.formLap = -1;
     // Speed profiles for a low and a high tyre-grip level, built once; the profile we drive to is a
@@ -74,6 +77,13 @@ export class AIDriver {
     this.u = this.startEnd ? Math.sign(entry.gridD) : laneOf(race.T, entry.d, entry.idx);
     this.uTarget = this.u;
     this.mode = 'line';
+    this.passId = -1;
+    this.passSide = 0;
+    this.passUntil = 0;
+    this.dive = 0;
+    this.late = 0;
+    this.brakeAt = -Infinity;
+    this.intent = this.craft * (0.08 + 0.62 * this.risk + 0.30 * this.aggr);
     this.defendUsed = -1;
     this.mistake = 0;
     this.error = 0;
@@ -128,8 +138,87 @@ export class AIDriver {
     if (!near.some(n => Math.abs(n.ds) < 30)) return false;
     if (corner && corner.dist < 2.5 * v) return true;
     // A faster car can pull out of its column on a long run to Turn 1.
-    const catching = near.some(n => n.ds > 0 && n.ds < 40 && n.closing > 2 && Math.abs(n.o.d - e.d) < 2.5);
+    const catching = near.some(n => n.ds > 0 && n.ds < 40 && (n.closing > 2 || this.vAt(0, n.o.idx) - (n.o.ai?.vAt(0, n.o.idx) ?? n.ov) > 4) && Math.abs(n.o.d - e.d) < 2.5);
     return !catching || near.some(n => n.ds > -16 && n.ds < 24 && Math.abs(n.o.d - e.d) >= 2.5);
+  }
+
+  // Decide whether to pull out before committing to a lane. A matched-speed
+  // tow hides a prototype's advantage, especially at corner exit. Compare both
+  // cars' clear-air profiles over the same stretch, including the next bend.
+  passingSide(n, corner, v) {
+    const { e, race: R } = this, T = R.T, { o, ds, ov, sep } = n;
+    const closing = v - ov;
+    if (n.troubled || o.pit || o.exitLane || ds > 55 || closing < -3) return 0;
+    const committed = this.passId === o.id && R.time < this.passUntil && ds < 28;
+    const mixed = e.classId !== o.classId;
+    const intent = this.intent * (R.wet ? 0.6 : 1);
+    const j1 = (o.idx + Math.round(ov * 0.8 / T.ds)) % T.N;
+    const j2 = (o.idx + Math.round(ov * 1.6 / T.ds)) % T.N;
+    const advantage = o.ai
+      ? (this.vAt(0, o.idx) + this.vAt(0, j1) + this.vAt(0, j2)
+        - o.ai.vAt(0, o.idx) - o.ai.vAt(0, j1) - o.ai.vAt(0, j2)) / 3
+      : this.vAt(0, o.idx) - ov;
+    const faster = mixed && advantage > 2;
+    const gain = Math.max(closing, advantage * (faster ? 0.85 : 0.5));
+    const turn = corner && corner.dist > v * 0.65 && corner.dist < v * 3.5;
+    const reach = 5 + (turn ? 18 : 8) * intent + Math.max(0, gain) * (1.6 + intent);
+    // A less experienced driver needs a clearer speed advantage
+    // before leaving the tow. Only the boldest take a marginal gap on the inside.
+    const marginal = !faster && gain < Math.max(0.8, 3.5 - 5 * intent + 3.5 * (1 - this.craft));
+    if (!committed && (ds > reach || (marginal && !(turn && intent > 0.75)))) return 0;
+    const theirLane = o.ai ? o.ai.u + clamp(o.ai.uTarget - o.ai.u, -0.65, 0.65) : laneOf(T, o.d, o.idx);
+
+    // A side must be open where we pull out, not just at a single
+    // predicted catch point. Reject a move across an occupied lane.
+    let best = 0, score = -Infinity;
+    for (const side of [-1, 1]) {
+      if (sep * side < -1.8) continue;
+      const space = side * (laneLat(T, side, o.idx) - o.d);
+      const exit = side * (laneLat(T, side, j1) - laneLat(T, theirLane, j1));
+      const holding = committed && side === this.passSide;
+      if (this.near.some(m => m !== n && m.ds > -12 && m.ds < ds + 12 &&
+        (m.sep * side < -1.5 || Math.abs(laneLat(T, side, m.o.idx) - m.o.d) < 2.7))) continue;
+      if (holding && sep * side > 2.2) return side;
+      if (Math.max(space, exit) < 2.7 || space < -0.6 || exit < 1.8) continue;
+      // Some linked bends are flat on the ideal line but require a lift
+      // on either side. Stay in the tow until a quicker route opens.
+      if (mixed && o.ai && !holding && (this.vAt(side, j1) < o.ai.vAt(0, j1) - 1
+          || this.vAt(side, j2) < o.ai.vAt(0, j2) - 2)) continue;
+      const inside = turn && corner.side === side;
+      if (!holding && marginal && !inside) continue;
+      const value = (holding ? 3 : 0) + Math.min(4, space) + Math.min(4, exit) + this.u * side * 2
+        + (inside ? intent * 4 : 0) + (this.vAt(side, j2) - this.vAt(0, j2)) * 0.2;
+      if (value > score) { best = side; score = value; }
+    }
+    return best;
+  }
+
+  // Once a car shows its nose hold our own side through the corner.
+  // The ideal line can cross both passing lines in the space of a bend.
+  fightForRoom(corner, v) {
+    const { near, ahead, aheadGap, race: R } = this;
+    const along = near.find(n => !n.troubled && ((Math.abs(n.ds) < 8 && Math.abs(n.sep) > 1.7)
+      || (n.ds < 0 && n.ds > -14 && n.ov >= v - 1 && Math.abs(n.sep) > 2.2)));
+    const rival = along || (ahead && aheadGap > 6 && !this.blue && near.find(n => n.o === ahead));
+    if (!rival) return false;
+    const side = along ? Math.sign(along.sep) : this.passingSide(rival, corner, v);
+    if (!side || near.some(n => n !== rival && Math.abs(n.ds) < 12 && n.sep * side < 2.4)) return false;
+    if (!along && (this.passId !== ahead.id || this.passSide !== side)) {
+      this.passId = ahead.id;
+      this.passSide = side;
+      this.passUntil = R.time + 2.4 + 1.6 * this.intent;
+    }
+    this.boxed = false;
+    this.mode = along ? 'room' : 'attack';
+    this.uTarget = side;
+    this.uHold = 0.35;
+    // Only brake later once established in a clear inside lane. A late
+    // arrival in a queue still has to respect the car ahead's braking.
+    if (rival.o === ahead && ahead.id === this.passId && aheadGap < 17 && corner && corner.side === side
+        && corner.dist < v * 2.4 && rival.sep * side > 2.6 && !R.wet && !this.crowd) {
+      this.dive = sm01((this.intent - 0.45) / 0.5);
+    }
+    return true;
   }
 
   think(dt) {
@@ -140,7 +229,7 @@ export class AIDriver {
     this.corner = corner;
     const near = [];
     let behind = null, behindGap = 1e9, ahead = null, aheadGap = 1e9;
-    let playerBehind = false;
+    let playerBehind = false, closeCars = 0;
     let rivalAhead = 1e9, rivalBehind = 1e9; // metres to the nearest car we are racing for position, however far
     const P = T.pit;
     for (const o of R.entries) {
@@ -154,21 +243,17 @@ export class AIDriver {
       if (!o.dnf && !o.pit && Math.abs(o.dist - e.dist) < T.length * 0.5) {
         if (ds > 0) rivalAhead = Math.min(rivalAhead, ds); else { rivalBehind = Math.min(rivalBehind, -ds); if (o.isPlayer && !o.autopilot && -ds < 12 * Math.max(25, v)) playerBehind = true; }
       }
-      if (ds < (this.startEnd ? -32 : -14) || ds > 100) continue;
+      if (ds < -32 || ds > 100) continue;
+      if (ds > -9 && ds < 48) closeCars++;
       const ov = o.body.speed();
       let oh = o.body.psi - Math.atan2(T.ty[o.idx], T.tx[o.idx]);
       oh = Math.atan2(Math.sin(oh), Math.cos(oh));
       const troubled = Math.abs(oh) > 0.35 || (!launching && ov < 0.55 * (o.ai ? o.ai.vAt(o.ai.u, o.idx) : v));
-      // A faster car tucked up behind a slower class has already matched
-      // its speed. Include the pace it could make in clear air when planning
-      // a pass. Braking and collision avoidance still use actual speeds.
-      let closing = v - ov;
-      if (ds >= 6.5 && ds < 40 && closing > -2 && (!corner || corner.dist > v * 2.5)) {
-        const theirPace = o.ai ? o.ai.vAt(o.ai.u, o.idx) : ov;
-        const advantage = this.vAt(this.u, o.idx) - theirPace;
-        if (advantage > 4) closing = Math.max(closing, 0.5 * advantage);
-      }
-      near.push({ o, ds, ov, troubled, closing });
+      // Measure lateral clearance at the same road station. Cars in line
+      // through an S bend can be several metres apart across the track.
+      const sep = ds >= 0 ? e.d + laneLat(T, this.u, o.idx) - laneLat(T, this.u, e.idx) - o.d
+        : e.d - (o.d + this.otherLat(o, e.idx) - this.otherLat(o, o.idx));
+      near.push({ o, ds, ov, troubled, closing: v - ov, sep });
       if (ds < -2 && -ds < behindGap) { behindGap = -ds; behind = o; }
       if (ds > 2 && ds < aheadGap) { aheadGap = ds; ahead = o; }
     }
@@ -188,12 +273,27 @@ export class AIDriver {
         if (tA >= 12 && tB > 0.7 && !playerBehind) want = -sm01((tB - 0.7) / 2.5);
       }
       const headroom = clamp((1.03 - this.skill) / 0.2, 0.3, 1); // (a driver already at the limit has less to find)
-      const target = want > 0 ? want * (0.028 + 0.012 * this.aggr) * headroom * (R.wet ? 0.5 : 1) : want * 0.03;
+      // Save the last bit of grip for a fight. Spend more of it on
+      // the last lap when there's no time to set up another opportunity.
+      const attack = this.expert * sm01((2 - tA) / 1.5) * (e.lap === R.laps ? 1 : this.intent);
+      const target = want > 0
+        ? want * ((0.028 + 0.012 * this.aggr) * headroom + 0.012 * attack) * (R.wet ? 0.5 : 1)
+        : want * (0.03 - 0.024 * this.expert);
       this.drive += (target - this.drive) * Math.min(1, dt * 0.6);
     }
+    this.crowd = closeCars > 1 && aheadGap < 50;
     this.inTraffic = near.some(n => n.ds > -10 && n.ds < 24);
+    // Reserve extra grip in a pack or in the wet. Look through a
+    // gentle turn-in for a much tighter hairpin before committing.
+    this.tightTurn = false;
+    const cautious = R.wet || e.lap <= 1 || this.crowd;
+    if (cautious && this.inTraffic && corner && corner.dist < 160) {
+      for (let q = 0; q * T.ds < 160; q += 4) {
+        if (Math.abs(T.rl.kappa[(e.idx + q) % N]) > 1 / 25) { this.tightTurn = true; break; }
+      }
+    }
     this.ahead = ahead; this.aheadGap = aheadGap;
-    // blue flag: a car a lap ahead is right behind us -> no defending, ease off line
+    // Blue flag. Hold a predictable line and lift to let the leader by.
     this.blue = !!(behind && behindGap < 30 && behind.dist - e.dist > T.length * 0.5);
     // Battery: good racers save it for attack and defence.
     this.useErs = this.craft > 0.35
@@ -205,13 +305,41 @@ export class AIDriver {
       return;
     }
     this.startEnd = 0;
-    // one defensive move per corner, decided on the straight
-    if (behind && behindGap < 18 && corner && corner.dist < 350 && corner.dist > v * 1.3 && this.defendUsed !== corner.idx && this.defendUsed !== -corner.idx - 2 && R.racing) {
-      if (behind.body.speed() > v - 1 && Math.random() < 0.5 + this.aggr * 0.45) this.defendUsed = corner.idx;
-      else this.defendUsed = -corner.idx - 2; // decided not to
-    }
     const sc = R.scOut;
-    const defending = !sc && !this.blue && corner && this.defendUsed === corner.idx && corner.dist > v * 0.9;
+    const green = R.racing && !sc && !this.pitting && !e.exitLane && e.finishedAt == null && R.flagAt(e.idx, e) !== 'yellow';
+    // Judge each braking zone once. A few of the field gamble another
+    // fraction of a second on the brakes in clear air, especially chasing.
+    // Cancel the gamble as soon as another car or a flag enters the picture.
+    const clear = green && R.mode === 'race' && e.lap > 1 && !R.wet && !e.pitReq && !e.dmg
+      && this.risk > 0.8 && this.expert > 0 && !near.some(n => n.ds > -22 && n.ds < 45);
+    if (!clear) this.late = 0;
+    else if (v > 40 && R.time - this.brakeAt > 4 && this.vAt(0, (e.idx + 20) % N) < v - 7) {
+      const urge = this.drive > 0 ? 1 : 0.85;
+      this.late = Math.random() ** 2.5 * this.risk * this.expert * urge * 0.66;
+      this.brakeAt = R.time;
+    }
+    this.dive = 0;
+    if (green && this.fightForRoom(corner, v)) return;
+    this.passId = -1;
+    this.passSide = 0;
+
+    // In clear air line up linked corners as a sequence. Avoid weaving
+    // across a faster class coming through from behind.
+    if (!near.length || (behind && behind.classId !== e.classId && near.every(n => n.ds < -14))) {
+      this.boxed = false;
+      this.uHold = 0;
+      this.uTarget = this.pitting && !P.entryTarget ? P.side : 0;
+      this.mode = this.uTarget ? 'lane' : 'line';
+      return;
+    }
+    // Race for position within class. A GT holds its normal line until a
+    // prototype shows alongside, even if they're still on the same lap.
+    const canDefend = green && !this.blue && behind && behind.classId === e.classId;
+    if (canDefend && behindGap < 24 && corner && corner.dist > v * 1.5 && this.defendUsed !== corner.idx && this.defendUsed !== -corner.idx - 2) {
+      if (behind.body.speed() > v - 1 && Math.random() < 0.20 + this.intent * 0.65) this.defendUsed = corner.idx;
+      else this.defendUsed = -corner.idx - 2;
+    }
+    const defending = canDefend && corner && this.defendUsed === corner.idx && corner.dist > v * 0.9;
 
     const fut = [0, 15, 35, 60, Math.max(90, v * 2.2)].map((m) => (e.idx + Math.round(m / T.ds)) % N);
     const myLatNow = e.d;
@@ -266,11 +394,9 @@ export class AIDriver {
         if (minSep > leastBadSep) { leastBadSep = minSep; leastBad = u; }
         continue;
       }
-      if (!sc && corner && ahead && aheadGap < 50 && v - ahead.body.speed() > -2) {
-        cost -= Math.max(0, u * corner.side) * (1.5 + 2 * this.aggr) * (corner.dist < 250 ? 1 : 0.5);
-      }
+
       if (defending) cost -= Math.max(0, u * corner.side) * 6;
-      if (this.blue) cost -= Math.abs(u) * 3; // move off the racing line
+      if (this.blue) cost += Math.abs(u - this.u) * 3; // stay predictable
       costs.push(cost);
       if (cost < bestCost) { bestCost = cost; best = u; }
     }
@@ -287,9 +413,6 @@ export class AIDriver {
     }
     if (this.boxed) this.uTarget = leastBad;
     else if (this.pitting) this.uTarget = P.entryTarget ? 0 : P.side;
-    // In clear air, line up the linked corners as a sequence. The short
-    // planning horizon can otherwise strand a car on a passing line.
-    else if (!near.length) this.uTarget = 0;
     this.mode = this.boxed ? 'boxed' : defending ? 'defend' : Math.abs(this.uTarget) > 0.1 ? 'lane' : 'line';
   }
 
@@ -316,11 +439,17 @@ export class AIDriver {
     // apex runs the outside car off the road as the hairpin opens up.
     const hairpin = T.ardennes && e.s > 220 && e.s < 314;
     const loaded = clamp(Math.abs(body.ayS) / 20, 0, 1);
-    const du = (hairpin ? .19 : (0.55 + 0.35 * this.aggr) * (1 - 0.6 * loaded)) * dt;
+    const change = this.mode === 'attack' || this.mode === 'room' ? 0.9 + 0.45 * this.intent : 0.55 + 0.35 * this.aggr;
+    const du = (hairpin ? .19 : change * (1 - 0.6 * loaded)) * dt;
     this.u += clamp(this.uTarget - this.u, -du, du);
 
     // ----- steering: pure pursuit to a point on the blended line
-    const Ld = clamp(5 + v * 0.3, 7, 34);
+    // In clear air look further through the corner. The extra lead lets
+    // an expert turn in progressively and unwind the wheel sooner on exit.
+    // Keep the short sight line for precise placement in a fight.
+    const pace = R.scOut || this.startEnd || this.pitting || e.exitLane ? 0
+      : this.expert * (1 - R.wetness) * (this.inTraffic ? 0.35 : 1);
+    const Ld = clamp(5 + v * (0.3 + 0.15 * pace), 7, 34);
     const jf = e.idx + e.frac + Ld / T.ds;
     const j0 = Math.floor(jf) % N, j1 = (j0 + 1) % N, f = jf - Math.floor(jf);
     let lat = laneLat(T, this.u, j0) * (1 - f) + laneLat(T, this.u, j1) * f;
@@ -355,10 +484,12 @@ export class AIDriver {
     const lx = dx * c + dy * s, ly = -dx * s + dy * c;
     const kpp = (2 * ly) / Math.max(1, lx * lx + ly * ly);
     let delta = Math.atan(body.p.L * kpp);
-    delta += kpp * v * v * 0.00045;
+    delta += kpp * v * v * (0.00045 + 0.0003 * pace);
     delta -= 0.12 * (body.r - v * kpp);
-    // countersteer: point the front wheels along the velocity when the rear steps out
     const beta = Math.atan2(body.vy, Math.max(3, Math.abs(body.vx)));
+    // Aim along the velocity vector as the chassis rotates under load.
+    // Stop anticipating slip if the rear lets go and countersteer instead.
+    delta -= 0.6 * pace * clamp(beta, -0.055, 0.055) * sm01((v - 16) / 18) * (1 - body.oversteer);
     if (Math.abs(beta) > 0.04) delta += (beta - Math.sign(beta) * 0.04) * 1.1;
     let steer = clamp(delta / body.p.steerMax, -1, 1);
     if (lx < 0) steer = Math.sign(ly) || 1;
@@ -381,19 +512,24 @@ export class AIDriver {
       const k = Math.max(Math.abs(T.rl.kappa[j]), Math.abs(u) * Math.abs((u > 0 ? T.lineL : T.lineR).kappa[j]));
       // Leave some lateral grip to hold a tighter line in fast corners.
       // Apply this ahead of turn-in, while we can still brake in a straight line.
-      if (reserve && k * speed * speed > 12) return speed * (1 - reserve * sm01((k * speed * speed - 12) / 20));
+      if (reserve && k * speed * speed > 12) {
+        // A wide arc may carry more speed by itself, but needs spare
+        // grip to stay outside another car through a tightening bend.
+        const safe = this.tightTurn ? Math.min(speed, this.vAt(0, j)) : speed;
+        return safe * (1 - reserve * sm01((k * speed * speed - 12) / 20));
+      }
       if (k > 0.005 || this.vAt(u, (j + 3) % N) < speed - 0.3) return speed;
       const gain = body.drsOpen && k < 0.001 && R.inDrsZone(j) ? drsGain : 1;
       return speed * gain + push * 10 * sm01(1 - k / 0.005);
     };
     let vt = targetAt(this.u, (e.idx + look) % N);
     const downforce = 0.5 * RHO * p.ClA * v * v;
-    const decel = (30 + push * clamp(p.mu * (G + downforce / p.mass) - 30, 0, 8)) * Math.min(1, this.gq);
+    const decel = (30 + push * clamp(p.mu * (G + downforce / p.mass) - 30, 0, 8 + 4 * pace)) * Math.min(1, this.gq);
     for (let q = look; q < look + 85; q += 5) {
       const j = (e.idx + q) % N;
       const cornerSpeed = targetAt(this.uTarget, j);
       const distance = (q + blend - e.frac) * T.ds;
-      const allow = Math.sqrt(cornerSpeed ** 2 + 2 * decel * Math.max(0, distance - v * (0.25 - 0.05 * push)));
+      const allow = Math.sqrt(cornerSpeed ** 2 + 2 * decel * Math.max(0, distance - v * (0.25 - 0.05 * push - 0.03 * pace)));
       if (allow < vt) vt = allow;
     }
     const kap = Math.abs(T.rl.kappa[(e.idx + look) % N]);
@@ -401,13 +537,26 @@ export class AIDriver {
     if (e.dirty > 0.05 && kap > 1 / 500) vt *= 1 - 0.09 * e.dirty;
     if (kap > 1 / 400 && (this.boxed || Math.abs(this.u - this.uTarget) > 0.15)) vt *= 0.95;
     if (e.dmg > 0 && kap > 1 / 800) vt *= 1 - 0.09 * e.dmg; // a broken wing
+    // Read the slope of the speed profile, in m/s gained over the next
+    // 20 m. Trail off the extra commitment under hard braking, then feed
+    // in power as the line opens. These are targets for the pedals only.
+    if (pace) {
+      const gain = this.vAt(this.u, (e.idx + 10) % N) - this.vAt(this.u, e.idx);
+      vt *= 1 + pace * (0.055 + 0.025 * sm01(gain / 1.5) - 0.018 * sm01(-gain / 8));
+    }
+    const brakeLimit = brakingDecel(p, this.gq, v);
+    // Convert the delayed braking point to the speed the driver would
+    // expect to carry at this point. Bound it by the car's braking ability.
+    if (this.late && R.time - this.brakeAt < 3) {
+      const loss = this.vAt(this.u, e.idx) - this.vAt(this.u, (e.idx + 10) % N);
+      vt += Math.min(0.4 * brakeLimit, Math.max(0, loss) * v * this.late / (10 * T.ds));
+    }
     vt *= this.form * (1 + this.drive);
     if (hairpin && Math.abs(this.u) > .15) vt = Math.min(vt, this.vAt(0, (e.idx + look) % N));
     if (R.wet && T.wetPace) vt *= T.wetPace[e.idx];
     // first lap in the rain, in the pack: nobody can see and nobody can stop, so everyone is careful
     if (R.wet && e.lap <= 1 && this.ahead && this.aheadGap < 40 && kap > 1 / 400) vt *= 0.95;
-    // attacking down the inside: brake that little bit later
-    if (this.mode === 'lane' && this.ahead && this.aheadGap < 16 && this.corner && this.corner.dist < v * 2.2 && Math.sign(this.u) === this.corner.side) vt *= 1 + 0.02 * this.aggr * this.craft;
+    if (this.dive && this.vAt(this.u, (e.idx + 10) % N) < v - 1) vt *= 1 + 0.075 * this.dive;
     if (this.blue && kap < 1 / 150) vt *= 0.94;
     // Drivers get it wrong: now and then one misses a braking point (arrives a bit too fast and runs
     // wide). Never with a car close in front (a missed braking point there is a rear-ending, which
@@ -425,7 +574,6 @@ export class AIDriver {
     // point on the road: through a hairpin the car in the other lane can be
     // at our current lateral offset without being in our path.
     const corner = this.corner;
-    const brakeLimit = brakingDecel(p, this.gq, v);
     for (const n of this.near) {
       const o = n.o;
       const ds = trackGap(e.s, o.s, T.length);
@@ -434,14 +582,22 @@ export class AIDriver {
       if (ds > 0.5) {
         const offset = e.d - laneLat(T, this.u, e.idx);
         const path = this.startEnd && e.dist < this.stalledAt + 7 ? 0 : laneLat(T, this.u, o.idx) + offset * clamp(1 - ds / 35, 0, 1);
-        if (Math.abs(o.d - path) < (n.troubled && !this.startEnd ? 3.1 : 2.35)) {
+        // In a braking queue the lines can converge before the driver
+        // has time to finish pulling out. Check that path as well.
+        let space = Math.abs(o.d - path);
+        if (this.crowd && ds > 6 && ds < 32 && v > ov && o.body.axS < -5) {
+          const j = (o.idx + Math.round(0.4 * ov / T.ds)) % N;
+          space = Math.min(space, Math.abs(laneLat(T, this.u, j) - this.otherLat(o, j)));
+        }
+        if (space < (n.troubled && !this.startEnd ? 3.1 : 2.35)) {
           // Leave time to react to braking up the queue. Close the last
           // few metres progressively instead of racing up to the rear wing.
-          const headway = (this.startEnd ? 0.14 : 0.07) + 0.05 * (1 - this.craft) + (R.wet ? 0.08 : 0);
+          const margin = this.startEnd ? 0.14 : this.crowd ? 0.15 : 0.07 - 0.04 * this.intent + 0.095 * (1 - this.craft) ** 2;
+          const headway = margin + 0.05 * (1 - this.craft) + (R.wet ? 0.08 : 0);
           const gap = ds - 6.4 - v * headway;
           const closing = Math.min(gap * 1.45, Math.sqrt((R.wet ? 11 : 17) * Math.max(0, gap)));
           const braking = clamp(-o.body.axS, 0, 40);
-          vt = Math.min(vt, Math.max(0, ov + closing - braking * 0.1));
+          vt = Math.min(vt, Math.max(0, ov + closing - braking * (this.crowd ? 0.22 : 0.1)));
           // If the leader can outbrake us, our stopping distance must fit
           // inside theirs plus the spare road between the two cars.
           if (braking > brakeLimit) {
