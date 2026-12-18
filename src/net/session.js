@@ -454,6 +454,9 @@ export class Net {
       if (this.isHost && this.owner[i] !== from) continue;
       const rec = { i, ll: lapT(num(r.ll)), bl: lapT(num(r.bl)), st: clamp(Math.round(num(r.st, 0)), 0, 99), pn: clamp(num(r.pn, 0), 0, 999), pr: r.pr ? 1 : 0,
         u: String(r.u || '').replace(/[^SMHW]/g, '').slice(0, 4), fa: null, fl: 0, fc: 0, ns: r.ns ? 1 : 0, dsq: !!r.dsq, dt: clamp(Math.round(num(r.dt, 0)), 0, 3), dnf: r.dnf ? 1 : 0 };
+      // Optional tower timestamp on the shared clock. Never start a new flash on receipt.
+      const at = num(r.la);
+      if (rec.ll != null && at != null && at >= race.raceStart + rec.ll && at <= now + 1) rec.la = at;
       // The end of a car's race decides everybody's result (the order, and when those still out
       // are classified), so it has to be possible. A car that stopped has no time; one that took
       // the flag crossed the line a moment ago, not in the past or the future, after as many laps

@@ -264,18 +264,50 @@
   #hud.fullDash #minimap { top: 23vh; width: min(27vh, 215px); height: auto; }
   #hud.fullDash #radio { top: auto; bottom: 16px; width: min(30vw, 300px); }
   #hud.fullDash #toast:not(.go, .warn, .pen, .finish) { top: 12px; font-size: 15px; padding: 8px 15px; max-width: 40vw; white-space: normal; }
-  /* Cockpit views show up to two columns of ten in the top-left corner,
+  /* In qualifying, cockpit views show up to two columns of ten in the top-left corner,
      above the mirrors, instead of one tall column that ran down over the left mirror. */
-  #hud:is(.onDash, .f2View, .amgDash) #tower { display: grid !important; grid-template-rows: repeat(10, auto); grid-auto-flow: column; grid-auto-columns: 184px; column-gap: 2px; width: max-content; font-size: 12px; }
-  #hud:is(.onDash, .f2View, .amgDash) #tower .row { height: 17px; padding: 0 6px; }
-  #hud:is(.onDash, .f2View, .amgDash) #tower:empty { display: none !important; }
+  #hud:is(.onDash, .f2View, .amgDash) #tower:not(.race) { display: grid !important; grid-template-rows: repeat(10, auto); grid-auto-flow: column; grid-auto-columns: 184px; column-gap: 2px; width: max-content; font-size: 12px; }
+  #hud:is(.onDash, .f2View, .amgDash) #tower:not(.race) .row { height: 17px; padding: 0 6px; }
+  #hud:is(.onDash, .f2View, .amgDash) #tower:not(.race):empty { display: none !important; }
   /* a narrow window has no room for two columns beside the centre mirror: there, the leader and the cars around the driver */
   @media (max-width: 1099px) {
-    #hud:is(.onDash, .f2View, .amgDash) #tower { display: block !important; width: 210px; }
-    #hud.cadillacDash #tower .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
-    #hud:is(.sf21Dash, .orecaCabin, .amgDash, .f2View) #tower .row:not(:first-child, .me, .me + .row, .me + .row + .row, :has(+ .me), :has(+ .row + .me)) { display: none; }
-    #hud.fittedGT #tower:has(.me) .row:not(:first-child, .me, .me + *, .me + * + *, :has(+ .me), :has(+ * + .me)) { display: none; }
-    #hud.fullDash #tower:has(.me) .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
+    #hud:is(.onDash, .f2View, .amgDash) #tower:not(.race) { display: block !important; width: 210px; }
+    #hud.cadillacDash #tower:not(.race) .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
+    #hud:is(.sf21Dash, .orecaCabin, .amgDash, .f2View) #tower:not(.race) .row:not(:first-child, .me, .me + .row, .me + .row + .row, :has(+ .me), :has(+ .row + .me)) { display: none; }
+    #hud.fittedGT #tower:not(.race):has(.me) .row:not(:first-child, .me, .me + *, .me + * + *, :has(+ .me), :has(+ * + .me)) { display: none; }
+    #hud.fullDash #tower:not(.race):has(.me) .row:not(:first-child, .me, .me + .row, :has(+ .me)) { display: none; }
+  }
+  /* Race timing stays in one column, clear of the centre mirror. */
+  #tower.race { width: 268px; padding-top: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  #tower .towerHead { display: flex; align-items: center; gap: 7px; padding: 5px 8px; font-size: 12px; font-weight: 800; letter-spacing: .4px; border-bottom: 1px solid #ffffff38; }
+  #tower .towerHead kbd { font: inherit; padding: 1px 4px; border-radius: 3px; border: 1px solid #ffffff6b; }
+  #tower .towerHead span { margin-left: auto; color: #c8ccd4; }
+  #tower.race .row { height: 23px; gap: 5px; }
+  #tower.race .row.split { margin-top: 3px; border-top: 1px dashed #ffffff63; }
+  #tower.race .p { width: 27px; font-size: 13px; }
+  #tower.race .n { flex: 0 0 37px; letter-spacing: .5px; }
+  #tower.race .category { padding: 1px 3px; border-radius: 3px; font-size: 11px; font-weight: 800; background: #d7dbec; color: #101520; }
+  #tower .category.proto1 { background: #ff969c; }
+  #tower .category.proto2 { background: #89c8ff; }
+  #tower .category.gtc { background: #ffe16a; }
+  #tower .category.formB { background: #8fe6c6; }
+  #tower.race .ty { margin-left: auto; flex-shrink: 0; }
+  #tower.race .g { width: 85px; text-align: right; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #tower.race .lapTime { color: #75f8ca; }
+  #tower.race .me .lapTime { color: #006046; }
+  #tower.race .lapTime small { font-size: 9px; }
+  #hud:is(.onDash, .f2View, .amgDash) #tower.race .row { height: 20px; }
+  @media (max-width: 980px) {
+    #tower.race { width: 244px; font-size: 13px; }
+    #tower.race .row { height: 19px; gap: 4px; padding: 0 5px; }
+    #tower.race .n { flex-basis: 32px; }
+    #tower.race .g { width: 77px; font-size: 13px; }
+    #tower .towerHead { font-size: 11px; }
+    /* Leave room below long standings for the opening message and pit calls. */
+    #hud #tower.race:has(> .row:nth-child(8)) .row { height: 16px; }
+    #tower.race:has(> .row:nth-child(8)) .towerHead { padding-block: 2px; }
+    #hud:has(#startlights[style*="flex"]) #tower.race { max-width: max(184px, 50vw - 200px); }
+    #hud:has(#startlights[style*="flex"]) #tower .towerHead { font-size: 10px; gap: 4px; padding-inline: 5px; letter-spacing: 0; }
   }
   #hud.evoView #minimap { top: 21vh; width: min(22vh, 19vw); }
   #hud.evoView #tr { top: 10px; right: 12px; }

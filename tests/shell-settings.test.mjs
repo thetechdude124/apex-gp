@@ -35,6 +35,7 @@ test('a poisoned setting falls back to its default', () => {
 
 test('saved key bindings can only be key codes', () => {
   assert.deepEqual(bindings.keys('throttle'), [null, 'KeyT']);
+  assert.ok(!bindings.hit('tower', new Set(['KeyT'])), 'keep an existing assignment to T');
   assert.deepEqual(bindings.keys('brake'), [null, null]);
   assert.deepEqual(bindings.keys('camera'), ['KeyC']); // (not a list: the default)
   for (const [id] of Object.entries({ throttle: 1, brake: 1, left: 1 })) assert.ok(!/[<>"]/.test(bindings.text(id)), bindings.text(id));
@@ -45,6 +46,7 @@ test('saved key bindings can only be key codes', () => {
   bindings.set('drs', 7, 'KeyY'); bindings.set('nope', 0, 'KeyY'); // (neither throws nor binds)
   assert.equal(bindings.text('drs'), 'X');
   bindings.reset();
+  assert.equal(bindings.text('tower'), 'T');
 });
 
 test('the settings pages carry no markup from storage', () => {

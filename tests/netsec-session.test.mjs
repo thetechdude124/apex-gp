@@ -70,6 +70,29 @@ test('a real finish is taken, at the time it happened', () => {
   assert.equal(net.slow[1].fa, e.finishedAt, 'and passed on to the other players');
 });
 
+test('the tower inherits the lap crossing time from the owner, never the packet arrival time', () => {
+  const { net, race, e } = hosted();
+  const owner = race.player;
+  owner.lap = 1; owner.lapStart = 10; owner.idx = 0; owner.s = 0;
+  race.time = 90;
+  race.timing(owner, T.N - 1, T.length - 1);
+  const record = { ...race.timingOf(owner), i: e.id };
+  const send = fields => net._slowIn({ seq: net.seq, cars: [{ ...record, ...fields }] }, 1);
+  for (const now of [90.5, 91, 94]) {
+    race.time = now;
+    send();
+    assert.equal(e.lastLap, 80);
+    assert.equal(e.lastLapAt, 90);
+    assert.equal(net.slow[e.id].la, 90);
+  }
+  for (const la of [null, undefined, '90', Infinity, 0, 100]) {
+    send({ la });
+    assert.equal(e.lastLapAt, null);
+  }
+  send({ ll: 0 });
+  assert.equal(e.lastLapAt, null);
+});
+
 test('a finish before the laps can have been driven, or dated back, is not the winner', () => {
   const { net, race, e } = hosted(5);
   race.time = 40; // nowhere near five laps

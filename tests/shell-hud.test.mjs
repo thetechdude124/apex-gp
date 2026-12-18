@@ -104,7 +104,7 @@ test('readouts are written to the page only when their text changes', () => {
   hud.update(race, e, 1 / 60);
   const before = { ...writes };
   for (let i = 0; i < 30; i++) hud.update(race, e, 1 / 60); // (nothing moves: the race clock is not advanced)
-  for (const id of ['lap', 'pos', 'speed', 'gear', 'tyre', 'lastlap', 'bestlap', 'curlap', 'pitbox', 'drstxt', 'flag']) assert.equal(writes[id] || 0, before[id] || 0, id);
+  for (const id of ['lap', 'pos', 'speed', 'gear', 'tyre', 'lastlap', 'bestlap', 'curlap', 'pitbox', 'drstxt', 'flag', 'tower']) assert.equal(writes[id] || 0, before[id] || 0, id);
   e.lap = 3;
   hud.update(race, e, 1 / 60);
   assert.equal(writes.lap, before.lap + 1);
@@ -158,15 +158,146 @@ test('large fields keep the player and leaders visible with the actual qualifyin
   const me = { name: 'You', short: 'YOU', vehicle: 'formA', team: 'T9', isPlayer: true };
   const { race, e } = session({ grid: [...rivals, me] });
   shown(race, e);
-  const check = () => {
-    const html = els.tower.innerHTML;
-    assert.equal(html.match(/class="row/g).length, 20);
-    assert.match(html, /class="p">1<\/span>/);
-    assert.match(html, /class="row me"><span class="p">40<\/span>/);
-  };
-  check();
+  assert.deepEqual(rows().map(r => r.rank), ['P1', 'P2', 'P3', 'P36', 'P37', 'P38', 'P39', 'P40']);
+  assert.match(els.tower.innerHTML, /class="row me"><span class="p">P40<\/span>/);
+  assert.match(els.tower.innerHTML, /row split/);
   race.mode = 'trial';
   race.quali = { board: rivals, time: 120 };
   shown(race, e);
-  check();
+  assert.equal(rows().length, 20);
+  assert.match(els.tower.innerHTML, /class="p">1<\/span>/);
+  assert.match(els.tower.innerHTML, /class="row me"><span class="p">40<\/span>/);
+});
+
+function rows() {
+  return els.tower.innerHTML.split('<div class="row').slice(1).map(row => ({
+    rank: row.match(/class="p">([^<]+)/)[1], name: row.match(/class="n">([^<]+)/)[1],
+    gap: row.match(/class="g[^"]*">(.+?)<\/span>/)[1].replace(/<[^>]+>/g, ''),
+  }));
+}
+
+const grid = (...vehicles) => vehicles.map((vehicle, i) => ({
+  vehicle, short: 'D' + i, name: 'Driver ' + i, team: 'T' + i, skill: .8, isPlayer: i === 2,
+}));
+
+test('standings use adjacent checkpoint, full-lap and classified intervals, including the player', () => {
+  const { race, e } = session({ grid: grid('formA', 'formA', 'formA', 'formA') });
+  const [leader, next, , last] = race.entries;
+  const gaps = () => {
+    race.updatePositions();
+    shown(race, e);
+    assert.match(els.tower.innerHTML, /STANDINGS.*INTERVAL/);
+    return rows().map(r => r.gap);
+  };
+  next.gap = 3.5; e.gap = 4.75; last.gap = 4.75;
+  assert.deepEqual(gaps(), ['LEADER', '+3.5', '+1.3', '+0.0']);
+  leader.dist += T.length;
+  assert.deepEqual(gaps(), ['LEADER', '+1 LAP', '+1.3', '+0.0']);
+  for (const [i, car] of race.entries.entries()) {
+    car.finLaps = i === 0 ? 5 : 4;
+    car.finishedAt = [400, 403.5, 405.25, 406][i];
+  }
+  race.state = 'finished';
+  assert.deepEqual(gaps(), ['WINNER', '+1 LAP', '+1.750', '+0.750']);
+  last.dsq = true; e.dnf = true;
+  assert.deepEqual(gaps(), ['WINNER', '+1 LAP', 'OUT', 'DSQ']);
+});
+
+function cross(race, car, time) {
+  race.time = time; car.idx = 0; car.s = 0;
+  race.timing(car, T.N - 1, T.length - 1);
+}
+
+test('valid laps follow each driver across passes and expire at their own crossing plus three seconds', () => {
+  const { race, e } = session({ grid: grid('formA', 'formA', 'formA') });
+  const [leader, rival] = race.entries;
+  const { hud } = shown(race, e);
+  function read(time) {
+    race.time = time;
+    race.updatePositions();
+    hud.update(race, e, .25);
+    return rows().map(r => r.name + ' ' + r.gap);
+  }
+  e.lap = 0; e.lapStart = null;
+  cross(race, rival, 10); cross(race, e, 11);
+  assert.ok(read(11).every(value => !value.includes('LAP ')), 'grid crossings');
+  leader.dist = 2 * T.length + 200;
+  cross(race, rival, 81.25); cross(race, e, 82);
+  rival.dist += 30; rival.gap = 3; e.gap = 4;
+  assert.deepEqual(read(82), ['D0 LEADER', 'D1 LAP 1:11.250', 'D2 LAP 1:11.000']);
+  e.dist += 50; e.gap = 2;
+  assert.deepEqual(read(84.24), ['D0 LEADER', 'D2 LAP 1:11.000', 'D1 LAP 1:11.250']);
+  assert.deepEqual(read(84.25), ['D0 LEADER', 'D2 LAP 1:11.000', 'D1 +1.0']);
+  assert.deepEqual(read(85), ['D0 LEADER', 'D2 +2.0', 'D1 +1.0']);
+  // A second lap can take exactly the same amount of time.
+  cross(race, e, 153);
+  assert.ok(read(153).includes('D2 LAP 1:11.000'));
+  e.lapValid = false;
+  cross(race, e, 224);
+  assert.ok(!read(224).some(v => v.includes('LAP ')));
+  e.pitOutT = 226;
+  cross(race, e, 295);
+  assert.ok(!read(295).some(v => v.includes('LAP ')), 'pit out-lap');
+  e.idx = T.N - 1; e.s = T.length - 1;
+  race.timing(e, 0, 0);
+  cross(race, e, 297);
+  assert.ok(!read(297).some(v => v.includes('LAP ')), 're-crossing cannot replay a stale time');
+});
+
+test('mixed traffic uses wrapped road position and actual passage times across classes and laps', () => {
+  const { race, e } = session({ grid: grid('formA', 'falke', 'proto1', 'proto2', 'formA', 'formA', 'formA', 'formA') });
+  const { hud } = shown(race, e);
+  function run(time, station) {
+    race.time = time;
+    race.entries.forEach((car, i) => {
+      const offset = [28, 10, 0, -8, -33, 150, 1, -1][i];
+      car.dist = [4, 2, 3, 5, 3, 6, 1, 1][i] * T.length + station + offset;
+      car.s = (car.dist + T.length) % T.length;
+    });
+    race.entries[6].pit = {};
+    race.entries[7].gone = true;
+    race.updatePositions();
+    hud.update(race, e, .25);
+    return rows();
+  }
+  run(40, -50);
+  const before = run(41, -5); // GT3 just over the line, player just before it
+  assert.match(els.tower.innerHTML, /ON TRACK.*↑ AHEAD.*↓ BEHIND/);
+  assert.match(els.tower.innerHTML, /D1<\/span><small class="category gtc">GT3/);
+  assert.deepEqual(before.map(r => r.name), ['D0', 'D1', 'D2', 'D3', 'D4']);
+  assert.deepEqual(before.map(r => r.rank), ['P3', 'P6', 'P4', 'P2', 'P5']);
+  assert.deepEqual(before.map(r => r.gap), ['↑ 0.6s', '↑ 0.2s', '—', '↓ 0.2s', '↓ 0.7s']);
+  assert.deepEqual(run(41.2, 4), before); // car behind now on the other side of the line
+  hud.toggleTower();
+  assert.equal(run(41.4, 13).length, 8);
+  assert.match(els.tower.innerHTML, /STANDINGS.*INTERVAL/);
+  hud.toggleTower();
+  assert.deepEqual(run(41.6, 22), before);
+  race.entries[1].dnf = true;
+  race.entries[3].dsq = true;
+  assert.deepEqual(run(41.8, 31).map(r => r.name), ['D5', 'D0', 'D2', 'D4']);
+});
+
+test('an off-screen crossing only flashes for the remaining time when the driver comes into view', () => {
+  const { race, e } = session({ grid: grid('falke', 'formA', 'formA', 'formA', 'formA', 'formA') });
+  const rival = race.entries[0];
+  rival.lap = 1; rival.lapStart = 12;
+  cross(race, rival, 100);
+  race.entries.slice(1).forEach((car, i) => race.place(car, [230, 200, 180, 250, 160][i], 0));
+  race.updatePositions();
+  const { hud } = shown(race, e);
+  assert.ok(!rows().some(r => r.name === 'D0'));
+  race.place(rival, 210, 0);
+  race.time = 102;
+  race.updatePositions();
+  hud.update(race, e, .25);
+  assert.equal(rows()[1].gap, 'LAP 1:28.000');
+  hud.toggleTower();
+  hud.update(race, e, .01);
+  assert.equal(rows().find(r => r.name === 'D0').gap, 'LAP 1:28.000');
+  hud.toggleTower();
+  race.time = 103;
+  hud.update(race, e, .01);
+  assert.equal(rows()[1].name, 'D0');
+  assert.match(rows()[1].gap, /^↑ /);
 });

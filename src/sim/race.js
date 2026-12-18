@@ -1592,6 +1592,7 @@ export class Race {
       // Re-crossing the line cannot set a time, in any mode: the lap clock was started at the first
       // crossing, so coming back over it a few seconds later was a five-second fastest lap.
       e.lapStart = e.lapTrace = null;
+      e.lastLapAt = null;
     }
     if (crossed) {
       e.lap++;
@@ -1603,6 +1604,10 @@ export class Race {
         const lt = tCross - e.lapStart;
         e.lastLap = lt;
         e.lastLapValid = e.lapValid;
+        // The tower uses the actual crossing, even if the car was off screen. A pit
+        // out-lap stays in the race timing records but doesn't flash in the tower.
+        const outLap = e.pitOutT != null && e.pitOutT >= e.lapStart;
+        e.lastLapAt = e.lapValid && e.finishedAt == null && !outLap ? tCross : null;
         if (this.isTimeTrial && e.isPlayer && e.lapValid) {
           this.trialLaps.push({ lap: e.lap - 1, time: lt, downforce: e.body.p.downforce });
         }
@@ -1767,6 +1772,7 @@ export class Race {
   // timing data for a remote car, from its owner (twice a second)
   netTiming(e, m) {
     e.driveThroughDue = m.dt || 0;
+    e.lastLapAt = m.la ?? null;
     e.lastLap = m.ll; e.stops = m.st; e.penalty = m.pn; e.pitReq = !!m.pr; e.used = new Set(m.u || []);
     if (m.bl != null && (e.bestLap == null || m.bl < e.bestLap)) {
       e.bestLap = m.bl;
@@ -1786,7 +1792,7 @@ export class Race {
     }
   }
   timingOf(e) {
-    return { i: e.id, ll: e.lastLap, bl: e.bestLap, st: e.stops, pn: e.penalty, pr: e.pitReq ? 1 : 0, u: [...e.used].join(''),
+    return { i: e.id, ll: e.lastLap, la: e.lastLapAt, bl: e.bestLap, st: e.stops, pn: e.penalty, pr: e.pitReq ? 1 : 0, u: [...e.used].join(''),
       dt: e.driveThroughDue, dsq: e.dsq, fa: e.finishedAt, fl: e.finLaps, fc: e.finCross, ns: e.noStop ? 1 : 0, dnf: e.dnf ? 1 : 0 };
   }
 
