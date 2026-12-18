@@ -13,6 +13,7 @@ export const ACTIONS = [
   ['flashback', 'Flashback (rewind 10 s)', ['KeyF']],
   ['reset', 'Reset to track', ['KeyR']],
   ['pit', 'Time Trial pit request', ['KeyP']],
+  ['engineer', 'Engineer update', ['KeyG']],
   ['camera', 'Change camera', ['KeyC']],
   ['lookBack', 'Look back', ['KeyB']],
   ['fovUp', 'Field of view wider', ['BracketRight']],
@@ -32,7 +33,10 @@ function keyCode(k) { return typeof k === 'string' && /^[A-Za-z0-9]{1,32}$/.test
 function load() {
   const saved = prefs.get('keys', null);
   const m = {};
-  for (const [id, , keys] of ACTIONS) m[id] = saved && typeof saved === 'object' && Array.isArray(saved[id]) ? [keyCode(saved[id][0]), keyCode(saved[id][1])] : keys.slice();
+  // A new action's default may already be a driver's custom key in an older save.
+  for (const [id] of ACTIONS) if (Array.isArray(saved?.[id])) m[id] = [keyCode(saved[id][0]), keyCode(saved[id][1])];
+  const taken = new Set(Object.values(m).flat());
+  for (const [id, , keys] of ACTIONS) m[id] ??= keys.filter((code) => !taken.has(code));
   return m;
 }
 const save = () => prefs.set('keys', map);

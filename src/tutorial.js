@@ -57,12 +57,13 @@ const PAGES = [
         <div>${key('SPACE', 'w')}<span>DRS, when the DRS light is green</span></div>
         <div>${key('SHIFT', 'w')}<span>Overtake: full battery boost while held</span></div>
         <div>${key('F')}<span>Flashback: rewind ten seconds after a mistake</span></div>
+        <div>${key('G')}<span>Ask the race engineer for an update</span></div>
         <div>${key('C')} ${key('B')} ${key('V')} ${key('N')}<span>Camera · look back · mirror · track map</span></div>
         <div>${key('[')} ${key(']')}<span>Field of view of the current camera</span></div>
         <div>${key(platform.active ? 'TAB' : 'ESC', 'w')}<span>Pause: replay, options, this guide</span></div>
       </div>
       <p class="tnote">These are the defaults. Every key can be changed under Settings · Controls, where you can also set the field of view for each camera and the track map style.</p>
-      <p class="tnote">A gamepad works too: triggers for pedals, left stick to steer, A for DRS, X for ERS, follow the arrows for pit entry.</p>`,
+      <p class="tnote">On a gamepad, use the triggers for pedals, left stick to steer, A for DRS, X for ERS and D-pad up for an engineer update. Follow the arrows for pit entry.</p>`,
   },
   {
     title: 'Driving: follow the racing line',

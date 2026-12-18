@@ -318,6 +318,7 @@ function readInput(dt, v) {
   let steerT = (k('left') ? 1 : 0) - (k('right') ? 1 : 0);
   let drs = k('drs'), ers = k('ers');
   let up = bindings.hit('shiftUp', pressed), down = bindings.hit('shiftDown', pressed);
+  let engineer = bindings.hit('engineer', pressed);
   let analog = false;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = [...pads].find((p) => p && p.connected);
@@ -334,6 +335,7 @@ function readInput(dt, v) {
     drs = drs || b(0); ers = ers || b(2);
     up = up || bp(5); down = down || bp(4);
     if (bp(3)) cycleCamera();
+    if (bp(12)) engineer = true;              // d-pad up: ask the engineer
     if (bp(13)) padFlash = true;               // d-pad down: flashback
     if (bp(9)) togglePause();
     lookBack = b(1);
@@ -358,7 +360,7 @@ function readInput(dt, v) {
   const edge = throttlePressed && throttleEdgeAt != null ? throttleEdgeAt : performance.now();
   const reaction = greenShownAt == null ? null : (edge - greenShownAt) / 1000;
   const fiveReds = fifthLightShownAt != null && edge >= fifthLightShownAt && (greenShownAt == null || edge < greenShownAt);
-  return { ...out, rawThrottle, rawBrake, throttlePressed, fiveReds, reaction, drs, ers, shiftUp: up, shiftDown: down };
+  return { ...out, rawThrottle, rawBrake, throttlePressed, fiveReds, reaction, drs, ers, shiftUp: up, shiftDown: down, engineer };
 }
 
 // ---------------------------------------------------------------- state
@@ -728,7 +730,7 @@ function renderHelp() {
   const k = (id, what) => `<span><kbd>${esc(bindings.text(id).split(' / ')[0])}</kbd>${what}</span>`;
   $('camhint').innerHTML = k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>' + PAUSE_KEY + '</kbd>pause</span>';
   if (platform.active) document.querySelector('#pause .pkey kbd').textContent = PAUSE_KEY;
-  $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${esc(bindings.text('left'))} · ${esc(bindings.text('right'))}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
+  $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${esc(bindings.text('left'))} · ${esc(bindings.text('right'))}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · ${t('engineer')} engineer update · <b>ESC</b> pause, replay, settings<br>`
     + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.<br>'
     + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0).'
     // (on a games site the page may not open other pages, and the licence file is not part of that upload)
@@ -1245,6 +1247,7 @@ function togglePause(force) {
   if (!running) return;
   redrawStatic = true;
   paused = force === undefined ? !paused : force;
+  if (paused) radio.stop();
   $('pause').style.display = paused ? 'flex' : 'none';
   // online the race cannot stop for one player: the menu opens over a race that carries on
   const mp = !!settings?.net;
@@ -1873,7 +1876,7 @@ function liveFrame(dt, hit, handsOff = false) {
   hud.boost = boosting;
   hud.update(race, player, dt);
   radio.voice = cfg.get('radio') !== 'off';
-  radio.update(race, player, dt, !replay && !rewind && !paused && !podium);
+  radio.update(race, player, dt, !handsOff && !replay && !rewind && !paused && !podium, inp.engineer);
   timeTrial();
   if (player.finishedAt == null) resultsShown = 0; // (a flashback out of a crash)
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
@@ -1927,6 +1930,7 @@ function startRewind() {
   let to = 0;
   for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i].t <= race.time - 10) { to = i; break; }
   rewind = { i: snaps.length - 1, to, acc: 0 };
+  radio.stop();
   audio.silence(); audio.blowOff?.(0.9);
   effects.clear();
   $('rewind').style.display = 'flex';
