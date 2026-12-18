@@ -58,6 +58,7 @@ const PAGES = [
         <div>${key('SHIFT', 'w')}<span>Overtake: full battery boost while held</span></div>
         <div>${key('F')}<span>Flashback: rewind ten seconds after a mistake</span></div>
         <div>${key('C')} ${key('B')} ${key('V')} ${key('N')}<span>Camera · look back · mirror · track map</span></div>
+        <div>${key('T')}<span>Timing tower · standings or cars around you on track</span></div>
         <div>${key('[')} ${key(']')}<span>Field of view of the current camera</span></div>
         <div>${key(platform.active ? 'TAB' : 'ESC', 'w')}<span>Pause: replay, options, this guide</span></div>
       </div>

@@ -1834,6 +1834,7 @@ function liveFrame(dt, hit, handsOff = false) {
   const mp = !!settings.net;
   const inp = handsOff ? HANDS_OFF : readInput(dt, player.body.speed());
   if (race.isTimeTrial && hit('pit')) race.requestPit(player);
+  if (!handsOff && race.mode === 'race' && hit('tower')) hud.toggleTower();
   if (!handsOff && hit('reset') && race.racing && !player.launchPending && player.finishedAt == null && !player.pit && !player.autopilot) { race.recover(player); hud.toast('RESET TO TRACK'); }
   if (!handsOff && (hit('flashback') || padFlash)) { if (mp) hud.toast('NO FLASHBACK IN AN ONLINE RACE'); else startRewind(); }
   if (introT > 0) {

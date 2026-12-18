@@ -19,6 +19,7 @@ export const ACTIONS = [
   ['fovDown', 'Field of view narrower', ['BracketLeft']],
   ['mirror', 'Mirror on / off', ['KeyV']],
   ['map', 'Track map mode', ['KeyN']],
+  ['tower', 'Timing tower · standings / on track', ['KeyT']],
   ['line', 'Racing line on / off', ['KeyL']],
   ['mute', 'Mute', ['KeyM']],
   ['help', 'How to play', ['KeyH']],
@@ -33,6 +34,8 @@ function load() {
   const saved = prefs.get('keys', null);
   const m = {};
   for (const [id, , keys] of ACTIONS) m[id] = saved && typeof saved === 'object' && Array.isArray(saved[id]) ? [keyCode(saved[id][0]), keyCode(saved[id][1])] : keys.slice();
+  // A driver may already have assigned T to another action before this shortcut existed.
+  if (!saved?.tower && ACTIONS.some(([id]) => id !== 'tower' && m[id].includes('KeyT'))) m.tower = [];
   return m;
 }
 const save = () => prefs.set('keys', map);

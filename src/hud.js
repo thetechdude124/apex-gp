@@ -7,16 +7,61 @@ import { esc } from './prefs.js';
 import { BOX_CUE, BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance, overPitLimit } from './sim/pit.js';
 import { COMPOUNDS } from './sim/physics.js';
 import { lapDelta } from './lapDelta.js';
+import { sampleTraffic, trackRows } from './trackRelative.js';
 
 const $ = (id) => document.getElementById(id);
 // Keep the narrow timing tower compact beside tyre badges and gaps.
-const towerClass = { formA: 'GF', proto1: 'HYP', formB: 'FJ', proto2: 'P2', gtc: 'GT3' };
+const towerClass = { formA: 'GF', proto1: 'HYP', formB: 'FJ', proto2: 'LMP2', gtc: 'GT3' };
 
-// A full tower fits twenty rows. On larger grids keep the leaders and the cars around the player.
-function towerRows(order) {
-  if (order.length <= 20) return order;
-  const start = Math.min(order.length - 17, Math.max(3, order.findIndex(e => e.isPlayer) - 8));
-  return [...order.slice(0, 3), ...order.slice(start, start + 17)];
+// Keep the first three and a contiguous window around the driver. Qualifying
+// has room for twenty times, the live race shows at most eight positions.
+function towerRows(order, limit = 20) {
+  if (order.length <= limit) return order;
+  const count = limit - 3;
+  const start = Math.min(order.length - count, Math.max(3, order.findIndex(e => e.isPlayer) - Math.floor(count / 2)));
+  return [...order.slice(0, 3), ...order.slice(start, start + count)];
+}
+
+function standingsInterval(race, e) {
+  // Use the full order even if the preceding row has been cropped out.
+  const ahead = race.order[e.pos - 2];
+  if (!ahead) return race.state === 'finished' ? 'WINNER' : 'LEADER';
+  if (e.finishedAt != null && ahead.finishedAt != null) {
+    const laps = ahead.finLaps - e.finLaps;
+    return laps > 0 ? `+${laps} LAP` : fmtTime(e.finishedAt - ahead.finishedAt, true);
+  }
+  // A finisher is still driving a cool-down lap. Count only race distance.
+  const distance = ahead.finLaps != null && ahead.finishedAt != null ? (ahead.finLaps + 1) * race.T.length : ahead.dist;
+  const laps = Math.floor((distance - e.dist) / race.T.length);
+  return laps > 0 ? `+${laps} LAP` : `+${Math.max(0, e.interval).toFixed(1)}`;
+}
+
+function raceTower(race, player, relative) {
+  sampleTraffic(race);
+  const rows = relative ? trackRows(race, player) :
+    towerRows(race.order, 8).map(e => ({ e, gap: standingsInterval(race, e) }));
+  const key = bindings.keys('tower').find(Boolean);
+  const hint = key ? `<kbd>${esc(bindings.label(key))}</kbd>` : '';
+  const title = relative ? 'ON TRACK' : 'STANDINGS';
+  const legend = relative ? '↑ AHEAD &nbsp; ↓ BEHIND' : 'INTERVAL';
+  let html = `<div class="towerHead">${hint}${title}<span>${legend}</span></div>`;
+  for (const [i, { e, gap }] of rows.entries()) {
+    const skipped = !relative && i > 0 && rows[i - 1].e.pos + 1 < e.pos;
+    const flash = e.lastLapAt != null && race.time >= e.lastLapAt && race.time - e.lastLapAt < 3
+      && e.lastLap > 0 && Number.isFinite(e.lastLap) && !e.dsq && !e.dnf;
+    const reading = e.dsq ? 'DSQ' : e.dnf ? 'OUT' : flash ? `<small>LAP</small> ${fmtTime(e.lastLap)}` : gap;
+    const status = e.driveThroughDue && !e.dsq ? '<em class="pen">DT</em>'
+      : e.dmg > 0.15 && !e.dnf ? '<em class="pen">DMG</em>'
+      : e.pit ? '<em class="pit">PIT</em>'
+      : e.body.drsOpen ? '<em class="d">DRS</em>'
+      : e.penalty ? `<em class="pen">+${e.penalty}s</em>` : '';
+    const tyre = `<span class="ty" style="border-color:${COMPOUNDS[e.body.compound].color}">${e.body.compound}</span>`;
+    const cls = race.mixed ? `<small class="category ${e.classId}">${towerClass[e.classId]}</small>` : '';
+    html += `<div class="row${e.isPlayer ? ' me' : e.friend ? ' fr' : ''}${skipped ? ' split' : ''}">` +
+      `<span class="p">P${e.pos}</span><span class="c" style="background:${esc(e.color)}"></span><span class="n">${esc(e.short)}</span>` +
+      `${cls}${status}${tyre}<span class="g${flash ? ' lapTime' : ''}">${reading}</span></div>`;
+  }
+  return html;
 }
 
 // Keep the speed roundel beside the pit instructions once past the line.
@@ -141,6 +186,11 @@ export class HUD {
 
   setTrack(T) {
     this.T = T;
+    this.towerT = 0;
+    this.swapTower = false;
+    delete this.shown?.tower;
+    this.tower.innerHTML = '';
+    this.tower.classList.remove('race');
     // minimap transform
     let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
     for (let i = 0; i < T.N; i++) { minx = Math.min(minx, T.x[i]); maxx = Math.max(maxx, T.x[i]); miny = Math.min(miny, T.y[i]); maxy = Math.max(maxy, T.y[i]); }
@@ -180,6 +230,11 @@ export class HUD {
   }
 
   show(on) { this.el.style.display = on ? 'block' : 'none'; }
+
+  toggleTower() {
+    this.swapTower = !this.swapTower;
+    this.towerT = 0;
+  }
 
   // Readouts that are set every frame but change a few times a second at most: the element is only
   // written when its text is different (a write, even of the same text, makes the browser lay it out again).
@@ -291,25 +346,11 @@ export class HUD {
 
     // timing tower
     this.towerT = (this.towerT || 0) - dt;
-    if (race.mode === 'race' && this.towerT <= 0) {
+    if (race.mode === 'race' && this.towerT <= 1e-9) {
       this.towerT = 0.2;
-      let html = '';
-      for (const e of towerRows(race.order)) {
-        let gap;
-        if (e.dsq) gap = 'DSQ';
-        else if (e.dnf) gap = 'OUT';
-        else if (e.pos === 1) gap = race.state === 'finished' ? 'WINNER' : 'LEADER';
-        else if (e.finishedAt != null && !e.dnf && race.order[0].finishedAt != null) gap = (race.order[0].finLaps ?? 0) > (e.finLaps ?? 0) ? `+${race.order[0].finLaps - e.finLaps} LAP` : fmtTime(e.finishedAt - race.order[0].finishedAt, true);
-        else {
-          const lapsDown = Math.floor((race.order[0].dist - e.dist) / T.length);
-          const g = e.gap > 0 ? e.gap : (race.order[0].dist - e.dist) / Math.max(15, e.body.speed());
-          gap = lapsDown >= 1 ? `+${lapsDown} LAP` : `+${g.toFixed(1)}`;
-        }
-        const pit = e.driveThroughDue && !e.dsq ? '<em class="pen">DT</em>' : e.dmg > 0.15 && !e.dnf ? '<em class="pen">DMG</em>' : e.pit ? '<em class="pit">PIT</em>' : e.body.drsOpen ? '<em class="d">DRS</em>' : e.penalty ? `<em class="pen">+${e.penalty}s</em>` : '';
-        const ty = `<span class="ty" style="border-color:${COMPOUNDS[e.body.compound].color}">${e.body.compound}</span>`;
-        html += `<div class="row${e.isPlayer ? ' me' : e.friend ? ' fr' : ''}"><span class="p">${e.pos}</span><span class="c" style="background:${esc(e.color)}"></span><span class="n">${esc(e.short)}</span>${race.mixed ? '<small>' + towerClass[e.classId] + '</small>' : ''}${pit}${ty}<span class="g">${gap}</span></div>`;
-      }
-      this.tower.innerHTML = html;
+      const relative = race.mixed !== this.swapTower && player.finishedAt == null;
+      this.tower.classList.add('race');
+      this.put('tower', raceTower(race, player, relative), true);
       this.tower.style.display = 'block';
     } else if (race.quali && this.towerT <= 0) {
       // qualifying: the times to beat

@@ -18,6 +18,8 @@ In **Grand Prix → More options → Rival cars → Multi-class**, set the numbe
 
 Mixed grids start in order from front to back — **Grand Formula → Hypercar → Formula Junior → LMP2 → GT3**. Qualifying times decide positions within each class. Random and chosen starting positions stay within your class too.
 
+Press **T** during a race to switch the timing tower. **Standings** shows each driver's interval to the car one position ahead. On large grids the top three stay visible above the cars around you. **On track** is the default for mixed races. It shows nearby cars ahead ↑ and behind ↓ relative to you, including lapped traffic. **P** gives overall race position and the coloured badge identifies the class. Gaps use metres until the car ahead has passed the same point, then seconds. A valid lap time replaces that driver's gap for three seconds.
+
 In **Play with friends**, new rooms start with **Each driver chooses**. Under **Computer drivers**, **Auto** adds 29 AI rivals in mixed rooms or 19 in single-class rooms, up to the available seats. **Fill the grid** brings the total to 40 cars. The host can select **Choose by car** to set the AI mix for the available seats, or switch **Car class rule** to **Lock to host’s class**. A GT3 lock lets drivers choose any of the five GT3 cars.
 
 **Difficulty** sets the pace of the field. At 50, individual rivals can range from 42 to 58. Each keeps their own braking style, preferred line and reaction time through qualifying, the race and restarts. At 110 the field is closer together, and drivers push harder on corner exits and straights.
