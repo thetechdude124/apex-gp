@@ -152,6 +152,10 @@
   .seg { display: flex; gap: 0; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
   .seg button { flex: 1; background: #1a1d26; color: #c4c8d0; border: 0; padding: 8px 6px; font-size: 13px; font-weight: 700; }
   .seg button.on { background: var(--red); color: #fff; }
+  #mode #momentsBtn { color: #ffda76; background: #302515; box-shadow: inset 0 0 0 1px #826026; border-radius: 0 5px 5px 0; }
+  #mode #momentsBtn:hover { background: #503a18; }
+  #mode #momentsBtn:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+  @media (max-width: 460px) { #mode button { font-size: 11px; } #mode button small { display: none; } }
   #diffv { color: #fff; font-weight: 700; }
 
   /* ---------- LOADING ---------- */
@@ -165,6 +169,10 @@
   .panel { background: var(--bg); backdrop-filter: blur(6px); border-radius: 6px; }
   #tl { position: absolute; left: 18px; top: 18px; display: flex; flex-direction: column; gap: 6px; }
   #posbox { display: flex; gap: 6px; }
+  #momentGoal:not(:empty) { width: 210px; padding: 8px 10px; border-left: 4px solid #ffcf40; font-size: 13px; font-weight: 800; }
+  #momentGoal:empty { display: none; }
+  #momentGoal b { color: #ffda76; display: block; margin-bottom: 2px; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; }
+  #momentGoal small { display: block; color: #d8dee9; margin-top: 4px; font-weight: 600; }
   #pos, #lap { padding: 6px 12px; font-weight: 800; font-style: italic; font-size: 15px; }
   #pos b { font-size: 26px; } #pos span { color: #9aa0aa; }
   #lap b { font-size: 20px; }
@@ -501,6 +509,56 @@
   .obox { width: min(820px, 96vw); max-height: 94vh; overflow: auto; background: #11131a; border: 1px solid #262a35; border-top: 4px solid var(--red); border-radius: 10px; padding: 18px 26px 22px; }
   .ohead { display: flex; justify-content: space-between; align-items: center; } .ohead h2 { margin: 0; font-style: italic; font-weight: 900; font-size: 26px; }
   .ohead button { background: var(--red); border: 0; color: #fff; border-radius: 6px; padding: 9px 20px; font-weight: 800; letter-spacing: 1.5px; }
+  /* ---------- RACE MOMENTS ---------- */
+  #moments { width: min(900px, 96%); max-height: 94%; padding: 18px 22px 22px; color: white; border-top-color: #ffcf40; }
+  #moments::backdrop { background: rgba(4,5,8,.85); backdrop-filter: blur(5px); }
+  #moments .ohead { gap: 14px; margin-bottom: 14px; }
+  #momentCount { margin-right: auto; color: #91dfb0; }
+  #closeMoments { background: #272a36; }
+  #moments button:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+  .momentGrid { display: grid; grid-template-columns: 40% 1fr; gap: 18px; }
+  #momentList { display: grid; gap: 4px; }
+  #momentList button { display: flex; align-items: center; gap: 9px; text-align: left; padding: 9px 12px; min-height: 43px; background: #1b1e28; border: 1px solid transparent; border-radius: 6px; color: #aeb5c2; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #momentList b { font-size: 14px; color: white; }
+  #momentList small { margin-left: auto; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; }
+  #momentList .done, #momentList .easy { color: #65df98; }
+  #momentList .medium { color: #ffcf40; }
+  #momentList .hard { color: #ff9079; }
+  #momentList .expert { color: #daabff; }
+  #momentList button:hover, #closeMoments:hover { border-color: #9296a3; background: #303544; }
+  #momentList button[aria-pressed=true] { border-color: #ffcf40; background: #372d1a; color: #ffda76; }
+  .momentBrief { display: flex; flex-direction: column; justify-content: space-between; background: #090b11; border-radius: 8px; overflow: hidden; }
+  .momentVenue { min-height: 145px; padding: 18px 20px 0; display: flex; flex-direction: column; justify-content: end; background-position: center; background-size: cover; text-shadow: 0 2px 6px #000; }
+  .momentVenue .step { color: white; letter-spacing: 1.2px; }
+  #moments h3 { margin: 4px 0 0; font-size: 29px; letter-spacing: 0; font-style: italic; font-weight: 900; }
+  .momentCar { display: flex; gap: 14px; align-items: center; margin: 0 20px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .momentCar img { width: 38%; height: 70px; object-fit: contain; }
+  .momentCar b, .momentTask strong { display: block; font-weight: 900; font-style: italic; }
+  .momentTask { padding: 16px 20px; }
+  .momentTask strong { font-size: 23px; color: #ffda76; margin-top: 3px; }
+  .momentTask p { margin: 7px 0 0; line-height: 1.45; font-size: 14px; color: #d8dce5; }
+  #driveMoment { margin: 0 20px 18px; border: 0; border-radius: 7px; padding: 13px; background: var(--red); color: white; font-weight: 900; font-style: italic; letter-spacing: 2px; }
+  #driveMoment:hover { filter: brightness(1.2); }
+  @media (max-width: 770px), (max-height: 590px) {
+    #moments { padding: 12px; }
+    #momentList { max-height: 320px; overflow: auto; }
+    #momentList button { padding: 7px; min-height: 38px; gap: 6px; }
+    #momentList b { font-size: 12px; }
+    .momentVenue { min-height: 80px; padding: 8px 12px 0; }
+    #moments h3 { font-size: 22px; }
+    .momentCar { padding: 4px 0; }
+    .momentCar img { height: 44px; }
+    .momentTask { padding: 10px 12px; }
+    .momentTask p { font-size: 13px; }
+    #driveMoment { margin: 0 12px 12px; }
+  }
+  @media (max-width: 610px) {
+    #moments .ohead h2 { font-size: 18px; }
+    #moments .ohead { gap: 8px; }
+    #closeMoments { padding: 7px; }
+    .momentGrid { grid-template-columns: 1fr; gap: 10px; }
+    #momentList { max-height: 130px; }
+  }
   .otabs { display: flex; gap: 4px; margin: 14px 0 6px; border-bottom: 1px solid #262a35; }
   .otabs button { background: none; border: 0; border-bottom: 3px solid transparent; color: #9aa0aa; padding: 9px 14px; font-weight: 800; letter-spacing: 1.2px; font-size: 12.5px; } .otabs button.on { color: #fff; border-bottom-color: var(--red); } .otabs button:hover { color: #fff; }
   .obody { min-height: 380px; padding-top: 6px; }
@@ -646,6 +704,12 @@
   #results .purple { color: #c77dff; font-weight: 800; } #results .up { color: #39ff6a; } #results .down { color: #ff5252; }
   #results .btns { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
   #results button.go { background: var(--red); border-color: var(--red); } #results .qnote { text-align: center; margin-top: 14px; font-size: 17px; color: #c4c8d0; } #results .qnote b { color: #fff; font-size: 22px; font-style: italic; }
+  #results:has(.momentResult) { min-width: 0; width: min(690px, 94%); text-align: center; }
+  #results .momentResult h2 { margin: 10px 0 18px; font-size: 30px; }
+  .momentResult strong { font-size: 24px; }
+  .momentResult p { color: #c4c8d0; }
+  #results .momentResult .btns { flex-wrap: wrap; }
+  #results .momentResult button { width: 190px; font-size: 13px; }
   /* ---------- PODIUM ---------- */
   #podium { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 34px; gap: 12px; z-index: 14; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.7) 100%); }
   #podium h2 { position: absolute; top: 26px; margin: 0; font-style: italic; font-weight: 900; font-size: 34px; letter-spacing: 3px; text-shadow: 0 2px 12px #000; }
@@ -701,7 +765,11 @@
         <button id="carNext" aria-label="Next car">›</button>
         <div id="carStrip" role="listbox" aria-label="All cars"></div>
       </div>
-      <label class="full" aria-label="Mode"><div class="seg" id="mode"><button data-v="race" class="on">GRAND PRIX<small id="rivalTotal"></small></button><button data-v="trial">TIME TRIAL<small>you against the clock</small></button></div></label>
+      <div class="seg full" id="mode" role="group" aria-label="Mode">
+        <button data-v="race" class="on">GRAND PRIX<small id="rivalTotal"></small></button>
+        <button data-v="trial">TIME TRIAL<small>you against the clock</small></button>
+        <button id="momentsBtn" aria-haspopup="dialog">RACE MOMENTS<small>10 challenges</small></button>
+      </div>
       <div id="trialHint" class="full help" hidden>Pit to change downforce or compare times. Fixed weather and track limits are required for global laps.
         <label class="shareLap"><input type="checkbox" id="showGhost">Show ghost car</label>
         <label class="shareLap"><input type="checkbox" id="postLaps"><span>Share times and record ghosts publicly as <b class="publicDriver"></b></span></label></div>
@@ -747,6 +815,7 @@
   <div id="radio" aria-live="polite"><div class="rh"><b>RADIO</b><span>Race engineer</span><span class="wave"><i></i><i></i><i></i><i></i><i></i></span></div><div id="radioTxt"></div></div>
   <div id="tl">
     <div id="posbox"><div id="pos" class="panel"></div><div id="lap" class="panel"></div><div id="wx" class="panel"></div></div>
+    <div id="momentGoal" class="panel"></div>
     <div id="tower" class="panel"></div>
   </div>
   <div id="tr" class="panel">
@@ -781,6 +850,21 @@
   <div id="toast"></div>
   <div id="camhint"></div>
 </div>
+
+<dialog id="moments" class="obox" aria-labelledby="momentsTitle">
+  <div class="ohead">
+    <h2 id="momentsTitle">RACE MOMENTS</h2>
+    <span class="step" id="momentCount"></span>
+    <button id="closeMoments">Close</button>
+  </div>
+  <div class="momentGrid">
+    <div id="momentList" role="group" aria-label="Choose a moment"></div>
+    <div class="momentBrief">
+      <div id="momentDetail" aria-live="polite"></div>
+      <button id="driveMoment">DRIVE MOMENT ▸</button>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="leaders" class="obox" aria-labelledby="leadersTitle">
   <div class="ohead"><div><span class="step">TIME TRIAL · GLOBAL TOP 100</span><h2 id="leadersTitle">LEADERBOARD</h2></div>
@@ -916,9 +1000,9 @@
       await platform.init();
       const fitFlag = new URLSearchParams(location.search).get('fit');
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
-      if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=64')).fit();
+      if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=65')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=64');
+      await import('./src/main.js?v=65');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
