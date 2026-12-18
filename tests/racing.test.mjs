@@ -585,7 +585,10 @@ test('the corner coach calls early braking, over-slowing and slow exits as they 
   assert.equal(exit(12, 0.95), null); assert.equal(exit(13, 0.88), 'slow_exit');
 });
 
-test('safety car: a car stops, the field queues without overtaking, a flashback restores it, and the race goes green at the line', () => {
+test('safety car: a car stops, the field queues without overtaking, a flashback restores it, and the race goes green at the line', t => {
+  // Keep the field and the breakdown reproducible. A wreck too far
+  // into the runoff is cleared without calling the safety car.
+  t.mock.method(Math, 'random', () => 0.9);
   const grid = [{ isPlayer: true, team: 'Test', name: 'Me' }];
   for (let k = 0; k < 7; k++) grid.push({ name: `Rival ${k}`, short: `R${k}`, team: `T${k >> 1}`, skill: 0.9 + 0.01 * k, aggression: 0.5, consistency: 0.98 });
   const r = new Race(T, { mode: 'race', laps: 6, pits: 'off', grid, safetyCar: { lap: 1, frac: 0.25 } });
