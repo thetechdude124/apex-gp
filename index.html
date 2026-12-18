@@ -303,6 +303,9 @@
     #tower.race .n { flex-basis: 32px; }
     #tower.race .g { width: 77px; font-size: 13px; }
     #tower .towerHead { font-size: 11px; }
+    /* Leave room below long standings for the opening message and pit calls. */
+    #hud #tower.race:has(> .row:nth-child(8)) .row { height: 16px; }
+    #tower.race:has(> .row:nth-child(8)) .towerHead { padding-block: 2px; }
     #hud:has(#startlights[style*="flex"]) #tower.race { max-width: max(184px, 50vw - 200px); }
     #hud:has(#startlights[style*="flex"]) #tower .towerHead { font-size: 10px; gap: 4px; padding-inline: 5px; letter-spacing: 0; }
   }
