@@ -8,6 +8,7 @@ import {
 } from './pit.js';
 import { lineFromOffsets, project } from './trackgen.js';
 import { AIDriver, laneOf } from './ai.js';
+import { placeMomentCar, resumeMoment } from './moments.js';
 
 export const SUBSTEP = 1 / 240;
 const CAR_R = 0.95;
@@ -76,7 +77,7 @@ export class Race {
     this.pitRule = this.isTimeTrial ? 'optional' : this.mode === 'race' ? (opts.pits ?? 'off') : 'off';
     if (this.pitRule === 'required' && this.laps < 3) this.pitRule = 'optional';
     // Weather that changes mid-race needs a tyre change to be possible: with stops switched off they become optional.
-    if (this.pitRule === 'off' && this.mode === 'race' && (this.weatherPlan === 'raining' || this.weatherPlan === 'drying')) this.pitRule = 'optional';
+    if (!opts.moment && this.pitRule === 'off' && this.mode === 'race' && (this.weatherPlan === 'raining' || this.weatherPlan === 'drying')) this.pitRule = 'optional';
     // tyre life is scaled to the race distance; with pit stops switched off every set lasts the race
     this.wearLaps = Math.max(this.laps, 5) * (this.pitRule === 'off' ? 1.8 : 1);
     this.lightsT = 0;
@@ -111,7 +112,7 @@ export class Race {
     // comes, among rivals well away from the driver (300 m either way) with nobody right behind, so a
     // rival's crash is something the driver sees the result of, not something that takes them out.
     this.crashPlan = [];
-    if (solo && this.damageModel && opts.grid.length >= 4 && this.laps >= 2) {
+    if (!opts.moment && solo && this.damageModel && opts.grid.length >= 4 && this.laps >= 2) {
       let n = 0; const lambda = 0.1 * this.laps;
       for (let p = Math.exp(-lambda), u = Math.random(); u > p && n < 3; n++) u *= Math.random();
       for (let k = 0; k < n; k++) {
@@ -175,7 +176,8 @@ export class Race {
         v0 *= this.wet ? 0.92 : 1;
         yaw = Math.atan2(T.rl.alpha[(gi + 1) % T.N] - T.rl.alpha[(gi - 1 + T.N) % T.N], 2 * T.ds);
       }
-      this.place(e, e.gridS, side, v0, yaw);
+      if (opts.moment) placeMomentCar(this, e, opts.moment);
+      else this.place(e, e.gridS, side, v0, yaw);
       // Some approaches (Ardennes, Santerno) start just past the DRS detection line.
       if (runUp && body.p.drsCd) {
         const zone = T.drs.find(z => z.detect <= e.idx && e.idx < z.start);
@@ -197,6 +199,7 @@ export class Race {
     this.boxTeams = [...boxOf.keys()]; // team name per pit box, in pit-lane order
     if (this.mode === 'trial') { this.state = 'racing'; this.racing = true; }
     this.player = this.entries.find((e) => e.isPlayer) || null;
+    if (opts.moment) resumeMoment(this, opts.moment);
   }
 
   static defaults = {}; // test / URL overrides: { weather, trackLimits, diff }

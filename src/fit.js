@@ -7,7 +7,7 @@
 // would in the full-size window. Portrait and near-square windows are left alone (that is the phone layout's job).
 // The 3D picture is never scaled: it is always drawn at the frame's own resolution.
 const BASE_W = 1280, BASE_H = 720;
-const PANELS = '#menu, #hud, #pause, #results, #podium, #options, #lobby, #tutorial, #replaybar, #rewind, #loading, #birdsEye';
+const PANELS = '#menu, #moments, #hud, #pause, #results, #podium, #options, #lobby, #tutorial, #replaybar, #rewind, #loading, #birdsEye';
 let rules = null;
 
 function mediaRules() {

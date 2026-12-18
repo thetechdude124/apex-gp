@@ -2,6 +2,7 @@
 // pedal bars, minimap, toasts, start lights, results.
 import { CLASSES, VEHICLES, damagePart } from './sim/vehicles.js';
 import { qualifyingGrid } from './sim/grid.js';
+import { objective } from './sim/moments.js';
 import { bindings } from './bindings.js';
 import { esc } from './prefs.js';
 import { BOX_CUE, BOX_LENGTH, BOX_WIDTH, TURN_IN, boxBrakeDistance, brakingDistance, overPitLimit } from './sim/pit.js';
@@ -141,6 +142,8 @@ export class HUD {
 
   setTrack(T) {
     this.T = T;
+    this.towerT = 0;
+    this.dmgWas = null;
     // minimap transform
     let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
     for (let i = 0; i < T.N; i++) { minx = Math.min(minx, T.x[i]); maxx = Math.max(maxx, T.x[i]); miny = Math.min(miny, T.y[i]); maxy = Math.max(maxy, T.y[i]); }
@@ -238,6 +241,13 @@ export class HUD {
 
     // lap / position
     const n = race.entries.length;
+    const moment = race.opts.moment;
+    if (moment) {
+      const left = race.laps - player.lap + 1;
+      const status = player.finCross != null ? 'Chequered flag' : left === 1 ? 'Final lap' : `${left} laps left`;
+      const detail = player.penalty ? `+${player.penalty}s at the flag` : b.warm < 1 ? 'Cold tyres' : 'No tyre changes';
+      this.put('momentGoal', `<b>${moment.name}</b>${objective(moment)}<small>${status} · ${detail}</small>`, true);
+    } else this.put('momentGoal', '', true);
     if (race.mode === 'race') {
       const classRank = race.mixed ? `<small>${CLASSES[player.classId]} · P${player.classPos}</small>` : '';
       const position = `<b>P${player.pos}</b><span>/${n}</span>${classRank}`;
@@ -488,10 +498,13 @@ export class HUD {
         el.innerHTML = fl ? `<b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}${sub2 ? `<small>${esc(sub2)}</small>` : ''}` : ''; // (driver names and key names are in here)
       }
     }
-    // qualifying banner
+    // rolling handover, pit and qualifying banners
     {
       let hb = '', hs = '';
-      if (this.pitBanner && !player.pit) { hb = this.pitBanner[0]; hs = this.pitBanner[1]; }
+      if (moment && race.time === 0) {
+        hb = 'TAKE THE WHEEL';
+        hs = `Throttle <kbd>${esc(bindings.text('throttle'))}</kbd> or brake <kbd>${esc(bindings.text('brake'))}</kbd> to start · Gamepad triggers work too`;
+      } else if (this.pitBanner && !player.pit) { hb = this.pitBanner[0]; hs = this.pitBanner[1]; }
       else if (race.quali && !race.quali.done && !player.pit && race.pitEntryDistance(player) == null) {
         const pole = race.quali.board.find(r => VEHICLES[r.vehicle].classId === player.classId);
         hb = 'QUALIFYING';

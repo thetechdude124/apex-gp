@@ -22,6 +22,8 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 
 const { HUD, pitGateStatus, pitSignal } = await import('../src/hud.js');
 const { Race } = await import('../src/sim/race.js');
+const { MOMENTS, momentSettings } = await import('../src/sim/moments.js');
+const { buildGrid, makeField } = await import('../src/sim/grid.js');
 const { TRACKS } = await import('../src/sim/tracks.js');
 const { buildTrack } = await import('../src/sim/trackgen.js');
 
@@ -41,6 +43,25 @@ function shown(race, e) {
   hud.update(race, e, 1 / 60);
   return { hud, pit: els.pitbox.innerHTML, toast: els.toast?.textContent ?? '' };
 }
+
+test('the rolling handover gives way to the live objective, which clears on return to Grand Prix', () => {
+  const s = momentSettings({ team: 0 }, MOMENTS.find(m => m.id === 'softs'));
+  s.field = makeField(s);
+  const race = new Race(T, { ...s, grid: buildGrid(s, { vehicle: s.vehicle, isPlayer: true, team: 'Test' }) });
+  const { hud } = shown(race, race.player);
+  assert.equal(els.bannerb.textContent, 'TAKE THE WHEEL');
+  assert.match(els.momentGoal.innerHTML, /Podium on Softs.*Finish P3 or better.*2 laps left/);
+  race.update(.04, { throttle: 1, brake: 0, steer: 0 });
+  race.player.lap = race.laps;
+  race.player.penalty = 3;
+  hud.update(race, race.player, .04);
+  assert.equal(els.banner.style.display, 'none');
+  assert.match(els.momentGoal.innerHTML, /Final lap · \+3s at the flag/);
+  const gp = session();
+  hud.setTrack(gp.race.T);
+  hud.update(gp.race, gp.e, .04);
+  assert.equal(els.momentGoal.innerHTML, '');
+});
 
 test('a one or two lap race never tells the player a stop is required', () => {
   for (const laps of [1, 2]) {

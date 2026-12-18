@@ -6,6 +6,8 @@ import { TRACKS, OLD_TRACK_IDS, trackId } from './sim/tracks.js';
 import { VEHICLES, vehicleId, vehicleSlug, roomVehicle, CLASSES, SETUPS } from './sim/vehicles.js';
 import { GRID_SEATS, GRID_SIZE, buildGrid, byClass, classSlots, makeField, modelCounts, qualifyingGrid, rivalModels, roomRivals, shuffle } from './sim/grid.js';
 import { createRivalPicker } from './rivalPicker.js';
+import { createMomentPicker, showMomentResult } from './momentPicker.js';
+import { momentSettings, momentResult } from './sim/moments.js';
 import { buildTrack } from './sim/trackgen.js';
 import { Race } from './sim/race.js';
 import { AIDriver } from './sim/ai.js';
@@ -287,7 +289,7 @@ const keys = new Set();
 const pressed = new Set();
 let fifthLightShownAt = null, greenShownAt = null, throttleEdgeAt = null, pauseLaunchAt = null;
 addEventListener('keydown', (e) => {
-  if (garage.isOpen || leaders.dialog.open) return; // native tab, radio and button controls
+  if (garage.isOpen || leaders.dialog.open || $('moments').open || (resultsOpen && settings?.moment)) return; // native tab, radio and button controls
   const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'range';
   if (options.isOpen) {
     if (!options.capture && (e.code === 'Tab' || (e.target.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.code)))) return;
@@ -394,7 +396,7 @@ const camRig = new THREE.Object3D();
 let camGrade = 0, camCamber = 0;
 let settings = null;
 let introT = 0;
-let resultsShown = 0, dsqResults = false;
+let resultsShown = 0, resultsFrozen = false;
 let lastGear = 1;
 let camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camVel = new THREE.Vector3();
 let shake = 0;
@@ -472,6 +474,10 @@ let selTrack = TRACKS.find(t => t.id === AUTO.get('auto'))?.id ?? TRACKS[0].id;
 const updateRivals = createRivalPicker($('rivalCounts'), counts => {
   cfg.set('rivalCounts', counts);
   syncGridSetup();
+});
+const openMoments = createMomentPicker($('moments'), moment => {
+  audio.init();
+  startSession(momentSettings(readSettings(), moment));
 });
 
 function fieldSettings(mixed = $('fieldType').value === 'mixed') {
@@ -586,13 +592,14 @@ function setupMenu() {
   // the few things on the menu itself; they are remembered like every other setting
   const modeSeg = $('mode');
   const setMode = (v) => {
-    modeSeg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+    modeSeg.querySelectorAll('button[data-v]').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
     cfg.set('mode', v);
     syncGridSetup();
     $('trialHint').hidden = v !== 'trial';
     for (const id of ['laps', 'grid', 'fieldType', 'diff']) $(id).closest('label').style.display = v === 'trial' ? 'none' : '';
   };
-  modeSeg.querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
+  modeSeg.querySelectorAll('button[data-v]').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
+  $('momentsBtn').onclick = openMoments;
   for (const id of ['showGhost', 'showGlobalGhost']) $(id).onchange = () => {
     cfg.set('showGhost', $(id).checked ? 'on' : 'off');
     syncGhostVisibility();
@@ -681,7 +688,7 @@ function setupMenu() {
   $('leadersBtn').onclick = () => leaders.open(readSettings());
   $('mpBtn').onclick = () => lobby.open();
   $('pResume').onclick = () => togglePause(false);
-  $('pRestart').onclick = () => { togglePause(false); startSession(settings); };
+  $('pRestart').onclick = () => { togglePause(false); restartSession(); };
   // out of a qualifying lap you do not want: the race starts now, with you at the back of the grid
   $('pSkipQ').onclick = () => { const q = race?.quali; if (!q) return; togglePause(false); settings.qualiResult = q.result || qualifyingGrid(q.board, player, null); startSession(settings); };
   $('pMenu').onclick = () => { togglePause(false); if (settings?.net) netQuit(); else toMenu(); };
@@ -1014,6 +1021,55 @@ function qualiUpdate() {
   if (q.endT != null && race.time - q.endT > 1.2) finishQuali();
 }
 
+// A retry has the same track, field, paint and weather plan. Keep those GPU
+// resources, but create a fresh race (including AI, timing, wear and damage).
+function restartSession() {
+  const s = settings;
+  if (!s.moment) { startSession(s); return; }
+  race = new Race(getTrack(s.track), { ...race.opts, grid: buildGrid(s, playerEntry(s)), pitAssist: s.pitAssist });
+  player = race.player;
+  for (const c of cars) {
+    c.e = race.entries[c.e.id];
+    c.surfH = c.kerbRoll = c.brakeHeat = c.sparkT = 0;
+    if (c.mesh.userData.flapPivot) c.mesh.userData.flapPivot.rotation.z = 0;
+  }
+  effects.clear();
+  rivalSlot.fill(null);
+  mirror.reset();
+  hud.setTrack(race.T);
+  lineGrip = -1;
+  drsWas = '';
+  inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
+  $('results').style.display = $('rewind').style.display = 'none';
+  resultsOpen = false;
+  beginDriving(s);
+}
+
+function beginDriving(s) {
+  if (s.moment) {
+    keys.clear();
+    pressed.clear();
+    $('toast').classList.remove('show');
+  }
+  recorder = new Recorder(race.entries.length);
+  snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
+  holdT = 0; bottoming = 0; shake = 0; lastCamDist = null; pitCam = false; // (left over from the session before: a flashback's hold, a crash's shake)
+  hud.mapMode = view.map;
+  hud.lastEvt = 0;
+  hud.show(true);
+  introT = race.mode === 'race' && !s.moment ? 3.0 : 0;
+  mirrorOn = s.mirror !== false;
+  extraMirror = false;
+  lineOn = s.line;
+  layoutMirror();
+  resultsShown = 0; resultsFrozen = false;
+  paused = false;
+  running = true;
+  lastGear = s.moment ? player.body.gear : 1;
+  syncCars(0);
+  snapCamera();
+}
+
 function startSession(s, inspectionPose) {
   music.stop();
   settings = s; fifthLightShownAt = greenShownAt = throttleEdgeAt = pauseLaunchAt = null;
@@ -1052,7 +1108,7 @@ function startSession(s, inspectionPose) {
       const mixed = s.field.some(f => VEHICLES[f.vehicle].classId !== race.player.classId);
       race.quali = { board: s.qualiBoard, mixed, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s, playerEntry(s)), pits: s.pits, weather, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage,
+      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s, playerEntry(s)), pits: s.pits, weather, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage, moment: s.moment,
         ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
     }
     T = race.T;
@@ -1123,10 +1179,6 @@ function startSession(s, inspectionPose) {
     $('tags').textContent = '';
     for (const c of cars) if (c.e.friend) { c.tag = document.createElement('i'); c.tag.textContent = c.e.name; c.tag.style.borderColor = c.e.color; c.tag.style.display = 'none'; $('tags').appendChild(c.tag); }
     setupPlayerCar();
-    recorder = new Recorder(race.entries.length);
-    snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
-    holdT = 0; bottoming = 0; shake = 0; lastCamDist = null; pitCam = false; // (left over from the session before: a flashback's hold, a crash's shake)
-    hud.mapMode = view.map;
     onlineTrial = recordRec = null;
     if (race.isTimeTrial) {
       trialRec = []; bestRec = null;
@@ -1147,19 +1199,7 @@ function startSession(s, inspectionPose) {
       const d = side * (wall + 6);
       tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, T.h[i] + 5 + Math.random() * 4, -(T.y[i] + T.ny[i] * d)) });
     }
-    hud.lastEvt = 0;
-    hud.show(true);
-    introT = race.mode === 'race' ? 3.0 : 0;
-    mirrorOn = s.mirror !== false;
-    extraMirror = false;
-    lineOn = s.line;
-    layoutMirror();
-    resultsShown = 0; dsqResults = false;
-    paused = false;
-    running = true;
-    lastGear = 1;
-    syncCars(0);
-    snapCamera();
+    beginDriving(s);
     $('loading').classList.add('hidden');
     platform.loading(false);
     if (s.net) {
@@ -1167,6 +1207,7 @@ function startSession(s, inspectionPose) {
       if (LOCAL && AUTO.get('autopilot')) setTimeout(() => window.__apex.autopilot(), 300); // (two-browser tests on this machine only: never for a player in a real room)
     }
     const wxNote = { wet: 'RAIN', raining: 'DRY NOW · RAIN EXPECTED', drying: 'WET NOW · DRYING LATER' }[weather];
+    if (s.moment) return;
     if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST${trialGhost ? '' : ' HIDDEN'} · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
     else if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote || T.name.toUpperCase()}`);
     else if (isQuali) hud.toast(wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP');
@@ -1251,6 +1292,7 @@ function togglePause(force) {
   $('pTitle').textContent = mp ? 'RACE MENU' : 'PAUSED';
   $('pNote').style.display = mp ? '' : 'none';
   $('pRestart').style.display = $('pReplay').style.display = mp ? 'none' : '';
+  $('pRestart').textContent = settings.moment ? 'RETRY MOMENT' : 'RESTART SESSION';
   if ($('pInspect')) $('pInspect').hidden = !canInspect();
   $('pSkipQ').hidden = !race?.quali || mp;
   $('pMenu').textContent = !mp ? 'QUIT TO MENU' : net.isHost ? 'END THE RACE FOR EVERYONE' : 'LEAVE THE ROOM';
@@ -1443,7 +1485,7 @@ function emitEffects(dt) {
 // ---------------------------------------------------------------- camera
 function canInspectSession() {
   return running && supportsBirdsEye(race, settings) && !showroom && !rewind && !replay
-    && !podium && !dsqResults && !flight && !!$('birdsEye');
+    && !podium && !resultsFrozen && !flight && !!$('birdsEye');
 }
 
 function canInspect() { return paused && canInspectSession(); }
@@ -1727,7 +1769,7 @@ function frame(now) {
   if (tutorial.isOpen) { tutorial.keys(pressed); pressed.clear(); }
   if (!running) { pressed.clear(); padFlash = false; return; }
   // tells the hosting site when the player is actually driving (online the race carries on behind the pause menu)
-  platform.gameplay(!flight && !replay && !podium && !resultsOpen && (!paused || !!settings?.net));
+  platform.gameplay(!flight && !replay && !podium && !resultsOpen && !waitingForPedal() && (!paused || !!settings?.net));
   if (flight) {
     if (pressed.has('Escape')) { flight.exit(); return; }
     flight.update(dt, keys, pressed);
@@ -1755,12 +1797,12 @@ function frame(now) {
     if (hit('map')) { view.map = { full: 'follow', follow: 'off', off: 'full' }[view.map]; hud.mapMode = view.map; hud.toast(`TRACK MAP: ${{ full: 'WHOLE CIRCUIT', follow: 'FOLLOW', off: 'OFF' }[view.map]}`); }
     if ((hit('fovUp') || hit('fovDown')) && CAMS[camMode] !== 'TRACKSIDE') { const v = view.setFov(CAMS[camMode], view.fov(CAMS[camMode]) + (hit('fovUp') ? 2 : -2)); hud.toast(`${camLabel(CAMS[camMode])} FIELD OF VIEW ${v}°`); }
     if (!gpLook()) lookBack = bindings.held('lookBack', keys);
-    if (!paused && !tutorial.isOpen && !options.isOpen && (!dsqResults || settings.net)) {
+    if (!paused && !tutorial.isOpen && !options.isOpen && (!resultsFrozen || settings.net)) {
       if (rewind) rewindFrame(dt);
       else liveFrame(dt, hit);
     } else if (settings?.net) liveFrame(dt, hit, true); // online: a menu is open, the race goes on (hands off the controls)
   }
-  if ((paused || dsqResults) && !settings.net && !replay) {
+  if ((paused || resultsFrozen) && !settings.net && !replay) {
     if (!redrawStatic) { pressed.clear(); padFlash = false; return; }
     redrawStatic = false;
   } else redrawStatic = true;
@@ -1829,19 +1871,25 @@ function frame(now) {
   pressed.clear(); padFlash = false;
 }
 
+// A rolling handover waits for the driver, even on a slow first render.
+function waitingForPedal() {
+  return settings.moment && race.time === 0 && !player.autopilot;
+}
+
 // one frame of normal play
 function liveFrame(dt, hit, handsOff = false) {
   const mp = !!settings.net;
   const inp = handsOff ? HANDS_OFF : readInput(dt, player.body.speed());
+  const waiting = waitingForPedal() && inp.rawThrottle < .1 && inp.rawBrake < .1;
   if (race.isTimeTrial && hit('pit')) race.requestPit(player);
-  if (!handsOff && hit('reset') && race.racing && !player.launchPending && player.finishedAt == null && !player.pit && !player.autopilot) { race.recover(player); hud.toast('RESET TO TRACK'); }
+  if (!waiting && !handsOff && hit('reset') && race.racing && !player.launchPending && player.finishedAt == null && !player.pit && !player.autopilot) { race.recover(player); hud.toast('RESET TO TRACK'); }
   if (!handsOff && (hit('flashback') || padFlash)) { if (mp) hud.toast('NO FLASHBACK IN AN ONLINE RACE'); else startRewind(); }
   if (introT > 0) {
     introT -= dt;
     if (introT <= 0 && race.state === 'grid' && !mp) race.start(); // (online the host starts the lights for everyone)
   }
   if (holdT > 0) holdT -= dt; // a beat to get your hands back on the wheel after a flashback
-  else {
+  else if (!waiting) {
     race.update(dt, inp);
     if (podium && !mp) { for (let k = 0; k < 3; k++) race.update(dt, inp); } // the rest of the field finishes while the ceremony runs
     if (mp) net.frame(dt); // send this machine's cars to the room
@@ -1868,19 +1916,27 @@ function liveFrame(dt, hit, handsOff = false) {
   world.weather?.setState(race.wetness, race.rain);
   world.weather?.update(dt, camera, cars); // rain + spray
   updateCamera(dt);
-  if (!podium && !race.quali?.done) updateAudio(dt);
+  if (!waiting && !podium && !race.quali?.done) updateAudio(dt);
   followSun();
   hud.boost = boosting;
   hud.update(race, player, dt);
   radio.voice = cfg.get('radio') !== 'off';
-  radio.update(race, player, dt, !replay && !rewind && !paused && !podium);
+  radio.update(race, player, dt, !waiting && !replay && !rewind && !paused && !podium);
   timeTrial();
   if (player.finishedAt == null) resultsShown = 0; // (a flashback out of a crash)
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
     resultsShown += dt;
-    if (player.dsq || player.dnf) {
+    if (settings.moment) {
+      const result = momentResult(race);
+      if (result && resultsShown > (player.dnf ? 5 : 1)) {
+        resultsFrozen = true;
+        audio.silence();
+        hud.show(false);
+        showResults(result);
+      }
+    } else if (player.dsq || player.dnf) {
       // (a crash: a few seconds to take it in, or to use a flashback)
-      if (!dsqResults && (player.dsq || resultsShown > 5)) { dsqResults = true; audio.silence(); hud.show(false); showResults(); }
+      if (!resultsFrozen && (player.dsq || resultsShown > 5)) { resultsFrozen = true; audio.silence(); hud.show(false); showResults(); }
     } else {
       const top = race.order.filter((e) => !e.dsq && !e.dnf).slice(0, 3);
       if (resultsShown > 2.5 && (top.every((e) => e.finishedAt != null) || resultsShown > 14)) startPodium(top);
@@ -1921,7 +1977,7 @@ function updateProbe(dt, mayDraw) {
 // Rewind about ten seconds: the buffered snapshots are played backwards quickly, then the race
 // carries on from there as if the last ten seconds had not happened.
 function startRewind() {
-  if (rewind || podium || !race.racing || (player.finishedAt != null && !player.dnf) || dsqResults || race.quali?.done) return;
+  if (rewind || podium || !race.racing || (player.finishedAt != null && !player.dnf) || resultsFrozen || race.quali?.done) return;
   if (race.quali) { hud.toast('NO FLASHBACK IN QUALIFYING', 'warn'); return; } // one lap means one lap
   if (snaps.length < 8) { hud.toast('FLASHBACK: NOTHING TO REWIND YET', 'warn'); return; }
   let to = 0;
@@ -2107,10 +2163,11 @@ function startPodium(top) {
   $('podGo').onclick = () => { $('podium').style.display = 'none'; showResults(); };
 }
 
-function showResults() {
-  hud.results(race);
+function showResults(momentOutcome) {
+  if (momentOutcome) showMomentResult($('results'), race, momentOutcome);
+  else hud.results(race);
   resultsOpen = true;
-  if (race.mode === 'race' && player.pos === 1 && !player.dsq) platform.celebrate();
+  if (momentOutcome ? momentOutcome.success : race.mode === 'race' && player.pos === 1 && !player.dsq) platform.celebrate();
   if (settings.net) {
     resultsLive = race.entries.some((e) => e.finishedAt == null); resultsT = 0;
     $('resRestart').style.display = $('resReplay').style.display = 'none';
@@ -2121,9 +2178,12 @@ function showResults() {
   }
   // on a games site a single-player race ends with a break before the next thing (never online: everyone restarts together)
   const adBreak = () => platform.adBreak({ mute: (m) => { audio.setSiteMuted(m || siteMuted); music.setMuted(m || siteMuted); } });
-  $('resRestart').onclick = () => adBreak().then(() => startSession(settings));
+  $('resRestart').onclick = () => adBreak().then(restartSession);
   $('resMenu').onclick = () => adBreak().then(toMenu);
-  $('resReplay').onclick = () => startReplay('results');
+  if (momentOutcome) {
+    $('resMoments').onclick = () => adBreak().then(() => { toMenu(); openMoments(); });
+    $('resRestart').focus();
+  } else $('resReplay').onclick = () => startReplay('results');
 }
 
 // things that follow the session state: markers, tyre colours after a stop, DRS tones
