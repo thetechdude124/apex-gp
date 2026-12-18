@@ -32,10 +32,10 @@ import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
 import { Effects } from './render/effects.js';
 import { buildHeadlights } from './render/headlights.js';
-import { platform } from './platform.js';
-const PAUSE_KEY = platform.active ? 'TAB' : 'ESC'; // (the key shown to the player; both work everywhere)
-import { Audio } from './audio.js?v=56';
-import { music } from './music.js';
+import { platform } from './platform.js?v=64';
+const PAUSE_KEY = platform.active ? 'TAB' : 'ESC'; // (the key shown to the player; both work on a games site while driving)
+import { Audio } from './audio.js?v=64';
+import { music } from './music.js?v=64';
 import { Radio } from './radio.js';
 import { HUD, fmtTime } from './hud.js';
 import { Leaderboard, syncSharing, publicDriver } from './leaderboard.js';
@@ -290,17 +290,17 @@ addEventListener('keydown', (e) => {
   if (garage.isOpen || leaders.dialog.open) return; // native tab, radio and button controls
   const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'range';
   if (options.isOpen) {
-    if (!options.capture && (e.code === 'Tab' || (e.target.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.code)))) return;
-    e.preventDefault(); options.key(e.code); return;
+    if (options.capture || e.code === 'Escape') { e.preventDefault(); options.key(e.code); }
+    return;
   } // remapping keys / closing the overlay
-  if (typing) return; // typing a driver name must not drive the car
-  if (e.code === 'Space' || e.code.startsWith('Arrow') || (e.code === 'Tab' && !flight)) e.preventDefault();
+  if (typing || inAd) return; // typing a driver name or watching an advert must not drive the car
+  const tabPauses = platform.active && running && !flight && !replay && !resultsOpen && !tutorial.isOpen && !lobby.isOpen;
+  if (e.code === 'Space' || e.code.startsWith('Arrow') || (e.code === 'Tab' && tabPauses)) e.preventDefault();
   if (e.repeat && !keys.has(e.code)) return; // a key held across a camera switch or blur
   if (!keys.has(e.code) && !e.repeat) {
     pressed.add(e.code);
-    // Tab does everything Escape does (pause, leave a replay, close the guide): a games site's fullscreen takes
-    // Escape for itself, so a player there needs another key
-    if (e.code === 'Tab' && !flight) pressed.add('Escape');
+    // On a games site fullscreen takes Escape for itself, so Tab mirrors Escape while racing/paused
+    if (e.code === 'Tab' && tabPauses) pressed.add('Escape');
     if (!flight && bindings.keys('throttle').includes(e.code)) throttleEdgeAt = e.timeStamp;
   }
   keys.add(e.code);
@@ -371,7 +371,10 @@ const leaders = new Leaderboard((track, cls, weather, record) => {
   const vehicle = record?.vehicle ?? (VEHICLES[s.vehicle].classId === cls ? s.vehicle :
     Object.keys(VEHICLES).find(id => VEHICLES[id].classId === cls));
   startSession({ ...s, mode: 'trial', track, vehicle, weather, limits: 'on', downforce: record?.downforce ?? s.downforce, record });
-}, setTrialGhost);
+}, setTrialGhost, (enabled) => {
+  onlineTrial?.cancel();
+  onlineTrial = enabled ? makeOnlineTrial(settings) : null;
+});
 const garage = new TrialGarage(downforce => {
   if (!race.leaveGarage(downforce)) return false;
   camera.clearViewOffset();
@@ -727,8 +730,11 @@ function renderHelp() {
   // the same keys, as chips, along the bottom of the screen while driving (they dim after the first half minute)
   const k = (id, what) => `<span><kbd>${esc(bindings.text(id).split(' / ')[0])}</kbd>${what}</span>`;
   $('camhint').innerHTML = k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>' + PAUSE_KEY + '</kbd>pause</span>';
-  if (platform.active) document.querySelector('#pause .pkey kbd').textContent = PAUSE_KEY;
-  $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${esc(bindings.text('left'))} · ${esc(bindings.text('right'))}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>ESC</b> pause, replay, settings<br>`
+  if (platform.active) {
+    document.querySelector('#pause .pkey kbd').textContent = PAUSE_KEY;
+    $('showroom').hidden = $('engineLab').hidden = true;
+  }
+  $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${esc(bindings.text('left'))} · ${esc(bindings.text('right'))}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · <b>${PAUSE_KEY}</b> pause, replay, settings<br>`
     + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.<br>'
     + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0).'
     // (on a games site the page may not open other pages, and the licence file is not part of that upload)
@@ -800,7 +806,7 @@ function freeSession() {
 function toMenu() {
   onlineTrial = null;
   syncSharing();
-  running = false; resultsLive = false; resultsOpen = false;
+  running = false; resultsLive = false; resultsOpen = false; inAd = false; celebrated = false;
   platform.gameplay(false);
   music.play();
   $('pause').style.display = 'none'; paused = false;
@@ -1024,7 +1030,7 @@ function startSession(s, inspectionPose) {
   $('results').style.display = 'none';
   $('podium').style.display = 'none';
   $('loading').classList.remove('hidden');
-  resultsOpen = false;
+  resultsOpen = false; inAd = false; celebrated = false;
   platform.gameplay(false); platform.loading(true);
   if (s.mode === 'race' && !s.field && !s.net) s.field = makeField(s);
   // Weather for the event (qualifying and the race share it). Draw once from the enabled forecasts.
@@ -1035,7 +1041,7 @@ function startSession(s, inspectionPose) {
   setTimeout(() => {
     // (the room closed, or its host ended the race, while this screen was coming up: back to the menu, where
     // the lobby already says why, instead of starting a race nobody else is in)
-    if (s.net && !net.inRace) { $('loading').classList.add('hidden'); toMenu(); return; }
+    if (s.net && !net.inRace) { $('loading').classList.add('hidden'); platform.loading(false); toMenu(); return; }
     let T = getTrack(s.track);
     freeSession(); // teardown
     rendererStarted = true;
@@ -1131,12 +1137,7 @@ function startSession(s, inspectionPose) {
     if (race.isTimeTrial) {
       trialRec = []; bestRec = null;
       setTrialGhost(s.record);
-      if (prefs.get('postLaps', true) && !s.preview && !s.net && !AUTO.has('at') && !AUTO.has('bench') && !AUTO.has('autopilot')) {
-        const session = race;
-        onlineTrial = new OnlineTrial(race, publicDriver(), message => {
-          if (running && race === session) hud.toast(message);
-        });
-      }
+      onlineTrial = makeOnlineTrial(s);
     }
     // TV camera spots
     tvSpots = [];
@@ -1709,7 +1710,15 @@ function updateAudio(dt) {
 // ---------------------------------------------------------------- main loop
 let last = performance.now();
 const HANDS_OFF = { throttle: 0, brake: 0, steer: 0, drs: false, ers: false, shiftUp: false, shiftDown: false };
-let resultsLive = false, resultsT = 0, resultsOpen = false, siteMuted = false;
+let resultsLive = false, resultsT = 0, resultsOpen = false, siteMuted = false, inAd = false, celebrated = false;
+const syncSiteMute = () => { const m = siteMuted || inAd; audio.setSiteMuted(m); music.setMuted(m); };
+function makeOnlineTrial(s) {
+  if (!race?.isTimeTrial || !prefs.get('postLaps', true) || s?.preview || s?.net || AUTO.has('at') || AUTO.has('bench') || AUTO.has('autopilot')) return null;
+  const session = race;
+  return new OnlineTrial(race, publicDriver(), message => {
+    if (running && race === session) hud.toast(message);
+  });
+}
 let recorder = null, snaps = [], snapT = 0, rewind = null, replay = null, holdT = 0;
 
 // The AMG centre glass is in view at the default FOV. An explicit toggle
@@ -1725,7 +1734,7 @@ function frame(now) {
   last = now;
   window.__fps = (window.__fps || 60) * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
   if (tutorial.isOpen) { tutorial.keys(pressed); pressed.clear(); }
-  if (!running) { pressed.clear(); padFlash = false; return; }
+  if (!running || inAd) { pressed.clear(); padFlash = false; return; }
   // tells the hosting site when the player is actually driving (online the race carries on behind the pause menu)
   platform.gameplay(!flight && !replay && !podium && !resultsOpen && (!paused || !!settings?.net));
   if (flight) {
@@ -2110,7 +2119,7 @@ function startPodium(top) {
 function showResults() {
   hud.results(race);
   resultsOpen = true;
-  if (race.mode === 'race' && player.pos === 1 && !player.dsq) platform.celebrate();
+  if (!celebrated && race.mode === 'race' && player.pos === 1 && !player.dsq) { celebrated = true; platform.celebrate(); }
   if (settings.net) {
     resultsLive = race.entries.some((e) => e.finishedAt == null); resultsT = 0;
     $('resRestart').style.display = $('resReplay').style.display = 'none';
@@ -2120,10 +2129,16 @@ function showResults() {
     return;
   }
   // on a games site a single-player race ends with a break before the next thing (never online: everyone restarts together)
-  const adBreak = () => platform.adBreak({ mute: (m) => { audio.setSiteMuted(m || siteMuted); music.setMuted(m || siteMuted); } });
-  $('resRestart').onclick = () => adBreak().then(() => startSession(settings));
-  $('resMenu').onclick = () => adBreak().then(toMenu);
-  $('resReplay').onclick = () => startReplay('results');
+  let leaving = false;
+  const finishWith = (fn) => {
+    if (leaving) return;
+    leaving = true;
+    $('resRestart').disabled = $('resMenu').disabled = $('resReplay').disabled = true;
+    platform.adBreak({ mute: (m) => { inAd = m; syncSiteMute(); } }).then(() => { inAd = false; syncSiteMute(); fn(); });
+  };
+  $('resRestart').onclick = () => finishWith(() => startSession(settings));
+  $('resMenu').onclick = () => finishWith(toMenu);
+  $('resReplay').onclick = () => { if (!leaving) startReplay('results'); };
 }
 
 // things that follow the session state: markers, tyre colours after a stop, DRS tones
@@ -2265,10 +2280,13 @@ if (LOCAL && AUTO.get('host')) {
     const t = setInterval(() => { if (net.players.length >= (+AUTO.get('players') || 1) && !net.inRace) { clearInterval(t); setTimeout(netStart, 1500); } }, 300);
   });
 } else if (AUTO.get('room')) { lobby.open(AUTO.get('room')); if (LOCAL && AUTO.get('autojoin')) lobby.join(AUTO.get('room')); }
-else if (platform.inviteCode()) { lobby.open(platform.inviteCode()); lobby.join(platform.inviteCode()); } // opened from a friend's invite on the site
-else if (platform.instantMultiplayer) { lobby.open(); lobby.create(); }
-platform.onJoin((code) => { if (!running && !net.active) { lobby.open(code); lobby.join(code); } });
-platform.onMute((m) => { siteMuted = m; audio.setSiteMuted(m); music.setMuted(m); });
+else {
+  const invite = platform.inviteCode();
+  if (invite) { lobby.open(invite); lobby.join(invite, true); } // opened from a friend's invite on the site
+  else if (platform.instantMultiplayer) { lobby.open(); lobby.create(); }
+}
+platform.onJoin((code) => { if (!running && !net.active) { lobby.open(code); lobby.join(code, true); } });
+platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
 // ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Bird's Eye links add &inspect=x,y,z,heading,pitch.
 {
   const q = AUTO;

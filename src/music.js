@@ -238,7 +238,15 @@ export const music = {
     addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
   },
   muted: false, // the hosting site's sound switch, or an advert break
-  setMuted(on) { this.muted = !!on; if (bus && playing) bus.gain.setTargetAtTime(on ? 0 : this.volume, ctx.currentTime, 0.05); },
+  setMuted(on) {
+    this.muted = !!on;
+    if (bus && playing) {
+      const t = ctx.currentTime;
+      bus.gain.cancelScheduledValues(t);
+      bus.gain.setValueAtTime(bus.gain.value, t);
+      bus.gain.setTargetAtTime(on ? 0 : this.volume, t, 0.05);
+    }
+  },
 };
 
 // Test hook: render the loop without playing it and report its level (peak and average), so a

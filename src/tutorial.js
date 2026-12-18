@@ -1,6 +1,6 @@
 // Optional "how to play" guide: a few illustrated pages, opened from the menu, the pause
 // screen or with H. Shown once on the very first visit (and skippable straight away).
-import { platform } from './platform.js';
+import { platform } from './platform.js?v=64';
 const key = (k, wide = '') => `<kbd class="${wide}">${k}</kbd>`;
 
 const cornerSvg = `

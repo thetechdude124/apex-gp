@@ -8,6 +8,7 @@ import {
 } from './pit.js';
 import { lineFromOffsets, project } from './trackgen.js';
 import { AIDriver, laneOf } from './ai.js';
+import { gridStep } from './grid.js';
 
 export const SUBSTEP = 1 / 240;
 const CAR_R = 0.95;
@@ -123,6 +124,7 @@ export class Race {
     const boxOf = new Map();
 
     const n = opts.grid.length;
+    const step = gridStep(n);
     opts.grid.forEach((g, k) => {
       const vehicle = vehicleId(g.vehicle);
       const body = new CarBody(carParams(vehicle, g.setup?.downforce, g.isPlayer || g.friend));
@@ -155,7 +157,7 @@ export class Race {
       // grid slot
       const rolling = this.mode === 'trial';
       const runUp = this.isTimeTrial && opts.rollBack == null;
-      let back = rolling ? (opts.rollBack ?? T.def.trialRollBack ?? 60) : 12 + k * 8;
+      let back = rolling ? (opts.rollBack ?? T.def.trialRollBack ?? 60) : 12 + k * step;
       // A qualifying lap starts as a flying lap would arrive: on the racing line, pointing along it, at the
       // speed a full lap carries there, and from a straight piece of road so the first input is not a save.
       const flying = !!opts.qualifying;
@@ -835,7 +837,9 @@ export class Race {
     for (const o of this.entries) {
       if (o === e || !o.pit || o.pit.phase === 'stop') continue;
       const g = o.pit.r - p.r;
-      if (g > -13 && g < 7 && Math.abs(o.pit.lat - this.T.pit.laneD) < 3 && (o.pit.v > 2.5 || g > 0)) return;
+      const inLane = Math.abs(o.pit.lat - this.T.pit.laneD) < 3;
+      const exiting = o.pit.phase === 'out' && g > -13 && g < 10;
+      if ((inLane && g > -13 && g < 7 && (o.pit.v > 2.5 || g > 0)) || exiting) return;
     }
     const c = p.to;
     b.compound = c; b.tyreWear = 0; b.warm = 0;
@@ -962,8 +966,12 @@ export class Race {
     for (const o of this.entries) {
       if (o === e || !o.pit) continue;
       const g = o.pit.r - p.r;
-      if (g <= 0 || g > 60 || Math.abs(o.pit.lat - p.lat) > 2.6) continue;
-      vmax = Math.min(vmax, o.pit.v + Math.sqrt(2 * 7 * Math.max(0, g - 8)));
+      if (g < 0 || (g === 0 && e.id < o.id) || g > 60) continue;
+      const sameLane = Math.abs(o.pit.lat - p.lat) <= 2.6;
+      const merging = p.phase === 'out' && o.pit.phase !== 'stop' && (o.pit.phase === 'out' || Math.abs(o.pit.lat - P.laneD) < 3);
+      if (!sameLane && !merging) continue;
+      const lim = g < 8 ? o.pit.v * Math.max(0, (g - 5.5) / 2.5) : o.pit.v + Math.sqrt(2 * 7 * (g - 8));
+      vmax = Math.min(vmax, lim);
     }
     if (p.phase !== 'stop') {
       const acc = this.pitLimit && p.r < P.lim1 ? 7 : onExit ? b.p.P / (b.p.mass * Math.max(p.v, 10))

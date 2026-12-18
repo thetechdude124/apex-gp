@@ -10,6 +10,7 @@ import { buildWeather } from './weather.js';
 import { buildAtmosphere, TIMES } from './sky.js';
 import { camberY, ribbon } from './ribbons.js';
 import { rampHeight, stripHeight, stripWidths } from '../sim/kerbs.js';
+import { gridStep } from '../sim/grid.js';
 import { antiCutGeometry } from './kerbs.js';
 import { trackSurface, runoffSurface, grassSurface, gravelSurface, stripeSurface, GRAVEL_TILE } from './surface.js';
 import { buildBarriers } from './barriers.js';
@@ -106,7 +107,7 @@ export function buildWorld(scene, renderer, T, opts) {
   const { sun, hemi, sky, envRT } = atmo;
 
   const prof = opts.profile;
-  const surfaces = T.id === 'valles' ? buildValles(root, T, opts.pitLimit, activeTime.night)
+  const surfaces = T.id === 'valles' ? buildValles(root, T, opts.pitLimit, activeTime.night, opts.gridSize)
     : buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodrome);
 
   // start gantry with lights
@@ -305,8 +306,10 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
   const gridMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
   const gridGeos = [];
   const pole = opts.poleSide ?? 1;
-  for (let k = 0; k < Math.max(20, opts.gridSize ?? 0); k++) {
-    const s = T.length - (12 + k * 8) + 2.9;
+  const gridCount = Math.max(20, opts.gridSize ?? 0);
+  const step = gridStep(gridCount);
+  for (let k = 0; k < gridCount; k++) {
+    const s = T.length - (12 + k * step) + 2.9;
     const i = Math.floor(s / T.ds) % N;
     const d = (k % 2 === 0 ? 1 : -1) * 2.7 * pole;
     const p = V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + camberY(T, i, d) + 0.012);

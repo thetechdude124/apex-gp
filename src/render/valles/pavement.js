@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { groove, timing } from '../../sim/valles/layout.js';
+import { gridStep } from '../../sim/grid.js';
 import { columns, stride, table, curbAt, pitLane } from '../../sim/valles/surface.js';
 import { canvas } from './kit.js';
 import { turfGLSL } from './textures.js';
@@ -71,12 +72,12 @@ const shader = /* glsl */`
     paint *= 1.-braking*(.27+.35*fine);
     if(s>3730. && s<4100.) {
       float pos = 3960.9-s;
-      float lane = (mod(floor((pos+2.)/8.),2.)<.5?2.7:-2.7);
-      float grid = mod(pos+2.,8.)-2.;
+      float lane = (mod(floor((pos+1.)/uGridStep),2.)<.5?2.7:-2.7);
+      float grid = mod(pos+1.,uGridStep)-1.;
       float gap = abs(d-lane);
-      if(pos>-.25 && pos<158. && ((abs(grid)<.075 && gap<1.24) ||
+      if(pos>-.25 && pos<uGridEnd && ((abs(grid)<.075 && gap<1.24) ||
         (grid>0. && grid<2.3 && abs(gap-1.17)<.065))) paint=ink;
-      if(pos>-.25 && pos<158. && abs(grid-.6)<.067 && gap<.67) paint=vec3(.95,.6,.02);
+      if(pos>-.25 && pos<uGridEnd && abs(grid-.6)<.067 && gap<.67) paint=vec3(.95,.6,.02);
       if(abs(s-3844.)<.16 || abs(s-3970.)<.13) paint=ink;
     }
   } else if(faceCode<1.5) {
@@ -204,19 +205,22 @@ const shader = /* glsl */`
   diffuseColor.rgb=paint * max(.15,1.+wear) * (1.-shade);
 `;
 
-function roadMaterial(stone,speed) {
+function roadMaterial(stone,speed,gridSize=20) {
+  const count = Math.max(20, gridSize ?? 0), step = gridStep(count);
   const lettering=stencil(speed);
   const mat = new T.MeshStandardMaterial({roughness:.88});
   mat.addEventListener('dispose',()=>lettering.dispose());
   mat.onBeforeCompile = program => {
     program.uniforms.pitStencil = {value:lettering};
     program.uniforms.stone = {value:stone};
+    program.uniforms.uGridStep = {value:step};
+    program.uniforms.uGridEnd = {value:(count-1)*step+2.4};
     const {asp,turfMap,macro}=stone.userData;
     Object.assign(program.uniforms,{aspMap:{value:asp.map},aspNormal:{value:asp.normal},aspRough:{value:asp.rough},turfMap:{value:turfMap},macroMap:{value:macro}});
     const vars = 'varying vec2 worldXZ; varying vec4 strip; varying float stripExtra;\n';
     program.vertexShader = vars+'attribute vec3 road; attribute vec2 band;\n'+program.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n worldXZ=position.xz; strip=vec4(road,band.x); stripExtra=band.y;');
-    program.fragmentShader=vars+'uniform sampler2D stone, pitStencil, aspMap, aspNormal, aspRough;\n'+helpers+program.fragmentShader
+    program.fragmentShader=vars+'uniform sampler2D stone, pitStencil, aspMap, aspNormal, aspRough;\nuniform float uGridStep, uGridEnd;\n'+helpers+program.fragmentShader
       .replace('#include <color_fragment>',shader)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         // open aggregate is rough; rubber, sealed joints and paint are smoother and catch the sun
@@ -238,8 +242,8 @@ function roadMaterial(stone,speed) {
 
 // Split at material boundaries (hard kerb edges, paint) and every ~200 m for
 // frustum culling. Positions come directly from the wheel-contact triangles.
-export function addPavement(group,track,stone,speed) {
-  const mat=roadMaterial(stone,speed);
+export function addPavement(group,track,stone,speed,gridSize=20) {
+  const mat=roadMaterial(stone,speed,gridSize);
   const {stations,xyz,lateral,indices,surfaces}=track;
   const grooveAt=stations.map(s=>table(groove,s));
   const laneAt=stations.map(pitLane);

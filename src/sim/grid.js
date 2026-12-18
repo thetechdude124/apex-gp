@@ -7,6 +7,8 @@ export const GRID_SEATS = TEAMS.flatMap((t, team) => t.drivers.map((_, seat) => 
   .sort((a, b) => Math.max(1, a.seat) - Math.max(1, b.seat));
 export const GRID_SIZE = GRID_SEATS.length;
 export const defaultOpponents = mixed => mixed ? 29 : 19;
+// Keep 8 m staggered rows up to 20 cars; compress larger fields so P40 stays on every circuit's main straight (<= 188 m behind S/F).
+export const gridStep = count => count > 20 ? Math.max(4.5, Math.min(8, 176 / (count - 1))) : 8;
 
 const classOrder = ['formA', 'proto1', 'formB', 'proto2', 'gtc'];
 const rank = id => classOrder.indexOf(VEHICLES[id].classId);

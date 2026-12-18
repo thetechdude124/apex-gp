@@ -134,7 +134,7 @@ test('the local relay listens on this machine only, and only for the game\'s pag
     assert.equal(relay.address, '127.0.0.1');
     assert.equal((await raw(relay.port, { origin: 'https://evil.example' })).status, 403);
     assert.equal((await raw(relay.port, { origin: 'http://192.168.1.20:8000' })).status, 403, 'the home network only with --lan');
-    for (const origin of [undefined, 'http://localhost:8080', 'http://127.0.0.1:5500', 'https://thetechdude124.github.io']) {
+    for (const origin of [undefined, 'http://localhost:8080', 'http://127.0.0.1:5500', 'https://thetechdude124.github.io', 'https://kerbstone-gp.game-files.crazygames.com']) {
       const r = await raw(relay.port, { origin, path: `/r/${'ABCDEFGH'[Math.floor(Math.random() * 8)]}${Date.now() % 10000}`.padEnd(8, 'X').slice(0, 8) + '?role=join&key=rawjoinkey1&v=1' });
       assert.equal(r.status, 101, String(origin)); r.s.destroy();
     }

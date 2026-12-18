@@ -4,7 +4,7 @@ import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
 import { GRID_SIZE, defaultOpponents, roomRivals } from './sim/grid.js';
 import { createRivalPicker } from './rivalPicker.js';
 import { cleanCode, supported, MAX_PLAYERS } from './net/session.js';
-import { platform } from './platform.js';
+import { platform } from './platform.js?v=64';
 import { meetStatus, relayStatus, relayParam, relayAsk, allowRelay, BUILD } from './net/link.js';
 
 const CHECK = 'If it keeps happening, try a phone hotspot on one side: that rules out a network that blocks games.';

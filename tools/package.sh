@@ -9,5 +9,5 @@ OUT=${1:-dist/kerbstone-gp.zip}
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
 zip -qr "$OUT" index.html version.json src vendor assets sound showroom \
-  -x '*.DS_Store' -x '*.map' -x '*.md' -x 'assets/radio/*.mp3' -x 'sound/tools/*' -x 'sound/recordings/*.ogg' -x 'showroom/tools/*' -x 'vendor/three/examples/jsm/*/*.md'
+  -x '*.DS_Store' -x '*.map' -x '*.md' -x 'assets/radio/*.mp3' -x 'sound/tools/*' -x 'showroom/tools/*' -x 'vendor/three/examples/jsm/*/*.md'
 echo "$OUT: $(du -h "$OUT" | cut -f1), $(unzip -l "$OUT" | tail -1 | awk '{print $2}') files"

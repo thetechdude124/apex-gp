@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const STEP = 60 / 158 / 4, LOOP = 256 * STEP;
 let now = 0, nodes = [], buffers = [], ticker = null, later = [], onVisible = null;
-const param = () => ({ value: 0, setValueAtTime(v) { this.value = v; }, linearRampToValueAtTime(v) { this.value = v; }, exponentialRampToValueAtTime(v) { assert.notEqual(v, 0); this.value = v; }, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
+const param = () => ({ value: 0, log: [], setValueAtTime(v) { this.value = v; this.log.push('set'); }, linearRampToValueAtTime(v) { this.value = v; this.log.push('lin'); }, exponentialRampToValueAtTime(v) { assert.notEqual(v, 0); this.value = v; this.log.push('exp'); }, setTargetAtTime(v) { this.value = v; this.log.push('tgt'); }, cancelScheduledValues() { this.log.push('cancel'); } });
 const node = (kind) => {
   const n = new Proxy({ kind, at: null, until: null, buffer: null, connect: (d) => d, start(t) { n.at = t; }, stop(t) { n.until = t; } },
     { get: (o, k) => (k in o || typeof k !== 'string' ? o[k] : (o[k] = param())) });
@@ -109,4 +109,16 @@ test('stopping for a session lets the plucked strings go, and they are plucked a
   music.play();
   run(LOOP);
   assert.equal(buffers.length - had, strings().length, 'every string was plucked afresh');
+});
+
+test('setMuted cancels an in-flight fade-in ramp before targeting zero', () => {
+  music.stop(0); for (const fn of later.splice(0)) fn();
+  music.play();
+  const bus = nodes.find((n) => n.kind === 'Gain' && n.gain.log.includes('lin'));
+  assert.ok(bus);
+  const start = bus.gain.log.length;
+  music.setMuted(true);
+  assert.deepEqual(bus.gain.log.slice(start), ['cancel', 'set', 'tgt']);
+  assert.equal(bus.gain.value, 0);
+  music.setMuted(false);
 });

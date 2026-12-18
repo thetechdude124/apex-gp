@@ -1,7 +1,7 @@
 // Race audio: an engine per car (player + nearest rivals), tyre squeal, wind, gear-shift
 // cracks, impacts. The game and the sound lab use the same voices. Browsers without
 // AudioWorklet get a simpler periodic waveform built from the same cylinder timings.
-import { createRig } from './sound/rig.js?v=56';
+import { createRig } from './sound/rig.js?v=64';
 import { voiceFor, CLOSED } from './sound/voices.js?v=56';
 import { carParams } from './sim/vehicles.js';
 import { tyreContacts } from './sound/contacts.js';

@@ -8,15 +8,6 @@
 // The engine worklet hands over exhaust, intake, mechanical, transmission and turbo separately.
 // Where the listener sits decides how much of each arrives and what is in the way: a helmet, a
 // cabin, the car's own bodywork, or a hundred metres of air.
-import { loadVantageBank, vantageRevision } from './vantage-bank.js';
-import { loadAmgBank, amgRevision } from './amg-bank.js';
-import { loadF2Bank, f2Revision } from './f2-bank.js';
-import { loadOnboard, onboardRevision } from './falke-bank.js';
-import { loadEvoBank, evoRevision } from './marlow-bank.js';
-import { loadSF21, sf21Revision } from './sf21-bank.js';
-import { loadGibsonBank, gibsonRevision } from './gibson-bank.js';
-import { loadCadillacBank, cadillacRevision } from './cadillac-bank.js';
-
 const WHEEL_R = 0.34;
 
 // The straight-cut set is driven from the output shaft. During launch and a
@@ -60,14 +51,6 @@ const MIX_MEASURED = {
   'FAR CHASE': { g: [1.0, 0, 0.5, 0.5, 0, 0.1, 0, 0.2, 0.2], exLp: 12000, lp: 10000, boom: 2, wet: 0.15, windHz: 800 },
   'TRACKSIDE': { g: [1.15, 0, 0.4, 0.45, 0, 0, 0, 0.2, 0.3], exLp: 12000, lp: 14000, boom: 2, wet: 0.3, windHz: 800 },
 };
-// A separate close-exhaust mic is available on the LMC55R.
-const MIX_CADILLAC = Object.fromEntries(Object.entries(MIX_MEASURED).map(([cam, mix]) => {
-  const [inside, outside] = {
-    'COCKPIT': [1, 0], 'TV POD': [.79, .26], 'CHASE': [.23, .92],
-    'FAR CHASE': [.15, .88], 'TRACKSIDE': [.07, 1.08],
-  }[cam];
-  return [cam, { ...mix, g: [inside, 0, outside, ...mix.g.slice(3)], boom: 0 }];
-}));
 // Flat-six camera placement: warm cabin/trackside reflections, clear sequential transaxle inside
 // the shell, and fuller open-air twin-exit exhaust behind the car.
 const MIX_FLATSIX = {
@@ -117,19 +100,6 @@ function loadWorklet(ctx, url) {
   return modules.get(String(url));
 }
 
-// Select the bank and its processor together. The 296 and 911 use the
-// same processor with independent banks.
-function onboardSource({ model, bank, engine }) {
-  if (model === 'sf21') return { name:'sf21', load:loadSF21, revision:sf21Revision };
-  if (model === 'vantage') return { name:'vantage', load:loadVantageBank, revision:vantageRevision };
-  if (model === 'f2') return { name:'f2', load:loadF2Bank, revision:f2Revision };
-  if (engine === 'm159') return { name:'amg', load:loadAmgBank, revision:amgRevision };
-  if (bank === 'cadillac') return { name:'cadillac', load:loadCadillacBank, revision:cadillacRevision };
-  if (bank === 'marlow') return { name:'marlow', load:loadEvoBank, revision:evoRevision };
-  if (model === 'gibson') return { name:'gibson', load:loadGibsonBank, revision:gibsonRevision };
-  return { name:'falke', load:() => loadOnboard(model), revision:onboardRevision };
-}
-
 // Share the decode across the player and rivals. decodeAudioData resamples to
 // the context rate, so the worklet can read the loops at its own sample rate.
 const recordings = new WeakMap();
@@ -155,43 +125,22 @@ function loadRecording(ctx, name) {
 }
 
 export async function createRig(ctx, { voice, car, out, initial, workletUrl = new URL('./engine-worklet.js?v=56', import.meta.url) }) {
-  let bank = null;
-  // The legacy onboard banks are not distributed. The two new formula
-  // recordings use the regular engine processor and its existing driveline.
-  const LEGACY_BANKS = false;
-  if (!LEGACY_BANKS && voice.onboard) voice = { ...voice, onboard: false };
-  const source = voice.onboard && onboardSource(voice.onboard);
-  if (source) {
-    try {
-      [bank] = await Promise.all([
-        source.load(),
-        loadWorklet(ctx, new URL(`./${source.name}-worklet.js?v=${source.revision}`, workletUrl)),
-      ]);
-    } catch (error) {
-      // A missing recording or processor must not silence the entire grid.
-      console.warn(voice.name + ' unavailable, using synthesized engine', error);
-      voice = { ...voice, onboard: false };
-    }
-  }
-  let recording = null;
-  if (!bank) {
-    [recording] = await Promise.all([
-      voice.recording && ctx.decodeAudioData ? loadRecording(ctx, voice.recording) : null,
-      loadWorklet(ctx, workletUrl),
-    ]);
-    if (voice.recording && !recording) voice = { ...voice, recording: null };
-  }
-  const tone = !bank && !recording && voice.tone;
-  const flatSix = !bank && voice.flatSix;
-  const TABLE = bank && source.name === 'cadillac' ? MIX_CADILLAC : flatSix ? MIX_FLATSIX : bank || recording || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
+  if (voice.onboard) voice = { ...voice, onboard: false };
+  const [recording] = await Promise.all([
+    voice.recording && ctx.decodeAudioData ? loadRecording(ctx, voice.recording) : null,
+    loadWorklet(ctx, workletUrl),
+  ]);
+  if (voice.recording && !recording) voice = { ...voice, recording: null };
+  const tone = !recording && voice.tone;
+  const flatSix = voice.flatSix;
+  const TABLE = flatSix ? MIX_FLATSIX : recording || tone ? MIX_MEASURED : MIX[car.closed ? 'closed' : 'open'];
   const scale = voice.rpmScale || 1;
   const v = { ...voice, rpmMax: car.rpmMax * scale, rpmIdle: car.rpmIdle * scale };
-  if (bank && voice.onboard.finalTeeth) v.trans = { ...v.trans, finalTeeth: voice.onboard.finalTeeth };
   // A mid-lap comparison starts at the running engine's speed and load.
   const start = { rpm: initial ? initial.rpm * scale : v.rpmIdle, load: initial?.throttle ?? 0, pitch: initial?.pitch ?? 1 };
-  const node = new AudioWorkletNode(ctx, bank ? 'apex-' + source.name : 'apex-engine', {
+  const node = new AudioWorkletNode(ctx, 'apex-engine', {
     numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [5], parameterData: start,
-    processorOptions: { voice: v, bank, recording, seed: Math.floor(Math.random() * 2 ** 32), start },
+    processorOptions: { voice: v, bank: null, recording, seed: Math.floor(Math.random() * 2 ** 32), start },
   });
   const P = (n) => node.parameters.get(n);
   const split = ctx.createChannelSplitter(5);
@@ -203,13 +152,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
   // engine channels
   const ch = [0, 1, 2, 3, 4].map(() => G(0));
   const exLp = F('lowpass', 8000, 0.5), boom = F('peaking', 115, 1.1, 0), eq = [], eqDb = [], lean = G(1);
-  if (bank) {
-    // Route both onboard microphones through the same camera filters.
-    const stereo = ctx.createChannelMerger(2);
-    split.connect(stereo, 0, 0);
-    split.connect(stereo, 1, 1);
-    stereo.connect(exLp);
-  } else if (tone) {
+  if (tone) {
     const pre = tone.mix || PREMIX[car.closed ? 'closed' : 'open'];
     for (const hz of TONE_HZ) { const f = F('peaking', hz, 1.41, 0); eq.at(-1)?.connect(f); eq.push(f); }
     [0, 1, 2, 4].forEach((c, i) => { const g = G(pre[i]); split.connect(g, c); g.connect(eq[0]); });
@@ -303,11 +246,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
         if (tone.fill) T(lean.gain, s.cut ? 10 ** (tone.fill / 20) : 1, 0.01);
       }
       T(P('drive'), s.drive ?? 0, 0.02); T(P('regen'), s.regen ?? 0, 0.03); T(P('pitch'), s.pitch ?? 1, 0.03);
-      if (bank && source.name === 'marlow') {
-        // Input shaft and crown wheel tracks measured independently.
-        T(P('gearHz'), s.gear > 0 ? rps * 9.31 : 0, .008);
-        T(P('finalHz'), wheel * 135, .012);
-      } else if (tr) {
+      if (tr) {
         T(P('gearHz'), meshHz(tr, s.gear, rps, wheel), tr.straight ? .003 : .008);
         T(P('finalHz'), wheel * tr.finalTeeth, 0.02);
       }
@@ -319,9 +258,7 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
       T(tyre.f.frequency, 300 + s.speed * 4, 0.1); T(tyre.g.gain, Math.min(1, s.speed / 60) * 0.012 * g[8], 0.1);
       // distance (trackside): quieter, duller, and somewhere to the left or right
       const d = cam === 'TRACKSIDE' ? Math.max(6, s.dist ?? 12) : 12;
-      // Reserve headroom for the V8's shift crest during a close pass.
-      const limit = cam === 'TRACKSIDE' && bank && source.name === 'vantage' ? .89 : 1.2;
-      const distanceGain = Math.min(limit, 14 / d);
+      const distanceGain = Math.min(1.2, 14 / d);
       T(wet.gain, mix.wet * Math.min(1, Math.sqrt(distanceGain)) * (s.gain ?? 1), 0.05);
       T(dry.gain, (cam === 'TRACKSIDE' ? distanceGain : 1) * (s.gain ?? 1), 0.03);
       if (cam === 'TRACKSIDE') T(allLp.frequency, Math.max(1800, 14000 / (1 + d / 90)), 0.05);
@@ -332,10 +269,6 @@ export async function createRig(ctx, { voice, car, out, initial, workletUrl = ne
     // the gearbox itself: dogs slamming home, and the driveline taking up the slack
     shift(dir) {
       if (gone) return;
-      if (bank) {
-        node.port.postMessage(dir > 0 ? 'up' : 'down');
-        return;
-      }
       // The dogs going home: a tick and a knock, kept well under the engine. Nothing here stands in for the engine:
       // the gap of an upshift is its ignition cut, and the blip of a downshift is the engine itself, revs and
       // throttle rising together (the game opens the throttle for it).

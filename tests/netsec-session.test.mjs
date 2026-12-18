@@ -202,3 +202,16 @@ test('a record ghost that is not rows of numbers is no ghost, not a crash', asyn
   for (const bad of [null, {}, { trace: 'x' }, { trace: [] }, { trace: [null, [1, 2], ['a', 0, 0, 0, 0]] }, { trace: [[0, 0, 0, 0, 0]] }]) assert.equal(ghostFrames(bad), null);
   assert.deepEqual(ghostFrames({ trace: [[0, 100, 200, 1000, 300, 9], null, [1000, 200, 200, 0, 300, 9]] }), [[0, 1, 2, 1, 3], [1, 2, 2, 0, 3]]);
 });
+
+test('client keeps reporting rtt after the rolling 10-sample window fills', () => {
+  const client = new Net(), sent = [];
+  client.role = 'client';
+  client.link = { send(m) { sent.push(m); }, close() {} };
+  for (let i = 0; i < 20; i++) {
+    const c = performance.now() - (20 + (i % 5));
+    client._fromHost({ t: 'pong', c, h: i });
+  }
+  assert.equal(client.samples.length, 10);
+  assert.equal(sent.filter((m) => m.t === 'rtt').length, 5);
+  client.reset();
+});

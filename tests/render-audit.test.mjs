@@ -162,3 +162,21 @@ test('parts too small to leave a shadow do not cast one',()=>{
     } finally { car.userData.dispose(); }
   }
 });
+
+test('cached rival rigs clone numberBoards materials and shadows skip the black carrier light',async()=>{
+  const a=buildCar(TEAMS[0],1,'#fff','proto1',true,1,.5);
+  const b=buildCar(TEAMS[1],2,'#fff','proto1',true,1,.5);
+  try {
+    if (a.userData.numberBoards?.length) {
+      assert.equal(a.userData.numberBoards.length, b.userData.numberBoards.length);
+      for (let i=0;i<a.userData.numberBoards.length;i++) {
+        assert.notEqual(a.userData.numberBoards[i], b.userData.numberBoards[i]);
+        a.userData.numberBoards[i].emissiveIntensity=1.25;
+        assert.notEqual(b.userData.numberBoards[i].emissiveIntensity, 1.25);
+      }
+    }
+  } finally { a.userData.dispose(); b.userData.dispose(); }
+  await import('../src/render/shadows.js');
+  const loop=THREE.ShaderChunk.lights_fragment_begin;
+  assert.match(loop,/#else\s+if \( directLight\.color\.r \+ directLight\.color\.g \+ directLight\.color\.b > 0\.0 \)/);
+});

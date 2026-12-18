@@ -29,6 +29,9 @@ const connect = async (code, role, key, origin = 'https://thetechdude124.github.
 test('rooms: claim, join, pass messages both ways, refuse strangers', async () => {
   const bad = await connect('ABCDE', 'host', 'aaaaaaaa11', 'https://evil.example');
   assert.equal(bad.res.realStatus, 403);
+  const cg = await connect('CG123', 'host', 'cgkey12345', 'https://kerbstone-gp.game-files.crazygames.com');
+  assert.equal(cg.res.realStatus, 101);
+  assert.deepEqual(JSON.parse(cg.ws.got.at(-1)), { op: 'ok', id: 0 });
   const h = await connect('ABCDE', 'host', 'hostkey123');
   assert.deepEqual(JSON.parse(h.ws.got.at(-1)), { op: 'ok', id: 0 });
   const t = await connect('ABCDE', 'host', 'otherkey12');

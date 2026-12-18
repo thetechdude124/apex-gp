@@ -5,7 +5,7 @@ import * as hub from './hub.js';
 
 // Sites whose pages may connect (the browser sends its page's origin; anything else is refused).
 // Add the CrazyGames origin here for that edition. http://localhost and 127.0.0.1 are for testing.
-const SITES = ['https://thetechdude124.github.io'];
+const SITES = ['https://thetechdude124.github.io', 'https://kerbstone-gp.game-files.crazygames.com'];
 const allowed = (origin) => SITES.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
 export default {

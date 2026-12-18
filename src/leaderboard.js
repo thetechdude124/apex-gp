@@ -26,17 +26,20 @@ export function syncSharing() {
 }
 
 export class Leaderboard {
-  constructor(drive, changeGhost) {
+  constructor(drive, changeGhost, onSharing) {
     this.drive = drive;
     this.changeGhost = changeGhost;
+    this.onSharing = onSharing;
     this.dialog = $('leaders');
     this.revision = 0;
     for (const t of TRACKS) $('leaderTrack').add(new Option(t.name, t.id));
     for (const [id, label] of Object.entries(CLASSES)) $('leaderClass').add(new Option(label, id));
     for (const id of filters) $(id).onchange = () => this.load();
     for (const id of ['postLaps', 'postGlobal']) $(id).onchange = () => {
-      prefs.set('postLaps', $(id).checked);
+      const enabled = $(id).checked;
+      prefs.set('postLaps', enabled);
       syncSharing();
+      this.onSharing?.(enabled);
     };
     syncSharing();
     $('closeLeaders').onclick = () => this.dialog.close();
@@ -89,7 +92,7 @@ export class Leaderboard {
     const revision = ++this.revision;
     this.board = this.race ? boardFor(this.race) : filters.map(id => $(id).value).join('/');
     this.leader = null;
-    if (!this.race) $('leaderStatus').style.setProperty('--circuit', `url("./assets/menu/${$('leaderTrack').value}.webp?v=38")`);
+    if (!this.race) $('leaderStatus').style.setProperty('--circuit', `url("./assets/menu/${$('leaderTrack').value}.webp?v=59")`);
     $('myRank').textContent = '';
     $('leaderStatus').textContent = 'Loading times…';
     $('leaderStatus').hidden = false;

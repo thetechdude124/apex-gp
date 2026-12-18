@@ -15,7 +15,7 @@ import * as hub from './worker/hub.js';
 // The page a browser connects from (it sends the page's origin; a program that is not a browser,
 // like the tests, sends none). Without this any website open in a browser on this machine or
 // network could use the relay.
-const SITES = ['https://thetechdude124.github.io'];
+const SITES = ['https://thetechdude124.github.io', 'https://kerbstone-gp.game-files.crazygames.com'];
 const HOME = /^https?:\/\/(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9-]+\.local)(:\d+)?$/i;
 const allowed = (origin, lan) => origin == null || SITES.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin) || (lan && HOME.test(origin));
 // One message, whole or in pieces: the room rules refuse anything over hub.MAX_FRAME, so nothing

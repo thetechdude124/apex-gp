@@ -7,7 +7,6 @@ import { Audio } from '../src/audio.js';
 import { createRig } from '../src/sound/rig.js';
 import { voiceFor } from '../src/sound/voices.js';
 import { carParams, VEHICLES } from '../src/sim/vehicles.js';
-import { decodeF2Bank } from '../src/sound/f2-bank.js';
 
 // timers by hand: the tests decide when 0.8 s has passed
 let clock = 0, timers = [], timerId = 0;

@@ -878,17 +878,20 @@
     icon.onload = () => location.replace(link.href);
     icon.src = new URL('./assets/apex-gp.svg', link.href).href;
   } else {
+    let platform;
     try {
-      const { platform } = await import('./src/platform.js');
+      ({ platform } = await import('./src/platform.js?v=64'));
       await platform.init();
+      const fitFlag = new URLSearchParams(location.search).get('fit');
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
-      if (platform.active || new URLSearchParams(location.search).has('fit')) (await import('./src/fit.js')).fit();
+      if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=64')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=63');
+      await import('./src/main.js?v=64');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
     } catch (error) {
+      platform?.loading(false);
       console.error(error);
       document.getElementById('hoursTitle').textContent = 'The game could not start';
       document.getElementById('hoursMessage').textContent = 'Reload the page to try again.';

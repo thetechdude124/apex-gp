@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/teams.js';
 import { VEHICLES, rivalVehicle } from '../src/sim/vehicles.js';
-import { GRID_SIZE, GRID_MODELS, buildGrid, byClass, classSlots, makeField, modelCounts, qualifyingGrid, rivalModels, roomRivals } from '../src/sim/grid.js';
+import { GRID_SIZE, GRID_MODELS, buildGrid, byClass, classSlots, gridStep, makeField, modelCounts, qualifyingGrid, rivalModels, roomRivals } from '../src/sim/grid.js';
+import { buildTrack } from '../src/sim/trackgen.js';
+import { TRACKS } from '../src/sim/tracks.js';
 
 const config = { mode: 'race', vehicle: 'proto1', mixed: true, team: 3, diff: 50, opps: 19 };
 const player = { vehicle: config.vehicle, name: 'You', isPlayer: true };
@@ -106,6 +108,24 @@ test('auto rooms use the class default, leave room for friends and offer a full 
       assert.equal(roomRivals(room, 'formA', players).length, Math.min(total, 40 - players));
       assert.deepEqual(roomRivals({ fieldType }, 'formA', players), roomRivals(room, 'formA', players));
       assert.equal(roomRivals({ ...room, ai: 'full' }, 'formA', players).length, 40 - players);
+    }
+  }
+});
+
+test('gridStep keeps 8 m spacing up to 20 cars and compresses 40-car grids onto every straight', () => {
+  assert.equal(gridStep(1), 8);
+  assert.equal(gridStep(20), 8);
+  assert.ok(gridStep(30) < 8 && gridStep(30) > gridStep(40));
+  assert.ok(gridStep(40) >= 4.5);
+  assert.ok(12 + 39 * gridStep(40) <= 188.01);
+  for (const def of TRACKS) {
+    const T = buildTrack(def), yaw0 = Math.atan2(T.ty[0], T.tx[0]), step = gridStep(40);
+    for (let k = 0; k < 40; k++) {
+      const i = Math.round((T.length - (12 + k * step)) / T.ds) % T.N;
+      assert.ok(Math.abs(T.kappa[i]) < 1 / 400, `${def.id} P${k + 1} curved`);
+      let dy = Math.abs(Math.atan2(T.ty[i], T.tx[i]) - yaw0);
+      if (dy > Math.PI) dy = 2 * Math.PI - dy;
+      assert.ok(dy < 0.05, `${def.id} P${k + 1} yaw ${dy}`);
     }
   }
 });

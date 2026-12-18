@@ -145,7 +145,9 @@ export function installSoftShadows() {
 			${m[0].trim()}
 		}
 		#else
-		${m[0].trim()}
+		if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) {
+			${m[0].trim()}
+		}
 		#endif
 `).replace(re, `if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) {
 			${re}

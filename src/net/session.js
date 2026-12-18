@@ -94,7 +94,7 @@ export class Net {
     this.cfg = null;       // room settings, chosen by the host
     this.links = new Map();
     this.link = null; this.room = null;
-    this.offset = 0; this.samples = []; this.ping = 0; this.synced = false;
+    this.offset = 0; this.samples = []; this.pongs = 0; this.ping = 0; this.synced = false;
     this.seq = 0; this.inRace = false; this.race = null; this.go = null;
     this.pendingGo = null; this.pendingLights = null;
     clearInterval(this.pingTimer); clearInterval(this.lobbyTimer); clearTimeout(this.lightsTimer); clearTimeout(this.soonT); this.soonT = null;
@@ -239,7 +239,7 @@ export class Net {
       const best = this.samples.reduce((a, b) => (b.rtt < a.rtt ? b : a)); // the quickest round trip is the cleanest measurement
       this.offset = best.off; this.ping = best.rtt;
       if (!this.synced) { this.synced = true; if (this.pendingGo) { const g = this.pendingGo; this.pendingGo = null; this._go(g); } }
-      if (this.samples.length % 4 === 0) this.link.send({ t: 'rtt', ms: best.rtt });
+      if (++this.pongs % 4 === 0) this.link.send({ t: 'rtt', ms: best.rtt });
     } else if (m.t === 'lobby') {
       const before = this.players;
       this.players = (Array.isArray(m.players) ? m.players : []).filter((p) => p && typeof p === 'object').slice(0, MAX_PLAYERS).map((p) => ({ id: num(p.id, -1), ...cleanProfile(p), host: p.id === 0, waiting: !!p.waiting, ping: num(p.ping, 0), via: VIA.includes(p.via) ? p.via : '' }));

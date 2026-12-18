@@ -32,6 +32,10 @@ function copyRig({body, data, accent, frame}, team, number) {
     materials.set(mat,mat.clone());
   }
   if (data.rainLight) materials.set(data.rainLight.material,data.rainLight.material.clone());
+  const numberBoards = data.numberBoards?.map(mat => {
+    if (!materials.has(mat)) materials.set(mat, mat.clone());
+    return materials.get(mat);
+  });
   const paint = materials.get(data.paint);
   paint.color.set(team.color);
   materials.get(accent).color.set(team.color2 || '#fff');
@@ -49,7 +53,7 @@ function copyRig({body, data, accent, frame}, team, number) {
   }
   const car = copy(body);
   car.userData = {
-    ...data, paint, shellMaterial:finish, rearLight:copies.get(data.rearLight), rainLight:copies.get(data.rainLight),
+    ...data, paint, shellMaterial:finish, numberBoards, rearLight:copies.get(data.rearLight), rainLight:copies.get(data.rainLight),
     flapPivot:copies.get(data.flapPivot) ?? null,
     mirrors:data.mirrors.map(({mesh,side})=>({mesh:copies.get(mesh),side})),
     wheels:data.wheels.map(w=>({...w,steer:copies.get(w.steer),spin:copies.get(w.spin),disc:copies.get(w.disc)})),

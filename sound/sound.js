@@ -1,6 +1,6 @@
 import { VEHICLES, carParams, vehicleId, vehicleSlug } from '../src/sim/vehicles.js';
 import { ROUNDS, RANKINGS, REFERENCES, CLOSED, PICK_KEY, readPicks, voiceFor } from '../src/sound/voices.js?v=56';
-import { createRig, CAMS } from '../src/sound/rig.js?v=56';
+import { createRig, CAMS } from '../src/sound/rig.js?v=64';
 import { createDrive } from './drive.js';
 
 const $ = id => document.getElementById(id);
