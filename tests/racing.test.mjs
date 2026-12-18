@@ -549,9 +549,9 @@ test('the engineer only speaks with information, live, and every phrase has a re
   r.time = r.raceStart + 30; p.lap = 1; tick();
   assert.equal(said.length, 0); // nothing to report yet
   p.lap = 2; tick();
-  assert.equal(said.at(-1), 'P2. Gap to Varga ahead, 3.0. Arakawa behind, 2.5.');
+  assert.equal(said.at(-1), 'P2. Gap to Varga ahead, 3.0.'); // opening target, no steady rear gap
   r.time += 80; p.interval = 2.6; b.interval = 2.0; a.body.compound = 'H'; a.penalty = 3; p.lap = 3; tick();
-  assert.equal(said.at(-1), "Three laps to go. Gap to Varga ahead, 2.6. You're catching him by 0.4. He's got a time penalty. Just stay with him. Arakawa behind, 2.0. He's closing by 0.5.");
+  assert.equal(said.at(-1), "Three laps to go. Gap to Varga ahead, 2.6. He's got a time penalty. Just stay with him."); // one decision takes precedence over both lap deltas
   r.time += 5; b.interval = 0.8; b.drsAvail = true; tick();
   assert.equal(said.length, 2); // he spoke a moment ago: not said, and not saved up for later
   r.time += 10; tick();

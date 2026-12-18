@@ -49,6 +49,25 @@ test('saved key bindings can only be key codes', () => {
   assert.equal(bindings.text('tower'), 'T');
 });
 
+test('Engineer update rebinds in Controls, survives reload and respects pre-existing custom keys', async () => {
+  const options = new Options();
+  options.open('controls');
+  assert.match(box.innerHTML, /Engineer update<\/span>.*data-id="engineer" data-slot="0">G<\/button>/);
+  options.click({ target: { closest: () => ({ dataset: { act: 'bind', id: 'engineer', slot: '0' } }) } });
+  options.key('KeyU');
+  assert.ok(!bindings.hit('engineer', new Set(['KeyG'])));
+  assert.ok(bindings.hit('engineer', new Set(['KeyU'])));
+  assert.equal((await import('../src/bindings.js?reload')).bindings.text('engineer'), 'U');
+  assert.equal(bindings.text('throttle'), 'W / ↑');
+  options.click({ target: { closest: () => ({ dataset: { act: 'resetkeys' } }) } });
+  assert.equal(bindings.text('engineer'), 'G');
+  prefs.set('keys', { shiftUp: ['KeyG'] });
+  const { bindings: legacy } = await import('../src/bindings.js?legacy');
+  assert.equal(legacy.text('shiftUp'), 'G');
+  assert.ok(!legacy.hit('engineer', new Set(['KeyG'])));
+  bindings.reset();
+});
+
 test('the settings pages carry no markup from storage', () => {
   prefs.set('cfg', { ...stored.cfg });
   const options = new Options();
