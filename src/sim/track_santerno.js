@@ -141,7 +141,7 @@ const corners = [
   // LMP2 and GT3 lose more on the downhill exit than they gain at the crest.
   [2260, 2295, 2340, 2370, { formA: .08, formB: .04, proto1: .04 }], // Piratella
   [2690, 2715, 2740, 2760, attack], // Acque Minerali
-  [2800, 2825, 2850, 2875, attack],
+  [2800, 2825, 2850, 2875, { ...attack, gtc: .04 }], // Ease GT3s out of the second right
   [4070, 4105, 4140, 4170, attack], // Rivazza 1
 ];
 
