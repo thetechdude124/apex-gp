@@ -129,6 +129,32 @@ const kerbZones = [
   [L, 4240, 4304, 1], [R, 4296, 4356, 4], [L, 4424, 4540, 5],
 ];
 
+// Each row gives the start, full commitment, taper and end in lap metres.
+// Leave the opening chicanes alone for LMP2 and GT3 to keep the field
+// settled into Tosa. All classes revert before the second Rivazza.
+const chicanes = { formA: .09, formB: .09, proto1: .08 };
+const attack = { ...chicanes, proto2: .08, gtc: .05 };
+const corners = [
+  [625, 660, 700, 780, chicanes], // Tamburello, after DRS closes
+  [1290, 1310, 1325, 1350, { formA: .08, formB: .08, proto1: .08 }], // Villeneuve left
+  [1360, 1390, 1415, 1450, chicanes], // and right
+  // LMP2 and GT3 lose more on the downhill exit than they gain at the crest.
+  [2260, 2295, 2340, 2370, { formA: .08, formB: .04, proto1: .04 }], // Piratella
+  [2690, 2715, 2740, 2760, attack], // Acque Minerali
+  [2800, 2825, 2850, 2875, attack],
+  [4070, 4105, 4140, 4170, attack], // Rivazza 1
+];
+
+function aiCornerPace(s, classId) {
+  for (const [start, turn, apex, end, gain] of corners) {
+    if (s <= start) break;
+    if (s >= end || !gain[classId]) continue;
+    const t = Math.min(1, (s - start) / (turn - start), (end - s) / (end - apex));
+    return gain[classId] * t * t * (3 - 2 * t);
+  }
+  return 0;
+}
+
 export const santerno = {
   id: 'santerno', name: 'Millrace Steps', country: 'Emilia-Romagna, Italy',
   blurb: 'Thread the opening chicane between the trees, climb from the hairpin to a blind crest and plunge into the downhill double right. Watch the yellow kerbs at the top chicane.',
@@ -143,6 +169,7 @@ export const santerno = {
   },
   // FIA 2024: 115 m before T7, 190 m before T14. Single DRS across the line.
   sectorMetres: [1585, 3170],
+  aiCornerPace,
   drsMetres: { detect: 3760, start: 4645, end: 613 },
   scenery: 'santerno', stands: [], time: 'day',
 };

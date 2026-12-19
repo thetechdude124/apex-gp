@@ -17,6 +17,31 @@ function ease(a, b, s) {
   return f * f * (3 - 2 * f);
 }
 
+// Dry expert targets in lap metres. Leave Eau Rouge alone to keep the
+// Kemmel peak unchanged. GT3s need a later, shorter push at T5 and T9.
+const attack = { formA: .09, formB: .07, proto1: .07, proto2: .04 };
+const corners = [
+  [2230, 2265, 2310, 2420, attack], // Les Combes, after DRS
+  [2285, 2300, 2310, 2340, { gtc: .03 }],
+  [2480, 2515, 2540, 2570, attack], // Malmedy
+  [3120, 3150, 3180, 3210, attack], // T9
+  [3150, 3165, 3175, 3210, { gtc: .03 }],
+  [3640, 3675, 3725, 3770, { formA: .10, formB: .09, proto1: .09, proto2: .05 }], // Pouhon
+  [4330, 4365, 4420, 4450, { formA: .09, formB: .07, proto1: .07 }], // Fagnes
+  // GT3s run wide at Pouhon but have room to carry speed at Blanchimont.
+  [6010, 6045, 6060, 6095, { gtc: .045 }],
+  [6540, 6570, 6600, 6630, { gtc: .035 }], // Bus Stop entry only
+];
+
+function aiCornerPace(s, classId) {
+  for (const [start, turn, apex, end, gain] of corners) {
+    if (s <= start) break;
+    if (s >= end || !gain[classId]) continue;
+    return gain[classId] * ease(start, turn, s) * (1 - ease(apex, end, s));
+  }
+  return 0;
+}
+
 // Lap metres from the timing line. Reserve some steering grip while
 // braking and through sustained bends. This shapes all three AI profiles
 // and the player's braking guide without changing the tyre physics.
@@ -237,6 +262,7 @@ export const ardennes = {
   trialRollBack: start - 192 + 100, // 100 m before the first Bus Stop apex
   elev: SPA_ELEVATION, elevSmooth: 1, kerbZones: [], wallCurvCap: true,
   sectorMetres: [2687 - start, 5493 - start],
+  aiCornerPace,
   drsMetres: [{ detect: 668, start: 1515, end: 2220 }, { detect: 6455, start: 6745, end: 195 }],
   // Count down to turn-in in lap metres. Linked bends share an approach.
   // Stay left of both pit exits on the descent and the entry at the chicane.
