@@ -99,6 +99,37 @@ function finishRoad(T) {
   };
 }
 
+// Metres from the grid. Fade the target in and out inside the bend.
+function corner(s, start, end, change, rise = 25, fall = rise) {
+  if (s <= start || s >= end) return 0;
+  return change * fade(s, start, start + rise) * fade(s, end, end - fall);
+}
+
+function aiCornerPace(s, classId) {
+  const grand = classId === 'formA', formula = grand || classId === 'formB';
+  const gt = classId === 'gtc', lmp2 = classId === 'proto2';
+  if (formula && s < 755) return corner(s, 655, 755, grand ? .06 : .05); // T1
+  // Easing off before the apex of the long T3 right reduces understeer
+  // and raises the minimum speed in the second half of the corner.
+  if (s < 1110) return corner(s, 940, 1110, grand ? -.04 : formula ? -.05 : -.06);
+  if (s < 2040) return corner(s, 1945, 2040, -.06); // T5
+
+  // Keep the extra commitment shorter where a car starts to push wide.
+  if (s < 2470) { // T7
+    if (!formula) return corner(s, 2393, 2438, .05, 20, 15);
+    return corner(s, 2360, 2470, grand ? .06 : .05);
+  }
+  if (!gt && s < 2835) { // T9
+    if (lmp2) return corner(s, 2745, 2790, .05, 20, 15);
+    return corner(s, 2705, 2835, grand ? .10 : formula ? .07 : .08);
+  }
+  if (s < 3430) return corner(s, 3330, 3430, -.04); // T10
+  if ((formula || lmp2) && s < 3664) return corner(s, 3619, 3664, -.05, 20, 15); // T12
+  // T13 only. Leave the final right onto the straight alone.
+  if (gt || lmp2) return corner(s, 3915, 3960, gt ? .04 : .05, 20, 15);
+  return corner(s, 3880, 4010, formula ? .10 : .08);
+}
+
 export const valles = {
   id: 'valles', name: 'Copper Loom Circuit', country: 'Catalonia, Spain',
   blurb: '4.657 km in the hills north of the city. Hold the long Turn 3 right-hander, crest the blind Turn 9 and take the fast final turns onto the pit straight.',
@@ -109,7 +140,7 @@ export const valles = {
     const p = frame(timing.grid + s);
     return [p.x, -p.z];
   },
-  shapeRoad, finishRoad,
+  shapeRoad, finishRoad, aiCornerPace,
   sectorMetres: timing.sectors.map(lap),
   drsMetres: timing.drs.map(z => ({ detect: lap(z.detect), start: lap(z.start), end: lap(z.end) })),
   pitSpec: {

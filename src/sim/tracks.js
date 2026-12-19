@@ -16,6 +16,31 @@ export const OLD_TRACK_IDS = {
 };
 export const trackId = (id) => OLD_TRACK_IDS[id] ?? id;
 
+// Vallmar, metres from the grid. The prototypes and GTs start to scrub
+// speed at the exit of T2 sooner than the Formula cars.
+const firstTurns = { formA: .12, formB: .11, proto1: .10, proto2: .06, gtc: .04 };
+function smooth(t) {
+  const w = Math.max(0, Math.min(1, t));
+  return w * w * (3 - 2 * w);
+}
+
+function vallmarCornerPace(s, classId) {
+  if (s > 705 && s < 805) return firstTurns[classId] * smooth((s - 705) / 30) * smooth((805 - s) / 30);
+  if (s > 965 && s < 1075) return firstTurns[classId] * smooth((s - 965) / 30) * smooth((1075 - s) / 30);
+
+  // Release the target between the two changes of direction in the chicane.
+  const gt = classId === 'gtc';
+  if (s > 2450 && s < 2520) return (gt ? .09 : .12) * smooth((s - 2450) / 25) * smooth((2520 - s) / 20);
+  if (s > 2575 && s < 2645) return (gt ? .09 : .12) * smooth((s - 2575) / 20) * smooth((2645 - s) / 25);
+
+  // Only GT3 lifts in the esses. LMP2 has room in the penultimate right,
+  // but leave the last right alone to protect the pit straight peak.
+  if (gt && s > 3210 && s < 3320) return .04 * smooth((s - 3210) / 30) * smooth((3320 - s) / 30);
+  if (gt && s > 3875 && s < 3935) return .04 * smooth((s - 3875) / 20) * smooth((3935 - s) / 20);
+  if (classId === 'proto2' && s > 4455 && s < 4585) return .08 * smooth((s - 4455) / 30) * smooth((4585 - s) / 30);
+  return 0;
+}
+
 export const TRACKS = [
   {
     id: 'vallmar',
@@ -24,6 +49,7 @@ export const TRACKS = [
     blurb: 'Fast and flowing. A 1.1 km pit straight into a heavy T1 stop, a tight hairpin, a chicane and high-speed esses.',
     width: 14,
     startOffset: 520,
+    aiCornerPace: vallmarCornerPace,
     trialRollBack: 840, // metres before the timing line, approaching the last two rights
     poly: [
       [0, 0, 95],

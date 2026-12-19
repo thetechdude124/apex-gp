@@ -93,12 +93,39 @@ const kerbZones = [
   [L, 3820, 3844, 5], [R, 3844, 3902, 2], [L, 3892, 4020, 6],
 ];
 
+// Smooth the change to the dry corner target over the first and last
+// metres of each bend. All distances are measured from the grid.
+function taper(s, start, end, rise, fall = rise) {
+  const t = Math.max(0, Math.min(1, (s - start) / rise, (end - s) / fall));
+  return t * t * (3 - 2 * t);
+}
+
+function aiCornerPace(s, classId) {
+  if (s <= 2510 || s >= 3925) return 0;
+  const junior = classId === 'formB', hyper = classId === 'proto1';
+  const gt = classId === 'gtc', lmp2 = classId === 'proto2';
+  // A small lift on the long T6 and T7 lefts reduces understeer and
+  // lets the heavier cars get back to power sooner.
+  if (s < 2660 && classId !== 'formA') return (gt ? -.05 : -.04) * taper(s, 2510, 2660, 25);
+  if (s > 2825 && s < 2975) {
+    if (gt || lmp2) return (gt ? -.03 : -.02) * taper(s, 2825, 2975, 25);
+    return .05 * taper(s, 2825, 2905, 25);
+  }
+  if (s < 3720) { // T9
+    const gain = gt || lmp2 ? .04 : junior || hyper ? .08 : .10;
+    return gain * taper(s, 3595, 3720, 30);
+  }
+  // End T10 earlier for the two cars sensitive to carry onto the main straight.
+  if (junior || hyper) return (junior ? .08 : .10) * taper(s, 3810, 3875, 25, 20);
+  return (gt ? .08 : lmp2 ? .10 : .12) * taper(s, 3810, 3925, 30);
+}
+
 export const styria = {
   id: 'styria', name: 'Larch Lantern Ring', country: 'Styria, Austria',
   blurb: '4.318 km in the Styrian Alps. Climb to the blind uphill hairpin, plunge into Turn 4 and thread the narrow exits of the last two right-handers.',
   path, width: 13, lineMargin: 1.65, smooth: 200, wallCurvCap: true,
   trialRollBack: 760, // Turn 9 and the final right
-  camber, kerbZones, shapeRoad, finishRoad,
+  camber, kerbZones, shapeRoad, finishRoad, aiCornerPace,
   // 2024 FIA preview, p.2. Measure from our grid line. S1 is 170 m before
   // T3, S2 60 m before T7. Activation 102/100/106 m after T1/3/10.
   sectorMetres: [1098, 2846],
