@@ -49,6 +49,26 @@ cubic(bypassPts, [-95, 100], [-76, 72], [-47.5, 50.8], 12);
 cubic(bypassPts, [-20, 30.34], [-2, 16.25], [26, 16.25], 10);
 bypassPts.push([38, 16.25], [50, 16.25], [62.15, 16.25]);
 
+function smooth(t) {
+  const w = Math.max(0, Math.min(1, t));
+  return w * w * (3 - 2 * w);
+}
+
+// Extra fraction of the dry corner target, in metres along the lap. GT3s
+// start scrubbing the front tyres sooner than the lighter cars.
+function aiCornerPace(s, classId) {
+  if (s > 500 && s < 625) { // T1
+    return (classId === 'gtc' ? .05 : .10) * smooth((s - 500) / 47) * smooth((625 - s) / 30);
+  }
+  if (s > 1820 && s < 1908) { // T6, before the forest straight's DRS zone
+    const entry = smooth((s - 1820) / 20);
+    // Formula cars can brake later, but need to settle by the apex.
+    if (classId === 'formA' || classId === 'formB') return .12 * entry * smooth((1870 - s) / 20);
+    return (classId === 'gtc' ? .06 : .10) * entry * smooth((1908 - s) / 28);
+  }
+  return 0;
+}
+
 export const hallberg = {
   id: 'hallberg',
   name,
@@ -64,6 +84,7 @@ export const hallberg = {
     [2699, 4], [3274, -8], [-1106, -6], [-875, -2], [-720, -8], [-595, -6],
   ],
   sectorMetres: [1416, 2982],
+  aiCornerPace,
   drsMetres: [
     { detect: -404, start: -224, end: 434, endBoardSide: left }, // leave the T1 braking boards clear
     { detect: 1660, start: 1908, end: 2580 }, // T6 exit through the kink to T8 braking
@@ -150,10 +171,7 @@ function openPitEntry(T) {
   const index = r => Math.round((T.length + r) / T.ds);
   // Match the grade across the full width of the fork, including the
   // white lines. Blend onto the shortcut's own grade past the island.
-  const blend = s => {
-    const w = Math.max(0, Math.min(1, (s - 54) / 36));
-    return w * w * (3 - 2 * w);
-  };
+  const blend = s => smooth((s - 54) / 36);
   for (let q = 0; q <= bp.M; q++) {
     const s = q * bp.len / bp.M;
     if (s > 90) break;

@@ -7,6 +7,7 @@ import { terrainGrid, keepTree, roadLight } from '../src/render/hallbergLandscap
 import { markHallbergApron } from '../src/render/hallbergPits.js';
 import { Race, SUBSTEP } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
+import { aiParams } from '../src/sim/difficulty.js';
 import { conditionsFor } from '../src/sim/conditions.js';
 
 const circuit = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
@@ -131,6 +132,46 @@ test('Hallberg DRS opens at T6 exit, spans the kink and preserves the pit straig
   assert.ok(T.kappa[at(2192)] < -1 / 300 && T.kappa[at(2800)] > 1 / 30);
   assert.equal(T.def.drsMetres[0].endBoardSide, 1);
   assert.equal(T.def.drsMetres[1].endBoardSide, undefined);
+});
+
+test('Hallberg experts gain speed in T1 and T6 without raising flying-lap peaks', t => {
+  t.mock.method(Math, 'random', () => .5);
+  const baseline = { ...circuit, def: { ...circuit.def, aiCornerPace: undefined } };
+  function drive(T, vehicle, diff = 110, weather = 'dry') {
+    const grid = [{ vehicle, short: 'MAR', compound: 'M', ...aiParams(diff, 5) }];
+    const race = new Race(T, { mode: 'trial', grid, weather });
+    const [e] = race.entries;
+    const laps = [];
+    let t1 = Infinity, t6 = Infinity, peak = 0;
+    for (let step = 0; step < 30 * 300 && laps.length < 2; step++) {
+      const lap = e.lap;
+      race.update(1 / 30, { steer: 0, throttle: 0, brake: 0 });
+      if (lap && e.lap !== lap) {
+        assert.ok(e.lastLapValid && !race.recoveries && !e.impact, vehicle);
+        laps.push({ time: e.lastLap, t1, t6, peak });
+        t1 = t6 = Infinity;
+        peak = 0;
+      }
+      if (!e.lap) continue;
+      const speed = e.body.speed();
+      if (e.s > 525 && e.s < 625) t1 = Math.min(t1, speed);
+      if (e.s > 1840 && e.s < 1908) t6 = Math.min(t6, speed);
+      peak = Math.max(peak, speed);
+    }
+    assert.equal(laps.length, 2);
+    return laps;
+  }
+  for (const vehicle of ['formA', 'formB', 'proto1', 'proto2', 'falke']) {
+    const before = drive(baseline, vehicle), after = drive(circuit, vehicle);
+    for (const [i, lap] of after.entries()) {
+      assert.ok(lap.t1 > before[i].t1 && lap.t6 > before[i].t6, vehicle);
+      assert.ok(lap.time < before[i].time, vehicle);
+      assert.ok(lap.peak <= before[i].peak + .03, vehicle + ' peak speed in m/s');
+    }
+  }
+  for (const [diff, weather] of [[50, 'dry'], [110, 'wet']]) {
+    assert.deepEqual(drive(circuit, 'proto1', diff, weather), drive(baseline, 'proto1', diff, weather));
+  }
 });
 
 test('sector three has one outside countdown for each braking approach, clear of pit entry', () => {

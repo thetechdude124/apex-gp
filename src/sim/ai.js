@@ -60,6 +60,7 @@ export class AIDriver {
     this.lineBias = opts.lineBias ?? 0;
     this.push = clamp(((opts.level ?? 70) - 70) / 40, 0, 1);
     this.expert = this.push ** 1.6;
+    this.cornerCommitment = sm01(((opts.level ?? 70) - 100) / 6);
     this.form = 1;                          // lap-to-lap pace variation
     this.formLap = -1;
     // Speed profiles for a low and a high tyre-grip level, built once; the profile we drive to is a
@@ -543,6 +544,14 @@ export class AIDriver {
     if (pace) {
       const gain = this.vAt(this.u, (e.idx + 10) % N) - this.vAt(this.u, e.idx);
       vt *= 1 + pace * (0.055 + 0.025 * sm01(gain / 1.5) - 0.018 * sm01(-gain / 8));
+      // Only on the clear ideal line. Use the car's current position so the
+      // look-ahead cannot pull a corner adjustment back onto the straight.
+      if (this.cornerCommitment && T.def.aiCornerPace && !R.wetness && !this.near.length &&
+          !this.u && !this.uTarget && !e.dmg && !e.pitReq && e.finishedAt == null &&
+          (R.mode === 'trial' || e.lap > 1) && R.time - this.brakeAt >= 3 && this.error <= 0 && this.mistake <= 0) {
+        const extra = T.def.aiCornerPace(e.s, e.classId);
+        if (extra && R.flagAt(e.idx, e) !== 'yellow') vt *= 1 + extra * this.cornerCommitment;
+      }
     }
     const brakeLimit = brakingDecel(p, this.gq, v);
     // Convert the delayed braking point to the speed the driver would
