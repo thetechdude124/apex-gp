@@ -139,6 +139,35 @@ const kerbZones = [
   [L, 5502, 5576, 4], [R, 5630, 5674, 1], [L, 5696, 5846, 4],
 ];
 
+function smooth(t) {
+  const w = Math.max(0, Math.min(1, t));
+  return w * w * (3 - 2 * w);
+}
+
+// Extra fraction of the dry racing-line target, by lap metre. LMP2 and
+// GT3 need more braking into Copse and time to settle before the right at T13.
+function aiCornerPace(s, classId) {
+  const lmp2OrGt3 = classId === 'proto2' || classId === 'gtc';
+  if (s > 230 && s < 335) { // Abbey, T1
+    // Delay the Hypercar's commitment to keep its battery use into Wellington
+    // close to stock. Ease Grand Formula off earlier on the way to Farm.
+    if (classId === 'proto1') return .10 * smooth((s - 250) / 35) * smooth((335 - s) / 30);
+    const end = classId === 'formA' ? 320 : 330;
+    return (lmp2OrGt3 ? .12 : .10) * smooth((s - 230) / 35) * smooth((end - s) / 30);
+  }
+  if (s > 2885 && s < 3000) { // Copse, T9
+    const start = lmp2OrGt3 ? 2910 : 2885;
+    return .10 * smooth((s - start) / 35) * smooth((3000 - s) / 35);
+  }
+  if (s > 3540 && s < 3635) { // Maggots, T11
+    return (lmp2OrGt3 ? .12 : .10) * smooth((s - 3540) / 25) * smooth((3635 - s) / 35);
+  }
+  if (!lmp2OrGt3 && s > 3700 && s < 3800) { // Becketts, T12
+    return .10 * smooth((s - 3700) / 25) * smooth((3800 - s) / 30);
+  }
+  return 0;
+}
+
 export const aerodrome = {
   id: 'aerodrome', name: 'Wickwind Field', country: 'Northamptonshire, Great Britain',
   blurb: '5.891 km around the old airfield. Carry speed through the first fast right, thread the high-speed esses, then brake downhill for the slow left before the pits.',
@@ -163,6 +192,7 @@ export const aerodrome = {
   // FIA British GP 2025 preview, p.2. S1 110 m before Brooklands, S2 50 m
   // after Chapel. Detections 25 m before Village and at Maggots (T11).
   sectorMetres: [1760, 4100],
+  aiCornerPace,
   drsMetres: [
     { detect: 751, start: 1152, end: 1760 },
     { detect: 3595, start: 4050, end: 4825 },
