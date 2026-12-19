@@ -78,22 +78,67 @@
   #setup { border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 8px 10px; background: rgba(255,255,255,.04); }
   #setup:not([open]):hover { border-color: rgba(255,255,255,.4); }
   #setup summary i { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; color: #fff; border: 1px solid #4a505c; border-radius: 5px; padding: 2px 7px; flex-shrink: 0; }
-  #setup[open] summary i { visibility: hidden; }
+  #setup[open] summary i { display: none; }
   #setup[open] summary { margin-bottom: 8px; }
   #carStrip { grid-column: 1 / -1; display: flex; gap: 4px; margin-top: 7px; padding: 0 2px; }
   #carStrip button { flex: 1; min-width: 0; height: auto; padding: 2px 0; border: 1px solid transparent; border-radius: 5px; background: rgba(255,255,255,.05); line-height: 0; }
   #carStrip button img { width: 100%; aspect-ratio: 960 / 390; object-fit: contain; }
   #carStrip button:hover { background: rgba(255,255,255,.14); border-color: #5a606c; }
   #carStrip button.on { border-color: var(--red); background: rgba(225,6,0,.16); }
-  #quick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; }
+  #quick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
   #quick .qk { display: flex; align-items: center; gap: 8px; min-width: 0; }
   #quick .qk.wide { grid-column: 1 / -1; }
   #quick .qk > span { font-size: 10.5px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: #9aa0aa; flex-shrink: 0; width: 58px; }
-  #quick #qWx > span { width: auto; }
+  #quick #qGrid > span { width: auto; }
   #quick .seg { flex: 1; min-width: 0; }
   #quick .seg button { padding: 6px 2px; font-size: 11.5px; min-width: 0; }
-  #quick svg { width: 17px; height: 17px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #quick svg .f { fill: currentColor; stroke: none; }
+  .conditions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+  .conditions label { position: relative; min-width: 0; }
+  .conditions label > span { position: absolute; left: 40px; top: 7px; font-size: 9.5px; font-weight: 800; color: #aeb5c2; pointer-events: none; }
+  .conditions svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .settings #quick .conditions select { appearance: none; font-size: 14px; font-weight: 700; padding: 19px 21px 6px 39px; text-overflow: ellipsis; cursor: pointer; }
+  .conditions label::after { content: ''; position: absolute; right: 12px; top: 42%; width: 5px; height: 5px; border: solid #bac2cd; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+  .settings #quick .conditions select:hover, .schedule select:hover { border-color: #687185; }
+  #quick .conditions :focus-visible, .schedule :focus-visible { outline: 2px solid #79bdff; outline-offset: 1px; }
+  .schedule { grid-column: 1 / -1; min-width: 0; background: #10131b; border: 1px solid #303541; border-radius: 8px; padding: 10px; font-size: 12px; }
+  .schedule h4 { margin: 0; text-transform: uppercase; letter-spacing: 1.4px; font-size: 11px; }
+  .schedule p { color: #aeb5c2; margin: 5px 0 0; line-height: 1.4; }
+  .schedule label.duration { margin-top: 8px; flex-direction: row; align-items: center; justify-content: space-between; font-size: 12px; color: #fff; text-transform: none; letter-spacing: 0; font-weight: bold; }
+  .schedule label.duration select { width: auto; padding: 5px; font-size: 12px; cursor: pointer; }
+  .schedule section { border-top: 1px solid #292d38; margin-top: 9px; padding-top: 8px; }
+  .schedule header, .schedule .change { display: flex; align-items: center; gap: 8px; }
+  .schedule header span { color: #bfc7d5; }
+  .schedule button { background: #1c202b; border: 1px solid #404857; border-radius: 5px; color: #fff; padding: 5px 8px; font-weight: bold; margin-left: auto; }
+  .schedule button:enabled:hover { background: #323a4c; }
+  .schedule button:disabled { opacity: .5; cursor: default; }
+  .schedule .change { margin-top: 7px; color: #aeb5c2; padding-left: 9px; border-left: 2px solid #d83b35; }
+  .schedule .change select { font: inherit; min-width: 0; font-weight: bold; cursor: pointer; padding: 6px; }
+  .schedule .change select:first-child { width: 78px; }
+  .schedule .change select + span { color: #fff; font-weight: 700; }
+  .schedule .change select:last-of-type:not(:first-child) { flex: 1; }
+  .schedule .change button { font-size: 16px; line-height: 16px; }
+  @media (max-width: 410px) {
+    #quick { column-gap: 7px; }
+    #quick #qGrid > span { display: none; }
+    #quick #qLaps > span { width: auto; }
+    .conditions svg { left: 7px; width: 17px; }
+    .conditions label > span { left: 29px; }
+    .settings #quick .conditions select { padding-left: 28px; font-size: 12px; }
+    .schedule header { gap: 5px; }
+    .schedule header span { font-size: 11px; }
+  }
+  @media (max-width: 365px) {
+    #quick #qDiff > span, .conditions svg, #setup summary i { display: none; }
+    .conditions label > span { left: 10px; }
+    .settings #quick .conditions select { padding-left: 9px; }
+    .schedule { padding: 8px 6px; }
+    .schedule h4 { font-size: 10px; letter-spacing: .8px; }
+    .schedule button { padding-inline: 5px; }
+    .schedule .change { gap: 4px; padding-left: 4px; }
+    .schedule .change select { font-size: 11.5px; padding-inline: 2px; }
+    .schedule .change select:first-child { width: 65px; }
+    .schedule .change button { width: 24px; }
+  }
   .stepper { display: flex; align-items: center; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
   .stepper button { background: #1a1d26; color: #fff; border: 0; width: 28px; height: 29px; font-size: 16px; font-weight: 800; line-height: 1; }
   .stepper button:hover { background: var(--red); }
@@ -116,7 +161,6 @@
   #setup summary { white-space: nowrap; }
   @media (max-height: 800px) and (min-width: 861px) { .carpick img { max-height: 66px; } #quick { gap: 5px 12px; } #quick .seg button { padding: 5px 2px; } #mode button small { display: none; } .tstep { display: none; } #carStrip { margin-top: 4px; } }
   @media (max-height: 940px) and (min-height: 801px) and (min-width: 861px) { .carpick img { max-height: 96px; } }
-  #quick.trial #qWx { grid-column: 1 / -1; }
   #quick.trial #qLaps, #quick.trial #qDiff, #quick.trial #qGrid { display: none; }
   .step { font-size: 10.5px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: #c9ced8; }
   .carpick .step { position: absolute; top: 8px; left: 10px; z-index: 1; }
@@ -135,19 +179,9 @@
   @media (max-width: 860px) { .cols { grid-template-columns: 1fr; align-items: start; } .heroShade { background: rgba(4,5,9,.72); } }
   @media (max-height: 800px) and (min-width: 861px) { #helpkeys { display: none; } #menu { gap: 8px; padding-top: 10px; padding-bottom: 8px; } .settings { gap: 7px 12px; padding: 10px 14px 10px; } .settings select, .settings input[type=number] { padding: 4px 8px; } #go { padding: 11px; font-size: 22px; } #mpBtn { padding: 8px; } .tinfo p { margin-bottom: 8px; font-size: 14px; } .tinfo h2 { font-size: clamp(30px, 4.4vw, 54px); } }
   .visually-hidden { position: absolute; clip-path: inset(50%); overflow: hidden; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; white-space: nowrap; }
-  .seg-field { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 5px; }
-  .seg-field legend { padding: 0; font-size: 11px; color: #9aa0aa; letter-spacing: 1.2px; text-transform: uppercase; }
-  .seg-radios { display: flex; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
-  .seg-radios label { flex: 1; white-space: nowrap; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 8px 10px; min-height: 36px; background: #1a1d26; color: #c4c8d0; font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer; transition: background .12s, color .12s; }
-  .seg-radios label small { font-size: 10.5px; font-weight: 600; opacity: 0.8; text-transform: none; letter-spacing: 0.2px; }
-  .seg-radios input:checked + label { background: var(--red); color: #fff; }
-  .seg-radios input:focus-visible + label { outline: 2px solid #fff; outline-offset: -2px; }
   .settings label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #9aa0aa; letter-spacing: 1.2px; text-transform: uppercase; }
   .settings select, .settings input[type=number] { background: #1a1d26; color: #fff; border: 1px solid #2a2e3a; border-radius: 6px; padding: 6px 8px; font-size: 14px; }
   .settings input[type=range] { accent-color: var(--red); }
-  #weatherPool { margin: 0; border: 1px solid #2a2e3a; border-radius: 6px; padding: 8px; }
-  #weatherPool legend { color: #c4c8d0; font-size: 12px; }
-  #weatherPool label { display: inline-flex; flex-direction: row; align-items: center; text-transform: none; letter-spacing: normal; margin-right: 8px; }
   .settings .full { grid-column: 1 / -1; }
   .seg { display: flex; gap: 0; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
   .seg button { flex: 1; background: #1a1d26; color: #c4c8d0; border: 0; padding: 8px 6px; font-size: 13px; font-weight: 700; }
@@ -495,6 +529,7 @@
   .linv { text-align: right; min-width: 0; } .linv small { margin-top: 6px; letter-spacing: 0; user-select: all; overflow-wrap: anywhere; }
   #lCopy { background: #1a1d26; color: #fff; border: 1px solid #2b8cff; border-radius: 6px; padding: 10px 16px; font-weight: 800; letter-spacing: 1.2px; font-size: 13px; } #lCopy:hover { background: #1b3a5c; }
   .lcols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 22px; }
+  .lset .full { grid-column: 1 / -1; }
   .lcols h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; } .lcols h3 span { color: #7d8390; font-weight: 400; text-transform: none; letter-spacing: 0.3px; }
   .lp { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 14px; }
   .lp.me { background: rgba(43,140,255,0.12); border-radius: 6px; }
@@ -752,7 +787,6 @@
         <p id="tiBlurb"></p>
         <div class="tiside">
           <button class="inspectBtn" id="inspectTrack" title="Fly over the selected circuit with a free camera">Fly over this circuit</button>
-          <fieldset class="seg-field hidden" id="trackTimeField"><legend id="trackTimeLegend">Session lighting</legend><div class="seg-radios" id="trackTimeOpts"></div></fieldset>
         </div>
       </div>
     </section>
@@ -775,8 +809,11 @@
         <label class="shareLap"><input type="checkbox" id="postLaps"><span>Share times and record ghosts publicly as <b class="publicDriver"></b></span></label></div>
       <div class="full" id="quick">
         <div class="qk" id="qLaps"><span>Laps</span><div class="stepper"><button data-d="-1" aria-label="Fewer laps">−</button><b id="qLapsV">5</b><button data-d="1" aria-label="More laps">+</button></div></div>
-        <div class="qk" id="qWx"><span>Weather</span><div class="seg"><button data-v="dry" title="Dry"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button data-v="changing" title="Changeable: rain comes or goes"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M8 18h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 8 18z" class="f"/></svg></button><button data-v="wet" title="Rain all race"><svg viewBox="0 0 24 24"><path d="M7 14h10a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.3A3 3 0 0 0 7 14z" class="f"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg></button><button data-v="random" title="Random weather">?</button></div></div>
-        <div class="qk wide" id="qGrid"><span>Start</span><div class="seg"><button data-v="quali" title="One flying lap decides where you start">Qualify first</button><button data-v="random" title="Straight to the race from a random grid slot">Skip qualifying</button></div></div>
+        <div class="qk" id="qGrid"><span>Start</span><div class="seg"><button data-v="quali" title="One flying lap decides where you start">Qualify</button><button data-v="random" title="Straight to the race from a random grid slot">Skip</button></div></div>
+        <div class="full conditions">
+          <label><span>Time of day</span><svg viewBox="0 0 24 24" aria-hidden="true"></svg><select id="time"></select></label>
+          <label><span>Weather</span><svg viewBox="0 0 24 24" aria-hidden="true"></svg><select id="weather"></select></label>
+        </div>
         <div class="qk wide" id="qDiff"><span>Rivals</span><div class="seg"><button data-v="8">Beginner</button><button data-v="30">Easy</button><button data-v="55">Medium</button><button data-v="80">Hard</button><button data-v="100">Expert</button></div></div>
       </div>
       <button id="go">RACE ▸<small id="goSub"></small></button>
@@ -784,6 +821,7 @@
       <details class="full" id="setup">
         <summary>More options<span id="setupSum"></span><i>Open</i></summary>
         <div class="setgrid">
+          <div class="schedule" id="schedule"></div>
           <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
           <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
           <label class="hidden full" id="positionField">Starting position<select id="gridPosition"></select></label>
@@ -791,15 +829,8 @@
           <label class="full">Your car<select id="vehicle"></select></label>
           <label>Team<select id="team"></select></label>
           <label>Downforce<select id="downforce"></select></label>
-          <label>Rival cars<select id="fieldType"><option value="single">Same class as mine</option><option value="mixed">Multi-class</option></select></label>
-          <label>Weather<select id="weather"><option value="dry" selected>Dry</option><option value="changing">Changeable (rain comes or goes)</option><option value="wet">Rain all race</option><option value="random">Random</option></select></label>
+          <label class="full">Rival cars<select id="fieldType"><option value="single">Same class as mine</option><option value="mixed">Multi-class</option></select></label>
           <div class="full" id="rivalCounts" hidden></div>
-          <label class="full">Time of day<select id="time"><option value="">Track default</option><option value="day">Clear day</option><option value="sunset">Golden hour</option><option value="overcast">Overcast</option><option value="night">Night · headlights on</option></select></label>
-          <fieldset class="full" id="weatherPool" hidden><legend>Include in random weather</legend>
-            <label><input type="checkbox" value="dry" checked>Dry</label>
-            <label><input type="checkbox" value="changing" checked>Changeable</label>
-            <label><input type="checkbox" value="wet" checked>Rain all race</label>
-          </fieldset>
         </div>
       </details>
     </section>
@@ -1000,9 +1031,9 @@
       await platform.init();
       const fitFlag = new URLSearchParams(location.search).get('fit');
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
-      if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=65')).fit();
+      if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=65');
+      await import('./src/main.js?v=66');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

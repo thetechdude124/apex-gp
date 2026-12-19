@@ -34,7 +34,7 @@ export function tyreContacts(race, e, camera, distance, pan = 0) {
       if (surface === race.surf.track) { wheels.push(null); continue; }
       const load = surface.kerb ? kerbLoad(T, surface, i, fraction, lat) : 1;
       const pitch = surface.kerb === 1 ? T.kerbPitch?.(lat > 0 ? T.kerbL[i] : T.kerbR[i], i, fraction, lat) : undefined;
-      wheels.push({ material: materials.get(surface), pitch, load: load * (1 + 0.22 * Math.min(1, slip || 0)) });
+      wheels.push({ material: surface.name ?? materials.get(surface), pitch, load: load * (1 + 0.22 * Math.min(1, slip || 0)) });
     }
   }
   axle(b.p.a, b.slideF);

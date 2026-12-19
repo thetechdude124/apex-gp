@@ -8,11 +8,12 @@
 // and the finish are reported by the car's owner twice a second (Race.netTiming).
 import { vehicleId, SETUPS, VEHICLES } from '../sim/vehicles.js';
 import { TEAMS } from '../teams.js';
+import { conditionsFor } from '../sim/conditions.js';
 import { GRID_SIZE } from '../sim/grid.js';
 import { hostRoom, joinRoom, newCode, cleanCode, supported } from './link.js';
 
 export { cleanCode, supported };
-export const PROTO = 4;   // All peers need four seats per team and grids of up to 40 cars.
+export const PROTO = 5;   // Shared time and weather schedules, drawn from the host's seed.
 export const MAX_PLAYERS = 12;
 const REC = 36;           // bytes per car in a position packet
 const CODES = ['S', 'M', 'H', 'W'];
@@ -41,6 +42,10 @@ export function cleanCfg(c) {
   if (!c || typeof c !== 'object') return null;
   const out = { fieldType: c.fieldType === 'single' ? 'single' : 'mixed', track: text(c.track, 40), time: text(c.time, 40), laps: clamp(Math.round(num(c.laps, 5)), 1, 50),
     weather: text(c.weather, 16), ai: ['full', 'none', 'custom'].includes(c.ai) ? c.ai : 'auto', diff: clamp(num(c.diff, 50), 0, 110) };
+  if (c.timeSteps || c.weatherSteps) {
+    const { timeSteps, weatherSteps } = conditionsFor({}, { ...out, timeSteps: c.timeSteps, weatherSteps: c.weatherSteps });
+    Object.assign(out, { timeSteps, weatherSteps, byLap: c.byLap === true });
+  }
   const rc = c.rivalCounts;
   if (rc && typeof rc === 'object') {
     out.rivalCounts = {};
@@ -258,7 +263,7 @@ export class Net {
   }
 
   // ------------------------------------------------------------------ race start
-  // host: go = { track, laps, wx, changeAt, pits, pitLimit, limits, time, grid: [{ o: owner id, ai, team, seat, takeover, ... }] }
+  // host: go = { track, laps, weather, time, timeSteps, weatherSteps, byLap, seed, pits, pitLimit, limits, grid: [{ o: owner id, ai, team, seat, takeover, ... }] }
   startRace(go) {
     if (!this.isHost || this.inRace) return;
     this.seq++;

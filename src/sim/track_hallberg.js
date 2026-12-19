@@ -69,11 +69,7 @@ export const hallberg = {
     { detect: 1660, start: 1908, end: 2580 }, // T6 exit through the kink to T8 braking
   ],
   scenery: 'waldring',
-  time: 'overcast',
-  timeOptions: [
-    { value: 'overcast', label: 'Day', detail: 'Overcast', icon: '☁' },
-    { value: 'night', label: 'Night', detail: 'Moonlit forest', icon: '☽' },
-  ],
+  time: 'midday', weather: 'cloudy',
 };
 
 // Inside and outside strips are independent. Keep the fast changes of

@@ -1,6 +1,7 @@
 // Race manager: physics substeps, track surfaces, walls, car-to-car contact,
 // slipstream/dirty air, DRS detection, laps/sectors/gaps, track limits, results.
 import { CarBody, CAR, SURF, SURF_WET, COMPOUNDS, diffPercent, computeProfile, tyreGrip, warmGrip, WARM } from './physics.js';
+import { forecastFor, initialConditions, advanceConditions } from './conditions.js';
 import { SETUPS, VEHICLES, vehicleId, carParams, damagePart } from './vehicles.js';
 import {
   ASSIST_DECEL, ASSIST_MARGIN, BOX_LENGTH, BOX_WIDTH, JUMP_WAIT, SERVICE_TIME,
@@ -55,19 +56,11 @@ export class Race {
     this.state = 'grid'; // grid -> lights -> racing -> finished
     // pit stops: 'off' | 'optional' | 'required' (must stop once and use two compounds)
     const D = Race.defaults;
-    // weather: 'dry' | 'wet' (everyone on wet tyres, less grip everywhere, slippery paint and kerbs)
-    // The plan can also change mid-race: 'raining' starts dry and the rain arrives, 'drying' starts
-    // wet and dries out. Then the tyres on the car stop suiting the track and everyone has to pit.
-    const plan = opts.weather ?? D.weather;
-    this.weatherPlan = ['wet', 'raining', 'drying'].includes(plan) ? plan : 'dry';
-    this.wetness = this.weatherPlan === 'wet' || this.weatherPlan === 'drying' ? 1 : 0; // how wet the road is, 0..1
-    this.rain = this.wetness;                                                             // how hard it is raining, 0..1
-    this.wet = this.wetness > 0.5;
-    this.weather = this.wet ? 'wet' : 'dry';
-    this.everWet = this.wet;
-    this.surf = this.wet ? SURF_WET : SURF;
-    this.changing = false;
-    this.changeAt = opts.changeAt ?? 0.26 + Math.random() * 0.3; // share of the race distance at which the weather turns
+    this.forecast = opts.forecast ?? forecastFor(T, { ...opts, weather: opts.weather ?? D.weather });
+    this.weatherPlan = this.forecast.plan;
+    Object.assign(this, initialConditions(this.forecast));
+    this.everWet = false;
+    this.updateSurface();
     // online: every machine runs its race on the room's shared clock (seconds, same zero for all)
     this.clock = opts.clock || null;
     this.lightsAt = null;
@@ -78,7 +71,7 @@ export class Race {
     this.pitRule = this.isTimeTrial ? 'optional' : this.mode === 'race' ? (opts.pits ?? 'off') : 'off';
     if (this.pitRule === 'required' && this.laps < 3) this.pitRule = 'optional';
     // Weather that changes mid-race needs a tyre change to be possible: with stops switched off they become optional.
-    if (!opts.moment && this.pitRule === 'off' && this.mode === 'race' && (this.weatherPlan === 'raining' || this.weatherPlan === 'drying')) this.pitRule = 'optional';
+    if (!opts.moment && this.pitRule === 'off' && this.mode === 'race' && this.forecast.mixed) this.pitRule = 'optional';
     // tyre life is scaled to the race distance; with pit stops switched off every set lasts the race
     this.wearLaps = Math.max(this.laps, 5) * (this.pitRule === 'off' ? 1.8 : 1);
     this.lightsT = 0;
@@ -329,48 +322,63 @@ export class Race {
   }
 
   // ------------------------------------------------------------------ weather
-  // which kind of tyre the conditions call for right now (looking ahead once the weather has turned)
-  wantWets() {
-    if (this.weatherPlan === 'raining') return this.changing;
-    if (this.weatherPlan === 'drying') return !(this.changing && this.wetness < 0.62);
-    return this.wet;
+  // Choose tyres for the next stint a little ahead of the crossover. Both
+  // compounds are competitive on damp asphalt. Only call out a clear mismatch.
+  wantWets() { return this.wetness > (this.wetting ? .36 : .54); }
+  wrongTyres(e) {
+    return this.mode === 'race' && (e.body.compound === 'W' ? this.wetness < .2 : this.wetness > .7);
   }
-  wrongTyres(e) { return this.mode === 'race' && (e.body.compound === 'W') !== this.wantWets(); }
-  // grip of a tyre type on the road as it is: slicks lose badly as the water builds, wet tyres
-  // overheat and squirm on a dry road
-  tyreFit(c) { const w = this.wetness; return c === 'W' ? 1 + 0.18 * (1 - w) : 1 - 0.42 * w; }
+  changingTyres(e) { return (e.body.compound === 'W') !== this.wantWets(); }
+  tyreFit(c) {
+    const w = this.wetness;
+    return c === 'W' ? 1 + .18 * (1 - w) : 1 - w * (.2 + .22 * w);
+  }
+
+  updateSurface() {
+    const w = this.wetness;
+    this.wet = w > .5;
+    this.everWet ||= this.wet;
+    this.weather = this.wet ? 'wet' : 'dry'; // leaderboard class
+    if (w === 0 || w === 1) {
+      this.surf = w ? SURF_WET : SURF;
+      return;
+    }
+    // Interpolate paint, kerbs and runoff too, without mutating another
+    // session's surface table or allocating materials on every frame.
+    if (!this.damp) {
+      this.damp = {};
+      for (const name in SURF) this.damp[name] = { ...SURF[name], name };
+    }
+    for (const name in SURF) {
+      const a = SURF[name], b = SURF_WET[name], surface = this.damp[name];
+      surface.mu = a.mu + (b.mu - a.mu) * w;
+      surface.drag = a.drag + (b.drag - a.drag) * w;
+    }
+    this.surf = this.damp;
+  }
 
   weatherUpdate(dt) {
-    const plan = this.weatherPlan;
-    if ((plan === 'raining' || plan === 'drying') && this.racing) {
-      const lead = this.order && this.order[0];
-      const eventLaps = this.mode === 'trial' ? 2 : this.laps;
-      const prog = lead ? Math.max(0, lead.dist / this.T.length - 1) / eventLaps : 0;
-      const say = (text, type = 'radio') => this.events.push({ t: this.time, type, text });
-      if (!this.changing && !this.warned && prog >= this.changeAt - 0.07) { this.warned = true; say(plan === 'raining' ? 'RAIN IS ON THE WAY' : 'THE RAIN IS EASING: TRACK WILL DRY'); }
-      // (with pit stops off nobody can change tyres, the driver included: say what is happening, not to come in)
-      if (!this.changing && prog >= this.changeAt && prog < 0.9) { this.changing = true; const box = this.pitRule !== 'off'; say(plan === 'raining' ? (box ? 'RAIN: PIT FOR WET TYRES' : 'RAIN') : (box ? 'TRACK IS DRYING: PIT FOR SLICK TYRES' : 'TRACK IS DRYING'), 'warn'); }
-      if (this.changing) {
-        const to = plan === 'raining' ? 1 : 0, step = (v, rate) => v + Math.max(-dt * rate, Math.min(dt * rate, to - v));
-        this.rain = step(this.rain, 1 / 8);
-        this.wetness = step(this.wetness, plan === 'raining' ? 1 / 38 : 1 / 55);
-      }
-      // drivers on the wrong tyres come in; not all on the same lap
-      this.wxT = (this.wxT || 0) + dt;
-      if (this.changing && this.wxT > 1) {
-        this.wxT = 0;
-        for (const e of this.entries) {
-          if ((e.isPlayer && !e.autopilot) || e.remote) continue;
-          if (e.pitReq || e.pit || e.finishedAt != null || this.pitRule === 'off' || this.laps - e.lap < 1 || !this.wrongTyres(e)) continue;
-          if (this.entries.some((o) => o !== e && o.box === e.box && (o.pitReq || (o.pit && !o.pit.serviced)))) continue; // one car per team at a time
-          if (e.wxNerve === undefined) e.wxNerve = 0.12 + Math.random() * 0.4; // how long this driver gambles on the old tyres
-          if (plan === 'raining' ? this.wetness > e.wxNerve : this.wetness < 1 - e.wxNerve) e.pitReq = true;
-        }
-      }
+    if (!this.racing || dt <= 0) return;
+    const lead = this.order?.[0];
+    const laps = lead ? Math.max(0, lead.dist / this.T.length - 1) : 0;
+    const water = this.wetness;
+    advanceConditions(this, dt, laps);
+    if (water !== this.wetness) this.updateSurface();
+    if (!this.forecast.mixed || !this.changing || this.pitRule === 'off') return;
+
+    this.wxT = (this.wxT || 0) + dt;
+    if (this.wxT < 1) return;
+    this.wxT = 0;
+    for (const e of this.entries) {
+      if ((e.isPlayer && !e.autopilot) || e.remote || e.pitReq || e.pit || e.finishedAt != null || e.lap >= this.laps) continue;
+      if (!this.changingTyres(e)) continue;
+      // Drivers have different tolerances for the crossover and avoid stacking.
+      e.wxNerve ??= Math.random() * .25;
+      const margin = e.body.compound === 'W' ? .54 - this.wetness : this.wetness - .36;
+      if (margin < e.wxNerve) continue;
+      if (this.entries.some(o => o !== e && o.box === e.box && (o.pitReq || (o.pit && !o.pit.serviced)))) continue;
+      e.pitReq = true;
     }
-    const wet = this.wetness > 0.5;
-    if (wet !== this.wet) { this.wet = wet; this.weather = wet ? 'wet' : 'dry'; this.everWet = this.everWet || wet; }
-    this.surf = this.wet ? SURF_WET : SURF;
   }
 
   // called as a car starts lap e.lap: decide whether it comes in at the end of this lap
@@ -408,7 +416,7 @@ export class Race {
   requestPit(e, on = !e.pitReq) {
     if (this.pitRule === 'off' || e.pit || e.finishedAt != null) return false;
     e.pitReq = on;
-    if (this.mode === 'race' && on && e.isPlayer && e.stops === 0 && Math.max(1, e.lap) < e.plan.window[0]) this.events.push({ t: this.time, type: 'warn', text: `PIT WINDOW OPENS ON LAP ${e.plan.window[0]}: A STOP NOW WILL BE SLOW` });
+    if (this.mode === 'race' && on && e.isPlayer && e.stops === 0 && Math.max(1, e.lap) < e.plan.window[0] && !this.changingTyres(e)) this.events.push({ t: this.time, type: 'warn', text: `PIT WINDOW OPENS ON LAP ${e.plan.window[0]}: A STOP NOW WILL BE SLOW` });
     return true;
   }
 
@@ -733,7 +741,7 @@ export class Race {
     if (e.dmg > 0.15) dur += 5;                                    // a new nose goes on
     // Before a driver's pit window opens the new set is not ready: the stop still counts, but it
     // is slow. (Stopping on lap 1 into clear air while the field queues later is not a free win.)
-    if (stop && e.stops === 0 && e.lap < e.plan.window[0] && !this.wrongTyres(e)) { dur += 3.5; if (e.isPlayer) this.events.push({ t: this.time, type: 'warn', text: 'EARLY STOP: TYRES NOT READY, SLOW STOP' }); }
+    if (stop && e.stops === 0 && e.lap < e.plan.window[0] && !this.changingTyres(e)) { dur += 3.5; if (e.isPlayer) this.events.push({ t: this.time, type: 'warn', text: 'EARLY STOP: TYRES NOT READY, SLOW STOP' }); }
     return dur;
   }
 
@@ -763,7 +771,7 @@ export class Race {
     const b = e.body, T = this.T;
     // tyre state the car and everything that reads body.gripMul sees: compound x warm-up
     const vNow = b.speed();
-    if (b.warm < 1) b.warm = Math.min(1, b.warm + (vNow * dt) / (WARM.dist * (this.wet ? 1.3 : 1)));
+    if (b.warm < 1) b.warm = Math.min(1, b.warm + (vNow * dt) / (WARM.dist * (1 + .3 * this.wetness)));
     b.gripMul = COMPOUNDS[b.compound].mu * warmGrip(b.warm) * this.tyreFit(b.compound);
     // A slow entry can use the limiter before the stripe. A fast entry
     // still has to brake and is judged at the stripe by limitPitSpeed.
@@ -846,7 +854,7 @@ export class Race {
     }
     const c = p.to;
     b.compound = c; b.tyreWear = 0; b.warm = 0;
-    b.gripMul = COMPOUNDS[c].mu * warmGrip(0);
+    b.gripMul = COMPOUNDS[c].mu * warmGrip(0) * this.tyreFit(c);
     e.used.add(c); e.stops++; e.stintLap = 0; e.pitReq = false; e.tyreChanged = true; e.dmg = 0;
     e.lastStop = p.t - p.parkedAt;
     p.serviced = true; p.phase = 'out'; p.greenAt = p.t; p.holdBrake = true;

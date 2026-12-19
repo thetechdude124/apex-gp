@@ -158,7 +158,7 @@ export function buildDesign(id, index, { low=false, onboard=false, team, number,
   if(family==='gt' && !low) mirrors.push(rearview(body,spec.eye,m.inner,m.chrome,g=>k.own.add(g),spec.mirrorMount));
   body.name=car.name;
   body.userData={vehicle:id,design:index,livery:spec.livery,modelKey,mirrors,flapPivot,wiper:spec.wiper,numberBoards:spec.numberBoards,
-    tyreRadius:id==='proto1'?spec.radius:radius,paint:m.paint,rearLight:meshes.get(m.red),rainLight:meshes.get(m.rain),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
+    headlamp:open ? null : m.light,tyreRadius:id==='proto1'?spec.radius:radius,paint:m.paint,rearLight:meshes.get(m.red),rainLight:meshes.get(m.rain),lampAt:spec.lampAt,driverEye:spec.driverEye,eye:spec.eye,pod:spec.pod,roofHeight:spec.roofHeight,
     ...wheels(k,spec,compound),dispose:k.dispose};
   // Every team car wears its team's livery; the player's chosen finish keeps its own graphics.
   const frame = liveryFrame(body, m.paint, spec.a, spec.b, isSF21 ? 'sf21' : spec.p2 ? 'oreca' : id==='formB' ? 'f2' : family);

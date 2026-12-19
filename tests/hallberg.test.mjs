@@ -7,7 +7,7 @@ import { terrainGrid, keepTree, roadLight } from '../src/render/hallbergLandscap
 import { markHallbergApron } from '../src/render/hallbergPits.js';
 import { Race, SUBSTEP } from '../src/sim/race.js';
 import { AIDriver } from '../src/sim/ai.js';
-import { resolveSessionTime } from '../src/options.js';
+import { conditionsFor } from '../src/sim/conditions.js';
 
 const circuit = buildTrack(TRACKS.find(t => t.id === 'hallberg'));
 
@@ -55,7 +55,8 @@ test('the circuit picker offers one Hallberg and old comparison links select it'
   assert.equal(T.name, 'Hallberg Waldring');
   assert.ok(Math.abs(T.length - 4889.745) < .1);
   assert.equal(T.width, 12.5);
-  assert.equal(T.def.time, 'overcast');
+  assert.equal(T.def.time, 'midday');
+  assert.equal(conditionsFor(T.def).weather, 'cloudy');
   assert.deepEqual(T.sectors, [0, 1416, 2982].map(s => Math.round(s / T.ds)));
 });
 
@@ -72,14 +73,13 @@ test('T14 and T15 form one sweeping left around the shorter pit road', () => {
 
 test('Hallberg keeps its overcast default and remembers night lighting through rain', () => {
   const { def } = circuit;
-  assert.deepEqual(def.timeOptions.map(o => o.value), ['overcast', 'night']);
-  assert.equal(resolveSessionTime(def), 'overcast');
-  assert.equal(resolveSessionTime(def, { trackTimes: { ardennes: 'night' } }), 'overcast');
+  assert.equal(conditionsFor(def).time, 'midday');
+  assert.equal(conditionsFor(def, { trackTimes: { ardennes: 'night' } }).time, 'midday');
   const trackTimes = { hallberg: 'night' };
   for (const weather of ['dry', 'wet', 'raining', 'drying']) {
-    assert.equal(resolveSessionTime(def, { trackTimes, weather }), 'night');
+    assert.equal(conditionsFor(def, { trackTimes, weather }).time, 'night');
   }
-  assert.equal(resolveSessionTime(def, { trackTimes, time: 'sunset' }), 'sunset');
+  assert.equal(conditionsFor(def, { trackTimes, time: 'sunset' }).time, 'sunset');
 });
 
 test('Hallberg floodlights cover the main straight and fade to dark between spectator areas', () => {

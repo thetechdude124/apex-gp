@@ -44,8 +44,68 @@ export const TIMES = {
     tint: [0.075, 0.095, 0.13], cloud: [0.3, 0.1, 0.12, 0.17], mount: [0.006, 0.009, 0.016], mountLit: [0.022, 0.03, 0.045],
   },
 };
-// the same night under rain cloud: no stars, a dimmer and softer moon
-TIMES.nightrain = { ...TIMES.night, stars: 0, sun: 0.3, cover: 0.86, soft: 0.3, shadowR: 5 };
+const sunrise = {
+  ...TIMES.sunset, elev: 7, sun: 3.3, hemi: .42, exposure: 1.04, glow: 1.3,
+  sunCol: [1, .65, .48], zen: [.069, .126, .33], hor: [.88, .45, .4],
+  fog: [.64, .43, .46], fogD: .00046, tint: [.78, .63, .63],
+  cLit: [1.06, .7, .64], cShade: [.29, .23, .38],
+};
+const morning = {
+  ...TIMES.day, elev: 25, sun: 4, hemi: .68, exposure: .76, glow: .81,
+  sunCol: [1, .88, .71], hor: [.75, .73, .75], fog: [.68, .72, .8], fogD: .00042,
+};
+const afternoon = {
+  ...TIMES.day, elev: 29, sun: 4.45, hemi: .56, exposure: .74, glow: .82,
+  sunCol: [1, .83, .62], tint: [.85, .78, .65], hor: [.8, .7, .6], fog: [.69, .66, .6],
+};
+
+const lerp = THREE.MathUtils.lerp;
+const smooth = THREE.MathUtils.smoothstep;
+const blend = (x, y, t) => x.map((v, i) => lerp(v, y[i], t));
+const scale = (x, k) => x.map(v => v * k);
+
+// Preserve the circuit's own noon light and moonlit rig. Cloud cover
+// attenuates that light, so dawn rain and evening rain retain their colours.
+export function skyAt({ dayPhase, clouds, rain, wetness }, day = TIMES.day, night = TIMES.night) {
+  const frames = [sunrise, morning, day, afternoon, TIMES.sunset, night];
+  const i = Math.floor(dayPhase) % 6, t = dayPhase % 1;
+  const a = frames[i], b = frames[(i + 1) % 6];
+  const dark = i === 5 ? 1 - t : i === 4 ? t : 0;
+  const lamps = smooth(dark, .22, .8);
+  const shade = smooth(clouds, .2, .94);
+  const grey = shade * (1 - dark) * (.63 + .24 * smooth(lerp(a.elev, b.elev, t), 10, 32));
+  const gloom = Math.max(wetness * .4, rain);
+  const light = { night: dark > .5, dark, lamps, floodlit: !!night.floodlit && dark > .5 };
+  for (const k of ['sun', 'hemi', 'exposure', 'env', 'elev', 'fogD', 'shadowR', 'glow']) light[k] = lerp(a[k], b[k], t);
+  for (const k of ['zen', 'hor', 'fog', 'tint', 'cLit', 'cShade', 'mount', 'mountLit', 'sunCol']) {
+    const clear = blend(a[k], b[k], t);
+    light[k] = scale(blend(clear, TIMES.overcast[k], grey), 1 - gloom * .19);
+  }
+  const az = day.az;
+  light.az = az + (i + t - 2) * 47;
+  light.disc = 26;
+  if (i === 4 || i === 5) {
+    // Let the sun dip below the horizon and fade before bringing the
+    // moon into view. Both use the same shadow-casting directional light.
+    const edge = i === 4 ? TIMES.sunset : sunrise;
+    const moon = smooth(dark, .48, 1), dusk = smooth(dark, 0, .55);
+    light.az = lerp(az + (i === 4 ? 1 : -1) * (94 + 12 * dusk), night.az, moon);
+    light.elev = edge.elev * (1 - dusk) + night.elev * moon;
+    light.sun = edge.sun * (1 - dusk) + night.sun * moon;
+    light.disc = 26 * (1 - dusk) + night.disc * moon;
+    light.glow *= 1 - .7 * Math.sin(Math.PI * dark);
+  }
+  light.stars = night.stars * dark * dark * (1 - shade);
+  light.sun *= (1 - .78 * shade) * (1 - .35 * gloom);
+  light.disc *= 1 - shade;
+  light.glow *= 1 - .85 * shade;
+  light.hemi *= 1 + .14 * shade;
+  light.exposure = lerp(light.exposure, 1.02, shade * .72);
+  light.fogD *= 1 + .3 * shade + .85 * gloom;
+  light.cover = .025 + .935 * clouds;
+  light.soft = lerp(.085, .22, shade);
+  return light;
+}
 
 // ---------------------------------------------------------------- noise
 function fbmLayer(S, octaves, seed) {
@@ -173,7 +233,7 @@ function fbm1(x, y) {
 
 // ---------------------------------------------------------------- build
 // Stadium illumination and suspended dust over the Sakhir plateau.
-function desertTime(time) {
+export function desertTime(time) {
   if (time === TIMES.day) return {
     ...time, elev: 43, az: 224, cover: 0.12, soft: 0.13, fogD: 0.00078,
     fog: [0.69, 0.65, 0.58], hor: [0.82, 0.8, 0.74], zen: [0.065, 0.225, 0.49],
@@ -184,14 +244,14 @@ function desertTime(time) {
     ...time, floodlit: true, stars: time.stars * 0.42, disc: 1.4,
     elev: 64, az: 158, sun: 0.85, sunCol: [0.88, 0.93, 1], hemi: 0.32, env: 0.68, exposure: 1.0,
     zen: [0.001, 0.003, 0.01], hor: [0.042, 0.036, 0.052], glow: 0.12,
-    cover: time === TIMES.nightrain ? 0.85 : 0.1, soft: 0.18,
-    fog: [0.022, 0.02, 0.032], fogD: time === TIMES.nightrain ? 0.0014 : 0.00086,
+    cover: .1, soft: .18,
+    fog: [0.022, 0.02, 0.032], fogD: .00086,
     shadowR: 3.2, tint: [0.16, 0.16, 0.18],
   };
 }
 
 export function buildAtmosphere(scene, renderer, { time, sandy = false, floodlit = false }) {
-  const active = floodlit ? desertTime(time) : time;
+  const active = time;
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - active.elev), THREE.MathUtils.degToRad(active.az));
   const sky = skyDome(active, sunDir, active.disc ?? 26);
   scene.add(sky);
@@ -274,9 +334,41 @@ export function buildAtmosphere(scene, renderer, { time, sandy = false, floodlit
   const upV = new THREE.Vector3().crossVectors(sunDir, right).normalize();
   const snapped = new THREE.Vector3();
   let clock = 0, lastT = performance.now();
+  const ridges = [], axis = new THREE.Vector3(0, 1, 0), temp = new THREE.Color();
+  const brightness = t => .03 + t.hor[1] + .3 * t.zen[1] + .04 * t.sun;
+  const baseBrightness = brightness(active);
+  const skyColor = sky.material.uniforms;
+  const white = new THREE.Color(.86, .87, .94);
 
   return {
     sky, sun, hemi, envRT, sunDir, fogColor: fogC, time: active,
+    setLight(light) {
+      sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - light.elev), THREE.MathUtils.degToRad(light.az));
+      right.crossVectors(axis, sunDir).normalize();
+      upV.crossVectors(sunDir, right).normalize();
+      const u = skyColor;
+      u.uSun.value.copy(sunDir);
+      u.uZen.value.fromArray(light.zen); u.uHor.value.fromArray(light.hor);
+      u.uGnd.value.fromArray(light.fog).multiplyScalar(.75);
+      u.uSunCol.value.fromArray(light.sunCol);
+      u.uCLit.value.fromArray(light.cLit); u.uCShade.value.fromArray(light.cShade);
+      u.uLo.value = .5 + (.5 - light.cover) * .4; u.uSoft.value = light.soft;
+      u.uGlow.value = light.glow; u.uDisc.value = light.disc; u.uStars.value = light.stars;
+      sun.color.copy(u.uSunCol.value); sun.intensity = light.sun;
+      hemi.intensity = light.hemi;
+      const fill = hemi.color.copy(u.uZen.value).lerp(u.uHor.value, .6);
+      fill.multiplyScalar(1 / Math.max(fill.r, fill.g, fill.b));
+      if (floodlit) fill.lerp(white, light.lamps);
+      scene.fog.density = light.fogD;
+      scene.fog.color.fromArray(light.fog);
+      renderer.toneMappingExposure = light.exposure;
+      // Low quality uses a baked reflection. Higher presets already have
+      // a travelling probe capturing the live sky, even through a change.
+      scene.environmentIntensity = light.env * (scene.environment === envRT.texture ? brightness(light) / baseBrightness : 1);
+      temp.copy(scene.fog.color);
+      temp.setRGB(temp.r / fogC.r, temp.g / fogC.g, temp.b / fogC.b);
+      for (const mat of ridges) mat.color.copy(temp);
+    },
     followSun(target) {
       const texel = (2 * HALF) / sun.shadow.mapSize.x;
       const a = Math.round(target.dot(right) / texel) * texel, b = Math.round(target.dot(upV) / texel) * texel, c = target.dot(sunDir);
@@ -342,6 +434,7 @@ export function buildAtmosphere(scene, renderer, { time, sandy = false, floodlit
       // far ring first, so nearer ridges draw over it without needing depth precision out there
       geos.reverse().forEach((g, k) => {
         const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+        ridges.push(mesh.material);
         mesh.renderOrder = -6 + k;
         mesh.frustumCulled = false;
         root.add(mesh);

@@ -104,12 +104,12 @@ export function floodlights(root, T, mats, night, heightAt, clear, bridges, pave
     });
     const lights = [0, 1].map(() => new THREE.PointLight(0xedf4ff, 0, 74));
     root.add(...lights);
-    root.userData.updateFloodlights = s => {
+    root.userData.updateFloodlights = (s, level = 1) => {
       const f = s / step, start = Math.floor(f);
       for (let i = start; i <= start + 1; i++) {
         const lamp = lights[i & 1], src = pools[((i % count) + count) % count];
         lamp.position.copy(src.position);
-        lamp.intensity = src.intensity * (1 - smooth(Math.abs(f - i), 0.45, 1));
+        lamp.intensity = level * src.intensity * (1 - smooth(Math.abs(f - i), 0.45, 1));
       }
     };
     if (pavement?.venue && pavement.surfaces) {

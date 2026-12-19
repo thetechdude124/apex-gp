@@ -260,9 +260,5 @@ export const ardennes = {
     boxes: Array.from({ length: 10 }, (_, k) => -148 + 26 * k),
   },
   stands: [],
-  scenery: 'ardennes', time: 'day', timeLabel: 'Ardennes',
-  timeOptions: [
-    { value: 'day', label: 'Day', detail: 'Ardennes sun', icon: '☀' },
-    { value: 'night', label: 'Night', detail: '24h endurance', icon: '☽' },
-  ],
+  scenery: 'ardennes', time: 'day',
 };

@@ -95,7 +95,9 @@ test('requests use current strategy, credible gaps or position, even during rout
   assert.match(calls.at(-1), /behind_X gap_6 pen_carry_\d$/);
   race.pitRule = 'required'; tick(6, true);
   assert.match(calls.at(-1), /^box_last_\d$/);
-  race.weatherPlan = 'raining'; race.changing = true; tick(6, true);
+  race.weatherPlan = 'raining'; race.changing = true; race.rain = .1; tick(6, true);
+  assert.doesNotMatch(calls.at(-1), /^rain_box/);
+  race.wetness = .76; tick(6, true);
   assert.match(calls.at(-1), /^rain_box_\d$/);
   race.pitRule = 'off'; a.retired = true; b.finishedAt = race.time;
   tick(6, true);

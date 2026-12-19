@@ -24,6 +24,7 @@ function flares(root, lamps) {
   geo.setAttribute('aim', new THREE.InstancedBufferAttribute(new Float32Array(lamps.flatMap(l => l.aim)), 3));
   geo.instanceCount = lamps.length;
   const mat = new THREE.ShaderMaterial({
+    uniforms: { uNight: root.userData.nightLevel ?? { value: 1 } },
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     vertexShader: `
       attribute vec3 centre, aim;
@@ -38,13 +39,14 @@ function flares(root, lamps) {
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
+      uniform float uNight;
       varying vec2 vP; varying float vIntensity;
       void main(){
         float r = length(vP);
         float bloom = .14 * exp(-r * 4.) + .46 * exp(-r * 11.);
         float ray = exp(-abs(vP.y) * 93.) * .24 + exp(-abs(vP.x) * 60.) * .09;
         float alpha = (bloom + ray) * (1. - smoothstep(.2, 1., r)) * vIntensity;
-        gl_FragColor = vec4(.76,.87,1.,alpha);
+        gl_FragColor = vec4(.76,.87,1.,alpha * uNight);
       }`,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -56,6 +58,7 @@ function flares(root, lamps) {
 // Masts and roof-mounted banks share a lens texture and a single flare draw.
 export function floodlightBatch(B, mats, night) {
   const lights = [], lamp = bank(night);
+  lamp.userData.floodlamp = night;
   const silver = lin('#bfc5c8'), grey = lin('#414751'), zinc = lin('#8b9397');
   function mast(T, i, side, d, x, ground, z) {
     const m = new THREE.Matrix4().makeRotationY(Math.atan2(T.ty[i], T.tx[i]) + (side < 0 ? Math.PI : 0) - side * 0.31);

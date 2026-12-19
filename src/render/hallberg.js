@@ -70,12 +70,12 @@ function localLights(root, T) {
   });
   const lights = [0, 1].map(() => new THREE.PointLight(0xe8f0ff, 0, 68));
   root.add(...lights);
-  root.userData.updateFloodlights = s => {
+  root.userData.updateFloodlights = (s, level = 1) => {
     const f = s / step, start = Math.floor(f);
     for (let i = start; i <= start + 1; i++) {
       const lamp = lights[i & 1], source = sources[(i + count) % count];
       lamp.position.copy(source.position);
-      lamp.intensity = source.intensity * (1 - smooth(Math.abs(f - i), .45, 1));
+      lamp.intensity = level * source.intensity * (1 - smooth(Math.abs(f - i), .45, 1));
     }
   };
 }

@@ -65,7 +65,7 @@ export class AIDriver {
     // Speed profiles for a low and a high tyre-grip level, built once; the profile we drive to is a
     // blend of the two for the grip the tyres have right now (compound x wear), so worn tyres mean
     // earlier braking and lower corner speeds without recomputing anything mid-race.
-    [this.gLo, this.gHi] = G_RANGE[race.weatherPlan === 'raining' || race.weatherPlan === 'drying' ? 'mixed' : race.wet ? 'wet' : 'dry'];
+    [this.gLo, this.gHi] = G_RANGE[race.forecast.mixed ? 'mixed' : race.wet ? 'wet' : 'dry'];
     this.profLo = race.profileFor(this.skill, this.brakeEffort, this.gLo, entry.body.p);
     this.profHi = race.profileFor(this.skill, this.brakeEffort, this.gHi, entry.body.p);
     const n = race.T.N;
@@ -425,7 +425,7 @@ export class AIDriver {
     if (e.losing != null) { const t = R.time - e.losing; return { throttle: t < 0.5 ? 1 : 0, brake: t < 0.5 ? 0 : 1, steer: t < 0.9 ? e.loseSide : -e.loseSide * 0.4, ers: false, drs: false }; }
     // tyres: a worn or harder set has less grip, so use the speed profile for the grip we have
     // (in the rain everyone leaves a margin: kerbs and paint are treacherous and the profile cannot see them)
-    const gNow = body.gripMul * tyreGrip(body.tyreWear) * (R.wet ? 0.965 : 1);
+    const gNow = body.gripMul * tyreGrip(body.tyreWear) * (1 - .035 * R.wetness);
     if (Math.abs(gNow - this.gq) > 0.004) this.setGrip(gNow);
     // reaction time at the start
     if (R.mode === 'race' && R.raceStart != null && R.time - R.raceStart < this.startDelay) return { throttle: 0, brake: 1, steer: 0, hold: true, ers: false, drs: false };
@@ -553,7 +553,7 @@ export class AIDriver {
     }
     vt *= this.form * (1 + this.drive);
     if (hairpin && Math.abs(this.u) > .15) vt = Math.min(vt, this.vAt(0, (e.idx + look) % N));
-    if (R.wet && T.wetPace) vt *= T.wetPace[e.idx];
+    if (R.wetness && T.wetPace) vt *= 1 + (T.wetPace[e.idx] - 1) * R.wetness;
     // first lap in the rain, in the pack: nobody can see and nobody can stop, so everyone is careful
     if (R.wet && e.lap <= 1 && this.ahead && this.aheadGap < 40 && kap > 1 / 400) vt *= 0.95;
     if (this.dive && this.vAt(this.u, (e.idx + 10) % N) < v - 1) vt *= 1 + 0.075 * this.dive;

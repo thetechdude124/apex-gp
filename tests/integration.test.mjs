@@ -54,6 +54,7 @@ test('a replay plays back the weather and the tyre slip of the moment', () => {
   const race = { entries: [e], time: 0, T: { ds: 4 }, wetness: 0, rain: 0 }, rec = new Recorder(1);
   for (let i = 0; i < 90; i++) {
     race.time = i / 30; race.wetness = i / 90; race.rain = i < 45 ? 0 : 1;
+    race.dayPhase = 5 + i / 45; race.clouds = i / 90;
     body.lockF = i >= 30 && i < 60; body.spinR = i >= 60; body.slideF = i >= 30 && i < 60 ? 1 : 0; body.slideR = i >= 60 ? .66 : 0; body.gear = i < 60 ? 8 : -1;
     rec.sample(race, 1 / 30);
   }
@@ -65,6 +66,7 @@ test('a replay plays back the weather and the tyre slip of the moment', () => {
   assert.deepEqual([body.lockF, body.spinR, body.slideF, body.slideR, body.gear], [true, false, 1, 0, 8]);
   rec.apply(race, 70 / 30, 1 / 60);
   assert.ok(race.rain === 1 && Math.abs(race.wetness - 70 / 90) < 1e-6);
+  assert.ok(Math.abs(race.clouds - 70 / 90) < 1e-6 && Math.abs(race.dayPhase - (5 + 70 / 45)) < 1e-6);
   assert.deepEqual([body.lockF, body.spinR, body.slideF, body.gear], [false, true, 0, -1]);
   assert.ok(Math.abs(body.slideR - 2 / 3) < 1e-9);
 });

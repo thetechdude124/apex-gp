@@ -25,7 +25,7 @@ function snap(obj, skip) {
 }
 function put(obj, s) { for (const k in s) { const c = cloneVal(s[k]); obj[k] = c === SKIP ? s[k] : c; } }
 
-const RACE_SKIP = new Set(['T', 'opts', 'profiles', 'entries', 'player', 'order', 'finishOrder', 'bestBy', '_human', '_exitLine', '_pa', '_pb', 'boxTeams', 'surf', 'hazardCars', 'damageModel']);
+const RACE_SKIP = new Set(['T', 'opts', 'forecast', 'damp', 'profiles', 'entries', 'player', 'order', 'finishOrder', 'bestBy', '_human', '_exitLine', '_pa', '_pb', 'boxTeams', 'surf', 'hazardCars', 'damageModel']);
 const ENTRY_SKIP = new Set(['body', 'ai', 'pr', 'input', 'surfF', 'surfR', 'bF', 'bR']);
 const BODY_SKIP = new Set(['p']);
 const AI_SKIP = new Set(['e', 'race', 'prof', 'profLo', 'profHi', 'near', 'ahead', 'corner']);
@@ -49,6 +49,7 @@ export function restoreSnapshot(race, s) {
   // every physics step, in V8's slow dictionary mode).
   for (const k of Object.keys(race)) if (!RACE_SKIP.has(k) && !(k in s.race) && cloneVal(race[k]) !== SKIP) race[k] = undefined;
   put(race, s.race);
+  race.updateSurface();
   const byId = (id) => race.entries[id];
   race.finishOrder = s.finishOrder.map(byId);
   if (s.order) race.order = s.order.map(byId);

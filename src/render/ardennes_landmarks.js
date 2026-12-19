@@ -491,6 +491,7 @@ export function buildArdennesLandmarks(root, T, { heightAt, night = false } = {}
         fog: true,
         toneMapped: false,
       });
+      hm.userData.nightHalo = true;
       const halos = new THREE.Points(hg, hm);
       halos.renderOrder = 6;
       halos.frustumCulled = false;

@@ -2,6 +2,8 @@
 // choose the circuit and start the race for everyone.
 import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
 import { GRID_SIZE, defaultOpponents, roomRivals } from './sim/grid.js';
+import { createSchedule, conditionOptions } from './conditionPicker.js';
+import { conditionsFor, TIMES_OF_DAY, WEATHER } from './sim/conditions.js';
 import { createRivalPicker } from './rivalPicker.js';
 import { cleanCode, supported, MAX_PLAYERS } from './net/session.js';
 import { platform } from './platform.js?v=64';
@@ -58,9 +60,10 @@ export class Lobby {
             <div><h3>Drivers <span id="lCount"></span></h3><div id="lPlayers"></div></div>
             <div class="lset"><h3>Race <span id="lWho"></span></h3>
               <label>Circuit<select id="lTrack">${api.tracks.map((t) => opt(t.id, t.name)).join('')}</select></label>
-              <label id="lTimeL" class="hidden">Lighting<select id="lTime"></select></label>
+              <label>Time of day<select id="lTime">${conditionOptions(TIMES_OF_DAY)}</select></label>
               <label>Laps<input type="number" id="lLaps" min="1" max="50"></label>
-              <label>Weather<select id="lWeather">${opt('random', 'Random')}${opt('dry', 'Dry')}${opt('changing', 'Changeable')}${opt('wet', 'Rain all race')}</select></label>
+              <label class="full">Weather<select id="lWeather">${conditionOptions(WEATHER)}</select></label>
+              <div class="schedule" id="lSchedule"></div>
               <label>Car class rule<select id="lField">${opt('mixed', 'Each driver chooses')}${opt('single', 'Lock to host’s class')}</select></label>
               <label>Computer drivers<select id="lAi">${opt('auto', 'Auto')}${opt('full', `Fill the grid (${GRID_SIZE} cars)`)}${opt('custom', 'Choose by car')}${opt('none', 'None: friends only')}</select></label>
               <div id="lRivals" hidden></div>
@@ -79,6 +82,7 @@ export class Lobby {
       </div>`;
     const q = (id) => this.el.querySelector('#' + id);
     this.q = q;
+    this.updateSchedule = createSchedule(q('lSchedule'), patch => this.net.setCfg(patch));
     this.updateRivals = createRivalPicker(q('lRivals'), rivalCounts => this.net.setCfg({ rivalCounts }));
     q('lClose').onclick = () => this.close();
     q('lName').oninput = () => { api.setName(q('lName').value); this.net.setProfile(api.profile()); };
@@ -99,7 +103,7 @@ export class Lobby {
         const el = q(id), v = key === 'laps' ? Math.max(1, Math.min(50, Math.round(+el.value) || 1)) : key === 'diff' ? +el.value : el.value;
         if (key === 'track') {
           const def = api.tracks.find((t) => t.id === v);
-          this.net.setCfg({ track: v, time: def?.timeOptions ? def.time : '' });
+          this.net.setCfg({ track: v, ...api.trackConditions(def, this.net.cfg.laps) });
           return;
         }
         if (key === 'fieldType' && v === 'single' && this.net.cfg.ai === 'custom') {
@@ -274,27 +278,13 @@ export class Lobby {
     }
     const c = net.cfg || {}, host = net.isHost, hostName = hostDriver?.name || 'the host';
     q('lWho').textContent = host ? '· you choose' : `· chosen by ${hostName}`;
-    for (const [id, key] of [['lField', 'fieldType'], ['lTrack', 'track'], ['lLaps', 'laps'], ['lWeather', 'weather'], ['lAi', 'ai'], ['lDiff', 'diff']]) {
+    for (const [id, key] of [['lField', 'fieldType'], ['lTrack', 'track'], ['lTime', 'time'], ['lLaps', 'laps'], ['lWeather', 'weather'], ['lAi', 'ai'], ['lDiff', 'diff']]) {
       const el = q(id);
       el.disabled = !host;
       if (document.activeElement !== el && c[key] !== undefined) el.value = c[key];
     }
     const trackDef = this.api.tracks.find((t) => t.id === c.track);
-    const timeOpts = trackDef?.timeOptions;
-    const timeL = q('lTimeL'), timeSel = q('lTime');
-    if (timeOpts && timeOpts.length) {
-      timeL.classList.remove('hidden');
-      const sig = `${trackDef.id}:${timeOpts.map((o) => o.value).join(',')}`;
-      if (timeSel.dataset.opts !== sig) {
-        timeSel.innerHTML = timeOpts.map((o) => `<option value="${o.value}">${o.label}${o.detail ? ` (${o.detail})` : ''}</option>`).join('');
-        timeSel.dataset.opts = sig;
-      }
-      timeSel.disabled = !host;
-      const chosen = timeOpts.some((o) => o.value === c.time) ? c.time : (trackDef.time || timeOpts[0].value);
-      if (document.activeElement !== timeSel) timeSel.value = chosen;
-    } else {
-      timeL.classList.add('hidden');
-    }
+    if (trackDef) this.updateSchedule(conditionsFor(trackDef, c), c.laps, host);
     q('lDiffV').textContent = c.diff ?? '';
     q('lDiffL').style.display = c.ai === 'none' ? 'none' : '';
     const custom = q('lAi').querySelector('[value="custom"]');

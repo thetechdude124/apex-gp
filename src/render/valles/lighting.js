@@ -30,11 +30,12 @@ function lightSurfaces(root,banks) {
     mat.onBeforeCompile=(sh,renderer)=>{
       compile.call(mat,sh,renderer);
       sh.uniforms.floodMap={value:map};
+      sh.uniforms.nightLevel=root.userData.nightLevel ?? {value:1};
       sh.vertexShader='varying vec3 floodUV;\n'+sh.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         vec3 worldMetres=cameraPosition+(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;
         floodUV=vec3(worldMetres.xz/${mapSpan}.+.5,worldMetres.y);`);
-      sh.fragmentShader='varying vec3 floodUV; uniform sampler2D floodMap;\n'+sh.fragmentShader
+      sh.fragmentShader='varying vec3 floodUV; uniform sampler2D floodMap; uniform float nightLevel;\n'+sh.fragmentShader
         .replace('#include <emissivemap_fragment>',`
           #include <emissivemap_fragment>
           vec3 lamp=texture2D(floodMap,floodUV.xy).rgb;
@@ -42,7 +43,7 @@ function lightSurfaces(root,banks) {
           vec3 cool=vec3(.81,.91,1.)*lamp.r*(1.-smoothstep(3.,18.,h));
           vec3 warm=vec3(1.,.91,.74)*lamp.g*(1.-smoothstep(2.,6.,h));
           float up=dot(normal,viewMatrix[1].xyz);
-          totalEmissiveRadiance+=2.*diffuseColor.rgb*(cool+warm)*(.37+.63*max(0.,up));`);
+          totalEmissiveRadiance+=nightLevel*2.*diffuseColor.rgb*(cool+warm)*(.37+.63*max(0.,up));`);
     };
   });
 }

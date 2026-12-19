@@ -8,7 +8,8 @@ import { buildTrack } from '../src/sim/trackgen.js';
 import { carParams, CLASSES, VEHICLES, rivalVehicle, roomVehicle } from '../src/sim/vehicles.js';
 import { takeSnapshot, restoreSnapshot } from '../src/sim/snapshot.js';
 import { cleanProfile } from '../src/net/session.js';
-import { cfg, resolveSessionTime } from '../src/options.js';
+import { cfg } from '../src/options.js';
+import { conditionsFor } from '../src/sim/conditions.js';
 import { prefs } from '../src/prefs.js';
 
 const T = buildTrack(TRACKS[0]);
@@ -261,16 +262,15 @@ test('Santerno preserves lap length, corner elevations and the main-straight DRS
   assert.ok(track.drs[0].start > track.drs[0].end);
 });
 
-test('Ardennes preserves 7.004 km scale, 102 m elevation, multi-type kerbs, banking, dual DRS, clean pit lane, and Day/Night lighting options', () => {
+test('Ardennes preserves 7.004 km scale, 102 m elevation, multi-type kerbs, banking, dual DRS, clean pit lane, and lighting preferences', () => {
   const def = TRACKS.find(t => t.id === 'ardennes');
   assert.ok(def, 'ardennes track should be registered');
   assert.equal(def.time, 'day');
-  assert.deepEqual(def.timeOptions.map(o => o.value), ['day', 'night']);
-  assert.equal(resolveSessionTime(def, { weather: 'dry' }), 'day');
-  assert.equal(resolveSessionTime(def, { weather: 'wet' }), 'overcast');
-  assert.equal(resolveSessionTime(def, { trackTimes: { ardennes: 'night' }, weather: 'dry' }), 'night');
-  assert.equal(resolveSessionTime(def, { trackTimes: { ardennes: 'night' }, weather: 'wet' }), 'night');
-  assert.equal(resolveSessionTime(def, { time: 'sunset', trackTimes: { ardennes: 'night' }, weather: 'dry' }), 'sunset');
+  assert.equal(conditionsFor(def, { weather: 'dry' }).time, 'midday');
+  assert.equal(conditionsFor(def, { weather: 'wet' }).time, 'midday');
+  assert.equal(conditionsFor(def, { trackTimes: { ardennes: 'night' }, weather: 'dry' }).time, 'night');
+  assert.equal(conditionsFor(def, { trackTimes: { ardennes: 'night' }, weather: 'wet' }).time, 'night');
+  assert.equal(conditionsFor(def, { time: 'sunset', trackTimes: { ardennes: 'night' }, weather: 'dry' }).time, 'sunset');
 
   const ardennes = buildTrack(def);
   assert.ok(Math.abs(ardennes.length - 7004) < 0.5);
@@ -369,19 +369,18 @@ test('Styria Ring Styria preserves 4.318 km scale, ~65 m Styrian elevation, mult
   assert.ok(e.exitLane && Math.abs(e.s - P.lim1) < .5, 'controls return before the T1 exit road');
 });
 
-test('Dunes International Circuit preserves 5.412 km scale, desert elevation, off-camber T10, 3 DRS zones, multi-type kerbs, clean pit lane, and Night/Day lighting options', () => {
+test('Dunes International Circuit preserves 5.412 km scale, desert elevation, off-camber T10, 3 DRS zones, multi-type kerbs, clean pit lane, and lighting preferences', () => {
   const def = TRACKS.find(t => t.id === 'dunes');
   assert.ok(def, 'dunes track should be registered');
   assert.equal(def.floodlit, true);
   assert.equal(def.time, 'night');
-  assert.deepEqual(def.timeOptions.map(o => o.value), ['night', 'day']);
 
   // Night / Day session lighting resolution & wet-weather interaction
-  assert.equal(resolveSessionTime(def, { weather: 'dry' }), 'night');
-  assert.equal(resolveSessionTime(def, { weather: 'wet' }), 'night');
-  assert.equal(resolveSessionTime(def, { trackTimes: { dunes: 'day' }, weather: 'dry' }), 'day');
-  assert.equal(resolveSessionTime(def, { trackTimes: { dunes: 'day' }, weather: 'wet' }), 'overcast');
-  assert.equal(resolveSessionTime(def, { time: 'sunset', trackTimes: { dunes: 'night' }, weather: 'dry' }), 'sunset');
+  assert.equal(conditionsFor(def, { weather: 'dry' }).time, 'night');
+  assert.equal(conditionsFor(def, { weather: 'wet' }).time, 'night');
+  assert.equal(conditionsFor(def, { trackTimes: { dunes: 'day' }, weather: 'dry' }).time, 'midday');
+  assert.equal(conditionsFor(def, { trackTimes: { dunes: 'day' }, weather: 'wet' }).time, 'midday');
+  assert.equal(conditionsFor(def, { time: 'sunset', trackTimes: { dunes: 'night' }, weather: 'dry' }).time, 'sunset');
 
   const bah = buildTrack(def);
   assert.ok(Math.abs(bah.length - 5412) < 0.5, `expected 5412 m, got ${bah.length}`);
@@ -509,17 +508,18 @@ test('Sakhir relief loads the car through dips and resolves each wheel over the 
   assert.equal(r.axleSurface(e, 'bF', start, T.halfWidth[start], 1.6).kerb, 1);
 });
 
-test('changeable weather starts partway through a one-lap race or an open time trial', () => {
+test('a short race stays fixed and an open time trial with a legacy front waits three laps', () => {
   for (const mode of ['race', 'trial']) {
     const r = raceWith({ laps: 1, mode, weather: 'raining', changeAt: 0.4 });
     if (mode === 'race') runLights(r);
     r.updatePositions();
-    r.weatherUpdate(0.1);
-    assert.equal(r.changing, false);
     r.player.dist = 1.85 * T.length;
-    r.weatherUpdate(0.1);
-    assert.equal(r.changing, true);
-    assert.ok(r.rain > 0);
+    r.weatherUpdate(.1);
+    assert.equal(r.changing, false);
+    r.player.dist = 4.1 * T.length;
+    r.weatherUpdate(.1);
+    assert.equal(r.changing, mode === 'trial');
+    assert.equal(r.rain > 0, mode === 'trial');
   }
 });
 

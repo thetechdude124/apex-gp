@@ -55,7 +55,7 @@ export function buildHeadlights(scene, cars, { pool = 4, floodlit = false } = {}
   const order = rigs.slice();
 
   return {
-    update(camera, playerMesh) {
+    update(camera, playerMesh, level = 1) {
       for (const r of rigs) {
         const m = r.c.mesh;
         _f.set(1, 0, 0).applyQuaternion(m.quaternion);
@@ -67,9 +67,9 @@ export function buildHeadlights(scene, cars, { pool = 4, floodlit = false } = {}
         // The Dallara has no headlamps. Retain the night driving light for visibility.
         const show = m.userData.vehicle === 'formB' ? 0 : THREE.MathUtils.smoothstep(facing, 0.02, 0.45)
           * THREE.MathUtils.smoothstep(forward, r.at[0], r.at[0] + .35);
-        r.mat.opacity = show;
+        r.mat.opacity = show * level;
         const size = (r.closed ? 0.42 : 0.3) * (0.7 + 0.6 * show) * (1 + Math.min(dist, 260) * 0.012);
-        for (const sp of r.sprites) { sp.visible = show > 0.01; sp.scale.setScalar(size); }
+        for (const sp of r.sprites) { sp.visible = r.mat.opacity > 0.01; sp.scale.setScalar(size); }
         r.d = m === playerMesh ? -1 : m.position.distanceTo(playerMesh.position);
       }
       order.sort((a, b) => a.d - b.d);
@@ -79,7 +79,7 @@ export function buildHeadlights(scene, cars, { pool = 4, floodlit = false } = {}
         if (!r) { l.intensity = 0; continue; }
         const m = r.c.mesh, mine = r.d < 0;
         const k = mine ? 1 : THREE.MathUtils.clamp((cut - r.d) / 18, 0, 1);
-        l.intensity = (floodlit ? (mine ? 28 : 12) : (mine ? 72 : 24)) * k;
+        l.intensity = (floodlit ? (mine ? 28 : 12) : (mine ? 72 : 24)) * k * level;
         // The source sits well above the nose and looks down the road. A lamp at its true height meets
         // the tarmac at such a shallow angle that the road stays black while everything upright burns
         // out; from up here the road ahead is lit and the car's own bodywork stays behind the cone.

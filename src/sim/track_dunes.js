@@ -113,8 +113,4 @@ export const dunes = {
   ],
   palms: [[110, 440], [950, 1140], [2730, 3120], [4950, 5300]],
   scenery: 'sakhir', stands: [], floodlit: true, time: 'night',
-  timeOptions: [
-    { value: 'night', label: 'Night', detail: 'Floodlit', icon: '☽' },
-    { value: 'day', label: 'Day', detail: 'Desert sun', icon: '☀' },
-  ],
 };

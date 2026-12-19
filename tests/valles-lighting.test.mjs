@@ -1,19 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveSessionTime } from '../src/options.js';
+import { conditionsFor } from '../src/sim/conditions.js';
 import { valles } from '../src/sim/track_valles.js';
 import { length, timing } from '../src/sim/valles/layout.js';
 import { frame, offset, pitLane, verge } from '../src/sim/valles/surface.js';
 import { lightPlan, beamMap, mapSpan, resolution } from '../src/render/valles/lightplan.js';
 
 test('Valles defaults to day and keeps a selected night race under rain', () => {
-  assert.deepEqual(valles.timeOptions.map(o => o.value), ['day', 'night']);
-  assert.equal(resolveSessionTime(valles), 'day');
+  assert.equal(conditionsFor(valles).time, 'midday');
   const trackTimes = { valles: 'night' };
   for (const weather of ['dry', 'wet', 'raining', 'drying']) {
-    assert.equal(resolveSessionTime(valles, { trackTimes, weather }), 'night');
+    assert.equal(conditionsFor(valles, { trackTimes, weather }).time, 'night');
   }
-  assert.equal(resolveSessionTime(valles, { trackTimes, time: 'day' }), 'day');
+  assert.equal(conditionsFor(valles, { trackTimes, time: 'day' }).time, 'midday');
 });
 
 test('night towers clear the circuit and the two DRS straights have paired banks', () => {

@@ -5,6 +5,8 @@ import { EnvProbe } from './render/probe.js';
 import { TRACKS, OLD_TRACK_IDS, trackId } from './sim/tracks.js';
 import { VEHICLES, vehicleId, vehicleSlug, roomVehicle, CLASSES, SETUPS } from './sim/vehicles.js';
 import { GRID_SEATS, GRID_SIZE, buildGrid, byClass, classSlots, makeField, modelCounts, qualifyingGrid, rivalModels, roomRivals, shuffle } from './sim/grid.js';
+import { createConditionPicker } from './conditionPicker.js';
+import { conditionsFor, forecastFor, LABEL, period } from './sim/conditions.js';
 import { createRivalPicker } from './rivalPicker.js';
 import { createMomentPicker, showMomentResult } from './momentPicker.js';
 import { momentSettings, momentResult } from './sim/moments.js';
@@ -24,7 +26,7 @@ import { Mirror, MIRROR_PRESETS } from './render/mirror.js?v=52';
 import { Tutorial } from './tutorial.js';
 import { prefs, esc } from './prefs.js';
 import { bindings } from './bindings.js';
-import { Options, view, cfg, resolveSessionTime, AIDS } from './options.js';
+import { Options, view, cfg, AIDS } from './options.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
@@ -238,7 +240,7 @@ function updatePost(now) {
   const frozen = paused || podium || rewind || (replay && !replay.playing);
   // nearest cars first (the player's own always): the lens pass keeps them sharp and bends the air behind them
   fxCars.length = 0;
-  const dry = !world.weather, far = mode === 'TRACKSIDE' || !!showroom; // (a long lens: the cars it follows are far away)
+  const dry = race.rain < .02 && race.wetness < .1, far = mode === 'TRACKSIDE' || !!showroom; // (a long lens: the cars it follows are far away)
   for (const c of cars) {
     if (!c.mesh.visible || c.mesh.userData.rival?.group.visible === false) continue;
     const d = c.mesh.position.distanceToSquared(camera.position);
@@ -424,10 +426,6 @@ const tutorial = new Tutorial();
 const options = new Options(() => {
   syncGridSetup();
   applyLive();
-  if ($('time').value !== cfg.get('time')) {
-    $('time').value = cfg.get('time');
-    syncTrackTime();
-  }
 });
 
 // ---------------------------------------------------------------- menu
@@ -480,6 +478,7 @@ const updateRivals = createRivalPicker($('rivalCounts'), counts => {
   cfg.set('rivalCounts', counts);
   syncGridSetup();
 });
+const conditions = createConditionPicker();
 const openMoments = createMomentPicker($('moments'), moment => {
   audio.init();
   startSession(momentSettings(readSettings(), moment));
@@ -497,7 +496,7 @@ function syncGridSetup() {
   if (!$('rivalCounts').hidden) updateRivals(rivals, GRID_SIZE - 1, !field.rivalCounts);
   const total = `${rivals.length} rival${rivals.length === 1 ? '' : 's'}`;
   $('rivalTotal').textContent = rivals.length ? 'race ' + total : 'solo race';
-  $('setupSum').textContent = trial ? 'downforce, time of day' : field.mixed ? `Multi-class · ${rivals.length} AI` : 'grid, team, downforce';
+  conditions.show();
   goLabel(rivals.length);
 
   const position = $('gridPosition');
@@ -511,35 +510,6 @@ function syncGridSetup() {
   $('positionField').classList.toggle('hidden', trial || $('grid').value !== 'custom');
 }
 
-function weatherChoices() {
-  return Array.from($('weatherPool').querySelectorAll('input:checked'), el => el.value);
-}
-
-function syncTrackTime() {
-  const def = TRACKS.find((t) => t.id === selTrack);
-  const field = $('trackTimeField'), box = $('trackTimeOpts');
-  if (!field || !box) return;
-  const opts = def?.timeOptions;
-  if (!opts || !opts.length) { field.classList.add('hidden'); return; }
-  field.classList.remove('hidden');
-  $('trackTimeLegend').textContent = `${def.timeLabel || def.name.split(' ')[0]} lighting`;
-  // While a global override is in use, either circuit preset can be selected again.
-  const active = cfg.get('time') ? '' : resolveSessionTime(def, { trackTimes: cfg.get('trackTimes') });
-  box.innerHTML = opts.map((o) => {
-    const id = `trackTime-${def.id}-${o.value}`;
-    const chk = o.value === active ? ' checked' : '';
-    return `<input type="radio" name="trackTime" id="${id}" value="${o.value}" class="visually-hidden"${chk}><label for="${id}"><span aria-hidden="true">${o.icon || ''}</span>${o.label}${o.detail ? ` <small>· ${o.detail}</small>` : ''}</label>`;
-  }).join('');
-  box.onchange = (ev) => {
-    const val = ev.target?.value;
-    if (!val) return;
-    cfg.set('trackTimes', { ...(cfg.get('trackTimes') || {}), [def.id]: val });
-    // Clear any stale global time override so the chosen circuit lighting always applies immediately.
-    if (cfg.get('time')) cfg.set('time', '');
-    $('time').value = '';
-  };
-}
-
 function setupMenu() {
   const tracksEl = $('tracks'), previews = [], lengths = {};
   const showTrack = () => {
@@ -548,7 +518,7 @@ function setupMenu() {
     $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '') + ` · ${trackLevel(def.id)}`;
     $('tiBlurb').textContent = def.blurb;
     for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
-    syncTrackTime(); goLabel(); showHero(def.id);
+    conditions.show(def); goLabel(); showHero(def.id);
   };
   // The circuit's pictures behind the menu: two frames of a race there, changing every few seconds.
   // Two layers: the new picture fades in over the old one once it has loaded.
@@ -610,19 +580,17 @@ function setupMenu() {
     syncGhostVisibility();
   };
   syncGhostVisibility();
-  for (const id of ['team', 'laps', 'diff', 'grid', 'weather', 'vehicle', 'downforce', 'fieldType', 'time']) {
+  for (const id of ['team', 'laps', 'diff', 'grid', 'vehicle', 'downforce', 'fieldType']) {
     const el = $(id);
-    // (the weather choice is deliberately not remembered: every visit starts on Dry; and a
-    // remembered lap count from the short-lived 10-lap default is dropped once)
     if (id === 'laps' && !prefs.get('gfxAuto')) { prefs.set('gfxAuto', 1); cfg.reset(['quality']); } // Ultra was the default: everyone starts on AUTO once
     if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
     if (id === 'laps' && !prefs.get('pitsOn')) { prefs.set('pitsOn', 1); cfg.reset(['pits', 'pitAssist']); } // pit stops and pit assist are on for everyone once; a later choice is kept
     // (the Pro preset used to switch pit assist off with everything else: whoever is on that exact preset gets it back once)
     if (id === 'laps' && !prefs.get('pitAssistPro')) { prefs.set('pitAssistPro', 1); if (cfg.get('pitAssist') === 'off' && Object.entries(AIDS.pro).every(([k, v]) => cfg.get(k) === v)) cfg.reset(['pitAssist']); }
     if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
-    if (id !== 'weather') el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
+    el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
-    el.addEventListener('input', () => { if (id !== 'weather') cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); goLabel(); });
+    el.addEventListener('input', () => { cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); goLabel(); });
   }
   $('diffv').textContent = diffLabel($('diff').value);
   // The arrows, setup dropdown and lobby all select the same race car.
@@ -655,19 +623,17 @@ function setupMenu() {
     [...strip.children].forEach((b, i) => { const id = vehicleId(picker.options[i].value), src = previewUrl(id, readLivery(id)), im = b.firstChild; if (im.src !== src) im.src = src; b.classList.toggle('on', i === picker.selectedIndex); b.setAttribute('aria-selected', i === picker.selectedIndex); });
   };
   picker.addEventListener('input', showStrip); setTimeout(showStrip);
-  // laps, weather and rival skill as buttons on the panel; they drive the same controls as More options
+  // laps, starting grid and rival skill as buttons on the panel; they drive the same controls as More options
   const fire = (el) => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
   const showQuick = () => {
     const d = +$('diff').value, level = d < 15 ? 8 : d < 40 ? 30 : d < 65 ? 55 : d < 90 ? 80 : 100;
     $('qLapsV').textContent = clamp(+$('laps').value || 5, 1, 50);
     $('qDiff').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === level));
-    $('qWx').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('weather').value));
     $('qGrid').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('grid').value));
     $('quick').classList.toggle('trial', cfg.get('mode') === 'trial');
   };
   $('qLaps').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('laps').value = clamp((+$('laps').value || 5) + +b.dataset.d, 1, 50); fire($('laps')); }));
   $('qDiff').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('diff').value = b.dataset.v; fire($('diff')); }));
-  $('qWx').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('weather').value = b.dataset.v; fire($('weather')); }));
   $('qGrid').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('grid').value = b.dataset.v; fire($('grid')); }));
   $('setup').addEventListener('input', showQuick); $('setup').addEventListener('change', showQuick); $('mode').addEventListener('click', () => setTimeout(showQuick)); setTimeout(showQuick);
   picker.addEventListener('input', showCar);
@@ -679,14 +645,8 @@ function setupMenu() {
   showCar();
   $('setup').addEventListener('toggle', () => prefs.set('setupOpen', $('setup').open ? 1 : 0));
   $('setup').open = !!prefs.get('setupOpen') && innerHeight > 860;
-  $('time').addEventListener('input', syncTrackTime);
   $('grid').addEventListener('change', syncGridSetup);
   $('gridPosition').onchange = () => cfg.set('gridPosition', +$('gridPosition').value);
-  $('weather').onchange = () => $('weatherPool').hidden = $('weather').value !== 'random';
-  $('weatherPool').onchange = () => {
-    const onlyOne = weatherChoices().length === 1;
-    for (const box of $('weatherPool').querySelectorAll('input')) box.disabled = onlyOne && box.checked;
-  };
   setMode(cfg.get('mode'));
   showTrack();
   $('go').onclick = () => { audio.init(); startSession(readSettings()); };
@@ -763,8 +723,8 @@ function readSettings() {
   const on = (k) => cfg.get(k) === 'on';
   const custom = cfg.get('livery') === 'custom';
   return {
-    ...fieldSettings(), track: selTrack, downforce: $('downforce').value, mode: cfg.get('mode'), laps: clamp(+$('laps').value || 5, 1, 50),
-    diff: +$('diff').value, team: +$('team').value, grid: $('grid').value, gridPosition: +$('gridPosition').value, weatherPool: weatherChoices(), weather: $('weather').value, tyres: cfg.get('tyres'), time: cfg.get('time'), trackTimes: cfg.get('trackTimes'),
+    ...fieldSettings(), track: selTrack, downforce: $('downforce').value, mode: cfg.get('mode'), laps: clamp(Math.round(+$('laps').value) || 5, 1, 50),
+    diff: +$('diff').value, team: +$('team').value, grid: $('grid').value, gridPosition: +$('gridPosition').value, ...conditions.read(), tyres: cfg.get('tyres'),
     tc: on('tc'), abs: on('abs'), steerAssist: on('stability'), steerSpeed: cfg.get('steerSpeed') / 100, brakeAssist: on('brakeAssist'), pitAssist: on('pitAssist'), manual: cfg.get('gearbox') === 'manual', line: on('line'),
     driver: driverProfile(), car: { custom, color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
     quality: cfg.get('quality'), pits: cfg.get('pits'), pitLimit: cfg.get('pitLimit'), limits: cfg.get('limits'), safetyCar: 'off', /* (taken out: a crashed rival gets yellow flags and is cleared; ?sc=lap,frac still runs one for tests) */ damage: cfg.get('damage'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
@@ -868,10 +828,13 @@ const lobby = new Lobby({
   roomDefaults: () => {
     const track = AUTO.get('track') || selTrack;
     const def = TRACKS.find((t) => t.id === track);
-    const saved = (cfg.get('trackTimes') || {})[track];
-    const time = AUTO.get('time') || (def?.timeOptions?.some((o) => o.value === saved) ? saved : def?.timeOptions ? def.time : '');
-    return { fieldType: 'mixed', track, time, laps: clamp(+(AUTO.get('laps') || $('laps').value) || 5, 1, 50), weather: AUTO.get('wx') || $('weather').value, ai: AUTO.get('ai') || 'auto', diff: +$('diff').value };
+    const laps = clamp(Math.round(+(AUTO.get('laps') || $('laps').value)) || 5, 1, 50);
+    const setup = conditions.read(def ?? TRACKS[0], laps);
+    if (AUTO.has('time')) setup.time = AUTO.get('time');
+    if (AUTO.has('wx')) setup.weather = AUTO.get('wx');
+    return { fieldType: 'mixed', track, laps, ...conditionsFor(def ?? TRACKS[0], { ...setup, laps }), ai: AUTO.get('ai') || 'auto', diff: +$('diff').value };
   },
+  trackConditions: conditions.read,
   start: netStart,
 });
 
@@ -905,9 +868,8 @@ function netStart() {
   shuffle(grid);
   if (c.fieldType === 'mixed') grid.sort(byClass);
   const trackDef = TRACKS.find((t) => t.id === c.track);
-  const netTime = c.time && trackDef?.timeOptions?.some((o) => o.value === c.time) ? c.time : cfg.get('time');
-  net.startRace({ track: c.track, laps: c.laps, wx: pickWeather(c.weather, weatherChoices()), changeAt: 0.26 + Math.random() * 0.3,
-    pits: cfg.get('pits'), pitLimit: cfg.get('pitLimit'), limits: cfg.get('limits'), time: netTime, grid });
+  net.startRace({ track: c.track, laps: c.laps, ...conditionsFor(trackDef, c), seed: Math.floor(Math.random() * 4294967296),
+    pits: cfg.get('pits'), pitLimit: cfg.get('pitLimit'), limits: cfg.get('limits'), grid });
 }
 
 // every machine: the grid of the event as this machine runs it (its own car driven here, the
@@ -957,19 +919,14 @@ net.on.go = (m) => {
   lobby.hide();
   const s = readSettings();
   Object.assign(s, { mode: 'race', track: TRACKS.some((t) => t.id === m.track) ? m.track : TRACKS[0].id, laps: clamp(Math.round(+m.laps) || 5, 1, 50),
-    wx: pickWeather(m.wx, 'race'), pits: m.pits === 'off' ? 'off' : 'required', pitLimit: m.pitLimit === 'off' ? 'off' : 'on', limits: m.limits === 'off' ? 'off' : 'on', time: typeof m.time === 'string' ? m.time : '', net: m });
+    pits: m.pits === 'off' ? 'off' : 'required', pitLimit: m.pitLimit === 'off' ? 'off' : 'on', limits: m.limits === 'off' ? 'off' : 'on', net: m });
+  Object.assign(s, conditionsFor(TRACKS.find(t => t.id === s.track), { ...m, laps: s.laps }), { seed: Number.isInteger(m.seed) ? m.seed : 0 });
   startSession(s);
 };
 net.on.end = () => { if (running) toMenu(); lobby.show(); };
 net.on.closed = (why) => { if (running && settings?.net) toMenu(); lobby.show(why); };
 
 // ---------------------------------------------------------------- session
-function pickWeather(w, pool = ['dry', 'changing', 'wet']) {
-  if (w === 'random') w = pool[Math.floor(Math.random() * pool.length)];
-  if (w === 'changing') w = Math.random() < 0.5 ? 'raining' : 'drying';
-  return ['dry', 'wet', 'raining', 'drying'].includes(w) ? w : 'dry';
-}
-
 // the team's livery design repainted in the player's two colours
 function customTeam(team, car) {
   const dark = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
@@ -1091,8 +1048,6 @@ function startSession(s, inspectionPose) {
   resultsOpen = false; inAd = false; celebrated = false;
   platform.gameplay(false); platform.loading(true);
   if (s.mode === 'race' && !s.field && !s.net) s.field = makeField(s);
-  // Weather for the event (qualifying and the race share it). Draw once from the enabled forecasts.
-  if (!s.wx) s.wx = pickWeather(s.weather, s.weatherPool); // 'dry' | 'wet' | 'raining' (dry start, rain arrives) | 'drying' (wet start, dries out)
   // qualifying first, when the grid is to be earned
   const isQuali = s.mode === 'race' && !s.net && s.grid === 'quali' && s.field.length > 0 && !s.qualiResult;
   $('loadtxt').textContent = isQuali ? 'QUALIFYING · RIVALS ARE SETTING THEIR TIMES' : 'BUILDING CIRCUIT';
@@ -1107,26 +1062,25 @@ function startSession(s, inspectionPose) {
     renderer.shadowMap.needsUpdate = true;
 
     podium = null; podiumT = 0;
-    const weather = s.wx;
-    const wetStart = weather === 'wet' || weather === 'drying';
+    // Qualifying and restarts keep the same draw. Only a Grand Prix runs the schedule.
+    const forecast = s.forecast ??= forecastFor(T, s);
+    const wetStart = forecast.start === 'rainy';
     if (isQuali) {
       // qualifying is run in the conditions the race will start in
       if (!s.qualiBoard) s.qualiBoard = simulateQuali(T, s.field, wetStart ? 'wet' : 'dry', s.vehicle);
-      race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], eventField: s.field, ...QUALI_ROLL, weather: wetStart ? 'wet' : 'dry', pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits });
+      race = new Race(T, { laps: 99, mode: 'trial', grid: [playerEntry(s, 'S')], eventField: s.field, ...QUALI_ROLL, time: period(forecast.phase), weather: forecast.start, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits });
       const mixed = s.field.some(f => VEHICLES[f.vehicle].classId !== race.player.classId);
       race.quali = { board: s.qualiBoard, mixed, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s, playerEntry(s)), pits: s.pits, weather, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage, moment: s.moment,
-        ...(s.net ? { changeAt: clamp(+s.net.changeAt || 0.4, 0.1, 0.8), clock: net.clock() } : {}) });
+      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s, playerEntry(s)), pits: s.pits, forecast, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage, moment: s.moment,
+        ...(s.net ? { clock: net.clock() } : {}) });
     }
     T = race.T;
     player = race.player;
     $('radio').style.setProperty('--team', player.color || '#35b6ff');
     const prof = race.profileFor(1.0).I.v;
     lineGrip = 1; drsWas = '';
-    const baseTime = resolveSessionTime(T.def, { time: s.time, trackTimes: s.trackTimes, weather });
-    const sessionTime = baseTime === 'night' && weather !== 'dry' ? 'nightrain' : baseTime;
-    world = buildWorld(scene, renderer, T, { time: sessionTime, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide(), gridSize: isQuali ? s.field.length + 1 : race.entries.length });
+    world = buildWorld(scene, renderer, T, { conditions: race, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide(), gridSize: isQuali ? s.field.length + 1 : race.entries.length });
     if (fxOff.has('merge')) {
       // ?fx=merge: static scenery joined into one mesh per material, then cut into a few large pieces a
       // camera can cull (?fx=merge,nosplit: joined only). Measured on an M2 Pro it takes a third of the
@@ -1140,7 +1094,7 @@ function startSession(s, inspectionPose) {
     flagFx = buildFlagPanels(world.root, T);
     if (fxOff.has('chunk')) window.__chunks = chunkForCulling(world.root); // ?fx=chunk: cut site-wide meshes into pieces a camera can cull (no gain measured on an M2; meant for trying on a weak GPU)
     if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#c9ced4', color2: '#d6ff3d' }));
-    world.startWeather({ wet: weather !== 'dry', wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
+    world.startWeather({ wet: race.forecast.canRain, wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
     applyWorldQuality();
     lineOn = s.line;
     world.line.mesh.visible = s.line;
@@ -1172,17 +1126,17 @@ function startSession(s, inspectionPose) {
       const factoryNumber = e.isPlayer && e.vehicle === 'proto1' && !s.net && !paint && !s.car?.number;
       const mesh = buildCar(team, factoryNumber ? car.numbers[livery] : e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
       // Endurance number panels are backlit under the night lighting rig.
-      if (world.night && mesh.userData.numberBoards) for (const board of mesh.userData.numberBoards) {
+      if (race.forecast.hasNight && mesh.userData.numberBoards) for (const board of mesh.userData.numberBoards) {
         board.emissiveMap = board.map;
         board.emissive.setHex(0xffffff);
-        board.emissiveIntensity = 1.25;
+        board.emissiveIntensity = 1.25 * world.lamps;
       }
       scene.add(mesh);
       const c = { e, mesh, brakeHeat: 0, sparkT: 0 };
       cars.push(c);
       if (!e.isPlayer) rivalCars.push(c);
     }
-    headlights = world.night ? buildHeadlights(scene, cars, { pool: quality === QUALITY.low ? 2 : 4, floodlit: world.floodlit }) : null;
+    headlights = race.forecast.hasNight || race.forecast.canRain ? buildHeadlights(scene, cars, { pool: quality === QUALITY.low ? 2 : 4, floodlit: world.floodlit }) : null;
     // online: a name floats over each friend's car
     $('tags').textContent = '';
     for (const c of cars) if (c.e.friend) { c.tag = document.createElement('i'); c.tag.textContent = c.e.name; c.tag.style.borderColor = c.e.color; c.tag.style.display = 'none'; $('tags').appendChild(c.tag); }
@@ -1209,12 +1163,12 @@ function startSession(s, inspectionPose) {
       net.attach(race); // tells the room this machine is ready; the host then sets the lights going for everyone
       if (LOCAL && AUTO.get('autopilot')) setTimeout(() => window.__apex.autopilot(), 300); // (two-browser tests on this machine only: never for a player in a real room)
     }
-    const wxNote = { wet: 'RAIN', raining: 'DRY NOW · RAIN EXPECTED', drying: 'WET NOW · DRYING LATER' }[weather];
+    const wxNote = (LABEL[period(forecast.phase)] + ' · ' + LABEL[forecast.start]).toUpperCase();
     if (s.moment) return;
     if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST${trialGhost ? '' : ' HIDDEN'} · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
-    else if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote || T.name.toUpperCase()}`);
+    else if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote}`);
     else if (isQuali) hud.toast(wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP');
-    else hud.toast(`${wxNote || T.name.toUpperCase()} · ${s.laps} LAPS`);
+    else hud.toast(`${wxNote} · ${s.laps} LAPS`);
     // A saved view opens once in a real session, so leaving it works just like a manual pause.
     if (inspectionPose != null && canInspectSession()) {
       updateCamera(0);
@@ -1249,14 +1203,11 @@ function setupPlayerCar() {
     }
     const mat = new THREE.MeshBasicMaterial({ map: mirror.texture(side) });
     // Give the small mirror images enough exposure to resolve unlit road edges.
-    if (world.night && (gt296 || ud.cockpit?.f2 || ud.cockpit?.cadillac)) mat.color.setScalar(2.4);
-    if (world.night && ud.cockpit?.vantage) mat.color.setScalar(mesh === ud.cockpit.rightMonitor ? 2.15 : 1.4);
-    if (ud.cockpit?.oreca && world.night) {
-      // Lift the monitor exposure to keep the verge visible on unlit tracks.
-      mat.color.setScalar(mesh === ud.cockpit.rightMonitor ? 3.8 : 1.35);
-    }
+    const monitor = mesh === ud.cockpit?.rightMonitor;
+    const nightGain = ud.cockpit?.oreca ? (monitor ? 3.8 : 1.35) : ud.cockpit?.vantage ? (monitor ? 2.15 : 1.4)
+      : gt296 || ud.cockpit?.f2 || ud.cockpit?.cadillac ? 2.4 : 1;
     mesh.geometry = geo; mesh.material = mat;
-    return { mesh, geo, mat };
+    return { mesh, geo, mat, nightGain };
   });
 }
 
@@ -1337,6 +1288,8 @@ function inCockpit(entry) {
 }
 
 function syncCars(dt) {
+  world.setConditions(race);
+  if (sideGlass) for (const g of sideGlass) g.mat.color.setScalar(1 + (g.nightGain - 1) * world.lamps);
   const T = race.T, now = performance.now();
   const blink = Math.floor(now / 120) % 2 === 0;
   for (const c of cars) {
@@ -1385,7 +1338,9 @@ function syncCars(dt) {
     const spray = race.rain > .02 || race.wetness > .3;
     const warning = ud.vehicle === 'formB' ? spray : b.harvest > .2 || (ud.vehicle === 'formA' && spray);
     const bright = ud.eye ? (e.input?.brake || 0) > 0.12 : warning && blink;
-    const runningLight = ud.rainLight ? (world.night ? 2.4 : 0.9) : (world.night ? 1.5 : 0.4);
+    if (ud.headlamp) ud.headlamp.emissiveIntensity = 2.5 * world.headlights;
+    if (race.forecast.hasNight && ud.numberBoards) for (const board of ud.numberBoards) board.emissiveIntensity = 1.25 * world.lamps;
+    const runningLight = ud.rainLight ? .9 + 1.5 * world.headlights : .4 + 1.1 * world.headlights;
     ud.rearLight.material.emissiveIntensity = bright ? 5 : runningLight;
     if (ud.rainLight) ud.rainLight.material.emissiveIntensity = race.rain > 0.02 || race.wetness > 0.3 ? 9 : 0;
     // brake glow
@@ -1504,8 +1459,8 @@ function inspectTrack(pose) {
   keys.clear(); pressed.clear();
   flight = new BirdsEye({
     camera, canvas, hud, start: settings.preview ? 0 : player.idx, pose,
-    time: resolveSessionTime(race.T.def, { ...settings, weather: settings.wx }),
-    weather: race.weather, mode: race.mode, vehicle: player.vehicle, mixed: settings.mixed,
+    time: period(race.dayPhase),
+    weather: race.sky, mode: race.mode, vehicle: player.vehicle, mixed: settings.mixed,
     opponents: race.entries.length - 1,
     rivals: settings.rivalCounts && settings.field?.map(e => vehicleSlug(e.vehicle)),
     exit() {
@@ -1926,7 +1881,6 @@ function liveFrame(dt, hit, handsOff = false) {
   world.line.mesh.visible = lineOn && !player.pit && !podium && !pitGuide && race.pitEntryDistance(player) == null;
   if (world.line.mesh.visible) world.line.update(player.idx, player.body.speed());
   emitEffects(dt);
-  world.weather?.setState(race.wetness, race.rain);
   world.weather?.update(dt, camera, cars); // rain + spray
   updateCamera(dt);
   if (!waiting && !podium && !race.quali?.done) updateAudio(dt);
@@ -1970,9 +1924,9 @@ function followSun() {
     _v.set(pm.x + Math.cos(pb.psi) * 30, pm.y, pm.z - Math.sin(pb.psi) * 30);
   }
   world.followSun(_v);
-  world.updateFloodlights?.(flight ? flight.index * race.T.ds : player.s);
+  world.updateFloodlights?.(flight ? flight.index * race.T.ds : player.s, world.lamps);
   sunShadows?.update(frameNo++);
-  headlights?.update(camera, cars.find((c) => c.e === player).mesh);
+  headlights?.update(camera, cars.find((c) => c.e === player).mesh, world.headlights);
 }
 
 // reflection probe: re-captured from just above the player's car, one cube face per frame, with every car hidden
@@ -2097,7 +2051,6 @@ function replayFrame(dt) {
   syncCars(step); if (scCar) scCar.mesh.visible = false; // (the replay does not record the safety car)
   if (snapSoon) { snapSoon = false; snapCamera(); }
   emitEffects(step);
-  world.weather?.setState(race.wetness, race.rain); // (the recorded weather: recorder.apply)
   world.weather?.update(step, camera, cars);
   updateCamera(Math.max(step, 1e-3));
   if (r.playing) updateAudio(dt); else audio.silence();
@@ -2127,19 +2080,19 @@ function pitFlow() {
     pitFx.guide.visible = !player.pit && (entering || (player.pitReq && approach));
     return pitFx.guide.visible;
   }
-  const wrong = race.wrongTyres(player); // the weather has turned: these tyres no longer suit the track
+  const wrong = race.wrongTyres(player) && player.lap < race.laps; // the weather has turned: these tyres no longer suit the track
   // (a stop is only owed under the one-stop rule; 'optional', a race of one or two laps, asks for one only when the weather has turned)
   const due = race.mode === 'race' && race.pitRule !== 'off' && race.racing && ((race.pitRule === 'required' && player.stops === 0) || wrong) && player.finishedAt == null && !player.pit && !player.autopilot;
   const lap = Math.max(1, player.lap), [w0, w1] = player.plan.window;
   const penalty = player.driveThroughDue && player.finishedAt == null;
   const open = !!penalty || due && (wrong || lap >= w0);
-  if (!player.autopilot && !player.pit) player.pitReq = open && r > P.e0 - 30 && approach && (entering || dl > T.width / 2 - 1.3);
+  if (!player.autopilot && !player.pit) player.pitReq = (open || (race.pitRule !== 'off' && race.changingTyres(player))) && r > P.e0 - 30 && approach && (entering || dl > T.width / 2 - 1.3);
   pitFx.guide.visible = !player.pit && (entering || (open && approach));
   // banner: when the window opens, and again on the approach to the pit entry
   const side = P.side === 1 ? 'LEFT' : 'RIGHT';
   const win = w1 > w0 ? `LAPS ${w0}–${w1}` : `LAP ${w0}`;
   let b = null;
-  const wxWhat = wrong ? (race.wantWets() ? 'RAIN · PIT FOR WET TYRES' : 'TRACK IS DRY · PIT FOR SLICK TYRES') : null;
+  const wxWhat = wrong ? (race.wantWets() ? 'WET TRACK · PIT FOR WET TYRES' : 'DRYING TRACK · PIT FOR SLICK TYRES') : null;
   const guide = `Keep <b>${side}</b> and follow the arrows. ` + (race.pitAssist ? 'Assist takes over at the sign.'
     : race.pitLimit ? 'The limiter holds 60 km/h in the lane.' : 'Turn into your marked box.');
   if (penalty && race.racing && !player.pit) b = ['DRIVE-THROUGH · BY END OF LAP ' + player.driveThroughDue, `Keep <b>${side}</b> at pit entry and follow the blue arrows. Missing the deadline means disqualification.`];
@@ -2378,7 +2331,9 @@ platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
     if (q.get('laps')) s.laps = +q.get('laps');
     if (q.get('team')) s.team = +q.get('team');
     // driving-model test hooks: ?wet=1 (rain), ?diff=0..100 (differential), ?limits=off (no track limits)
-    s.wx = q.get('wx') || (q.get('wet') === '1' ? 'wet' : 'dry'); // test shortcut sessions are dry unless asked (?wx=raining|drying|wet)
+    s.timeSteps = []; s.weatherSteps = [];
+    s.weather = q.get('wx') || (q.get('wet') === '1' ? 'wet' : 'dry'); // test shortcut sessions are dry unless asked (?wx=raining|drying|wet)
+    if (q.get('wxat')) s.changeAt = clamp(+q.get('wxat') || .4, 0, .8);
     if (q.get('diff')) s.rotation = +q.get('diff');
     if (q.get('limits')) s.limits = q.get('limits');
     if (q.get('sc')) { const [l, f] = q.get('sc').split(','); s.safetyCar = { lap: +l || 2, frac: +f || 0.3 }; } // ?sc=2,0.4: a safety car on that lap, that far round it
@@ -2394,7 +2349,6 @@ platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
       if (q.get('at')) setTimeout(() => { const T = race.T, i = +q.get('at') % T.N; race.place(player, i * T.ds, T.rl.alpha[i], 0); }, 300); // test: drop the car at a track index
       if (q.get('autopilot')) setTimeout(() => { player.autopilot = true; player.ai = new AIDriver(player, race, { skill: 0.99, aggression: 0.7, consistency: 0.99 }); if (q.get('box')) player.plan.lap = +q.get('box'); if (q.get('boxnow')) player.pitReq = true; }, 200);
       if (q.get('finish')) setTimeout(() => { race.laps = +q.get('finish'); }, 400); // test: shorten the race
-      if (q.get('wxat')) setTimeout(() => { race.changeAt = +q.get('wxat'); }, 400); // test: when the weather turns (share of race distance)
     }, 100);
   }
 }
@@ -2438,7 +2392,7 @@ if (FXQ.get('bench')) {
     let sim = performance.now(); for (let i = 0; i < 120; i++) race.update(1 / 120, {}); sim = (performance.now() - sim) / 60; // two sim steps per displayed frame
     info.autoReset = false; info.reset(); full(); const calls = info.render.calls, tris = info.render.triangles; info.autoReset = true;
     const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
-    console.log(`BENCH q=${settings.quality} fx=${FXQ.get("fx") || "-"} track=${settings.track} wx=${settings.wx} canvas=${sz.x}x${sz.y} scale=${dyn.scale} calls=${calls} tris=${tris} ` + Object.entries(best).map(([k, v]) => `${k}=${v.toFixed(2)}ms`).join(' ') + ` cpu=${cpu.toFixed(2)}ms sim=${sim.toFixed(2)}ms` + probeNote);
+    console.log(`BENCH q=${settings.quality} fx=${FXQ.get("fx") || "-"} track=${settings.track} wx=${race.sky} canvas=${sz.x}x${sz.y} scale=${dyn.scale} calls=${calls} tris=${tris} ` + Object.entries(best).map(([k, v]) => `${k}=${v.toFixed(2)}ms`).join(' ') + ` cpu=${cpu.toFixed(2)}ms sim=${sim.toFixed(2)}ms` + probeNote);
     window.__benchDone = true;
   }, 200);
 }

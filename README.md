@@ -66,7 +66,7 @@ Zoomed cameras keep more detail at a distance. The rear-view mirror chooses deta
 | Medium | 24 | 30 | 40 |
 | Ultra | 30 | 40 | 60 |
 
-Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=overcast) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). **Hallberg lighting** defaults to an overcast day. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.890 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
+Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=midday&wx=cloudy) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). Hallberg defaults to **Midday** and **Cloudy**. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.890 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
 
 Select **Fly over this circuit** beside the circuit picker to open Bird’s Eye above the start/finish straight. Press **F** for the full circuit or click the map to jump. On Hallberg, use the buttons below the map to inspect the raised yellow kerb at Turn 5 and the wide one at Turn 13. The 100 m and 50 m braking boards before Turn 12 are on the left. **Esc** returns to the picker.
 
@@ -90,7 +90,17 @@ Valid flying laps post automatically with track limits on in fixed dry or wet co
 
 **Race record ghost** starts a Time Trial with the record car and downforce. In the garage, **Use record ghost** keeps your own car and setup. **Use session ghost** switches back to your fastest valid lap. **Download ghost** saves the leader’s replay data as JSON. The [leaderboard service](tools/leaderboard/README.md) runs separately from online rooms.
 
-Enter your driver name and choose a random or custom starting position. With Random weather selected, check the forecasts to include in the draw.
+Enter your driver name and choose a random or custom starting position.
+
+## Race conditions
+
+Choose **Time of day** and **Weather** on the main race setup. Every circuit supports every combination and remembers your choices. **Random** draws a starting condition for that setting. Qualifying uses the starting conditions, and Time Trial keeps them fixed.
+
+In **More options → Race conditions**, use **+ Change** to schedule the clock and weather separately. The first three laps stay fixed. You can schedule changes on laps 4, 7 and 10 of a ten-lap race, for example. The clock advances one step at a time through Sunrise → Morning → Midday → Afternoon → Sunset → Night → Sunrise. Weather can change in any direction between Sunny, Partly cloudy, Cloudy and Rainy. Choose Random on a weather change for a surprise.
+
+Each change can start a little early or late, keeping at least three laps between starts on the same schedule. **Transition length** blends the sky and lighting over **1–2 minutes** by default. Choose **2–3 laps** to follow the leader’s progress for three laps on circuits shorter than 5 km and two on longer ones. Rain intensity still builds or eases over one to two minutes. Headlights respond automatically to darkness and rain.
+
+Watch the surface reading as well as the sky. Light rain can fall on dry asphalt, and a wet track can stay slippery under clearing skies. Wetting and drying each take about two to three minutes. Grip changes continuously as the track goes through **Dry**, **Damp**, **Wet** and **Soaked**. You can pit before the engineer calls for a tyre change.
 
 ## Pit stops
 
@@ -112,7 +122,7 @@ Millrace Steps (Emilia-Romagna, Italy) is 4.909 km. The [mapped centerline](http
 
 At Millrace Steps, follow the **PIT** arrows on the right after the last double left. The pit assist hands control back at the green line under the **PIT EXIT** lights. Stay right of the wall and follow the arrows to the merge. Run the circuit checks with `node --test tests/santerno*.test.mjs`.
 
-Rainbell Rise (Belgium) is 7.004 km. Choose **Day** or **Night**. The road climbs out of the valley over a blind crest, with 102 m of relief across the lap. The tyre model follows six kerb profiles and recessed gravel traps. [Ardennes survey and sources](src/sim/ardennes/README.md)
+Rainbell Rise (Belgium) is 7.004 km. The road climbs out of the valley over a blind crest, with 102 m of relief across the lap. The tyre model follows six kerb profiles and recessed gravel traps. [Ardennes survey and sources](src/sim/ardennes/README.md)
 
 At Rainbell Rise, one pit exit opens automatically for the whole grid. If every car is a single-seater, merge just past the first hairpin. If any other class joins, everyone continues past the downhill garages. **Take the wheel at the green PIT EXIT line.** On the longer route, drive the separate lane up through the two back straights when clear.
 
@@ -120,7 +130,7 @@ Copper Loom Circuit (Catalonia, Spain) replaces the earlier layout. The 4.657 km
 
 At Copper Loom Circuit, stay right under **PIT ENTRY** and drive through the bend to the **60 km/h** boards. If enabled, pit assist takes over at the white line between the boards and releases at the white line beside the green **PIT EXIT** light. Follow the exit lane and merge left when clear.
 
-Saffron Shelf (Saffron Dunes) uses a [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson) scaled to 5.412 km. Choose **Day** or floodlit **Night**. The road widens under braking for Turn 1 and drops away through Turn 10. Each wheel follows the raised kerbs, and grip changes across the painted runoff, artificial turf, gravel and sand. The widths, banking, roughly 18 m of elevation change, bumps and trackside structures are hand-modelled estimates.
+Saffron Shelf (Saffron Dunes) uses a [mapped centerline](https://github.com/bacinger/f1-circuits/blob/master/circuits/bh-2002.geojson) scaled to 5.412 km. It defaults to a floodlit **Night** start. The road widens under braking for Turn 1 and drops away through Turn 10. Each wheel follows the raised kerbs, and grip changes across the painted runoff, artificial turf, gravel and sand. The widths, banking, roughly 18 m of elevation change, bumps and trackside structures are hand-modelled estimates.
 
 Larch Lantern Ring (Austria) is 4.318 km. The lap climbs 65 m to the crest after the uphill hairpin. The [FIA circuit map and event notes](https://www.fia.com/news/f1-2024-austrian-grand-prix-preview) set the sector splits, three DRS zones and gravel widths. Kerbstone GP uses a single timing line for the start and finish. The pit entrance branches off after Turn 9 and the exit rejoins beyond Turn 1.
 

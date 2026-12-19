@@ -1,5 +1,5 @@
 // Wet weather visuals: falling rain around the camera, a soaked track (dark, glossy, with puddle
-// sheen), spray thrown up behind the cars, and a gloomier light. Everything lives under
+// sheen), spray thrown up behind the cars, and rain rings. Everything lives under
 // world.root, so it is torn down with the world.
 //
 //   world.weather = buildWeather(scene, world, T, { wet, effects });   // after the world is built
@@ -120,22 +120,18 @@ export function buildWeather(scene, world, T, opts = {}) {
     }
   });
 
-  // ---------- gloomier light: thicker air, weaker sun, flatter shadows
-  const base = { fogD: scene.fog ? scene.fog.density : 0, fogC: scene.fog ? scene.fog.color.clone() : null, sun: world.sun.intensity, hemi: world.hemi ? world.hemi.intensity : 0 };
   let wetNow = -1, rainNow = -1;
   // w: how wet the road is, r: how hard it is raining (both 0..1)
   const setState = (w, r) => {
-    if (Math.abs(w - wetNow) < 0.004 && Math.abs(r - rainNow) < 0.004) return;
+    if (w === wetNow && r === rainNow) return;
     wetNow = w; rainNow = r;
     WET.value = w;
     for (const m of soaked) m.envMapIntensity = m.userData.env0 + (0.4 - m.userData.env0) * w; // a wet road under a bright overcast sky must not turn white
     for (const d of damp) { d.m.color.copy(d.c).multiplyScalar(1 - 0.14 * w); d.m.roughness = d.r + (Math.max(0.12, d.r * 0.72) - d.r) * w; }
-    const gloom = Math.max(w * 0.7, r);
-    if (scene.fog) { scene.fog.density = base.fogD * (1 + 0.9 * gloom); scene.fog.color.copy(base.fogC).multiplyScalar(1 - 0.2 * gloom); }
-    world.sun.intensity = base.sun * (1 - 0.45 * gloom);
-    if (world.hemi) world.hemi.intensity = base.hemi * (1 + 0.12 * gloom);
-    rain.visible = r > 0.02;
-    ru.uAlpha.value = alpha0 * r;
+    // A few slow drops precede the dense streaks of a downpour.
+    rain.visible = r > .005;
+    rain.geometry.setDrawRange(0, Math.round(RAIN * r) * 2);
+    ru.uAlpha.value = alpha0 * (.47 + .53 * r);
   };
 
   // ---------- rain
@@ -161,9 +157,11 @@ export function buildWeather(scene, world, T, opts = {}) {
       vel.lerp(tmp, Math.min(1, dt * 8));
       last.copy(camera.position);
       ru.uCam.value.copy(camera.position);
-      ru.uTime.value = time;
+      // Integrate fall distance so a change in speed cannot teleport drops.
+      const fall = .46 + .54 * rainNow;
+      ru.uTime.value += dt * fall;
       FX.time.value = time % 1000; FX.rain.value = Math.max(0, rainNow);
-      ru.uStreak.value.copy(ru.uFall.value).sub(vel).multiplyScalar(1 / 38);
+      ru.uStreak.value.copy(ru.uFall.value).multiplyScalar(fall).sub(vel).multiplyScalar(1 / 38);
       // ---------- spray behind every car near the camera
       if (!effects || !effects.spray || !cars || wetNow < 0.12) return;
       for (const c of cars) {

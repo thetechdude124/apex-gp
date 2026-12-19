@@ -61,7 +61,7 @@ export class Leaderboard {
     this.active = null;
     $('leaderTrack').value = settings.track;
     $('leaderClass').value = VEHICLES[settings.vehicle].classId;
-    $('leaderWeather').value = settings.weather === 'wet' ? 'wet' : 'dry';
+    $('leaderWeather').value = ['rainy', 'wet'].includes(settings.weather) ? 'wet' : 'dry';
     $('menuBoard').append($('globalPanel'));
     syncSharing();
     this.dialog.showModal();

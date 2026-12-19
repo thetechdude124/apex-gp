@@ -141,14 +141,18 @@ test('where there is no straight at all, the qualifying start is the straightest
   assert.ok(e.body.speed() <= .85 * v[e.idx] + 1e-6, 'slower than a car already turning would be');
 });
 
-test('changing weather makes switched-off stops optional, so the call to pit can be followed', () => {
-  for (const [weather, pits, text] of [['raining', 'off', 'RAIN: PIT FOR WET TYRES'], ['raining', 'required', 'RAIN: PIT FOR WET TYRES'], ['drying', 'optional', 'TRACK IS DRYING: PIT FOR SLICK TYRES']]) {
+test('weather stops remain possible, but the first drops or a break in rain do not trigger a pit call', () => {
+  for (const [weather, pits] of [['raining', 'off'], ['raining', 'required'], ['drying', 'optional']]) {
     const race = racing(track('vallmar'), { weather, pits, changeAt: .2 });
     race.order = race.entries;
-    race.entries[0].dist = race.T.length * (1 + .5 * race.laps);
+    race.entries[0].dist = race.T.length * 4.1;
     if (pits === 'off') assert.equal(race.pitRule, 'optional');
     race.weatherUpdate(.1);
     assert.ok(race.changing);
-    assert.deepEqual(race.events.filter(ev => ev.type === 'warn').map(ev => ev.text), [text]);
+    assert.equal(race.wrongTyres(race.player), false);
+    assert.ok(race.events.every(ev => !/PIT|BOX/.test(ev.text)));
+    race.weatherUpdate(181);
+    assert.equal(race.wrongTyres(race.player), true);
+    assert.equal(race.nextCompound(race.player) === 'W', weather === 'raining');
   }
 });

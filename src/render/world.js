@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { buildWeather } from './weather.js';
-import { buildAtmosphere, TIMES } from './sky.js';
+import { buildAtmosphere, desertTime, skyAt, TIMES } from './sky.js';
 import { camberY, ribbon } from './ribbons.js';
 import { rampHeight, stripHeight, stripWidths } from '../sim/kerbs.js';
 import { gridStep } from '../sim/grid.js';
@@ -16,7 +16,7 @@ import { trackSurface, runoffSurface, grassSurface, gravelSurface, stripeSurface
 import { buildBarriers } from './barriers.js';
 import { tintTerrain } from './terraintint.js';
 import { splitForCulling } from './batch.js';
-import { crowdTexture } from './nature.js';
+import { crowdTexture, foliageLight } from './nature.js';
 import { buildArdennesLandmarks } from './ardennes_landmarks.js';
 import { buildStyriaRoad } from './styria/road.js';
 import { buildStyriaVenue } from './styria/venue.js';
@@ -93,22 +93,22 @@ export { TIMES };
 export function buildWorld(scene, renderer, T, opts) {
   const sc = SCENERY[T.def.scenery] || SCENERY.med;
   const styria = T.id === 'styria';
-  const preset = TIMES[opts.time || T.def.time] || TIMES.day;
-  const aerodrome = T.id === 'aerodrome';
-  const time = aerodrome && preset === TIMES.day ? { ...preset, ...summerLight } : styria && preset === TIMES.day ? afternoon(preset) : preset;
+  const aerodrome = T.id === 'aerodrome', desert = !!T.def.floodlit;
+  const day = desert ? desertTime(TIMES.day) : aerodrome ? { ...TIMES.day, ...summerLight }
+    : styria ? afternoon(TIMES.day) : sc.day ? { ...TIMES.day, ...sc.day } : TIMES.day;
+  const night = desert ? desertTime(TIMES.night) : T.id === 'valles' ? vallesNight(TIMES.night) : TIMES.night;
+  const { conditions } = opts, { hasNight, timeSteps } = conditions.forecast;
+  const activeTime = skyAt(conditions, day, night);
   const root = new THREE.Group();
+  // Prepare the lamps once, even when the session starts in daylight.
+  root.userData.nightLevel = { value: activeTime.lamps };
   scene.add(root);
   const w2 = T.width / 2, N = T.N;
-  // ---------- sky, sun, environment (sky.js)
-  const light = T.id === 'valles' && time.night ? vallesNight(time)
-    : time === TIMES.day && sc.day ? { ...time, ...sc.day } : time;
-  const atmo = buildAtmosphere(scene, renderer, { time: light, sandy: !!sc.sandy, floodlit: !!T.def.floodlit });
-  const activeTime = atmo.time || time;
+  const atmo = buildAtmosphere(scene, renderer, { time: activeTime, sandy: !!sc.sandy, floodlit: desert });
   const { sun, hemi, sky, envRT } = atmo;
-
   const prof = opts.profile;
-  const surfaces = T.id === 'valles' ? buildValles(root, T, opts.pitLimit, activeTime.night, opts.gridSize)
-    : buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodrome);
+  const surfaces = T.id === 'valles' ? buildValles(root, T, opts.pitLimit, hasNight, opts.gridSize)
+    : buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aerodrome);
 
   // start gantry with lights
   const gantry = new THREE.Group();
@@ -204,13 +204,29 @@ export function buildWorld(scene, renderer, T, opts) {
     };
   })();
 
+  let lastPhase, lastClouds, lastRain, lastWater, fade;
   return {
-    root, sun, sky, gantry, line, envRT, hemi, night: !!activeTime.night, floodlit: !!activeTime.floodlit,
-    // road-type materials, for weather.js to soak when it rains
-    surfaces,
-    weather: null,
-    // call once everything else has been added under root (pit lane, markers): opts { wet, effects }
-    startWeather(opts) { this.weather = buildWeather(scene, this, T, opts); return this.weather; },
+    root, sun, sky, gantry, line, envRT, hemi, night: activeTime.night, floodlit: !!night.floodlit,
+    lamps: activeTime.lamps, headlights: 0, surfaces, weather: null,
+    startWeather(opts) {
+      this.weather = buildWeather(scene, this, T, opts);
+      if (hasNight && timeSteps.length) fade = venueLights(root);
+      this.setConditions(conditions);
+      return this.weather;
+    },
+    setConditions(state) {
+      const { dayPhase, clouds, rain, wetness } = state;
+      if (dayPhase === lastPhase && clouds === lastClouds && rain === lastRain && wetness === lastWater) return;
+      this.weather?.setState(wetness, rain);
+      lastPhase = dayPhase; lastClouds = clouds; lastRain = rain; lastWater = wetness;
+      const light = skyAt(state, day, night);
+      atmo.setLight(light);
+      foliageLight.tint.fromArray(light.tint);
+      this.night = light.night;
+      this.lamps = light.lamps;
+      this.headlights = Math.max(light.lamps, THREE.MathUtils.smoothstep(rain, .12, .65) * .65);
+      fade?.(light.lamps);
+    },
     setLights(n, out) {
       gantry.userData.lamps.forEach((mats, k) => mats.forEach((m) => { m.emissiveIntensity = !out && k < n ? 6 : 0; }));
     },
@@ -234,7 +250,35 @@ export function buildWorld(scene, renderer, T, opts) {
   };
 }
 
-function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodrome) {
+// Collect material references once, after pit and track furniture are in
+// place. No changing light counts, traversals or shader rebuilds on track.
+function venueLights(root) {
+  const materials = new Set(), fades = [];
+  root.traverse(({ material }) => {
+    if (!material || materials.has(material)) return;
+    materials.add(material);
+    if (material.lightMap) {
+      const power = material.lightMapIntensity;
+      fades.push(k => { material.lightMapIntensity = k * power; });
+    }
+    if (material.emissiveMap && material.emissive?.getHex()) {
+      const power = material.emissiveIntensity;
+      fades.push(k => { material.emissiveIntensity = k * power; });
+    }
+    if (material.userData?.floodlamp || material === root.userData.apexVenue?.mats?.glow) {
+      const color = material.color.clone();
+      fades.push(k => material.color.copy(color).multiplyScalar(.065 + .935 * k));
+    }
+    if (material.userData?.nightHalo) fades.push(k => { material.opacity = .8 * k; });
+  });
+  return k => {
+    root.userData.nightLevel.value = k;
+    for (const fade of fades) fade(k);
+  };
+}
+
+function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aerodrome) {
+  const fixedNight = hasNight && !opts.conditions.forecast.timeSteps.length;
   const w2 = T.width / 2, N = T.N;
   const nearest = nearestFn(T);
   const sakhir = T.id === 'dunes';
@@ -293,7 +337,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
     : styria ? buildStyriaRoad(root, T, asp, track, sc)
     : aerodrome ? buildAerodromeRoad(root, T, asp, track, sc)
     : santerno ? buildSanternoRoad(root, T, asp, track, sc)
-    : sakhir ? buildRoadside(root, T, asp, track, activeTime.night) : standardEdges(root, T, sc, asp);
+    : sakhir ? buildRoadside(root, T, asp, track, fixedNight) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
   const chk = TX.checker();
@@ -448,7 +492,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
   if (sakhir) {
     // Dusty limestone in daylight, falloff beyond the floodlit perimeter at night.
     for (let i = 0; i < tout.length; i++) {
-      const brightness = activeTime.night ? 0.04 + 0.47 * Math.exp(-Math.max(0, tout[i]) / 27)
+      const brightness = fixedNight ? 0.04 + 0.47 * Math.exp(-Math.max(0, tout[i]) / 27)
         : 0.61 + 0.3 * fbm(tpos[i * 3] * 0.009, tpos[i * 3 + 2] * 0.009);
       tg.attributes.color.setXYZ(i, brightness * 0.83, brightness * 0.98, brightness * 1.22);
     }
@@ -486,7 +530,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
     const fg = new THREE.BufferGeometry();
     fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2));
-    if (sakhir && activeTime.night) fc.fill(0.03);
+    if (sakhir && fixedNight) fc.fill(0.03);
     fg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3));
     fg.setAttribute('normal', new THREE.Float32BufferAttribute(fn, 3));
     fg.setIndex(fi);
@@ -588,9 +632,9 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
   }
   const surfaces = { track: trackMat, line: lineMat, ...edges };
   if (sc === waldring) {
-    buildHallbergVenue(root, T, { night: activeTime.night, surfaces, grid: gridMat, finish: sf.material });
+    buildHallbergVenue(root, T, { night: hasNight, surfaces, grid: gridMat, finish: sf.material });
   } else if (T.id === 'ardennes') {
-    const lm = buildArdennesLandmarks(root, T, { heightAt, night: !!activeTime.night });
+    const lm = buildArdennesLandmarks(root, T, { heightAt, night: hasNight });
     treeClear.push(...lm.clearZones);
   } else if (styria) {
     root.userData.woodland = woodland;
@@ -600,7 +644,7 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
   } else if (santerno) {
     treeClear.push(...buildSanternoVenue(root, T, heightAt));
   } else if (sakhir) {
-    treeClear.push(...buildVenue(root, T, { heightAt, night: activeTime.night, surfaces, grid: gridMat, finish: sf.material }));
+    treeClear.push(...buildVenue(root, T, { heightAt, night: hasNight, surfaces, grid: gridMat, finish: sf.material }));
   }
 
   // ---------- trees: painted cross-billboards (alpha-tested, cast real shadows)
@@ -706,8 +750,8 @@ function buildCircuit(root, T, opts, sc, time, activeTime, atmo, styria, aerodro
   // distant skyline for the desert / coastal tracks
   if (T.def.scenery !== 'forest' && sc.town !== false) {
     const desertSky = T.def.scenery === 'desert';
-    const ftex = DT.facade(time === TIMES.sunset ? 0.07 : 0.0);
-    const bmat = new THREE.MeshStandardMaterial({ map: ftex, color: desertSky ? 0xb9c4d0 : 0xf1eee6, roughness: desertSky ? 0.22 : 0.6, metalness: desertSky ? 0.55 : 0, emissiveMap: ftex, emissive: 0xffffff, emissiveIntensity: time === TIMES.sunset ? 0.25 : 0 });
+    const ftex = DT.facade(hasNight ? 0.07 : 0.0);
+    const bmat = new THREE.MeshStandardMaterial({ map: ftex, color: desertSky ? 0xb9c4d0 : 0xf1eee6, roughness: desertSky ? 0.22 : 0.6, metalness: desertSky ? 0.55 : 0, emissiveMap: ftex, emissive: 0xffffff, emissiveIntensity: hasNight ? 0.25 : 0 });
     const geos = [];
     for (let k = 0; k < 90; k++) {
       const ang = rnd() * Math.PI * 2;

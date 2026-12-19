@@ -2,11 +2,12 @@
 const F = 13; // values per car per sample: X Y h psi v delta idx d grade rpm throttle brake flags
 // flags: bit 0 DRS, 1-2 compound, 4 in the pits, 5-8 gear + 1, 9 front locked, 10 rear spinning, 11-12 and 13-14 front and rear slide (0-3)
 const q3 = (v) => Math.round(Math.max(0, Math.min(1, v || 0)) * 3);
+const WEATHER = 4; // wetness, rain intensity, cloud cover and unwrapped time of day
 const CHUNK = 30 * 60; // samples per block (one minute)
 const CODES = ['S', 'M', 'H', 'W'];
 
 export class Recorder {
-  constructor(n) { this.n = n; this.blocks = []; this.wx = []; /* road wetness and rain per sample */ this.dmg = []; /* damage per car per sample, one byte: 0-200 = 0-100 %, 255 = wrecked */ this.count = 0; this.times = []; this.acc = 0; this.maxSamples = 30 * 60 * 25; }
+  constructor(n) { this.n = n; this.blocks = []; this.wx = []; this.dmg = []; /* damage per car per sample, one byte: 0-200 = 0-100 %, 255 = wrecked */ this.count = 0; this.times = []; this.acc = 0; this.maxSamples = 30 * 60 * 25; }
 
   // call once per frame with the frame time; samples at 30 Hz
   sample(race, dt) {
@@ -17,8 +18,9 @@ export class Recorder {
     if (!this.blocks[bi]) this.blocks[bi] = new Float32Array(CHUNK * this.n * F);
     const a = this.blocks[bi];
     const dm = this.dmg[bi] || (this.dmg[bi] = new Uint8Array(CHUNK * this.n)), dOff = (this.count % CHUNK) * this.n;
-    const wx = this.wx[bi] || (this.wx[bi] = new Float32Array(CHUNK * 2)), wOff = (this.count % CHUNK) * 2;
+    const wx = this.wx[bi] || (this.wx[bi] = new Float32Array(CHUNK * WEATHER)), wOff = (this.count % CHUNK) * WEATHER;
     wx[wOff] = race.wetness || 0; wx[wOff + 1] = race.rain || 0;
+    wx[wOff + 2] = race.clouds || 0; wx[wOff + 3] = race.dayPhase || 0;
     race.entries.forEach((e, k) => {
       const b = e.body, o = off + k * F;
       dm[dOff + k] = e.crashed ? 255 : Math.round(Math.min(1, e.dmg || 0) * 200);
@@ -47,8 +49,11 @@ export class Recorder {
     const A = this.blocks[Math.floor(lo / CHUNK)], ao = (lo % CHUNK) * this.n * F;
     const B = this.blocks[Math.floor(hi / CHUNK)], bo = (hi % CHUNK) * this.n * F;
     // the weather of that moment (the caller's snapshot puts the present back, as it does the cars)
-    const wa = this.wx[Math.floor(lo / CHUNK)], wb = this.wx[Math.floor(hi / CHUNK)], wi = (lo % CHUNK) * 2, wj = (hi % CHUNK) * 2;
-    if (wa && wb) { race.wetness = wa[wi] + (wb[wj] - wa[wi]) * f; race.rain = wa[wi + 1] + (wb[wj + 1] - wa[wi + 1]) * f; }
+    const wa = this.wx[Math.floor(lo / CHUNK)], wb = this.wx[Math.floor(hi / CHUNK)], wi = (lo % CHUNK) * WEATHER, wj = (hi % CHUNK) * WEATHER;
+    const reading = k => wa[wi + k] + (wb[wj + k] - wa[wi + k]) * f;
+    race.wetness = reading(0); race.rain = reading(1);
+    race.clouds = reading(2); race.dayPhase = reading(3);
+    race.updateSurface?.();
     race.entries.forEach((e, k) => {
       const b = e.body, p = ao + k * F, q = bo + k * F;
       const L = (i) => A[p + i] + (B[q + i] - A[p + i]) * f;

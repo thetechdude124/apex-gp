@@ -9,10 +9,12 @@ export const CAM_FOV = { 'TV POD': 50, COCKPIT: 68, CHASE: 60, 'FAR CHASE': 60 }
 
 const DEFAULTS = {
   // menu essentials
-  mode: 'race', laps: 5, diff: 30, team: 3, grid: 'quali', gridPosition: 1, weather: 'dry',
+  mode: 'race', laps: 5, diff: 30, team: 3, grid: 'quali', gridPosition: 1, conditions: {},
   // race
   opps: defaultOpponents(false), mixedOpps: defaultOpponents(true), rivalCounts: null,
-  pits: 'required', pitLimit: 'on', tyres: 'M', time: '', trackTimes: {}, limits: 'on', radio: 'voice', safetycar: 'off', damage: 'on',
+  pits: 'required', pitLimit: 'on', tyres: 'M', limits: 'on', radio: 'voice', safetycar: 'off', damage: 'on',
+  // Pre-schedule preferences, read only until the first edit on a circuit.
+  time: '', trackTimes: {}, weather: '',
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', pitAssist: 'on', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'formA', fieldType: 'single',
   // view
@@ -52,17 +54,6 @@ export const cfg = {
   set(k, v) { prefs.set('cfg', { ...saved(), [k]: v }); },
   reset(keys) { const c = { ...saved() }; for (const k of keys) delete c[k]; prefs.set('cfg', c); },
 };
-
-// Effective time-of-day for a session: explicit override > per-circuit option (e.g. Dunes Night/Day) > track default.
-// Wet or changeable weather clouds over daytime skies, while preserving night sessions under the lights.
-export function resolveSessionTime(trackDef, { time = '', trackTimes = null, weather = 'dry' } = {}) {
-  const opts = trackDef?.timeOptions;
-  const saved = trackTimes && trackDef ? trackTimes[trackDef.id] : '';
-  const validSaved = opts && opts.some((o) => o.value === saved) ? saved : '';
-  const base = time || validSaved || trackDef?.time || 'day';
-  if (weather && weather !== 'dry' && base !== 'night') return 'overcast';
-  return base;
-}
 
 export const view = {
   fov(cam) { const v = prefs.get('fov', NONE)[cam]; return typeof v === 'number' && v >= 35 && v <= 110 ? v : CAM_FOV[cam] ?? 60; },

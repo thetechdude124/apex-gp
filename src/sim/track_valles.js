@@ -103,11 +103,6 @@ export const valles = {
   id: 'valles', name: 'Copper Loom Circuit', country: 'Catalonia, Spain',
   blurb: '4.657 km in the hills north of the city. Hold the long Turn 3 right-hander, crest the blind Turn 9 and take the fast final turns onto the pit straight.',
   width: 13, scenery: 'catalan', time: 'day', kerbZones: [],
-  timeLabel: 'Copper Loom',
-  timeOptions: [
-    { value: 'day', label: 'Day', detail: 'Sunshine', icon: '☀' },
-    { value: 'night', label: 'Night', detail: 'Floodlit', icon: '☽' },
-  ],
   surveyLength: length,
   trialRollBack: 810, // Europcar and New Holland
   surveyPoint(s) {

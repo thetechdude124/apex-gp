@@ -2,6 +2,7 @@
 // pedal bars, minimap, toasts, start lights, results.
 import { CLASSES, VEHICLES, damagePart } from './sim/vehicles.js';
 import { qualifyingGrid } from './sim/grid.js';
+import { LABEL, period } from './sim/conditions.js';
 import { objective } from './sim/moments.js';
 import { bindings } from './bindings.js';
 import { esc } from './prefs.js';
@@ -317,8 +318,12 @@ export class HUD {
     // weather: what it is doing now and what the track is like
     {
       const w = race.wetness, r = race.rain;
-      const txt = race.weatherPlan === 'dry' ? '' : r > 0.5 ? (w > 0.6 ? 'RAIN · WET TRACK' : 'RAIN STARTING') : w > 0.6 ? 'WET TRACK' : w > 0.12 ? 'DRYING · DAMP TRACK' : race.changing ? 'DRY' : 'DRY · RAIN EXPECTED';
-      if (txt !== this.wxTxt) { this.wxTxt = txt; const el = $('wx'); el.textContent = txt; el.style.display = txt ? 'block' : 'none'; el.className = 'panel' + (w > 0.5 || r > 0.5 ? ' wet' : ''); }
+      const surface = w < .08 ? 'DRY' : w < .38 ? 'DAMP' : w < .8 ? 'WET' : 'SOAKED';
+      const sky = r > .76 ? 'HEAVY RAIN' : r > .35 ? 'RAIN' : r > .02 ? 'LIGHT RAIN'
+        : w >= .08 ? 'DRYING' : LABEL[race.sky].toUpperCase();
+      const active = race.forecast.timeSteps.length || race.forecast.weatherSteps.length;
+      const txt = active || w || r ? (active ? LABEL[period(race.dayPhase)].toUpperCase() + ' · ' : '') + sky + ' · ' + surface : '';
+      if (txt !== this.wxTxt) { this.wxTxt = txt; const el = $('wx'); el.textContent = txt; el.style.display = txt ? 'block' : 'none'; el.className = 'panel' + (w > .38 || r > .35 ? ' wet' : ''); }
     }
     const cur = player.lapStart != null ? race.time - player.lapStart : 0;
     this.put('curlap', fmtTime(cur));
@@ -483,9 +488,9 @@ export class HUD {
         const how = `At the end of the lap keep <b>${side}</b> and follow the blue arrows into the pit lane.`;
         const wrong = race.wrongTyres(player);
         if (player.pit) { cls = 'req'; html = `<div class="h"><span>IN THE PIT LANE</span></div>${done && !wrong ? '' : tyre}`; }
-        else if (wrong && race.state === 'racing') { cls = 'late'; html = `<div class="h"><span class="need">${race.wantWets() ? 'PIT FOR WET TYRES' : 'PIT FOR SLICK TYRES'}</span><small>weather</small></div><div class="s">${how}</div>${tyre}`; }
+        else if (wrong && race.state === 'racing' && lap < race.laps) { cls = 'late'; html = `<div class="h"><span class="need">${race.wantWets() ? 'PIT FOR WET TYRES' : 'PIT FOR SLICK TYRES'}</span><small>weather</small></div><div class="s">${how}</div>${tyre}`; }
         else if (!must) html = '';
-        else if (done) html = '<div class="h">PIT STOP <span class="ok">DONE ✓</span></div><div class="s">No more stops needed. Race to the flag.</div>';
+        else if (done) html = '<div class="h">PIT STOP <span class="ok">DONE ✓</span></div><div class="s">Required stop complete.</div>';
         else if (race.state !== 'racing' || lap < w0) html = `<div class="h">PIT STOP<small>${win}</small></div><div class="s">One stop is required, on ${win}. The pit lane opens for you then.</div>`;
         else if (lap > w1) { cls = 'late'; html = `<div class="h"><span class="need">PIT NOW</span><small>overdue</small></div><div class="s">${lap >= race.laps ? 'Too late to stop: +20s at the flag.' : how}</div>${tyre}`; }
         else { cls = 'open'; html = `<div class="h"><span class="open">PIT WINDOW OPEN</span><small>${win}</small></div><div class="s">${how}</div>${tyre}`; }
