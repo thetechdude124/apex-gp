@@ -38,7 +38,7 @@ function session(opts = {}) {
   return { race, e, P: race.T.pit };
 }
 function shown(race, e) {
-  const hud = new HUD();
+  const hud = new HUD(); hud.towerStyle = 'live';
   hud.setTrack(race.T);
   hud.update(race, e, 1 / 60);
   return { hud, pit: els.pitbox.innerHTML, toast: els.toast?.textContent ?? '' };
@@ -120,7 +120,7 @@ test('arriving fast at the pit entry is not reported as an offence', () => {
 
 test('readouts are written to the page only when their text changes', () => {
   const { race, e } = session();
-  const hud = new HUD();
+  const hud = new HUD(); hud.towerStyle = 'live';
   hud.setTrack(race.T);
   hud.update(race, e, 1 / 60);
   const before = { ...writes };
@@ -164,7 +164,7 @@ test('the HUD holds the best-lap delta for 0.8 seconds while the lap clock runs'
 test('names, colours and key names are escaped on the timing screens', () => {
   const { race, e } = session();
   e.name = '<img src=x onerror=alert(1)>'; e.short = '<b>'; e.color = '#fff"><script>'; e.team = '<i>T';
-  const hud = new HUD();
+  const hud = new HUD(); hud.towerStyle = 'live';
   hud.setTrack(race.T);
   hud.update(race, e, 1);
   hud.results(race);
@@ -321,4 +321,17 @@ test('an off-screen crossing only flashes for the remaining time when the driver
   hud.update(race, e, .01);
   assert.equal(rows()[1].name, 'D0');
   assert.match(rows()[1].gap, /^↑ /);
+});
+
+test('the classic timing tower is the default: every car, gap to the leader, no header', () => {
+  const { race, e } = session();
+  const hud = new HUD();
+  hud.setTrack(race.T);
+  hud.update(race, e, 1 / 60);
+  const html = els.tower.innerHTML;
+  assert.equal(html.split('<div class="row').length - 1, race.entries.length);
+  assert.ok(!/towerHead|STANDINGS|ON TRACK/.test(html), html.slice(0, 200));
+  assert.match(html, /class="p">1<\/span>.*LEADER/);
+  hud.toggleTower();
+  assert.ok(!hud.swapTower, 'the swap key belongs to the live tower');
 });

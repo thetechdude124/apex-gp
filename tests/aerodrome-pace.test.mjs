@@ -19,7 +19,7 @@ test.beforeEach(t => {
 
 // Keep the same car and battery across both flying laps. Sample the peak
 // at every physics step so a brief lift into Stowe can't hide a faster run.
-function drive(T, vehicle, diff = 110, weather = 'dry', compound = 'M') {
+function drive(T, vehicle, diff = 120, weather = 'dry', compound = 'M') {
   const grid = [{ vehicle, short: 'MAR', compound, ...aiParams(diff, 5) }];
   const race = new Race(T, { mode: 'trial', weather, trackLimits: 'on', grid });
   const [e] = race.entries;
@@ -55,8 +55,8 @@ test('Wickwind experts carry speed through Abbey, Copse and Maggots without a hi
   cases.push(['proto1', 'S']);
   for (const [vehicle, compound] of cases) {
     const { classId } = VEHICLES[vehicle];
-    const before = drive(baseline, vehicle, 110, 'dry', compound);
-    const after = drive(circuit, vehicle, 110, 'dry', compound);
+    const before = drive(baseline, vehicle, 120, 'dry', compound);
+    const after = drive(circuit, vehicle, 120, 'dry', compound);
     for (const [i, lap] of after.entries()) {
       const id = vehicle + ' ' + compound + ' lap ' + (i + 1);
       assert.ok(lap.t1 > before[i].t1 && lap.t9 > before[i].t9 && lap.t11 > before[i].t11, id);
@@ -70,7 +70,7 @@ test('Wickwind experts carry speed through Abbey, Copse and Maggots without a hi
 });
 
 test('Wickwind leaves lower difficulty, wet laps and straight targets alone', () => {
-  for (const [diff, weather] of [[50, 'dry'], [110, 'wet']]) {
+  for (const [diff, weather] of [[50, 'dry'], [110, 'dry'], [120, 'wet']]) {
     assert.deepEqual(drive(circuit, 'proto1', diff, weather), drive(baseline, 'proto1', diff, weather));
   }
   for (const { classId } of Object.values(VEHICLES)) {

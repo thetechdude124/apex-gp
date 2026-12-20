@@ -18,7 +18,7 @@ const DEFAULTS = {
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', pitAssist: 'on', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'formA', fieldType: 'single',
   // view
-  quality: 'auto', mirror: 'on', map: 'full', showGhost: 'off',
+  quality: 'auto', mirror: 'on', map: 'full', showGhost: 'off', tower: 'classic',
   // car
   sf21Paint: 'factory', livery: 'team', color: '#1f4fff', color2: '#ffd400', number: '',
 };
@@ -88,6 +88,7 @@ const ROWS = [
   ['view', 'quality', 'Graphics', 'seg', [['auto', 'AUTO'], ['low', 'LOW'], ['med', 'MEDIUM'], ['high', 'ULTRA']], 'Auto starts on Ultra (Low on a weaker graphics chip) and lowers itself only if the frame rate stays low.'],
   ['view', 'mirror', 'Rear-view mirror strip', 'seg', ONOFF],
   ['view', 'showGhost', 'Time Trial ghost car', 'seg', ONOFF, 'Show your best valid lap this session or the record ghost you selected on the leaderboard.'],
+  ['view', 'tower', 'Timing tower', 'seg', [['classic', 'CLASSIC'], ['live', 'LIVE INTERVALS']], 'Classic lists every car with its gap to the leader. Live intervals shows the top three and the cars around you with the gap to the car ahead; press the timing tower key to swap to cars near you on track.'],
   ['view', 'map', 'Track map', 'seg', [['full', 'WHOLE CIRCUIT'], ['follow', 'FOLLOW (HEADING UP)'], ['off', 'OFF']]],
 ];
 const TABS = [['assists', 'DRIVING AIDS'], ['race', 'RACE RULES'], ['view', 'GRAPHICS & VIEW'], ['controls', 'CONTROLS'], ['car', 'DRIVER & CAR']];

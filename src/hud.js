@@ -66,6 +66,29 @@ function raceTower(race, player, relative) {
   return html;
 }
 
+// The classic tower: the whole running order, each car's gap to the leader.
+const classicClass = { ...towerClass, proto2: 'P2' };
+function classicTower(race) {
+  const T = race.T, lead = race.order[0];
+  let html = '';
+  for (const e of race.order) {
+    let gap;
+    if (e.dsq) gap = 'DSQ';
+    else if (e.dnf) gap = 'OUT';
+    else if (e.pos === 1) gap = race.state === 'finished' ? 'WINNER' : 'LEADER';
+    else if (e.finishedAt != null && lead.finishedAt != null) gap = (lead.finLaps ?? 0) > (e.finLaps ?? 0) ? `+${lead.finLaps - e.finLaps} LAP` : fmtTime(e.finishedAt - lead.finishedAt, true);
+    else {
+      const lapsDown = Math.floor((lead.dist - e.dist) / T.length);
+      const g = e.gap > 0 ? e.gap : (lead.dist - e.dist) / Math.max(15, e.body.speed());
+      gap = lapsDown >= 1 ? `+${lapsDown} LAP` : `+${g.toFixed(1)}`;
+    }
+    const status = e.driveThroughDue && !e.dsq ? '<em class="pen">DT</em>' : e.dmg > 0.15 && !e.dnf ? '<em class="pen">DMG</em>' : e.pit ? '<em class="pit">PIT</em>' : e.body.drsOpen ? '<em class="d">DRS</em>' : e.penalty ? `<em class="pen">+${e.penalty}s</em>` : '';
+    const tyre = `<span class="ty" style="border-color:${COMPOUNDS[e.body.compound].color}">${e.body.compound}</span>`;
+    html += `<div class="row${e.isPlayer ? ' me' : e.friend ? ' fr' : ''}"><span class="p">${e.pos}</span><span class="c" style="background:${esc(e.color)}"></span><span class="n">${esc(e.short)}</span>${race.mixed ? '<small>' + classicClass[e.classId] + '</small>' : ''}${status}${tyre}<span class="g">${gap}</span></div>`;
+  }
+  return html;
+}
+
 // Keep the speed roundel beside the pit instructions once past the line.
 export function pitGateStatus(race, player) {
   const P = race.T.pit, p = player.pit;
@@ -235,6 +258,7 @@ export class HUD {
   show(on) { this.el.style.display = on ? 'block' : 'none'; }
 
   toggleTower() {
+    if (this.towerStyle !== 'live') return;
     this.swapTower = !this.swapTower;
     this.towerT = 0;
   }
@@ -362,9 +386,12 @@ export class HUD {
     this.towerT = (this.towerT || 0) - dt;
     if (race.mode === 'race' && this.towerT <= 1e-9) {
       this.towerT = 0.2;
+      // Classic (the default) lists every car with its gap to the leader. The live
+      // tower (Options > Graphics & View) shows eight rows of intervals and swaps to cars on track.
+      const live = this.towerStyle === 'live';
       const relative = race.mixed !== this.swapTower && player.finishedAt == null;
-      this.tower.classList.add('race');
-      this.put('tower', raceTower(race, player, relative), true);
+      this.tower.classList.toggle('race', live);
+      this.put('tower', live ? raceTower(race, player, relative) : classicTower(race), true);
       this.tower.style.display = 'block';
     } else if (race.quali && this.towerT <= 0) {
       // qualifying: the times to beat

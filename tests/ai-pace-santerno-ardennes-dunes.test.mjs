@@ -10,7 +10,7 @@ const idle = { steer: 0, throttle: 0, brake: 0 };
 
 // Keep the same car and battery across the line. The peak on the first
 // flying lap can be substantially higher than on the second.
-function drive(T, vehicle, [start, end], diff = 110, weather = 'dry') {
+function drive(T, vehicle, [start, end], diff = 120, weather = 'dry') {
   const grid = [{ vehicle, short: 'MAR', compound: 'M', ...aiParams(diff, 5) }];
   const race = new Race(T, { mode: 'trial', grid, weather, trackLimits: 'on' });
   const [e] = race.entries;
@@ -68,7 +68,7 @@ for (const [id, corner, gtCorner = corner] of [
         assert.ok(lap.peak <= before[i].peak + .03, label + ' peak speed in m/s');
       }
     }
-    for (const [diff, weather] of [[50, 'dry'], [110, 'wet']]) {
+    for (const [diff, weather] of [[50, 'dry'], [110, 'dry'], [120, 'wet']]) {
       assert.deepEqual(drive(circuit, 'proto1', corner, diff, weather),
         drive(baseline, 'proto1', corner, diff, weather));
     }

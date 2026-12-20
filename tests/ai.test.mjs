@@ -161,7 +161,7 @@ test('a bold expert pulls out sooner and brakes later into Turn 1, leaving room 
     assert.ok(!a.impact && !b.impact && !r.recoveries && !a.limits && !b.limits);
     return { pullOut, brake, gap };
   }
-  const bold = approach('ARA', 110), normal = approach('MAR', 110), patient = approach('VAR', 110);
+  const bold = approach('ARA', 120), normal = approach('MAR', 120), patient = approach('VAR', 120);
   const medium = approach('ARA', 50);
   assert.ok(bold.pullOut + 20 < normal.pullOut && normal.pullOut < patient.pullOut);
   assert.ok(bold.brake > normal.brake + 4 && normal.brake > patient.brake);
@@ -171,7 +171,7 @@ test('a bold expert pulls out sooner and brakes later into Turn 1, leaving room 
 
 test('both prototypes clear a GT3 through the Ardennes bends, including when lapping', t => {
   const T = track('ardennes');
-  for (const diff of [50, 110]) for (const vehicle of ['proto1', 'proto2']) for (const lap of [2, 3]) {
+  for (const diff of [50, 120]) for (const vehicle of ['proto1', 'proto2']) for (const lap of [2, 3]) {
     t.mock.method(Math, 'random', seeded(3143));
     const r = rolling(T, [
       { vehicle: 'falke', short: 'LEM', diff, lead: 14 },
@@ -209,7 +209,7 @@ test('a Hypercar waits behind two GT3s occupying both lines', t => {
 
 test('a yellow flag cancels a clear-air braking gamble before turn-in', t => {
   t.mock.method(Math, 'random', () => 0.95);
-  const r = rolling(straight, [{ vehicle: 'formA', short: 'ARA', diff: 110 }], 660, 82);
+  const r = rolling(straight, [{ vehicle: 'formA', short: 'ARA', diff: 120 }], 660, 82);
   const [e] = r.entries;
   e.ai.think(0.1);
   assert.ok(e.ai.late > 0);
@@ -296,4 +296,16 @@ test('the final ten difficulty points improve clean lap pace for every vehicle',
     const medium = lap(vehicle, 50), hard = lap(vehicle, 100), fastest = lap(vehicle, 110);
     assert.ok(fastest < hard && hard < medium - 2, [vehicle, fastest, hard, medium].join(' '));
   }
+});
+
+test('Nightmare sits above the slider: only its rivals get the extra clear-air pace', () => {
+  for (let i = 0; i < 200; i++) {
+    assert.ok(aiParams(110).level <= 110, 'Expert never draws a Nightmare level');
+    assert.ok(aiParams(120).level > 110, 'every Nightmare rival is past 110');
+  }
+  const T = track('vallmar');
+  const pace = (diff) => new Race(T, { mode: 'trial', grid: [{ vehicle: 'formA', short: 'MAR', ...aiParams(diff, 5, 0, () => .5) }] }).entries[0].ai.expert;
+  assert.equal(pace(100), 0);
+  assert.equal(pace(110), 0);
+  assert.equal(pace(120), 1);
 });

@@ -14,7 +14,7 @@ const bends = {
 };
 const idle = { steer: 0, throttle: 0, brake: 0 };
 
-function drive(T, vehicle, diff = 110, weather = 'dry') {
+function drive(T, vehicle, diff = 120, weather = 'dry') {
   const grid = [{ vehicle, short: 'MAR', compound: 'M', ...aiParams(diff, 5) }];
   const race = new Race(T, { mode: 'trial', grid, weather, trackLimits: 'on' });
   const [e] = race.entries, turns = bends[T.id], laps = [];
@@ -60,7 +60,7 @@ for (const id of Object.keys(bends)) {
         }
       }
     }
-    for (const [diff, weather] of [[50, 'dry'], [110, 'wet']]) {
+    for (const [diff, weather] of [[50, 'dry'], [110, 'dry'], [120, 'wet']]) {
       assert.deepEqual(drive(T, 'proto1', diff, weather), drive(baseline, 'proto1', diff, weather));
     }
   });

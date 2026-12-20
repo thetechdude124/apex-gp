@@ -8,7 +8,7 @@
 // yielding when beaten into a corner, plus DRS/ERS usage and occasional mistakes.
 
 import { G, RHO, brakingDecel, tyreGrip } from './physics.js';
-import { driverRisk } from './difficulty.js';
+import { driverRisk, NIGHTMARE_FROM } from './difficulty.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sm01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
@@ -59,8 +59,11 @@ export class AIDriver {
     this.startDelay = opts.startDelay ?? 0;
     this.lineBias = opts.lineBias ?? 0;
     this.push = clamp(((opts.level ?? 70) - 70) / 40, 0, 1);
-    this.expert = this.push ** 1.6;
-    this.cornerCommitment = sm01(((opts.level ?? 70) - 100) / 6);
+    // The extra clear-air pace (longer sight line, later braking, earlier throttle) and the
+    // late lunges belong to Nightmare alone, the level above the slider's 110. Up to Expert
+    // the rivals lap as they always have.
+    this.expert = clamp(((opts.level ?? 70) - NIGHTMARE_FROM) / 2, 0, 1);
+    this.cornerCommitment = this.expert;
     this.form = 1;                          // lap-to-lap pace variation
     this.formLap = -1;
     // Speed profiles for a low and a high tyre-grip level, built once; the profile we drive to is a

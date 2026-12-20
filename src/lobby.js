@@ -67,7 +67,7 @@ export class Lobby {
               <label>Car class rule<select id="lField">${opt('mixed', 'Each driver chooses')}${opt('single', 'Lock to host’s class')}</select></label>
               <label>Computer drivers<select id="lAi">${opt('auto', 'Auto')}${opt('full', `Fill the grid (${GRID_SIZE} cars)`)}${opt('custom', 'Choose by car')}${opt('none', 'None: friends only')}</select></label>
               <div id="lRivals" hidden></div>
-              <label id="lDiffL">Their skill: <span id="lDiffV"></span><input type="range" id="lDiff" min="0" max="110"></label>
+              <label id="lDiffL">Their skill: <span id="lDiffV"></span><input type="range" id="lDiff" min="0" max="120"></label>
             </div>
           </div>
           <div class="lbtns"><button id="lLeave">LEAVE ROOM</button><button id="lStart" class="lbig">START RACE ▸</button></div>
@@ -285,7 +285,7 @@ export class Lobby {
     }
     const trackDef = this.api.tracks.find((t) => t.id === c.track);
     if (trackDef) this.updateSchedule(conditionsFor(trackDef, c), c.laps, host);
-    q('lDiffV').textContent = c.diff ?? '';
+    q('lDiffV').textContent = c.diff > 110 ? 'Nightmare' : c.diff ?? '';
     q('lDiffL').style.display = c.ai === 'none' ? 'none' : '';
     const custom = q('lAi').querySelector('[value="custom"]');
     custom.disabled = custom.hidden = rule !== 'mixed';

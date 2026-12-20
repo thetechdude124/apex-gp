@@ -41,7 +41,7 @@ export function cleanProfile(p) {
 export function cleanCfg(c) {
   if (!c || typeof c !== 'object') return null;
   const out = { fieldType: c.fieldType === 'single' ? 'single' : 'mixed', track: text(c.track, 40), time: text(c.time, 40), laps: clamp(Math.round(num(c.laps, 5)), 1, 50),
-    weather: text(c.weather, 16), ai: ['full', 'none', 'custom'].includes(c.ai) ? c.ai : 'auto', diff: clamp(num(c.diff, 50), 0, 110) };
+    weather: text(c.weather, 16), ai: ['full', 'none', 'custom'].includes(c.ai) ? c.ai : 'auto', diff: clamp(num(c.diff, 50), 0, 120) };
   if (c.timeSteps || c.weatherSteps) {
     const { timeSteps, weatherSteps } = conditionsFor({}, { ...out, timeSteps: c.timeSteps, weatherSteps: c.weatherSteps });
     Object.assign(out, { timeSteps, weatherSteps, byLap: c.byLap === true });

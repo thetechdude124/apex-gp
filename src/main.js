@@ -10,6 +10,8 @@ import { conditionsFor, forecastFor, LABEL, period } from './sim/conditions.js';
 import { createRivalPicker } from './rivalPicker.js';
 import { createMomentPicker, showMomentResult } from './momentPicker.js';
 import { momentSettings, momentResult } from './sim/moments.js';
+import { createCareerPicker, showCareerResult, careerSeason } from './careerPicker.js';
+import { careerSettings, championship } from './sim/career.js';
 import { buildTrack } from './sim/trackgen.js';
 import { Race } from './sim/race.js';
 import { AIDriver } from './sim/ai.js';
@@ -47,7 +49,7 @@ import { OnlineTrial, ghostFrames } from './net/leaderboard.js';
 import { TrialGarage } from './trialGarage.js';
 import { TEAMS } from './teams.js';
 import { InputFilter } from './inputfilter.js';
-import { aiParams } from './sim/difficulty.js';
+import { aiParams, diffName, NIGHTMARE, NIGHTMARE_FROM } from './sim/difficulty.js';
 import { Net, cleanProfile } from './net/session.js';
 import { Lobby } from './lobby.js';
 import { BUILD } from './net/link.js';
@@ -291,7 +293,7 @@ const keys = new Set();
 const pressed = new Set();
 let fifthLightShownAt = null, greenShownAt = null, throttleEdgeAt = null, pauseLaunchAt = null;
 addEventListener('keydown', (e) => {
-  if (garage.isOpen || leaders.dialog.open || $('moments').open || (resultsOpen && settings?.moment)) return; // native tab, radio and button controls
+  if (garage.isOpen || leaders.dialog.open || $('moments').open || $('career').open || (resultsOpen && settings?.moment)) return; // native tab, radio and button controls
   const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'range';
   if (options.isOpen) {
     if (options.capture || e.code === 'Escape') { e.preventDefault(); options.key(e.code); }
@@ -460,7 +462,7 @@ function vehicleOptions(onlyClass) {
 }
 
 // the rivals' skill number in words (the number itself only means something once you have raced them)
-const diffLabel = (v) => `${+v < 15 ? 'Beginner' : +v < 40 ? 'Easy' : +v < 65 ? 'Medium' : +v < 90 ? 'Hard' : 'Expert'} · ${v}`;
+const diffLabel = (v) => (+v > NIGHTMARE_FROM ? diffName(v) : `${diffName(v)} · ${v}`);
 // Select direct links before drawing the cards so Quit to Menu shows the circuit just driven.
 const AUTO = new URLSearchParams(location.search);
 let buildNote = ''; // (lobby.checkBuild, asked from the menu: a newer build is out and the one reload did not get it)
@@ -483,6 +485,14 @@ const openMoments = createMomentPicker($('moments'), moment => {
   audio.init();
   startSession(momentSettings(readSettings(), moment));
 });
+
+// The player's row in a championship table. A season keeps the team it was started with.
+function careerDriver(team = +$('team').value) {
+  const t = TEAMS[team] ?? TEAMS[0], custom = cfg.get('livery') === 'custom';
+  return { ...driverProfile(), team: t.name, color: custom ? cfg.get('color') : t.color, teamIndex: TEAMS.indexOf(t) };
+}
+const driveCareer = (c, season) => { audio.init(); startSession(careerSettings(readSettings(), c, season)); };
+const openCareer = createCareerPicker($('career'), careerDriver, driveCareer);
 
 function fieldSettings(mixed = $('fieldType').value === 'mixed') {
   return { vehicle: vehicleId($('vehicle').value), mixed,
@@ -575,6 +585,7 @@ function setupMenu() {
   };
   modeSeg.querySelectorAll('button[data-v]').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
   $('momentsBtn').onclick = openMoments;
+  $('careerBtn').onclick = () => openCareer();
   for (const id of ['showGhost', 'showGlobalGhost']) $(id).onchange = () => {
     cfg.set('showGhost', $(id).checked ? 'on' : 'off');
     syncGhostVisibility();
@@ -626,7 +637,7 @@ function setupMenu() {
   // laps, starting grid and rival skill as buttons on the panel; they drive the same controls as More options
   const fire = (el) => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
   const showQuick = () => {
-    const d = +$('diff').value, level = d < 15 ? 8 : d < 40 ? 30 : d < 65 ? 55 : d < 90 ? 80 : 100;
+    const d = +$('diff').value, level = d > NIGHTMARE_FROM ? NIGHTMARE : d < 15 ? 8 : d < 40 ? 30 : d < 65 ? 55 : d < 90 ? 80 : 100;
     $('qLapsV').textContent = clamp(+$('laps').value || 5, 1, 50);
     $('qDiff').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === level));
     $('qGrid').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('grid').value));
@@ -736,7 +747,7 @@ function applyLive() {
   syncSharing();
   syncGhostVisibility();
   renderHelp();
-  hud.mapMode = view.map;
+  hud.mapMode = view.map; hud.towerStyle = cfg.get('tower');
   if (!running || !settings) return;
   const s = settings, on = (k) => cfg.get(k) === 'on';
   s.tc = on('tc'); s.abs = on('abs'); s.steerAssist = on('stability'); s.brakeAssist = on('brakeAssist'); s.drsAuto = cfg.get('drs') === 'assist';
@@ -1019,7 +1030,7 @@ function beginDriving(s) {
   recorder = new Recorder(race.entries.length);
   snaps = []; snapT = 0; rewind = null; replay = null; radio.reset(null);
   holdT = 0; bottoming = 0; shake = 0; lastCamDist = null; pitCam = false; // (left over from the session before: a flashback's hold, a crash's shake)
-  hud.mapMode = view.map;
+  hud.mapMode = view.map; hud.towerStyle = cfg.get('tower');
   hud.lastEvt = 0;
   hud.show(true);
   introT = race.mode === 'race' && !s.moment ? 3.0 : 0;
@@ -1761,7 +1772,7 @@ function frame(now) {
       else mirrorOn = !mirrorOn;
       hud.toast(`MIRROR ${(fitted ? extraMirror : mirrorOn) ? 'ON' : 'OFF'}`);
     }
-    if (hit('map')) { view.map = { full: 'follow', follow: 'off', off: 'full' }[view.map]; hud.mapMode = view.map; hud.toast(`TRACK MAP: ${{ full: 'WHOLE CIRCUIT', follow: 'FOLLOW', off: 'OFF' }[view.map]}`); }
+    if (hit('map')) { view.map = { full: 'follow', follow: 'off', off: 'full' }[view.map]; hud.mapMode = view.map; hud.towerStyle = cfg.get('tower'); hud.toast(`TRACK MAP: ${{ full: 'WHOLE CIRCUIT', follow: 'FOLLOW', off: 'OFF' }[view.map]}`); }
     if ((hit('fovUp') || hit('fovDown')) && CAMS[camMode] !== 'TRACKSIDE') { const v = view.setFov(CAMS[camMode], view.fov(CAMS[camMode]) + (hit('fovUp') ? 2 : -2)); hud.toast(`${camLabel(CAMS[camMode])} FIELD OF VIEW ${v}°`); }
     if (!gpLook()) lookBack = bindings.held('lookBack', keys);
     if (!paused && !tutorial.isOpen && !options.isOpen && (!resultsFrozen || settings.net)) {
@@ -2158,6 +2169,20 @@ function showResults(momentOutcome) {
     $('resMoments').onclick = () => finishWith(() => { toMenu(); openMoments(); });
     $('resRestart').focus();
   } else $('resReplay').onclick = () => { if (!leaving) startReplay('results'); };
+  // A career round is scored here, once. It cannot be run again for a better result:
+  // the restart button becomes the way on to the next round.
+  if (settings.career && race.mode === 'race' && !momentOutcome) {
+    const c = championship(settings.career.id);
+    const out = showCareerResult($('results'), race, settings, careerDriver(settings.team));
+    const next = $('resRestart');
+    next.classList.add('go');
+    next.textContent = out && !out.done ? 'NEXT ROUND' : 'CAREER';
+    next.onclick = () => finishWith(() => {
+      const season = careerSeason(c.id);
+      if (out && !out.done && season && season.round < c.rounds.length) driveCareer(c, season);
+      else { toMenu(); openCareer(c.id); }
+    });
+  }
 }
 
 // things that follow the session state: markers, tyre colours after a stop, DRS tones

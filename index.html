@@ -186,7 +186,12 @@
   .seg { display: flex; gap: 0; border: 1px solid #2a2e3a; border-radius: 6px; overflow: hidden; }
   .seg button { flex: 1; background: #1a1d26; color: #c4c8d0; border: 0; padding: 8px 6px; font-size: 13px; font-weight: 700; }
   .seg button.on { background: var(--red); color: #fff; }
-  #mode #momentsBtn { color: #ffda76; background: #302515; box-shadow: inset 0 0 0 1px #826026; border-radius: 0 5px 5px 0; }
+  #mode #momentsBtn { color: #ffda76; background: #302515; box-shadow: inset 0 0 0 1px #826026; }
+  #mode #careerBtn { color: #a8e6ff; background: #13283a; box-shadow: inset 0 0 0 1px #2c6788; border-radius: 0 5px 5px 0; }
+  #mode #careerBtn:hover { background: #1b3d57; }
+  #mode #careerBtn:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+  #quick #qDiff .seg button { font-size: 10.5px; padding-inline: 0; } #quick #qDiff .seg button.nm { flex: 1.35; }
+  #qDiff button.nm.on { background: #7a1fd0; }
   #mode #momentsBtn:hover { background: #503a18; }
   #mode #momentsBtn:focus-visible { outline: 2px solid white; outline-offset: -3px; }
   @media (max-width: 460px) { #mode button { font-size: 11px; } #mode button small { display: none; } }
@@ -544,6 +549,41 @@
   .obox { width: min(820px, 96vw); max-height: 94vh; overflow: auto; background: #11131a; border: 1px solid #262a35; border-top: 4px solid var(--red); border-radius: 10px; padding: 18px 26px 22px; }
   .ohead { display: flex; justify-content: space-between; align-items: center; } .ohead h2 { margin: 0; font-style: italic; font-weight: 900; font-size: 26px; }
   .ohead button { background: var(--red); border: 0; color: #fff; border-radius: 6px; padding: 9px 20px; font-weight: 800; letter-spacing: 1.5px; }
+  /* ---------- CAREER ---------- */
+  #career { width: min(940px, 96%); max-height: 94%; padding: 18px 22px 22px; color: white; border-top-color: #58c4f5; }
+  #career::backdrop { background: rgba(4,5,8,.85); backdrop-filter: blur(5px); }
+  #career .ohead { gap: 14px; margin-bottom: 14px; }
+  #careerCount { margin-right: auto; color: #91dfb0; }
+  #closeCareer { background: #272a36; }
+  #career button:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+  #careerList { display: grid; gap: 4px; align-content: start; }
+  #careerList button { display: flex; align-items: center; gap: 9px; text-align: left; padding: 9px 12px; min-height: 48px; background: #1b1e28; border: 1px solid transparent; border-radius: 6px; color: #aeb5c2; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #careerList b { font-size: 14px; color: white; }
+  #careerList small { margin-left: auto; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; white-space: nowrap; }
+  #careerList .done, #careerList .easy { color: #65df98; } #careerList .medium { color: #ffcf40; } #careerList .hard { color: #ff9079; }
+  #careerList .expert { color: #daabff; } #careerList .nightmare { color: #c77dff; } #careerList .locked { color: #6d7482; }
+  #careerList button:hover, #closeCareer:hover { border-color: #9296a3; background: #303544; }
+  #careerList button[aria-pressed=true] { border-color: #58c4f5; background: #15293a; color: #a8e6ff; }
+  #career h3 { margin: 4px 0 0; font-size: 27px; letter-spacing: 0; font-style: italic; font-weight: 900; }
+  .careerBody { padding: 12px 20px 6px; }
+  .careerBody p { margin: 0 0 8px; line-height: 1.45; font-size: 14px; color: #d8dce5; } .careerBody .best b { color: #ffda76; }
+  .careerRounds { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 2px; }
+  .careerRounds li { display: flex; align-items: center; gap: 9px; padding: 4px 8px; border-radius: 4px; font-size: 13px; background: #141722; }
+  .careerRounds li.next { box-shadow: inset 3px 0 0 #58c4f5; background: #15293a; }
+  .careerRounds span { width: 14px; color: #8d94a3; font-weight: 800; } .careerRounds small { color: #9aa0aa; } .careerRounds em { margin-left: auto; font-style: normal; font-weight: 800; color: #91dfb0; }
+  .careerTable { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .careerTable td { padding: 3px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: left; } .careerTable td:first-child { width: 24px; font-weight: 800; } .careerTable td:last-child { text-align: right; font-weight: 800; }
+  .careerTable td:nth-child(3) { color: #9aa0aa; } .careerTable .c { display: inline-block; width: 4px; height: 12px; margin-right: 7px; vertical-align: -1px; }
+  .careerTable tr.me td { background: rgba(255,255,255,0.92); color: #000; }
+  .careerActions { display: flex; gap: 10px; margin: 6px 20px 18px; }
+  #driveCareer { flex: 1; border: 0; border-radius: 7px; padding: 13px; background: var(--red); color: white; font-weight: 900; font-style: italic; letter-spacing: 1.5px; }
+  #driveCareer:hover { filter: brightness(1.2); } #driveCareer:disabled { background: #2a2e3a; color: #7d8492; filter: none; }
+  #careerAgain { border: 1px solid #3a3f4d; border-radius: 7px; padding: 0 14px; background: #1b1e28; color: #c4c8d0; font-weight: 700; font-size: 12px; }
+  #results .careerResult { margin: 0 0 16px; padding: 10px 16px; background: #0c1826; border-left: 4px solid #58c4f5; border-radius: 6px; }
+  #results .careerResult h3 { margin: 3px 0 4px; font-style: italic; font-weight: 900; font-size: 21px; } #results .careerResult h3.champ { color: #ffda76; }
+  #results .careerResult p { margin: 0 0 6px; color: #c4c8d0; font-size: 14px; }
+  @media (max-width: 770px), (max-height: 590px) { #career { padding: 12px; } #career h3 { font-size: 21px; } .careerBody { padding: 8px 12px 4px; } .careerActions { margin: 4px 12px 12px; } #careerList button { min-height: 38px; padding: 7px; } }
+  @media (max-width: 610px) { #career .ohead h2 { font-size: 18px; } #careerList { max-height: 130px; overflow: auto; } }
   /* ---------- RACE MOMENTS ---------- */
   #moments { width: min(900px, 96%); max-height: 94%; padding: 18px 22px 22px; color: white; border-top-color: #ffcf40; }
   #moments::backdrop { background: rgba(4,5,8,.85); backdrop-filter: blur(5px); }
@@ -803,6 +843,7 @@
         <button data-v="race" class="on">GRAND PRIX<small id="rivalTotal"></small></button>
         <button data-v="trial">TIME TRIAL<small>you against the clock</small></button>
         <button id="momentsBtn" aria-haspopup="dialog">RACE MOMENTS<small>10 challenges</small></button>
+        <button id="careerBtn" aria-haspopup="dialog">CAREER<small>5 championships</small></button>
       </div>
       <div id="trialHint" class="full help" hidden>Pit to change downforce or compare times. Fixed weather and track limits are required for global laps.
         <label class="shareLap"><input type="checkbox" id="showGhost">Show ghost car</label>
@@ -814,7 +855,7 @@
           <label><span>Time of day</span><svg viewBox="0 0 24 24" aria-hidden="true"></svg><select id="time"></select></label>
           <label><span>Weather</span><svg viewBox="0 0 24 24" aria-hidden="true"></svg><select id="weather"></select></label>
         </div>
-        <div class="qk wide" id="qDiff"><span>Rivals</span><div class="seg"><button data-v="8">Beginner</button><button data-v="30">Easy</button><button data-v="55">Medium</button><button data-v="80">Hard</button><button data-v="100">Expert</button></div></div>
+        <div class="qk wide" id="qDiff"><span>Rivals</span><div class="seg"><button data-v="8">Beginner</button><button data-v="30">Easy</button><button data-v="55">Medium</button><button data-v="80">Hard</button><button data-v="100">Expert</button><button data-v="120" class="nm">Nightmare</button></div></div>
       </div>
       <button id="go">RACE ▸<small id="goSub"></small></button>
       <button id="mpBtn" class="full">PLAY WITH FRIENDS<small>online, one invite link</small></button>
@@ -825,7 +866,7 @@
           <label>Laps<input type="number" id="laps" min="1" max="50" value="5"></label>
           <label>Starting grid<select id="grid"><option value="quali">Qualifying · one flying lap</option><option value="random">Random position</option><option value="custom">Choose position</option></select></label>
           <label class="hidden full" id="positionField">Starting position<select id="gridPosition"></select></label>
-          <label class="full"><span>Rival skill · <b id="diffv">Easy</b></span><input type="range" id="diff" min="0" max="110" value="30"></label>
+          <label class="full"><span>Rival skill · <b id="diffv">Easy</b></span><input type="range" id="diff" min="0" max="120" value="30"></label>
           <label class="full">Your car<select id="vehicle"></select></label>
           <label>Team<select id="team"></select></label>
           <label>Downforce<select id="downforce"></select></label>
@@ -893,6 +934,21 @@
     <div class="momentBrief">
       <div id="momentDetail" aria-live="polite"></div>
       <button id="driveMoment">DRIVE MOMENT ▸</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="career" class="obox" aria-labelledby="careerTitle">
+  <div class="ohead">
+    <h2 id="careerTitle">CAREER</h2>
+    <span class="step" id="careerCount"></span>
+    <button id="closeCareer">Close</button>
+  </div>
+  <div class="momentGrid">
+    <div id="careerList" role="group" aria-label="Choose a championship"></div>
+    <div class="momentBrief">
+      <div id="careerDetail" aria-live="polite"></div>
+      <div class="careerActions"><button id="driveCareer">START SEASON ▸</button><button id="careerAgain" hidden>Restart season</button></div>
     </div>
   </div>
 </dialog>
@@ -1033,7 +1089,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=66');
+      await import('./src/main.js?v=67');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

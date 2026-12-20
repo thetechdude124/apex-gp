@@ -134,10 +134,10 @@ test('Hallberg DRS opens at T6 exit, spans the kink and preserves the pit straig
   assert.equal(T.def.drsMetres[1].endBoardSide, undefined);
 });
 
-test('Hallberg experts gain speed in T1 and T6 without raising flying-lap peaks', t => {
+test('Hallberg Nightmare rivals gain speed in T1 and T6 without raising flying-lap peaks', t => {
   t.mock.method(Math, 'random', () => .5);
   const baseline = { ...circuit, def: { ...circuit.def, aiCornerPace: undefined } };
-  function drive(T, vehicle, diff = 110, weather = 'dry') {
+  function drive(T, vehicle, diff = 120, weather = 'dry') {
     const grid = [{ vehicle, short: 'MAR', compound: 'M', ...aiParams(diff, 5) }];
     const race = new Race(T, { mode: 'trial', grid, weather });
     const [e] = race.entries;
@@ -169,7 +169,7 @@ test('Hallberg experts gain speed in T1 and T6 without raising flying-lap peaks'
       assert.ok(lap.peak <= before[i].peak + .03, vehicle + ' peak speed in m/s');
     }
   }
-  for (const [diff, weather] of [[50, 'dry'], [110, 'wet']]) {
+  for (const [diff, weather] of [[50, 'dry'], [110, 'dry'], [120, 'wet']]) {
     assert.deepEqual(drive(circuit, 'proto1', diff, weather), drive(baseline, 'proto1', diff, weather));
   }
 });
