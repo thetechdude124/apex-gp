@@ -94,6 +94,30 @@ const kerbZones = [
   [R, 4824, 4876, 1], [L, 4890, 4978, 5],
 ];
 
+// Dry corner targets in lap metres. T7 and T12 feed short runs to the
+// next braking point. Taper earlier for Grand Formula and Hypercar here.
+const attack = { formA: .08, formB: .08, proto1: .06, proto2: .05 };
+const corners = [
+  [630, 645, 665, 690, { formA: .08, formB: .08, proto1: .08, proto2: .08, gtc: .08 }], // T2
+  [1670, 1705, 1740, 1770, { ...attack, gtc: .03 }], // T6
+  [1810, 1835, 1845, 1880, { formA: .08, proto1: .06 }], // T7
+  [1810, 1835, 1860, 1890, { formB: .08, proto2: .05, gtc: .03 }],
+  [3220, 3255, 3295, 3330, attack], // T11
+  [3630, 3650, 3655, 3675, { formA: .06, proto1: .06 }], // T12
+  [3630, 3655, 3670, 3700, { formB: .08, proto2: .05, gtc: .05 }],
+  [3900, 3935, 3960, 4000, attack], // T13
+];
+
+function aiCornerPace(s, classId) {
+  for (const [start, turn, apex, end, gain] of corners) {
+    if (s <= start) break;
+    if (s >= end || !gain[classId]) continue;
+    const t = Math.min(1, (s - start) / (turn - start), (end - s) / (end - apex));
+    return gain[classId] * t * t * (3 - 2 * t);
+  }
+  return 0;
+}
+
 export const dunes = {
   id: 'dunes', name: 'Saffron Shelf', country: 'Saffron Dunes',
   blurb: '5.412 km across the Saffron Dunes desert. Brake downhill through Turns 9 and 10, then climb back to the fast sweep over the crest at 12.',
@@ -106,6 +130,7 @@ export const dunes = {
     boxes: Array.from({ length: 10 }, (_, i) => -245 + i * 30),
   },
   sectorMetres: [1480, 3810],
+  aiCornerPace,
   drsMetres: [
     { detect: 4660, start: 5014, end: 454 },
     { detect: 518, start: 796, end: 1248 },
