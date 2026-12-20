@@ -68,6 +68,41 @@ test('Engineer update rebinds in Controls, survives reload and respects pre-exis
   bindings.reset();
 });
 
+test('hold-to-look bindings can be remapped without stealing older custom keys', async () => {
+  const options = new Options();
+  options.open('controls');
+  assert.match(box.innerHTML, /data-id="lookLeft" data-slot="0">J<\/button>/);
+  assert.match(box.innerHTML, /data-id="lookRight" data-slot="0">K<\/button>/);
+  bindings.set('lookLeft', 0, 'KeyU');
+  const { bindings: saved } = await import('../src/bindings.js?look');
+  const down = new Set(['KeyU']);
+  assert.ok(saved.held('lookLeft', down));
+  down.clear();
+  assert.ok(!saved.held('lookLeft', down));
+  prefs.set('keys', { throttle: ['KeyK'] });
+  const { bindings: legacy } = await import('../src/bindings.js?oldLook');
+  assert.ok(!legacy.held('lookRight', new Set(['KeyK'])));
+  bindings.reset();
+});
+
+test('Look to apex slider persists its percentage and accepts zero', () => {
+  prefs.set('cfg', {});
+  const options = new Options(), label = {};
+  options.open('view');
+  assert.match(box.innerHTML, /aria-label="Look to apex" min="0" max="100" step="1" value="35" data-key="apexLook"/);
+  for (const value of [100, 47, 0]) {
+    options.input({ target: { type: 'range', value: String(value), dataset: { key: 'apexLook', unit: '%' },
+      parentElement: { querySelector: () => label } } });
+    assert.equal(label.textContent, value + '%');
+    assert.equal(JSON.parse(localStorage.data).cfg.apexLook, value);
+    assert.equal(cfg.get('apexLook'), value);
+  }
+  cfg.set('apexLook', 900);
+  assert.equal(cfg.get('apexLook'), 100);
+  cfg.set('apexLook', evil);
+  assert.equal(cfg.get('apexLook'), 35);
+});
+
 test('the settings pages carry no markup from storage', () => {
   prefs.set('cfg', { ...stored.cfg });
   const options = new Options();

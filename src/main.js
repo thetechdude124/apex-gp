@@ -28,6 +28,7 @@ import { Mirror, MIRROR_PRESETS } from './render/mirror.js?v=52';
 import { Tutorial } from './tutorial.js';
 import { prefs, esc } from './prefs.js';
 import { bindings } from './bindings.js';
+import { CameraLook } from './cameraLook.js';
 import { Options, view, cfg, AIDS } from './options.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
@@ -328,6 +329,10 @@ function readInput(dt, v) {
   let analog = false;
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = [...pads].find((p) => p && p.connected);
+  lookBack = !!(k('lookBack') || gp?.buttons[1]?.pressed);
+  const left = k('lookLeft') || gp?.buttons[14]?.pressed;
+  const right = k('lookRight') || gp?.buttons[15]?.pressed;
+  lookSide = (left ? 1 : 0) - (right ? 1 : 0);
   if (gp) {
     const ax = gp.axes[0] || 0;
     const sx = Math.abs(ax) < 0.08 ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - 0.08) / 0.92, 1.4);
@@ -344,7 +349,6 @@ function readInput(dt, v) {
     if (bp(12)) engineer = true;              // d-pad up: ask the engineer
     if (bp(13)) padFlash = true;               // d-pad down: flashback
     if (bp(9)) togglePause();
-    lookBack = b(1);
     padPrev = gp.buttons.map((x) => x.pressed);
   }
   const rawThrottle = thrT, rawBrake = brkT;
@@ -395,7 +399,8 @@ const garage = new TrialGarage(downforce => {
 const effects = new Effects(scene);
 const trackCache = new Map();
 let world = null, race = null, cars = [], player = null, ghost = null, headlights = null, flagFx = null, scCar = null;
-let paused = false, running = false, lookBack = false;
+let paused = false, running = false, lookBack = false, lookSide = 0;
+const cameraLook = new CameraLook();
 let flight = null;
 let camMode = 0;
 const CAMS = ['TV POD', 'COCKPIT', 'CHASE', 'FAR CHASE', 'TRACKSIDE'];
@@ -1494,8 +1499,10 @@ function inspectTrack(pose) {
 }
 
 const camDir = new THREE.Vector3(1, 0, 0); let camDirSet = false;
+const upAxis = new THREE.Vector3(0, 1, 0);
 function snapCamera() {
   camDirSet = false;
+  cameraLook.reset();
   if (!player) return;
   const m = cars.find((c) => c.e === player).mesh;
   const fwd = _v.set(1, 0, 0).applyQuaternion(m.quaternion);
@@ -1508,7 +1515,7 @@ function updateCamera(dt) {
   if (!pc) return;
   const m = pc.mesh, b = player.body;
   const v = b.speed();
-  const yawQ = _q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), player.rPsi ?? b.psi);
+  const yawQ = _q.setFromAxisAngle(upAxis, player.rPsi ?? b.psi);
   const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(yawQ);
   let fov = 60 + clamp(v / 90, 0, 1) * 9;
   const T = race.T;
@@ -1547,6 +1554,9 @@ function updateCamera(dt) {
     if (pitCam) { pitCam = false; snapCamera(); }
   }
   const mode = lookBack ? 'back' : CAMS[camMode];
+  let lookYaw = 0;
+  if (replay || rewind || mode === 'back' || mode === 'TRACKSIDE') cameraLook.reset();
+  else lookYaw = cameraLook.update(dt, T, player, lookSide, cfg.get('apexLook'));
   let wantNear = 0.5;
   camera.up.set(0, 1, 0);
   if (mode === 'CHASE' || mode === 'FAR CHASE' || mode === 'back') {
@@ -1565,9 +1575,11 @@ function updateCamera(dt) {
     const sign = mode === 'back' ? -1 : 1;
     if (!camDirSet) { camDir.copy(dir); camDirSet = true; }
     camDir.lerp(dir, 1 - Math.exp(-dt * (mode === 'back' ? 30 : far ? 5 : 8))).normalize();
-    camPos.copy(m.position).addScaledVector(camDir, -dist * sign); camPos.y += hgt;
+    // Orbit the car without feeding the glance back into the chase damper.
+    const facing = dir.copy(camDir).applyAxisAngle(upAxis, lookYaw);
+    camPos.copy(m.position).addScaledVector(facing, -dist * sign); camPos.y += hgt;
     // look down the road ahead of the car, low, so the track surface fills the lower half of the view
-    camLook.copy(m.position).addScaledVector(camDir, (far ? 10 : 9) * sign); camLook.y += far ? 0.6 : 0.45;
+    camLook.copy(m.position).addScaledVector(facing, (far ? 10 : 9) * sign); camLook.y += far ? 0.6 : 0.45;
     camera.position.copy(camPos);
     camera.lookAt(camLook);
   } else if (mode === 'TV POD' || mode === 'COCKPIT') {
@@ -1615,7 +1627,9 @@ function updateCamera(dt) {
       : oreca ? orecaAim : customSeat ? eye[1] + (20-eye[0])*Math.tan(instruments.pitch*Math.PI/180) - .13*dive
       : pod ? -.75 : instruments?.sf21 ? -2.63 : instruments ? -1.16 : .32;
     camera.up.set(0, Math.cos(roll), Math.sin(roll)).applyQuaternion(yawQ);
-    camera.lookAt(new THREE.Vector3(20, targetY, lateral).applyMatrix4(camRig.matrix));
+    // Pivot at the eye around the car's up axis, preserving pitch and bank.
+    camLook.set(20, targetY, lateral).sub(local).applyAxisAngle(upAxis, lookYaw).add(local);
+    camera.lookAt(camLook.applyMatrix4(camRig.matrix));
     fov = instruments?.sf21 ? sf21Fov(view.fov(mode),camera.aspect) : view.fov(mode);
     if (customSeat) fov = instruments.fov(camera.aspect, fov);
     if (oreca) fov = seatFov(fov, camera.aspect);
@@ -1759,6 +1773,8 @@ function frame(now) {
     return;
   }
   const hit = (id) => bindings.hit(id, pressed);
+  lookBack = false;
+  lookSide = 0;
   if (replay) replayFrame(dt);
   else {
     if (pressed.has('Escape')) togglePause();
@@ -1774,7 +1790,6 @@ function frame(now) {
     }
     if (hit('map')) { view.map = { full: 'follow', follow: 'off', off: 'full' }[view.map]; hud.mapMode = view.map; hud.towerStyle = cfg.get('tower'); hud.toast(`TRACK MAP: ${{ full: 'WHOLE CIRCUIT', follow: 'FOLLOW', off: 'OFF' }[view.map]}`); }
     if ((hit('fovUp') || hit('fovDown')) && CAMS[camMode] !== 'TRACKSIDE') { const v = view.setFov(CAMS[camMode], view.fov(CAMS[camMode]) + (hit('fovUp') ? 2 : -2)); hud.toast(`${camLabel(CAMS[camMode])} FIELD OF VIEW ${v}°`); }
-    if (!gpLook()) lookBack = bindings.held('lookBack', keys);
     if (!paused && !tutorial.isOpen && !options.isOpen && (!resultsFrozen || settings.net)) {
       if (rewind) rewindFrame(dt);
       else liveFrame(dt, hit);
@@ -2208,11 +2223,6 @@ function sessionFx(dt) {
     else if (st === 'open') audio.beep(1700, 0.09, 0.14);
     drsWas = st;
   }
-}
-
-function gpLook() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  return [...pads].some((p) => p && p.connected && p.buttons[1]?.pressed);
 }
 
 // Centre the stationary car in the space beside the menu on wider screens.

@@ -30,6 +30,8 @@ Press W, the up arrow, or the controller trigger after lights-out to launch. A n
 
 A/D or the arrow keys steer. S brakes. Space opens DRS on both single-seaters in eligible zones. Shift deploys electric boost on the Cinderlark Redshift and the Vesperweald Pike. C changes camera and H opens the driving guide.
 
+Hold **J** to look left or **K** to look right, then release to return to the driving view. D-pad left and right work too. Rebind the keys in **Settings → Controls**. In cockpit, TV pod and both chase views, **Settings → Graphics & View → Look to apex** adjusts how far the camera turns into each corner. It defaults to 35%. Set it to 0% to turn it off. Manual looks take priority.
+
 Press **G** or **D-pad up** for an engineer update. Rebind G under **Settings → Controls → Engineer update**. The engineer checks flags, pit decisions and nearby rivals. In clear air you can ask for your position. In Time Trial and qualifying you can get a sector update or the next braking corner. Wait for the radio to clear before asking again. **Settings → Race rules → Race engineer → Text only** keeps the callout without the voice.
 
 Drive the [Cinderlark Redshift at Hallberg](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&vehicle=f1&cam=1) from the cockpit. The red bar shows braking and the green bar shows throttle. **E** shows remaining battery charge and turns green during deployment. Both wing mirrors show live views from their own positions. In tight turns a small speed and gear display appears while the wheel is tilted. Rain beads on the helmet visor.

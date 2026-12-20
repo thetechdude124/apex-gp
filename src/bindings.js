@@ -15,6 +15,8 @@ export const ACTIONS = [
   ['pit', 'Time Trial pit request', ['KeyP']],
   ['engineer', 'Engineer update', ['KeyG']],
   ['camera', 'Change camera', ['KeyC']],
+  ['lookLeft', 'Look left (hold)', ['KeyJ']],
+  ['lookRight', 'Look right (hold)', ['KeyK']],
   ['lookBack', 'Look back', ['KeyB']],
   ['fovUp', 'Field of view wider', ['BracketRight']],
   ['fovDown', 'Field of view narrower', ['BracketLeft']],

@@ -59,11 +59,12 @@ const PAGES = [
         <div>${key('F')}<span>Flashback: rewind ten seconds after a mistake</span></div>
         <div>${key('G')}<span>Ask the race engineer for an update</span></div>
         <div>${key('C')} ${key('B')} ${key('V')} ${key('N')}<span>Camera · look back · mirror · track map</span></div>
+        <div>${key('J')} ${key('K')}<span>Hold to look left or right, or use D-pad left or right</span></div>
         <div>${key('T')}<span>Live timing tower (Options) · standings or cars around you on track</span></div>
         <div>${key('[')} ${key(']')}<span>Field of view of the current camera</span></div>
         <div>${key(platform.active ? 'TAB' : 'ESC', 'w')}<span>Pause: replay, options, this guide</span></div>
       </div>
-      <p class="tnote">These are the defaults. Every key can be changed under Settings · Controls, where you can also set the field of view for each camera and the track map style.</p>
+      <p class="tnote">Change these keys in Settings · Controls. Adjust Look to apex, field of view and track map style in Settings · Graphics &amp; View.</p>
       <p class="tnote">On a gamepad, use the triggers for pedals, left stick to steer, A for DRS, X for ERS and D-pad up for an engineer update. Follow the arrows for pit entry.</p>`,
   },
   {

@@ -18,7 +18,7 @@ const DEFAULTS = {
   // assists
   tc: 'on', abs: 'on', stability: 'on', brakeAssist: 'off', pitAssist: 'on', line: 'on', drs: 'assist', ers: 'assist', gearbox: 'auto', steerSpeed: 100, diffOpen: DIFF_DEFAULT, downforce: 'balanced', vehicle: 'formA', fieldType: 'single',
   // view
-  quality: 'auto', mirror: 'on', map: 'full', showGhost: 'off', tower: 'classic',
+  quality: 'auto', mirror: 'on', map: 'full', showGhost: 'off', tower: 'classic', apexLook: 35,
   // car
   sf21Paint: 'factory', livery: 'team', color: '#1f4fff', color2: '#ffd400', number: '',
 };
@@ -30,6 +30,7 @@ let CHOICES = null; // the allowed values of every either/or setting, from ROWS
 function clean(k, v) {
   const d = DEFAULTS[k];
   if (v == null) return d;
+  if (k === 'apexLook') return Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : d;
   if (k === 'opps' || k === 'mixedOpps') {
     const n = typeof v === 'string' && v.trim() ? +v : v;
     return Number.isFinite(n) ? Math.max(0, Math.min(GRID_SIZE - 1, Math.floor(n))) : d;
@@ -86,6 +87,7 @@ const ROWS = [
   ['assists', 'diffOpen', 'Differential openness', 'range', [0, 100, 1, '%'], '0% keeps the rear stable on entry. 100% allows the most rotation.'],
   ['assists', 'steerSpeed', 'Steering speed', 'range', [60, 160, 5, '%']],
   ['view', 'quality', 'Graphics', 'seg', [['auto', 'AUTO'], ['low', 'LOW'], ['med', 'MEDIUM'], ['high', 'ULTRA']], 'Auto starts on Ultra (Low on a weaker graphics chip) and lowers itself only if the frame rate stays low.'],
+  ['view', 'apexLook', 'Look to apex', 'range', [0, 100, 1, '%'], 'Turn the camera towards the inside of each corner. Set to 0% to switch off. Holding a look key takes priority.'],
   ['view', 'mirror', 'Rear-view mirror strip', 'seg', ONOFF],
   ['view', 'showGhost', 'Time Trial ghost car', 'seg', ONOFF, 'Show your best valid lap this session or the record ghost you selected on the leaderboard.'],
   ['view', 'tower', 'Timing tower', 'seg', [['classic', 'CLASSIC'], ['live', 'LIVE INTERVALS']], 'Classic lists every car with its gap to the leader. Live intervals shows the top three and the cars around you with the gap to the car ahead; press the timing tower key to swap to cars near you on track.'],
