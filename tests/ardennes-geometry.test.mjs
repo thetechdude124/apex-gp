@@ -49,7 +49,7 @@ for (const T of [track, track.forGrid(['falke'])]) {
     buildBrakingBoards(root, T, mats, long);
     const faces = root.children.filter(m => m.material.map);
     assert.deepEqual(faces.map(m => m.material.map.image.metres), [50, 100, 150, 200]);
-    assert.deepEqual(T.def.brakingBoards.map(b => b.turn), [1, 3, 5, 7, 8, 9, 10, 12, 14, 15, 17, 18]);
+    assert.deepEqual(T.def.brakingBoards.map(b => b.turn), [1, 5, 8, 9, 10, 12, 14, 18]);
     for (const { material, geometry } of faces) {
       if (long) assert.equal(material.emissiveMap, material.map);
       const n = material.map.image.metres, zones = T.def.brakingBoards.filter(b => b.max >= n);
@@ -57,8 +57,12 @@ for (const T of [track, track.forGrid(['falke'])]) {
       assert.equal(position.count, zones.length * 4);
       zones.forEach(({ at, side, turn }, k) => {
         const s = at - n, i = s / T.ds, label = 'T' + turn + ' at ' + n;
-        const centre = new THREE.Vector3().fromBufferAttribute(position, 4 * k)
-          .lerp(new THREE.Vector3().fromBufferAttribute(position, 4 * k + 2), .5);
+        const bottomLeft = new THREE.Vector3().fromBufferAttribute(position, 4 * k);
+        const bottomRight = new THREE.Vector3().fromBufferAttribute(position, 4 * k + 1);
+        const topRight = new THREE.Vector3().fromBufferAttribute(position, 4 * k + 2);
+        assert.ok(Math.abs(bottomLeft.distanceTo(bottomRight) - 1.52) < .001, label + ' width');
+        assert.ok(Math.abs(bottomRight.distanceTo(topRight) - 1.28) < .001, label + ' height');
+        const centre = bottomLeft.lerp(topRight, .5);
         const dx = centre.x - T.x[i], dy = -centre.z - T.y[i];
         const d = dx * T.nx[i] + dy * T.ny[i];
         assert.ok(Math.abs(dx * T.tx[i] + dy * T.ty[i]) < .001, label);
