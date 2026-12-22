@@ -3,30 +3,18 @@ import { Batch, lin } from './batch.js';
 import { boardNumber } from './textures.js';
 import { camberY } from './ribbons.js';
 import { venueFlush } from './grandstand.js';
-import { cnv, canvasTex } from './scenery_textures.js';
 
 const charcoal = lin('#283132'), concrete = lin('#c7c4b8');
 
-function wideBoard(n) {
-  const [canvas, g] = cnv(640, 400);
-  g.fillStyle = '#fafaf8'; g.fillRect(0, 0, 640, 400);
-  g.strokeStyle = '#151619'; g.lineWidth = 14; g.strokeRect(0, 0, 640, 400);
-  g.fillStyle = '#151619'; g.textAlign = 'center';
-  g.font = '900 380px Arial';
-  g.fillText(n, 320, 332, 570);
-  return canvasTex(canvas);
-}
-
 export function buildBrakingBoards(root, T, m, night) {
   const B = new Batch(), faces = new Map();
-  // Larger numerals and a reflective white face stay legible under the trees.
-  const wide = !!T.ardennes;
-  const w = wide ? 1 : .76, h = wide ? .72 : .64;
+  const w = .76, h = .64;
   function place(s, side, n, setback) {
     if (!faces.has(n)) {
-      const map = wide ? wideBoard(n) : boardNumber(String(n));
+      const map = boardNumber(String(n));
       const face = new THREE.MeshStandardMaterial({ map, vertexColors: true });
-      if (night || wide) {
+      // Keep the white face legible in the shade of the Ardennes trees.
+      if (night || T.ardennes) {
         face.emissiveMap = map;
         face.emissive.setHex(night ? 0xaaaaa4 : 0x707070);
       }
