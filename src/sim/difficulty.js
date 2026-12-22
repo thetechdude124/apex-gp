@@ -50,7 +50,18 @@ export function aiParams(diff, teamPace = 1, driverIdx = 0, rnd = Math.random) {
     aggression: clamp(0.14 + 0.6 * d + (risk - 0.5) * 0.46, 0.05, 1),
     consistency: clamp(0.90 + 0.095 * d + (rnd() - 0.5) * 0.01, 0.88, 0.998),
     racecraft: clamp(d + (rnd() - 0.5) * 0.2, 0, 1),
-    startDelay: 0.13 + (1 - d) * 0.4 + rnd() * (0.27 - 0.13 * d),
+    startDelay: 0.105 + (1 - d) * 0.055 + rnd() * (0.15 - 0.07 * d),
     lineBias: (rnd() - 0.5) * (0.72 - 0.42 * d), // metres left/right of the ideal line
   };
+}
+
+// Reaction time is a driver trait. Clutch bite varies on each standing
+// start, including restarts. Traction is the share of usable rear grip.
+export function launchParams(bite = Math.random()) {
+  if (bite < 0.01) return { delay: 0.8 + 0.4 * (1 - bite / 0.01), traction: 0.76 };
+  if (bite < 0.13) {
+    const loss = (0.13 - bite) / 0.12;
+    return { delay: 0.06 + 0.14 * loss, traction: 0.93 - 0.07 * loss };
+  }
+  return { delay: 0, traction: 0.947 + 0.038 * (bite - 0.13) / 0.87 };
 }

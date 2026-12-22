@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { InputFilter } from '../src/inputfilter.js';
 import { Net, PROTO } from '../src/net/session.js';
-import { aiParams, driverRisk } from '../src/sim/difficulty.js';
+import { aiParams, driverRisk, launchParams } from '../src/sim/difficulty.js';
 import { laneLat } from '../src/sim/ai.js';
 import { makeField } from '../src/sim/grid.js';
 import { Race } from '../src/sim/race.js';
@@ -54,9 +55,66 @@ test('difficulty is the centre of a field with distinct pace, lines and reaction
   }
 });
 
+test('one launch in a hundred bogs down, with a spread of ordinary and poor getaways', () => {
+  const draws = Array.from({ length: 1000 }, (_, i) => launchParams(i / 1000));
+  assert.equal(draws.filter(l => l.delay >= 0.8).length, 10);
+  assert.ok(draws.some(l => l.delay > 0 && l.delay < 0.3));
+  assert.ok(launchParams(0.005).traction < launchParams(0.05).traction);
+  assert.ok(launchParams(0.05).traction < launchParams(0.5).traction);
+  assert.ok(launchParams(0.5).traction < launchParams(0.95).traction);
+});
+
+test('the same driver can nail a restart or bog down and recover', t => {
+  let bite;
+  t.mock.method(Math, 'random', () => bite);
+  const grid = [{ vehicle: 'formA', ...aiParams(50, 5, 0, () => 0.5) }];
+  function getaway(draw) {
+    bite = draw;
+    const race = start(straight, grid);
+    const [car] = race.entries;
+    for (let i = 0; i < 90; i++) race.update(1 / 30, idle);
+    const metres = car.dist - car.gridS;
+    for (let i = 0; i < 150; i++) race.update(1 / 30, idle);
+    assert.ok(car.body.speed() > 60 && !race.recoveries && !car.impact);
+    return metres;
+  }
+  const good = getaway(0.95), poor = getaway(0.05), bogged = getaway(0.005);
+  assert.ok(good > poor + 5 && poor > bogged + 15);
+});
+
+test('the pack keeps up with a timed keyboard launch and fans out before Turn 1', t => {
+  for (const size of [20, 40]) {
+    t.mock.method(Math, 'random', seeded(42));
+    const grid = makeField({ vehicle: 'formA', diff: 50, team: 0, opps: size - 1 });
+    // Keep the player in clear air so traffic cannot slow the reference launch.
+    grid.unshift({ isPlayer: true, vehicle: 'formA', assists: { tc: true, abs: true, esc: true } });
+    const race = start(straight, grid), keys = new InputFilter(), player = race.player;
+    const rivals = race.entries.filter(e => e.ai);
+    const travel = e => e.dist - e.gridS;
+    for (let i = 0; i < 6 * 30; i++) {
+      const thr = i >= 6 ? 1 : 0; // react in 200 ms
+      const input = keys.update(1 / 30, { thr, brk: 0, steer: 0 }, player.body);
+      race.update(1 / 30, { ...input, rawThrottle: thr, ers: true });
+      if (i === 89 || i === 179) {
+        const distances = rivals.map(travel).sort((a, b) => a - b);
+        assert.ok(distances[Math.floor(distances.length / 2)] >= travel(player) * 0.97);
+      }
+    }
+    assert.ok(!player.impact && !race.recoveries);
+    assert.ok(rivals.every(e => !e.impact && e.input.launchTraction == null));
+    assert.ok(rivals.some(e => e.pos !== e.startPos));
+    for (const side of [-1, 1]) {
+      const paths = rivals.filter(e => Math.sign(e.gridD) === side).map(e => e.d);
+      assert.ok(Math.max(...paths) - Math.min(...paths) > 2, 'rivals split out of both columns');
+    }
+  }
+});
+
 test('a mixed grid waits for individual reactions and launches straight from both columns', t => {
   t.mock.method(Math, 'random', seeded(84));
-  const race = start(straight, field(50, true));
+  const grid = field(50, true);
+  t.mock.method(Math, 'random', () => 0.5); // isolate reaction times from clutch mistakes
+  const race = start(straight, grid);
   const launches = [];
   for (let tick = 0; tick < 120; tick++) {
     race.update(1 / 30, idle);
@@ -69,9 +127,24 @@ test('a mixed grid waits for individual reactions and launches straight from bot
   }
   assert.ok(new Set(launches).size > 3);
   for (const e of race.entries) {
-    assert.ok(Math.abs(launches[e.id] - e.ai.startDelay) < 0.04);
+    assert.ok(Math.abs(launches[e.id] - grid[e.id].startDelay) < 0.04);
     assert.ok(e.dist - e.gridS > 25 && !e.impact);
   }
+});
+
+test('a bogged car can get moving while the two cars behind pass it safely', t => {
+  t.mock.method(Math, 'random', seeded(84));
+  const race = start(straight, field(50, true));
+  const slow = race.entries[2], chasers = [race.entries[4], race.entries[6]];
+  for (let tick = 0; tick < 120; tick++) {
+    race.update(1 / 30, idle);
+    for (const e of chasers) {
+      if (Math.abs(slow.dist - e.dist) < 3.5) assert.ok(Math.abs(e.d - slow.d) > 2.3);
+    }
+  }
+  assert.ok(slow.ai.startDelay > 0.8 && slow.body.speed() > 15);
+  assert.ok(chasers.every(e => e.dist > slow.dist + 6));
+  assert.ok(race.entries.every(e => !e.impact) && !race.recoveries);
 });
 
 test('a full field clears the first braking zone without a pileup', t => {

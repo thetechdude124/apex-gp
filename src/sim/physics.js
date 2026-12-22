@@ -40,6 +40,8 @@ export const CAR = {
   wheelR: 0.36,
 };
 
+export const TC_BASE = 0.92; // share of available rear grip used under power
+
 // Differential openness in percent. A null setting leaves the AI stability model alone.
 export const DIFF_DEFAULT = 50;
 export function diffPercent(v) {
@@ -362,7 +364,9 @@ export class CarBody {
       // (and it backs the power off again as the slip angle builds, so a power slide holds an
       // angle instead of running away)
       const hold = 1 - 0.75 * clamp((Math.abs(alphaR) - (slipThr - 0.03)) / 0.04, 0, 1) * dOn;
-      const use = Math.min(.985, 0.92 + DIFF.power * dk * dOn);
+      // A standing start can meter drive right up to the same TC ceiling
+      // as an open differential. The tyres still set the available force.
+      const use = Math.min(.985, inp.launchTraction ?? (TC_BASE + DIFF.power * dk * dOn));
       const lim = rearX * Math.max(capR * use * hold, DmaxR * (0.3 - 0.18 * (1 - hold)));
       if (FxR > lim) FxR = lim;
     } else if (inp.keySteer != null && this.gear >= 1 && FxR > 0 && Math.abs(alphaR) < DIFF.slip0) {
