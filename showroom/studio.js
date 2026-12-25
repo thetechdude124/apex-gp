@@ -251,13 +251,14 @@ export class Studio {
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
     return cam;
   }
-  load(id,clay=false,choice) {
-    const livery=hasLiveries(id)?validLivery(id,choice):undefined;
+  // `wear` is { team, number }: the car in a team's race livery instead of a showroom finish.
+  load(id,clay=false,choice,wear) {
+    const livery=hasLiveries(id) && !wear?validLivery(id,choice):undefined;
     const car=this.model;
-    if(car?.id===id && car.clay===clay && car.livery===livery && car.onboard===this.onboard) return;
-    const mesh=showModel(id,{clay,livery,onboard:this.onboard});
+    if(car?.id===id && car.clay===clay && car.livery===livery && car.wear===wear && car.onboard===this.onboard) return;
+    const mesh=showModel(id,{clay,livery,onboard:this.onboard,wear});
     car?.mesh.userData.dispose();
-    this.model={id,clay,livery,onboard:this.onboard,mesh};
+    this.model={id,clay,livery,wear,onboard:this.onboard,mesh};
     this.wingCar=null;
     this.activeCamera=null;
   }
@@ -355,8 +356,8 @@ export class Studio {
   draw(preview=false) {
     const {renderer:r,scene,camera,ground,mirror,width:w,height:h}=this;
     if(!w || !h || !this.model) return;
-    const {id,clay,livery}=this.model;
-    if(this.model.onboard!==this.onboard) this.load(id,clay,livery);
+    const {id,clay,livery,wear}=this.model;
+    if(this.model.onboard!==this.onboard) this.load(id,clay,livery,wear);
     const {mesh}=this.model;
     this.underside.intensity=this.onboard ? 0 : 4*T.MathUtils.clamp(-this.lift/22,0,1);
     r.clear();

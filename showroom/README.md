@@ -4,7 +4,7 @@ Choose a car in the game menu, then open **Showroom**. For local development, ru
 
 ## Choose a car
 
-Select a thumbnail at the bottom of the showroom to inspect the same model you can drive in a race. **Game** returns to the race picker with that car selected. Use the colour swatches to preview a finish, then press **Use livery** to save it for races. The thumbnail in the race picker follows your saved finish. Custom colours and team designs still apply on track.
+Select a thumbnail at the bottom of the showroom to inspect the same model you can drive in a race. **Game** returns to the race picker with that car selected. Use the colour swatches to preview a finish, then press **Use livery** to race in it. Picking a team on the main menu puts the car back in that team's colours.
 
 | Class | Race model |
 | --- | --- |

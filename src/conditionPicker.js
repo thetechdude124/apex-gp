@@ -1,18 +1,6 @@
 import { conditionsFor, TIMES_OF_DAY, WEATHER, LABEL, GAP, period } from './sim/conditions.js';
 import { cfg } from './options.js';
 
-const sun = '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>';
-const cloud = '<path d="M6 18h12a4 4 0 0 0 .2-8 6 6 0 0 0-11.6 1A3.5 3.5 0 0 0 6 18Z"/>';
-const horizon = '<path d="M2 17h20M6 21h12M7 14a5 5 0 0 1 10 0M3 8l2 2M21 8l-2 2"/>';
-const icons = {
-  sunrise: horizon + '<path d="M12 6V1m-3 3 3-3 3 3"/>',
-  sunset: horizon + '<path d="M12 1v5m-3-3 3 3 3-3"/>',
-  night: '<path d="M21 14a9.2 9.2 0 0 1-11-11A9.2 9.2 0 1 0 21 14Z"/>',
-  partly: '<path d="M5 12a4 4 0 1 1 6-5M2 4l1 1M7 1v2M1 9h1"/>' + '<g transform="translate(2 4) scale(.91)">' + cloud + '</g>',
-  cloudy: cloud, rainy: '<g transform="translate(0 -3)">' + cloud + '</g><path d="M8 18l-1 3M13 18l-1 3M18 18l-1 3"/>',
-  random: '<path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3"/>',
-};
-
 export function conditionOptions(list, except) {
   return [...list, 'random'].filter(k => k === 'random' || k !== except)
     .map(k => `<option value="${k}">${LABEL[k]}</option>`).join('');
@@ -93,7 +81,7 @@ export function createSchedule(el, save) {
   };
 }
 
-export function createConditionPicker() {
+export function createConditionPicker(onShow = () => {}) {
   const $ = id => document.getElementById(id);
   const schedule = $('schedule');
   let track;
@@ -119,15 +107,11 @@ export function createConditionPicker() {
     track = def;
     const setup = read();
     for (const id of ['time', 'weather']) {
-      const value = setup[id], select = $(id), svg = select.parentElement.querySelector('svg');
-      select.value = value;
-      svg.innerHTML = icons[value] ?? sun;
-      svg.style.color = ['night', 'cloudy', 'rainy', 'random'].includes(value) ? '#9cc9ff' : '#ffca73';
+      $(id).value = setup[id];
     }
     schedule.hidden = cfg.get('mode') === 'trial';
     if (!schedule.hidden) render(setup, laps());
-    const n = schedule.hidden ? 0 : setup.timeSteps.length + setup.weatherSteps.length;
-    $('setupSum').textContent = schedule.hidden ? 'team, downforce' : n ? n + ' change' + (n === 1 ? '' : 's') : 'conditions, grid, rivals';
+    onShow();
   }
   $('laps').addEventListener('input', () => show());
   return { read, show };

@@ -115,7 +115,7 @@ const PAGES = [
   {
     title: 'Racing with friends',
     body: `
-      <p><b>Everyone plays on their own computer.</b> One of you presses <b>PLAY WITH FRIENDS</b> on the main menu, then <b>CREATE A ROOM</b>,
+      <p><b>Everyone plays on their own computer.</b> One of you presses <b>With friends</b> on the main menu, then <b>CREATE A ROOM</b>,
       and sends the others the invite link (or reads out the five-character room code). The others open the link, check their name and team, and press <b>JOIN</b>.</p>
       <p>Each driver can choose a car independently. The host can lock the room to their class. A GT3 lock lets each driver pick any of the five GT3 cars.</p>
       <p><b>The host</b> (whoever made the room) picks the circuit, laps, time of day, weather and whether computer drivers fill the rest of the grid,

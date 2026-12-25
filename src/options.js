@@ -3,13 +3,15 @@
 import { DIFF_DEFAULT, diffPercent } from './sim/physics.js';
 import { GRID_SIZE, defaultOpponents } from './sim/grid.js';
 import { prefs, esc, hexColor } from './prefs.js';
+import { TEAMS } from './teams.js';
 import { bindings, ACTIONS } from './bindings.js';
 
 export const CAM_FOV = { 'TV POD': 50, COCKPIT: 68, CHASE: 60, 'FAR CHASE': 60 };
 
+const drawTeam = () => Math.floor(Math.random() * TEAMS.length);
 const DEFAULTS = {
   // menu essentials
-  mode: 'race', laps: 5, diff: 30, team: 3, grid: 'quali', gridPosition: 1, conditions: {},
+  mode: 'race', laps: 5, diff: 30, team: drawTeam(), /* a different team each visit, until the player picks one */ grid: 'random', gridPosition: 1, conditions: {},
   // race
   opps: defaultOpponents(false), mixedOpps: defaultOpponents(true), rivalCounts: null,
   pits: 'required', pitLimit: 'on', tyres: 'M', limits: 'on', radio: 'voice', safetycar: 'off', damage: 'on',
@@ -20,7 +22,8 @@ const DEFAULTS = {
   // view
   quality: 'auto', mirror: 'on', map: 'full', showGhost: 'off', tower: 'classic', apexLook: 35,
   // car
-  sf21Paint: 'factory', livery: 'team', color: '#1f4fff', color2: '#ffd400', number: '',
+  livery: 'team', // team | showroom | custom
+  color: '#1f4fff', color2: '#ffd400', number: '',
 };
 const NONE = {};
 const saved = () => { const c = prefs.get('cfg', NONE); return c && typeof c === 'object' && !Array.isArray(c) ? c : NONE; };
@@ -56,6 +59,13 @@ export const cfg = {
   reset(keys) { const c = { ...saved() }; for (const k of keys) delete c[k]; prefs.set('cfg', c); },
 };
 
+// Back to a team by chance: another one now, and a fresh draw on every visit.
+export function shuffleTeam() {
+  const now = cfg.get('team');
+  do DEFAULTS.team = drawTeam(); while (DEFAULTS.team === now);
+  cfg.reset(['team']);
+}
+
 export const view = {
   fov(cam) { const v = prefs.get('fov', NONE)[cam]; return typeof v === 'number' && v >= 35 && v <= 110 ? v : CAM_FOV[cam] ?? 60; },
   setFov(cam, deg) { const f = { ...prefs.get('fov', NONE) }; f[cam] = Math.max(35, Math.min(110, Math.round(deg))); prefs.set('fov', f); return f[cam]; },
@@ -68,7 +78,7 @@ const ONOFF = [['on', 'ON'], ['off', 'OFF']];
 // [tab, key, label, type, options/range, note]
 const ROWS = [
   ['race', 'opps', 'Single-class opponents', 'range', [0, GRID_SIZE - 1, 1], 'Rivals in the same class as your car.'],
-  ['race', 'mixedOpps', 'Multi-class opponents', 'range', [0, GRID_SIZE - 1, 1], 'For an automatic mix. Choose Auto under More options to use this total.'],
+  ['race', 'mixedOpps', 'Multi-class opponents', 'range', [0, GRID_SIZE - 1, 1], 'For an automatic mix. Choose Auto under Race setup, Fine tuning, to use this total.'],
   ['race', 'pits', 'Grand Prix pit stop', 'seg', [['required', 'ONE STOP'], ['off', 'NONE']], 'One stop requires a tyre change during the race. Time Trial always allows optional stops.'],
   ['race', 'tyres', 'Starting tyres', 'seg', [['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD']], 'Soft is fastest and wears soonest; hard is slowest and lasts longest.'],
   ['race', 'pitLimit', 'Pit speed limit', 'seg', [['on', '60 KM/H'], ['off', 'UNLIMITED']], 'The limiter holds the car to 60 km/h in the pit lane. There is no penalty for arriving fast. Applies from the next session.'],
@@ -188,8 +198,7 @@ export class Options {
     } else if (this.tab === 'car') {
       const name = esc(String(prefs.get('driverName', '')).slice(0, 24));
       body = `<div class="oset"><div class="olab">Driver name<small>Shown in races and on global leaderboards when sharing laps.</small></div><input type="text" class="otext" maxlength="24" value="${name}" data-pref="driverName" placeholder="Your name" autocomplete="off" spellcheck="false"></div>
-        ${row(['car', 'sf21Paint', 'Cinderlark Redshift', 'seg', [['factory', 'FACTORY'], ['grid', 'TEAM DESIGN']], 'Use the 2021 red finish or your team design. Your personal colours take priority.'])}
-        ${row(['car', 'livery', 'Paint', 'seg', [['team', 'TEAM COLOURS'], ['custom', 'MY COLOURS']], 'My colours repaints your team\'s design in the two colours below.'])}
+        ${row(['car', 'livery', 'Paint', 'seg', [['team', 'TEAM'], ['showroom', 'SHOWROOM'], ['custom', 'MY COLOURS']], 'Team: the design of the team you drive for. Showroom: the finish you picked there, where the car has one. My colours: your team\'s design in the two colours below.'])}
         <div class="oset"><div class="olab">Main colour</div><input type="color" value="${esc(cfg.get('color'))}" data-key="color"></div>
         <div class="oset"><div class="olab">Accent colour</div><input type="color" value="${esc(cfg.get('color2'))}" data-key="color2"></div>
         <div class="oset"><div class="olab">Race number<small>Leave empty to use the team's number.</small></div><input type="text" inputmode="numeric" maxlength="2" value="${esc(cfg.get('number'))}" data-key="number" placeholder="–" class="onum"></div>

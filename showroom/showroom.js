@@ -1,5 +1,6 @@
 import { carParams, vehicleSlug } from '../src/sim/vehicles.js';
 import { finishes, defaultLivery, liveries, validLivery, readLivery, saveLivery } from '../src/render/designs/studies/catalog.js';
+import { cfg } from '../src/options.js';
 import { hasLiveries, previewUrl } from '../src/render/designs/catalog.js';
 import { lineup, parseSelection } from './catalog.js';
 import { controls } from './controls.js';
@@ -83,10 +84,10 @@ function renderOptions() {
     btn.title=paintName(i,id)+(i===defaultLivery(id)?' (base)':'')+(raceLivery===i?', in game':'');
     btn.setAttribute('aria-label',btn.title);
   }
-  const installed=livery===raceLivery;
+  const installed=livery===raceLivery && cfg.get('livery')==='showroom';
   $('pick').disabled=installed;
   $('pick').innerHTML=icon(installed?'check':'flag')+(installed?'In game':'Use livery');
-  $('pick').title=installed?'Selected for races':'Use this livery in races. Custom colors take priority.';
+  $('pick').title=installed?'Selected for races':'Race in this livery instead of your team\'s colors.';
   const count=review.notes.filter(n=>n.car===id).length;
   $('count').textContent=count; $('count').hidden=!count;
 }
@@ -165,9 +166,10 @@ for(const [car,data] of Object.entries(lineup)) {
 }
 $('pick').onclick=()=>{
   if(!saveLivery(livery,id)) return toast('Could not save this livery. Browser storage is unavailable.');
+  cfg.set('livery','showroom');
   raceLivery=livery;
   renderOptions();
-  toast('Livery saved for races. Custom colors take priority.');
+  toast('Your car now races in this livery. Pick a team on the menu to go back to team colors.');
 };
 $('views').onclick=e=>{ if(e.target.dataset.view) camera.preset(e.target.dataset.view); };
 $('in').onclick=()=>camera.zoom(1.2);

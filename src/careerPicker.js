@@ -3,8 +3,7 @@ import { CHAMPIONSHIPS, POINTS, championship, cleanCareer, newSeason, unlocked, 
 import { TRACKS } from './sim/tracks.js';
 import { VEHICLES, CLASSES } from './sim/vehicles.js';
 import { LABEL } from './sim/conditions.js';
-import { previewUrl } from './render/designs/catalog.js';
-import { readLivery } from './render/designs/studies/catalog.js';
+import { showCar } from './carCard.js';
 import { prefs, esc } from './prefs.js';
 
 const load = () => cleanCareer(prefs.get('career'));
@@ -45,7 +44,7 @@ export function createCareerPicker(dialog, me, drive) {
         <span class="step">${c.rounds.length} rounds · ${c.laps} laps each · ${c.level} rivals</span>
         <h3>${c.name}</h3>
       </div>
-      <div class="momentCar"><img alt="" src="${previewUrl(c.vehicle, readLivery(c.vehicle))}">
+      <div class="momentCar"><img alt="">
         <div><span class="step">${CLASSES[car.classId]}</span><b>${car.name}</b></div>
       </div>
       <div class="careerBody">
@@ -54,6 +53,7 @@ export function createCareerPicker(dialog, me, drive) {
         <ol class="careerRounds">${rounds}</ol>
         ${live || over ? '<span class="step">Standings</span>' + table(standings(s, me(s.team)), 5) : ''}
       </div>`;
+    showCar(detail.querySelector('.momentCar img'), c.vehicle, live || over ? s.team : me().teamIndex);
     go.disabled = !open;
     go.textContent = !open ? 'LOCKED' : over ? 'NEW SEASON ▸' : live ? `ROUND ${s.round + 1} · ${trackName(next[0]).toUpperCase()} ▸` : 'START SEASON ▸';
     again.hidden = !live;

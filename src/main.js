@@ -26,14 +26,15 @@ import { sf21Fov } from './render/designs/sf21/cockpit.js';
 import { seatFov, seatMotion } from './render/designs/oreca/view.js';
 import { Mirror, MIRROR_PRESETS } from './render/mirror.js?v=52';
 import { Tutorial } from './tutorial.js';
-import { prefs, esc } from './prefs.js';
+import { prefs, PREFS_KEY, esc } from './prefs.js';
 import { bindings } from './bindings.js';
 import { CameraLook } from './cameraLook.js';
-import { Options, view, cfg, AIDS } from './options.js';
+import { Options, view, cfg, AIDS, shuffleTeam } from './options.js';
+import { carPaint, showCar } from './carCard.js';
 import { BirdsEye, supportsBirdsEye } from './birdseye.js';
 import { takeSnapshot, restoreSnapshot } from './sim/snapshot.js';
 import { Recorder } from './replay.js';
-import { SCUDERIA, previewUrl } from './render/designs/catalog.js';
+import { SCUDERIA } from './render/designs/catalog.js';
 import { finishes, readLivery, studyLivery } from './render/designs/studies/catalog.js';
 import { buildCar, setCompound } from './render/carmodel.js';
 import { prepareRivals, RIVAL_RANGES } from './render/rivals.js';
@@ -48,7 +49,7 @@ import { HUD, fmtTime } from './hud.js';
 import { Leaderboard, syncSharing, publicDriver } from './leaderboard.js';
 import { OnlineTrial, ghostFrames } from './net/leaderboard.js';
 import { TrialGarage } from './trialGarage.js';
-import { TEAMS } from './teams.js';
+import { TEAMS, customTeam } from './teams.js';
 import { InputFilter } from './inputfilter.js';
 import { aiParams, diffName, NIGHTMARE, NIGHTMARE_FROM } from './sim/difficulty.js';
 import { Net, cleanProfile } from './net/session.js';
@@ -294,7 +295,7 @@ const keys = new Set();
 const pressed = new Set();
 let fifthLightShownAt = null, greenShownAt = null, throttleEdgeAt = null, pauseLaunchAt = null;
 addEventListener('keydown', (e) => {
-  if (garage.isOpen || leaders.dialog.open || $('moments').open || $('career').open || (resultsOpen && settings?.moment)) return; // native tab, radio and button controls
+  if ($('setup').open || garage.isOpen || leaders.dialog.open || $('moments').open || $('career').open || (resultsOpen && settings?.moment)) return; // native tab, radio and button controls
   const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'range';
   if (options.isOpen) {
     if (options.capture || e.code === 'Escape') { e.preventDefault(); options.key(e.code); }
@@ -447,9 +448,7 @@ function drawTrackPreview(cv, T) {
   c.beginPath();
   for (let i = 0; i <= T.N; i += 3) { const k = i % T.N; const x = ox + (T.x[k] - minx) * s, y = 200 - (oy + (T.y[k] - miny) * s); i ? c.lineTo(x, y) : c.moveTo(x, y); }
   c.closePath();
-  c.strokeStyle = '#e10600'; c.lineWidth = 9; c.globalAlpha = 0.3; c.lineWidth = 24; c.stroke();
-  c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 10; c.stroke();
-  c.fillStyle = '#e10600'; c.fillRect(ox + (T.x[0] - minx) * s - 4, 200 - (oy + (T.y[0] - miny) * s) - 4, 8, 8);
+  c.strokeStyle = '#fff'; c.lineWidth = 11; c.stroke();
 }
 
 function getTrack(id) {
@@ -485,7 +484,7 @@ const updateRivals = createRivalPicker($('rivalCounts'), counts => {
   cfg.set('rivalCounts', counts);
   syncGridSetup();
 });
-const conditions = createConditionPicker();
+const conditions = createConditionPicker(() => goLabel());
 const openMoments = createMomentPicker($('moments'), moment => {
   audio.init();
   startSession(momentSettings(readSettings(), moment));
@@ -509,8 +508,6 @@ function syncGridSetup() {
   const trial = cfg.get('mode') === 'trial';
   $('rivalCounts').hidden = trial || !field.mixed;
   if (!$('rivalCounts').hidden) updateRivals(rivals, GRID_SIZE - 1, !field.rivalCounts);
-  const total = `${rivals.length} rival${rivals.length === 1 ? '' : 's'}`;
-  $('rivalTotal').textContent = rivals.length ? 'race ' + total : 'solo race';
   conditions.show();
   goLabel(rivals.length);
 
@@ -523,6 +520,18 @@ function syncGridSetup() {
   }));
   position.value = clamp(cfg.get('gridPosition'), first, last);
   $('positionField').classList.toggle('hidden', trial || $('grid').value !== 'custom');
+}
+
+// The garage half of the menu: the car in the paint it will race in, and that paint's colours around it.
+function paintGarage() {
+  const id = vehicleId($('vehicle').value), team = clamp(+$('team').value || 0, 0, TEAMS.length - 1), paint = carPaint(id, team);
+  showCar($('carPic'), id, team);
+  $('carPic').alt = `${VEHICLES[id].name}, ${TEAMS[team].name}`;
+  $('carClass').textContent = CLASSES[VEHICLES[id].classId];
+  $('showroom').href = './showroom/?car=' + vehicleSlug(id);
+  for (const k of ['base', 'field', 'accent']) $('menu').style.setProperty('--' + k, paint[k]);
+  $('menu').style.setProperty('--on-accent', paint.ink);
+  [...$('teamDots').children].forEach((b, i) => { const on = paint.source === 'team' && i === team; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 
 function setupMenu() {
@@ -556,9 +565,8 @@ function setupMenu() {
   setInterval(() => { if (!running && !document.hidden && heroId && !$('menu').classList.contains('hidden')) showHero(heroId, 1 - heroShot); }, 7000);
   TRACKS.forEach((def) => {
     const card = document.createElement('button');
-    const lv = trackLevel(def.id);
-    card.className = 'tcard'; card.dataset.id = def.id; card.title = def.name;
-    card.innerHTML = `<canvas width="92" height="68"></canvas><h3>${def.name}</h3><div class="meta"><span class="km">&nbsp;</span><b class="lv ${lv.toLowerCase()}">${lv}</b></div>`;
+    card.className = 'tcard'; card.dataset.id = def.id; card.title = `${def.name} · ${trackLevel(def.id)}`;
+    card.innerHTML = `<canvas width="138" height="102"></canvas><span>${def.name}</span>`;
     card.onclick = () => { selTrack = def.id; showTrack(); };
     card.onpointerenter = () => { new Image().src = heroUrl(def.id, 0); }; // (fetched ahead, so the click changes the picture at once)
     tracksEl.appendChild(card);
@@ -566,7 +574,6 @@ function setupMenu() {
       const T = trackCache.get(def.id) || buildTrack(def, { lines: false }); // (outline only: not kept, a session builds the full track)
       drawTrackPreview(card.querySelector('canvas'), T);
       lengths[def.id] = (T.length / 1000).toFixed(3);
-      card.querySelector('.km').textContent = `${lengths[def.id]} km`;
       if (def.id === selTrack) showTrack();
     });
   });
@@ -586,7 +593,9 @@ function setupMenu() {
     cfg.set('mode', v);
     syncGridSetup();
     $('trialHint').hidden = v !== 'trial';
-    for (const id of ['laps', 'grid', 'fieldType', 'diff']) $(id).closest('label').style.display = v === 'trial' ? 'none' : '';
+    $('setup').classList.toggle('trial', v === 'trial');
+    $('setupTitle').textContent = v === 'trial' ? 'Time trial setup' : 'Race setup';
+    $('goText').textContent = v === 'trial' ? 'Start time trial' : 'Start race';
   };
   modeSeg.querySelectorAll('button[data-v]').forEach((b) => (b.onclick = () => setMode(b.dataset.v)));
   $('momentsBtn').onclick = openMoments;
@@ -603,7 +612,8 @@ function setupMenu() {
     if (id === 'laps' && !prefs.get('pitsOn')) { prefs.set('pitsOn', 1); cfg.reset(['pits', 'pitAssist']); } // pit stops and pit assist are on for everyone once; a later choice is kept
     // (the Pro preset used to switch pit assist off with everything else: whoever is on that exact preset gets it back once)
     if (id === 'laps' && !prefs.get('pitAssistPro')) { prefs.set('pitAssistPro', 1); if (cfg.get('pitAssist') === 'off' && Object.entries(AIDS.pro).every(([k, v]) => cfg.get(k) === v)) cfg.reset(['pitAssist']); }
-    if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
+    if (id === 'team' && !prefs.get('teamDraw')) { prefs.set('teamDraw', 1); cfg.reset(['team']); } // the team is drawn at random now: everyone starts with a draw once
+    if (id === 'grid' && !prefs.get('qualiOff')) { prefs.set('qualiOff', 1); cfg.reset(['grid']); } // qualifying is off by default now: everyone starts without it once, and a later choice is kept
     el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
     el.addEventListener('input', () => { cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); goLabel(); });
@@ -612,55 +622,45 @@ function setupMenu() {
   // The arrows, setup dropdown and lobby all select the same race car.
   const picker = $('vehicle');
   if (AUTO.has('vehicle')) picker.value = vehicleId(AUTO.get('vehicle'));
-  const showCar = () => {
-    const id = vehicleId(picker.value), car = VEHICLES[id];
-    const src = previewUrl(id, readLivery(id));
-    if ($('carPic').src !== src) $('carPic').src = src;
-    $('carPic').alt = car.name;
-    $('carName').textContent = car.name;
-    $('carClass').textContent = CLASSES[car.classId];
-    $('showroom').href = './showroom/?car=' + vehicleSlug(id);
-  };
   const stepCar = (by) => {
     const n = picker.options.length;
     picker.selectedIndex = (picker.selectedIndex + by + n) % n;
-    picker.dispatchEvent(new Event('input', { bubbles: true }));
-    picker.dispatchEvent(new Event('change', { bubbles: true }));
+    fire(picker);
   };
   $('carPrev').onclick = () => stepCar(-1); $('carNext').onclick = () => stepCar(1);
-  // every car as a small picture under the big one: one click instead of paging with the arrows
-  const strip = $('carStrip');
-  const pickCar = (i) => { picker.selectedIndex = i; picker.dispatchEvent(new Event('input', { bubbles: true })); picker.dispatchEvent(new Event('change', { bubbles: true })); };
-  const showStrip = () => {
-    if (strip.children.length !== picker.options.length) {
-      strip.textContent = '';
-      [...picker.options].forEach((o, i) => { const b = document.createElement('button'), im = document.createElement('img'); b.type = 'button'; b.title = o.textContent; b.setAttribute('role', 'option'); im.alt = o.textContent; im.loading = 'lazy'; b.append(im); b.onclick = () => pickCar(i); strip.append(b); });
-    }
-    [...strip.children].forEach((b, i) => { const id = vehicleId(picker.options[i].value), src = previewUrl(id, readLivery(id)), im = b.firstChild; if (im.src !== src) im.src = src; b.classList.toggle('on', i === picker.selectedIndex); b.setAttribute('aria-selected', i === picker.selectedIndex); });
-  };
-  picker.addEventListener('input', showStrip); setTimeout(showStrip);
-  // laps, starting grid and rival skill as buttons on the panel; they drive the same controls as More options
+  // Choosing a team puts the car in that team's colours, whatever it wore before.
+  teamSel.addEventListener('change', () => { cfg.set('livery', 'team'); paintGarage(); });
+  $('teamDots').append(...TEAMS.map((t, i) => {
+    const b = document.createElement('button');
+    b.title = t.name; b.setAttribute('aria-label', t.name);
+    b.style.setProperty('--a', t.livery.base);
+    b.onclick = () => { teamSel.value = i; fire(teamSel); };
+    return b;
+  }));
+  $('shuffleTeam').onclick = () => { shuffleTeam(); cfg.set('livery', 'team'); teamSel.value = cfg.get('team'); paintGarage(); };
+  // laps, starting grid and rival skill as buttons on the panel; they drive the same hidden controls
   const fire = (el) => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
   const showQuick = () => {
     const d = +$('diff').value, level = d > NIGHTMARE_FROM ? NIGHTMARE : d < 15 ? 8 : d < 40 ? 30 : d < 65 ? 55 : d < 90 ? 80 : 100;
     $('qLapsV').textContent = clamp(+$('laps').value || 5, 1, 50);
     $('qDiff').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === level));
     $('qGrid').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('grid').value));
-    $('quick').classList.toggle('trial', cfg.get('mode') === 'trial');
   };
   $('qLaps').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('laps').value = clamp((+$('laps').value || 5) + +b.dataset.d, 1, 50); fire($('laps')); }));
   $('qDiff').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('diff').value = b.dataset.v; fire($('diff')); }));
   $('qGrid').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('grid').value = b.dataset.v; fire($('grid')); }));
-  $('setup').addEventListener('input', showQuick); $('setup').addEventListener('change', showQuick); $('mode').addEventListener('click', () => setTimeout(showQuick)); setTimeout(showQuick);
-  picker.addEventListener('input', showCar);
+  $('setup').addEventListener('input', showQuick); $('setup').addEventListener('change', showQuick); setTimeout(showQuick);
+  picker.addEventListener('input', paintGarage);
+  teamSel.addEventListener('input', paintGarage);
   picker.addEventListener('input', syncGridSetup);
   $('fieldType').addEventListener('input', syncGridSetup);
   // Refresh the saved finish on browser Back or after a change in another tab.
-  window.addEventListener('pageshow', e => { if (e.persisted) showCar(); });
-  window.addEventListener('storage', e => { if (!e.key || e.key.includes('-livery-')) showCar(); });
-  showCar();
-  $('setup').addEventListener('toggle', () => prefs.set('setupOpen', $('setup').open ? 1 : 0));
-  $('setup').open = !!prefs.get('setupOpen') && innerHeight > 860;
+  window.addEventListener('pageshow', e => { if (e.persisted) { prefs.reload(); paintGarage(); } });
+  window.addEventListener('storage', e => { if (!e.key || e.key.includes('-livery-') || e.key === PREFS_KEY) { prefs.reload(); paintGarage(); } });
+  paintGarage();
+  $('setupBtn').onclick = () => $('setup').showModal();
+  $('closeSetup').onclick = () => $('setup').close();
+  $('setup').onclick = (e) => { if (e.target === $('setup') && e.clientX < $('setup').getBoundingClientRect().left) $('setup').close(); }; // (a click on the dimmed menu)
   $('grid').addEventListener('change', syncGridSetup);
   $('gridPosition').onchange = () => cfg.set('gridPosition', +$('gridPosition').value);
   setMode(cfg.get('mode'));
@@ -688,12 +688,14 @@ function setupMenu() {
   } else tutorial.firstRun();
 }
 
-// what START will do, in one line under the button
+// what START will do, in one line above the button
 function goLabel(rivals = rivalModels(fieldSettings()).length) {
-  const def = TRACKS.find((t) => t.id === selTrack), trial = cfg.get('mode') === 'trial';
-  const n = clamp(+$('laps').value || 5, 1, 50), laps = `${n} lap${n === 1 ? '' : 's'}`;
-  const qualifying = rivals > 0 && $('grid').value === 'quali';
-  $('goSub').textContent = `${def.name} · ${trial ? 'Time trial' : qualifying ? `one qualifying lap, then ${laps}` : laps}`;
+  const { time, weather } = conditions.read(TRACKS.find((t) => t.id === selTrack)), sky = `${LABEL[time]}, ${LABEL[weather].toLowerCase()}`;
+  if (cfg.get('mode') === 'trial') { $('goSub').textContent = `You against the clock · ${sky}`; return; }
+  const n = clamp(+$('laps').value || 5, 1, 50), grid = $('grid').value;
+  const field = rivals ? `${rivals} rival${rivals === 1 ? '' : 's'}, ${diffName(+$('diff').value).toLowerCase()}` : 'No rivals';
+  const start = !rivals ? '' : grid === 'quali' ? 'Qualifying, then ' : grid === 'custom' ? `From P${$('gridPosition').value || cfg.get('gridPosition')}, ` : '';
+  $('goSub').textContent = `${start}${n} lap${n === 1 ? '' : 's'} · ${field} · ${sky}`;
 }
 
 function driverProfile() {
@@ -709,27 +711,24 @@ function driverProfile() {
 const TRACK_LEVEL = { vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard' };
 const trackLevel = (id) => TRACK_LEVEL[id] || 'Amateur';
 
-// one-line key summary on the menu (always the current bindings)
+// the credits line on the menu, and the key chips shown while driving (always the current bindings)
 function renderHelp() {
-  const t = (id) => `<b>${esc(bindings.text(id))}</b>`;
   // the same keys, as chips, along the bottom of the screen while driving (they dim after the first half minute)
   const k = (id, what) => `<span><kbd>${esc(bindings.text(id).split(' / ')[0])}</kbd>${what}</span>`;
   $('camhint').innerHTML = k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>' + PAUSE_KEY + '</kbd>pause</span>';
   if (platform.active) {
     document.querySelector('#pause .pkey kbd').textContent = PAUSE_KEY;
-    $('showroom').hidden = $('engineLab').hidden = true;
+    $('showroom').hidden = true;
   }
-  $('helpkeys').innerHTML = `${t('throttle')} go · ${t('brake')} brake · <b>${esc(bindings.text('left'))} · ${esc(bindings.text('right'))}</b> steer · ${t('ers')} overtake boost · ${t('flashback')} rewind 10 s · ${t('camera')} camera · ${t('engineer')} engineer update · <b>${PAUSE_KEY}</b> pause, replay, settings<br>`
-    + 'New here? Open <b>How to play</b>. Driving aids are on by default; aids, keys, graphics and your name are in <b>Settings</b>.<br>'
-    + 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0).'
+  $('helpkeys').innerHTML = 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0).'
     // (on a games site the page may not open other pages, and the licence file is not part of that upload)
-    + (platform.active ? '' : ' <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a>.')
+    + (platform.active ? '' : ' <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a> · <a href="./sound/" style="color:inherit">Engine lab</a>')
     + (buildNote ? `<br><b>${esc(buildNote)}</b>` : '');
 }
-// A factory SF21 travels through the existing two-colour multiplayer
+// The showroom's factory red on the Redshift travels through the existing two-colour multiplayer
 // profile. Keep saved team paint and the driver's chosen number intact.
 function driverPaint(vehicle, car) {
-  if (vehicle !== 'formA' || car.custom || cfg.get('sf21Paint') !== 'factory') return car;
+  if (vehicle !== 'formA' || car.custom || !car.showroom) return car;
   return { custom:true, color:SCUDERIA.color, color2:SCUDERIA.color2, number:car.number || SCUDERIA.number };
 }
 function isScuderia(paint) {
@@ -742,7 +741,7 @@ function readSettings() {
     ...fieldSettings(), track: selTrack, downforce: $('downforce').value, mode: cfg.get('mode'), laps: clamp(Math.round(+$('laps').value) || 5, 1, 50),
     diff: +$('diff').value, team: +$('team').value, grid: $('grid').value, gridPosition: +$('gridPosition').value, ...conditions.read(), tyres: cfg.get('tyres'),
     tc: on('tc'), abs: on('abs'), steerAssist: on('stability'), steerSpeed: cfg.get('steerSpeed') / 100, brakeAssist: on('brakeAssist'), pitAssist: on('pitAssist'), manual: cfg.get('gearbox') === 'manual', line: on('line'),
-    driver: driverProfile(), car: { custom, color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
+    driver: driverProfile(), car: { custom, showroom: cfg.get('livery') === 'showroom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
     quality: cfg.get('quality'), pits: cfg.get('pits'), pitLimit: cfg.get('pitLimit'), limits: cfg.get('limits'), safetyCar: 'off', /* (taken out: a crashed rival gets yellow flags and is cleared; ?sc=lap,frac still runs one for tests) */ damage: cfg.get('damage'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
   };
 }
@@ -752,6 +751,7 @@ function applyLive() {
   syncSharing();
   syncGhostVisibility();
   renderHelp();
+  paintGarage();
   hud.mapMode = view.map; hud.towerStyle = cfg.get('tower');
   if (!running || !settings) return;
   const s = settings, on = (k) => cfg.get(k) === 'on';
@@ -829,14 +829,14 @@ async function checkBuildOnce() {
 const net = new Net();
 const netProfile = () => {
   const vehicle = vehicleId($('vehicle').value);
-  const car = driverPaint(vehicle, { custom: cfg.get('livery') === 'custom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 });
+  const car = driverPaint(vehicle, { custom: cfg.get('livery') === 'custom', showroom: cfg.get('livery') === 'showroom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 });
   return { ...driverProfile(), vehicle, downforce: $('downforce').value, team: +$('team').value, car };
 };
 const lobby = new Lobby({
   net, tracks: TRACKS, teams: TEAMS, vehicleOptions, profile: netProfile, audio: () => audio.init(),
   setName(v) { prefs.set('driverName', String(v).trim()); syncSharing(); },
   notice(text) { buildNote = text; renderHelp(); },
-  setTeam(i) { $('team').value = i; cfg.set('team', i); },
+  setTeam(i) { $('team').value = i; $('team').dispatchEvent(new Event('input', { bubbles: true })); },
   setVehicle(v) {
     $('vehicle').value = vehicleId(v);
     $('vehicle').dispatchEvent(new Event('input', { bubbles: true }));
@@ -943,13 +943,6 @@ net.on.end = () => { if (running) toMenu(); lobby.show(); };
 net.on.closed = (why) => { if (running && settings?.net) toMenu(); lobby.show(why); };
 
 // ---------------------------------------------------------------- session
-// the team's livery design repainted in the player's two colours
-function customTeam(team, car) {
-  const dark = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-  return { ...team, liveryKey: `${team.name}|${car.color}|${car.color2}`, color: car.color, color2: car.color2, helmet: car.color2,
-    livery: team.livery ? { ...team.livery, base: car.color, deep: dark(car.color, 0.42), accent: car.color2 } : undefined };
-}
-
 function playerEntry(s, compound = s.tyres) {
   const team = TEAMS[s.team];
   const d = s.driver || { name: 'You', short: 'YOU' };
@@ -1027,6 +1020,9 @@ function restartSession() {
 }
 
 function beginDriving(s) {
+  // Reset with the new race in place, not when a restart is asked for: the old race draws a few more
+  // frames while the circuit is built, and one of them could stamp its own lights-out time again.
+  fifthLightShownAt = greenShownAt = throttleEdgeAt = pauseLaunchAt = null;
   if (s.moment) {
     keys.clear();
     pressed.clear();
@@ -1053,7 +1049,7 @@ function beginDriving(s) {
 
 function startSession(s, inspectionPose) {
   music.stop();
-  settings = s; fifthLightShownAt = greenShownAt = throttleEdgeAt = pauseLaunchAt = null;
+  settings = s;
   inputFilter.speed = s.steerSpeed || 1;
   inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
   quality = pickQuality(s.quality);
@@ -1128,10 +1124,9 @@ function startSession(s, inspectionPose) {
       let team = TEAMS.find((t) => t.name === e.team);
       const paint = race.opts.grid[e.id].custom; // a driver's own colours (the player's, or a friend's online)
       if (paint) team = customTeam(team, paint);
-      // Keep the player's selected finish unless they supplied custom
-      // colors. The rest of the grid retains each team's colors.
+      // Everyone wears their team's design. The player can choose their showroom finish instead.
       const car = finishes[e.vehicle];
-      const livery = car && e.isPlayer ? studyLivery(e.vehicle, car.preferred, raceLivery) : undefined;
+      const livery = car && e.isPlayer && s.car?.showroom ? studyLivery(e.vehicle, car.preferred, raceLivery) : undefined;
       if (livery != null && !paint) {
         const [,color,,color2] = car.options[livery];
         team = customTeam(team, {color,color2});
@@ -1139,7 +1134,7 @@ function startSession(s, inspectionPose) {
       if (e.vehicle === 'formA' && isScuderia(paint)) {
         team = { ...team, ...SCUDERIA };
       }
-      const factoryNumber = e.isPlayer && e.vehicle === 'proto1' && !s.net && !paint && !s.car?.number;
+      const factoryNumber = livery != null && e.isPlayer && e.vehicle === 'proto1' && !s.net && !paint && !s.car?.number;
       const mesh = buildCar(team, factoryNumber ? car.numbers[livery] : e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
       // Endurance number panels are backlit under the night lighting rig.
       if (race.forecast.hasNight && mesh.userData.numberBoards) for (const board of mesh.userData.numberBoards) {
@@ -2252,7 +2247,7 @@ function setTrialGhost(record) {
     trialGhost = null;
   }
   if (!show) return;
-  trialGhost = buildCar(TEAMS[settings.team], player.number, '#ffffff', vehicle, true, readLivery(vehicle));
+  trialGhost = buildCar(TEAMS[settings.team], player.number, '#ffffff', vehicle, true, settings.car?.showroom ? readLivery(vehicle) : undefined);
   rivalCars.push({ mesh: trialGhost });
   const ghostMaterials = new Map();
   trialGhost.traverse((o) => {
@@ -2316,7 +2311,7 @@ setupMenu();
 checkBuildOnce();
 // menu music: on unless switched off with the button beside Settings (remembered)
 {
-  const btn = $('musicBtn'), show = () => { btn.textContent = music.enabled ? '♪ Music on' : '♪ Music off'; btn.setAttribute('aria-pressed', music.enabled); };
+  const btn = $('musicBtn'), show = () => { btn.textContent = music.enabled ? 'Music on' : 'Music off'; btn.setAttribute('aria-pressed', music.enabled); };
   music.enabled = prefs.get('music', 1) !== 0;
   btn.onclick = () => { music.enabled = !music.enabled; prefs.set('music', music.enabled ? 1 : 0); if (music.enabled) music.play(); else music.stop(0.2); show(); };
   show();

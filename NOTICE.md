@@ -7,6 +7,7 @@ Kerbstone GP includes or was built from the third-party material below. This fil
 | Component | Where | Licence |
 | --- | --- | --- |
 | [three.js](https://github.com/mrdoob/three.js) r169, with the add-ons under `examples/jsm/` | `vendor/three/` | [MIT](vendor/three/LICENSE). Copyright © 2010-2024 three.js authors. |
+| [Barlow and Barlow Condensed](https://github.com/jpt/barlow), Latin subset | `assets/fonts/` | [SIL Open Font License 1.1](assets/fonts/OFL.txt). Copyright 2017 The Barlow Project Authors. |
 
 ## Data shipped with the game
 

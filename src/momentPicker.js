@@ -1,8 +1,8 @@
 import { MOMENTS, objective } from './sim/moments.js';
 import { TRACKS } from './sim/tracks.js';
 import { VEHICLES, CLASSES } from './sim/vehicles.js';
-import { previewUrl } from './render/designs/catalog.js';
-import { readLivery } from './render/designs/studies/catalog.js';
+import { showCar } from './carCard.js';
+import { cfg } from './options.js';
 import { prefs } from './prefs.js';
 
 const weather = { dry: 'Dry', wet: 'Rain', raining: 'Rain arriving', drying: 'Drying track' };
@@ -22,7 +22,7 @@ export function createMomentPicker(dialog, drive) {
         <span class="step">${track.name} · ${time[m.time]} · ${weather[m.weather]}</span>
         <h3>${m.name}</h3>
       </div>
-      <div class="momentCar"><img alt="" src="${previewUrl(m.vehicle, readLivery(m.vehicle))}">
+      <div class="momentCar"><img alt="">
         <div><span class="step">${CLASSES[car.classId]}</span><b>${car.name}</b></div>
       </div>
       <div class="momentTask">
@@ -30,6 +30,7 @@ export function createMomentPicker(dialog, drive) {
         <strong>${objective(m)}</strong>
         <p>${m.brief}</p>
       </div>`;
+    showCar(detail.querySelector('.momentCar img'), m.vehicle, cfg.get('team'));
   }
 
   dialog.querySelector('#closeMoments').onclick = () => dialog.close();

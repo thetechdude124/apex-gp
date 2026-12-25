@@ -3,6 +3,13 @@
 // `livery` drives the car paint in render/carmodel.js: the design, the paint finish, the livery's
 // own tones (color / color2 stay the identity colours the HUD uses) and a fictional title partner.
 // `font` is a canvas font with {px} where the size goes; `spacing` is letter spacing in em.
+// A team's livery design repainted in two other colours (the player's own, or a friend's online).
+export function customTeam(team, car) {
+  const dark = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  return { ...team, liveryKey: `${team.name}|${car.color}|${car.color2}`, color: car.color, color2: car.color2, helmet: car.color2,
+    livery: team.livery ? { ...team.livery, base: car.color, deep: dark(car.color, 0.42), accent: car.color2 } : undefined };
+}
+
 export const TEAMS = [
   { name: 'Aurora Racing', color: '#0a8f8a', color2: '#d9dde2', helmet: '#e8f6f5', pace: 1,
     drivers: [['Elias Varga', 'VAR', 4], ['Rafael Duarte', 'DUA', 17], ['Luca Moretti', 'MOR', 5], ['Nadia Ward', 'WAR', 18]],
