@@ -65,14 +65,16 @@
   .stage { flex: 1 1 150px; min-height: 120px; position: relative; margin: 6px -28px 0 -28px; pointer-events: none; }
   .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 62%; -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent 100%); mask-image: radial-gradient(closest-side, #000 82%, transparent 100%); -webkit-mask-size: 118% 100%; mask-size: 118% 100%; -webkit-mask-position: center; mask-position: center; }
   .pickRow { display: flex; align-items: center; gap: 8px; }
-  .pickRow select { appearance: none; min-width: 0; flex: 1; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") right 4px center no-repeat; border: 0; border-radius: 0; padding: 2px 24px 2px 0; cursor: pointer; text-overflow: ellipsis; }
-  .pickRow option, .pickRow optgroup { background: #17191e; color: #fff; font-size: 15px; font-weight: 500; }
+  .pickRow select, .carRow select { appearance: none; min-width: 0; flex: 1; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") right 4px center no-repeat; border: 0; border-radius: 0; padding: 2px 24px 2px 0; cursor: pointer; text-overflow: ellipsis; }
+  .garage :is(option, optgroup) { background: #17191e; color: #fff; font-size: 15px; font-weight: 500; }
+  .carRow { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,.24); }
+  .carRow > div { flex: 1; min-width: 0; text-align: center; }
+  #menu #vehicle { width: 100%; padding: 0 22px; text-align: center; text-align-last: center; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 30px; line-height: 1.1; font-weight: 700; }
+  #carClass { display: block; margin-top: 2px; font-size: 14px; color: var(--quiet); }
+  .carRow button { flex: none; width: 64px; height: 50px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent) !important; border: 0; border-radius: 6px; transition: filter .12s; }
+  .carRow button:hover { filter: brightness(1.09); }
+  .carRow svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   #menu #team { font-size: clamp(36px, 3.3vw, 50px); line-height: 1.05; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; text-transform: uppercase; }
-  .garage #vehicle { font-size: 17px; font-weight: 600; }
-  .pickRow button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; background: rgba(255,255,255,.12); border: 0; border-radius: 50%; }
-  .pickRow button:hover { background: rgba(255,255,255,.26); }
-  .pickRow svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  #carClass { font-size: 13.5px; color: var(--quiet); }
   .teamRow { display: flex; align-items: center; gap: 14px; margin: 9px 0 14px; }
   #teamDots { flex: 1; display: flex; flex-wrap: wrap; gap: 10px; }
   #teamDots button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--a); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.4); }
@@ -811,13 +813,13 @@
       <button data-v="race" class="on">Grand Prix</button><button data-v="trial">Time Trial</button><button id="careerBtn" aria-haspopup="dialog">Career</button><button id="momentsBtn" aria-haspopup="dialog">Moments</button><button id="mpBtn">With friends</button>
     </div>
     <div class="stage"><img id="carPic" alt="" decoding="async"></div>
+    <div class="carRow">
+      <button id="carPrev" aria-label="Previous car" title="Previous car"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8H3M7 4 3 8l4 4"/></svg></button>
+      <div><select id="vehicle" aria-label="Car"></select><span id="carClass"></span></div>
+      <button id="carNext" aria-label="Next car" title="Next car"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button>
+    </div>
     <div class="pickRow"><select id="team" aria-label="Team"></select></div>
     <div class="teamRow"><div id="teamDots" role="group" aria-label="Team colours"></div><button class="textBtn" id="shuffleTeam" title="Drive for a random team. You get a new one each visit until you pick.">Shuffle</button></div>
-    <div class="pickRow">
-      <select id="vehicle" aria-label="Car"></select><span id="carClass"></span>
-      <button id="carPrev" aria-label="Previous car"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
-      <button id="carNext" aria-label="Next car"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
-    </div>
     <div id="trialHint" hidden>
       <label class="shareLap"><input type="checkbox" id="showGhost">Show ghost car</label>
       <label class="shareLap"><input type="checkbox" id="postLaps"><span>Share times and record ghosts publicly as <b class="publicDriver"></b></span></label></div>
@@ -1049,7 +1051,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=70');
+      await import('./src/main.js?v=71');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

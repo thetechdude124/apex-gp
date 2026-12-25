@@ -527,7 +527,7 @@ function paintGarage() {
   const id = vehicleId($('vehicle').value), team = clamp(+$('team').value || 0, 0, TEAMS.length - 1), paint = carPaint(id, team);
   showCar($('carPic'), id, team);
   $('carPic').alt = `${VEHICLES[id].name}, ${TEAMS[team].name}`;
-  $('carClass').textContent = CLASSES[VEHICLES[id].classId];
+  $('carClass').textContent = `${CLASSES[VEHICLES[id].classId]} · ${$('vehicle').selectedIndex + 1} of ${$('vehicle').options.length}`;
   $('showroom').href = './showroom/?car=' + vehicleSlug(id);
   for (const k of ['base', 'field', 'accent']) $('menu').style.setProperty('--' + k, paint[k]);
   $('menu').style.setProperty('--on-accent', paint.ink);

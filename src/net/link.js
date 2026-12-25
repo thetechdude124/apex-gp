@@ -21,7 +21,7 @@
 const BROKER = 'wss://0.peerjs.com/peerjs?key=peerjs';
 // Raise this and the number in version.json together with every change that players must have:
 // a page still running an older build fetches itself afresh when the lobby opens.
-export const BUILD = 70;
+export const BUILD = 71;
 // The relay server (see tools/relay/README.md), e.g. 'wss://apex-gp-relay.<account>.workers.dev'.
 // Empty: no relay server; rooms use direct connections and the meeting points. ?relay=ws://… on
 // the page's address overrides it (tests, a relay on the home network); ?relay=off switches it off.
