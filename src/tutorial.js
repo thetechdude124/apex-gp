@@ -1,5 +1,5 @@
 // Optional "how to play" guide: a few illustrated pages, opened from the menu, the pause
-// screen or with H. Shown once on the very first visit (and skippable straight away).
+// screen or with H. The interactive lesson can be replayed from the main menu.
 import { platform } from './platform.js?v=64';
 const key = (k, wide = '') => `<kbd class="${wide}">${k}</kbd>`;
 
@@ -147,7 +147,7 @@ export class Tutorial {
     if (!this.el) return;
     this.el.innerHTML = `
       <div class="tcardbox">
-        <div class="thead"><span id="tstep"></span><button id="tclose">SKIP ✕</button></div>
+        <div class="thead"><span id="tstep"></span><button id="tDrive">DRIVING LESSON ▸</button><button id="tclose">CLOSE ✕</button></div>
         <h2 id="ttitle"></h2>
         <div id="tbody"></div>
         <div class="tnav"><button id="tprev">◂ BACK</button><div id="tdots"></div><button id="tnext">NEXT ▸</button></div>
@@ -157,16 +157,11 @@ export class Tutorial {
     this.el.querySelector('#tnext').onclick = () => this.go(1);
   }
 
-  firstRun() {
-    try {
-      if (new URLSearchParams(location.search).get('auto')) return;
-      if (localStorage.getItem('apex.tutorial')) return;
-      this.open();
-    } catch (e) { /* storage unavailable: just do not auto-open */ }
-  }
-
-  open(page = 0) {
+  open(page = 0, drive) {
     if (!this.el) return;
+    const launch = this.el.querySelector('#tDrive');
+    launch.hidden = !drive;
+    launch.onclick = drive ? () => { this.close(); drive(); } : null;
     this.page = page; this.isOpen = true;
     this.el.style.display = 'flex';
     this.render();

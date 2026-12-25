@@ -493,6 +493,54 @@
   #tower .ty { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #888; font-size: 8px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }
   #tower em.pit { background: #35b6ff; color: #000; }
 
+  /* First visit and guided drive */
+  #experience { width: min(590px, 94%); max-height: 94%; overflow: auto; background: #0d1017; border: 1px solid #40434d; border-top: 4px solid var(--red); padding: 0; color: white; border-radius: 12px; box-shadow: 0 18px 64px #0009; }
+  #experience::backdrop { background: #04050ac9; backdrop-filter: blur(9px); }
+  #experience header { padding: clamp(44px, 17vh, 154px) 26px 0; background: linear-gradient(transparent, #0d1017 98%), url('./assets/menu/styria.webp') center 60% / cover; }
+  #experience h2 { margin: 6px 0 0; font-size: clamp(27px, 4vw, 38px); font-style: italic; letter-spacing: -.8px; line-height: 1.06; font-weight: 900; text-wrap: balance; }
+  #experience .step { color: #fff; text-shadow: 0 2px 5px #000; }
+  #experience .step::before { content: ''; display: inline-block; width: 22px; height: 3px; margin-right: 8px; background: var(--red); vertical-align: middle; }
+  #experience section { display: grid; gap: 10px; padding: 22px 26px 16px; }
+  #experience button { color: white; border: 1px solid #424653; background: #1b1f29; padding: 16px 42px 16px 18px; border-radius: 8px; text-align: left; position: relative; }
+  #experience button::after { content: '›'; font-size: 28px; position: absolute; top: 50%; right: 20px; transform: translateY(-50%); }
+  #experience #beginner { background: #cd120e; border-color: #ff6056; }
+  #experience #skipIntro { padding: 5px; border: 0; background: none; color: #c8cdd7; text-align: center; font-weight: 700; font-size: 14px; }
+  #experience #skipIntro::after { content: none; }
+  #experience button:hover { filter: brightness(1.2); }
+  #experience button:focus-visible, #driveTools button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+  #experience b { font-size: 20px; font-style: italic; font-weight: 900; }
+  #experience small { display: block; margin-top: 5px; font-size: 14px; line-height: 1.4; }
+  #driveCue, #driveTools { display: none; }
+  #hud.guided :is(#tr, #camhint, #banner, #flag, #momentGoal, #drsbig, #toast, .bars, #wx),
+  #hud.practice :is(#tl, #minimap) { display: none !important; }
+  #hud.guided #minimap { top: 12px; }
+  #hud.guided #dash { width: 250px; }
+  #hud.guided #pedals { right: 274px; height: 90px; }
+  #hud.guided #driveCue { --accent: #8bd8ff; display: block; position: absolute; left: 50%; top: 18px; transform: translateX(-50%); text-align: center; background: #0a0d15ed; color: #eaeef8; font-weight: 600; font-size: 15px; line-height: 1.55; padding: 9px 20px 14px; width: min(510px, 52%); border-radius: 8px; border-bottom: 4px solid var(--accent); }
+  #hud.guided #driveCue.green { --accent: #52ed94; }
+  #hud.guided #driveCue.yellow { --accent: #ffd340; }
+  #hud.guided #driveCue.red { --accent: #ff7368; }
+  #driveCue strong { display: block; font-weight: 900; font-style: italic; color: var(--accent); font-size: 26px; margin-bottom: 5px; line-height: 1.3; }
+  #driveCue kbd { display: inline-block; padding: 1px 7px; background: #fff; color: #090a0d; font: 800 14px/1.45 Arial, sans-serif; border-radius: 4px; }
+  #hud.guided #driveTools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; position: absolute; left: 18px; bottom: 18px; max-width: 44%; }
+  #driveTools button, #tutorial #tDrive { pointer-events: auto; background: #10121de6; color: white; border: 1px solid #778090; border-radius: 6px; font-weight: 800; font-size: 13px; padding: 10px 14px; }
+  #driveTools button:hover, #tutorial #tDrive:hover { background: var(--red); }
+  #driveTools .step { color: #fff; background: #0a0d15bf; padding: 6px 9px; border-radius: 4px; }
+  @media (max-width: 990px) {
+    #hud.guided #driveCue { width: min(490px, 58%); padding: 6px 10px 9px; top: 10px; }
+    #hud.guided :is(#tower, #minimap, #lap) { display: none !important; }
+    #driveCue strong { font-size: 21px; }
+  }
+  @media (max-width: 620px) {
+    #experience header { padding: 30px 16px 0; }
+    #experience section { padding: 16px; }
+    #hud.guided #driveCue { width: 94%; }
+    #hud.guided #tl { top: 150px; }
+    #hud.guided #dash { width: 136px; padding: 7px; gap: 4px; }
+    #hud.guided #speed, #hud.guided #gear { font-size: 25px; min-width: 0; width: auto; }
+    #hud.guided #pedals { display: none; }
+  }
+
   /* ---------- TUTORIAL ---------- */
   #tutorial { position: fixed; inset: 0; background: rgba(4,5,8,0.82); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 40; }
   .tcardbox { width: min(760px, 94vw); max-height: 94vh; overflow: auto; background: #11131a; border: 1px solid #262a35; border-top: 4px solid var(--red); border-radius: 10px; padding: 20px 28px 18px; }
@@ -797,8 +845,16 @@
   #podium .pyou { font-weight: 900; font-style: italic; letter-spacing: 2px; font-size: 18px; text-shadow: 0 2px 10px #000; }
   #podium button { pointer-events: auto; width: 260px; padding: 13px; background: var(--red); color: #fff; border: 0; border-radius: 6px; font-weight: 900; letter-spacing: 2px; font-style: italic; font-size: 16px; }
 </style>
+<!-- Keep the lesson and the simulator on the same API even with a cached earlier build. -->
 <script type="importmap">
-{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/",
+  "./src/sim/ai.js": "./src/sim/ai.js?v=70",
+  "./src/sim/race.js": "./src/sim/race.js?v=70",
+  "./src/tutorial.js": "./src/tutorial.js?v=70",
+  "./src/net/link.js": "./src/net/link.js?v=70"
+} }
 </script>
 </head>
 <body>
@@ -810,6 +866,18 @@
     <a id="localGame" href="http://127.0.0.1:8756/" hidden>Open game</a>
   </section>
 </main>
+<dialog id="experience" aria-labelledby="experienceTitle">
+  <header>
+    <div class="step">Welcome to Kerbstone GP</div>
+    <h2 id="experienceTitle">How much have you raced?</h2>
+  </header>
+  <section>
+    <button id="beginner" autofocus><b>I’m a beginner</b><small>Learn the controls, then race two laps with steering and brake assists.</small></button>
+    <button id="experienced"><b>I’ve raced before</b><small>Try the controls on track, then choose your own race.</small></button>
+    <button id="skipIntro">Skip to main menu</button>
+  </section>
+</dialog>
+
 <div id="game" hidden>
 <canvas id="view"></canvas>
 
@@ -884,6 +952,11 @@
 <div id="loading" class="hidden"><div id="loadtxt">BUILDING CIRCUIT</div><div class="bar"><i></i></div></div>
 
 <div id="hud">
+  <div id="driveCue" role="status" aria-live="polite"></div>
+  <div id="driveTools">
+    <button id="drivePause">Pause</button><button id="driveSkip">Skip to race ▸</button>
+    <span class="step">Steering + brake assists</span>
+  </div>
   <div id="radio" aria-live="polite"><div class="rh"><b>RADIO</b><span>Race engineer</span><span class="wave"><i></i><i></i><i></i><i></i><i></i></span></div><div id="radioTxt"></div></div>
   <div id="tl">
     <div id="posbox"><div id="pos" class="panel"></div><div id="lap" class="panel"></div><div id="wx" class="panel"></div></div>
@@ -1089,7 +1162,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=69');
+      await import('./src/main.js?v=70');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

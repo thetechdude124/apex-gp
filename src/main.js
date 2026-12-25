@@ -26,6 +26,8 @@ import { sf21Fov } from './render/designs/sf21/cockpit.js';
 import { seatFov, seatMotion } from './render/designs/oreca/view.js';
 import { Mirror, MIRROR_PRESETS } from './render/mirror.js?v=52';
 import { Tutorial } from './tutorial.js';
+import { FIRST_RACE, FirstDrive, firstDriveSettings } from './sim/firstDrive.js';
+import { offerFirstDrive, chooseExperience, showCoach, firstDriveResult } from './onboarding.js';
 import { prefs, esc } from './prefs.js';
 import { bindings } from './bindings.js';
 import { CameraLook } from './cameraLook.js';
@@ -294,7 +296,7 @@ const keys = new Set();
 const pressed = new Set();
 let fifthLightShownAt = null, greenShownAt = null, throttleEdgeAt = null, pauseLaunchAt = null;
 addEventListener('keydown', (e) => {
-  if (garage.isOpen || leaders.dialog.open || $('moments').open || $('career').open || (resultsOpen && settings?.moment)) return; // native tab, radio and button controls
+  if ($('experience').open || garage.isOpen || leaders.dialog.open || $('moments').open || $('career').open || (resultsOpen && settings?.moment)) return; // native tab, radio and button controls
   const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'range';
   if (options.isOpen) {
     if (options.capture || e.code === 'Escape') { e.preventDefault(); options.key(e.code); }
@@ -345,12 +347,14 @@ function readInput(dt, v) {
     const bp = (i) => b(i) && !padPrev[i];
     drs = drs || b(0); ers = ers || b(2);
     up = up || bp(5); down = down || bp(4);
-    if (bp(3)) cycleCamera();
+    if (bp(3) && !(race instanceof FirstDrive)) cycleCamera();
     if (bp(12)) engineer = true;              // d-pad up: ask the engineer
     if (bp(13)) padFlash = true;               // d-pad down: flashback
     if (bp(9)) togglePause();
     padPrev = gp.buttons.map((x) => x.pressed);
   }
+  // The lesson reads the driver's own pedals, before smoothing or brake assist.
+  if (race instanceof FirstDrive) return { rawThrottle: thrT, rawBrake: brkT, rawSteer: steerT, gamepad: !!gp };
   const rawThrottle = thrT, rawBrake = brkT;
   // optional brake assist: gets you slowed for the corner if you miss the braking point
   if (settings?.brakeAssist && race?.racing && !player.pit && race.pitEntryDistance(player) == null) {
@@ -525,7 +529,20 @@ function syncGridSetup() {
   $('positionField').classList.toggle('hidden', trial || $('grid').value !== 'custom');
 }
 
+function startFirstDrive(lessonOnly = false) {
+  audio.init();
+  const s = firstDriveSettings(readSettings());
+  s.lessonOnly = lessonOnly;
+  s.previousCamera = camMode;
+  camMode = CAMS.indexOf('CHASE');
+  startSession(s);
+}
+
 function setupMenu() {
+  const welcome = offerFirstDrive(AUTO, platform);
+  // Two laps keeps the first GP short enough for optional stops. A saved
+  // distance always wins, including a choice made before the old migration.
+  const shortGP = (welcome || prefs.get('experience')) && prefs.get('cfg')?.laps == null;
   const tracksEl = $('tracks'), previews = [], lengths = {};
   const showTrack = () => {
     const def = TRACKS.find((t) => t.id === selTrack);
@@ -599,12 +616,11 @@ function setupMenu() {
   for (const id of ['team', 'laps', 'diff', 'grid', 'vehicle', 'downforce', 'fieldType']) {
     const el = $(id);
     if (id === 'laps' && !prefs.get('gfxAuto')) { prefs.set('gfxAuto', 1); cfg.reset(['quality']); } // Ultra was the default: everyone starts on AUTO once
-    if (id === 'laps' && !prefs.get('laps5')) { prefs.set('laps5', 1); cfg.reset(['laps']); }
     if (id === 'laps' && !prefs.get('pitsOn')) { prefs.set('pitsOn', 1); cfg.reset(['pits', 'pitAssist']); } // pit stops and pit assist are on for everyone once; a later choice is kept
     // (the Pro preset used to switch pit assist off with everything else: whoever is on that exact preset gets it back once)
     if (id === 'laps' && !prefs.get('pitAssistPro')) { prefs.set('pitAssistPro', 1); if (cfg.get('pitAssist') === 'off' && Object.entries(AIDS.pro).every(([k, v]) => cfg.get(k) === v)) cfg.reset(['pitAssist']); }
     if (id === 'grid' && !prefs.get('gridQuali')) { prefs.set('gridQuali', 1); cfg.reset(['grid']); } // qualifying is back, and the default again
-    el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
+    el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : id === 'laps' && shortGP ? 2 : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
     el.addEventListener('input', () => { cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); goLabel(); });
   }
@@ -678,14 +694,21 @@ function setupMenu() {
     startSession({ ...readSettings(), mode: 'trial', preview: true });
   });
   $('pInspect')?.addEventListener('click', () => inspectTrack());
-  $('howto').onclick = () => tutorial.open();
+  $('howto').onclick = () => tutorial.open(0, startFirstDrive);
+  $('driveSkip').onclick = () => {
+    if (!race?.lesson || paused) return;
+    if (settings.lessonOnly) toMenu();
+    else restartSession(false);
+  };
+  $('drivePause').onclick = () => togglePause(true);
+  $('drivePause').textContent = PAUSE_KEY + ' · Pause';
   $('pHelp').onclick = () => tutorial.open();
   $('optBtn').onclick = () => options.open();
   $('pOptions').onclick = () => options.open(undefined, canInspect() ? inspectTrack : null);
   renderHelp();
   if (AUTO.get('leaderboard') === '1' && !['auto', 'host', 'room'].some(k => AUTO.has(k))) {
     setTimeout(() => leaders.open(readSettings()), 0);
-  } else tutorial.firstRun();
+  } else if (welcome) chooseExperience(startFirstDrive, checkBuildOnce);
 }
 
 // what START will do, in one line under the button
@@ -755,6 +778,8 @@ function applyLive() {
   hud.mapMode = view.map; hud.towerStyle = cfg.get('tower');
   if (!running || !settings) return;
   const s = settings, on = (k) => cfg.get(k) === 'on';
+  if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = pickQuality(s.quality); onResize(); applyWorldQuality(); }
+  if (race instanceof FirstDrive) return;
   s.tc = on('tc'); s.abs = on('abs'); s.steerAssist = on('stability'); s.brakeAssist = on('brakeAssist'); s.drsAuto = cfg.get('drs') === 'assist';
   race.pitAssist = s.pitAssist = on('pitAssist');
   s.steerSpeed = cfg.get('steerSpeed') / 100; s.manual = cfg.get('gearbox') === 'manual';
@@ -765,7 +790,6 @@ function applyLive() {
   lineOn = on('line');
   if (on('mirror') !== mirrorOn && usesCenterGlass()) extraMirror = on('mirror');
   mirrorOn = on('mirror');
-  if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = pickQuality(s.quality); onResize(); applyWorldQuality(); }
 }
 
 // Everything a session holds on the graphics card: the circuit, the cars, the sun's shadow maps.
@@ -789,6 +813,8 @@ function freeSession() {
 }
 
 function toMenu() {
+  if (race instanceof FirstDrive) camMode = settings.previousCamera;
+  $('hud').classList.remove('guided', 'practice');
   onlineTrial = null;
   syncSharing();
   running = false; resultsLive = false; resultsOpen = false; inAd = false; celebrated = false;
@@ -815,7 +841,7 @@ function toMenu() {
 // in a session. (lobby.checkBuild fetches the files afresh and reloads, once per build per tab.)
 let buildChecked = false;
 async function checkBuildOnce() {
-  if (buildChecked || location.protocol === 'file:' || ['auto', 'host', 'room', 'bench'].some((k) => AUTO.has(k))) return;
+  if ($('experience').open || buildChecked || location.protocol === 'file:' || ['auto', 'host', 'room', 'bench'].some((k) => AUTO.has(k))) return;
   buildChecked = true;
   try {
     const got = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout?.(4000) })).json();
@@ -844,7 +870,8 @@ const lobby = new Lobby({
   roomDefaults: () => {
     const track = AUTO.get('track') || selTrack;
     const def = TRACKS.find((t) => t.id === track);
-    const laps = clamp(Math.round(+(AUTO.get('laps') || $('laps').value)) || 5, 1, 50);
+    // Only the ordinary Grand Prix gets the shorter first-run default.
+    const laps = clamp(Math.round(+(AUTO.get('laps') || cfg.get('laps'))) || 5, 1, 50);
     const setup = conditions.read(def ?? TRACKS[0], laps);
     if (AUTO.has('time')) setup.time = AUTO.get('time');
     if (AUTO.has('wx')) setup.weather = AUTO.get('wx');
@@ -1004,10 +1031,12 @@ function qualiUpdate() {
 
 // A retry has the same track, field, paint and weather plan. Keep those GPU
 // resources, but create a fresh race (including AI, timing, wear and damage).
-function restartSession() {
+function restartSession(practice = !!race.lesson) {
   const s = settings;
   if (!s.moment) { startSession(s); return; }
-  race = new Race(getTrack(s.track), { ...race.opts, grid: buildGrid(s, playerEntry(s)), pitAssist: s.pitAssist });
+  const opts = { ...race.opts, grid: buildGrid(s, playerEntry(s)), pitAssist: s.pitAssist };
+  const T = getTrack(s.track);
+  race = race instanceof FirstDrive ? new FirstDrive(T, opts, practice) : new Race(T, opts);
   player = race.player;
   for (const c of cars) {
     c.e = race.entries[c.e.id];
@@ -1015,6 +1044,7 @@ function restartSession() {
     if (c.mesh.userData.flapPivot) c.mesh.userData.flapPivot.rotation.z = 0;
   }
   effects.clear();
+  if (race instanceof FirstDrive) audio.silence();
   rivalSlot.fill(null);
   mirror.reset();
   hud.setTrack(race.T);
@@ -1027,8 +1057,19 @@ function restartSession() {
 }
 
 function beginDriving(s) {
+  const guided = race instanceof FirstDrive;
+  $('hud').classList.toggle('guided', guided);
+  $('hud').classList.toggle('practice', !!race.lesson);
+  if (guided) {
+    redrawStatic = true;
+    $('driveSkip').hidden = !race.lesson;
+    $('driveSkip').textContent = s.lessonOnly ? 'Main menu ▸' : 'Skip to race ▸';
+    race.bestPosition = player.pos;
+    showCoach(race, s.lessonOnly);
+    world.line.setProfile(race.speedPlan, race.line);
+  }
   if (s.moment) {
-    keys.clear();
+    if (!guided || race.lesson) keys.clear();
     pressed.clear();
     $('toast').classList.remove('show');
   }
@@ -1088,8 +1129,9 @@ function startSession(s, inspectionPose) {
       const mixed = s.field.some(f => VEHICLES[f.vehicle].classId !== race.player.classId);
       race.quali = { board: s.qualiBoard, mixed, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s, playerEntry(s)), pits: s.pits, forecast, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage, moment: s.moment,
-        ...(s.net ? { clock: net.clock() } : {}) });
+      const opts = { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s, playerEntry(s)), pits: s.pits, forecast, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage, moment: s.moment,
+        ...(s.net ? { clock: net.clock() } : {}) };
+      race = !s.net && s.moment === FIRST_RACE ? new FirstDrive(T, opts, true) : new Race(T, opts);
     }
     T = race.T;
     player = race.player;
@@ -1263,7 +1305,9 @@ function togglePause(force) {
   $('pTitle').textContent = mp ? 'RACE MENU' : 'PAUSED';
   $('pNote').style.display = mp ? '' : 'none';
   $('pRestart').style.display = $('pReplay').style.display = mp ? 'none' : '';
-  $('pRestart').textContent = settings.moment ? 'RETRY MOMENT' : 'RESTART SESSION';
+  if (race instanceof FirstDrive) $('pReplay').style.display = 'none';
+  $('pRestart').textContent = race instanceof FirstDrive ? (race.lesson ? 'RESTART LESSON' : 'RETRY RACE')
+    : settings.moment ? 'RETRY MOMENT' : 'RESTART SESSION';
   if ($('pInspect')) $('pInspect').hidden = !canInspect();
   $('pSkipQ').hidden = !race?.quali || mp;
   $('pMenu').textContent = !mp ? 'QUIT TO MENU' : net.isHost ? 'END THE RACE FOR EVERYONE' : 'LEAVE THE ROOM';
@@ -1459,7 +1503,7 @@ function emitEffects(dt) {
 
 // ---------------------------------------------------------------- camera
 function canInspectSession() {
-  return running && supportsBirdsEye(race, settings) && !showroom && !rewind && !replay
+  return running && !(race instanceof FirstDrive) && supportsBirdsEye(race, settings) && !showroom && !rewind && !replay
     && !podium && !resultsFrozen && !flight && !!$('birdsEye');
 }
 
@@ -1711,7 +1755,7 @@ function updateAudio(dt) {
   // each rival keeps the engine slot it was given for as long as it stays among the nearest: slots are
   // not reshuffled every time two of them swap places (a slot that changes car has to rebuild its voice)
   const near = [null, null, null];
-  const ranked = cars.filter((c) => !c.e.isPlayer && !c.e.dsq && !c.e.dnf).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d);
+  const ranked = cars.filter((c) => !c.e.isPlayer && !c.e.gone && !c.e.dsq && !c.e.dnf).map((c) => ({ c, d: c.mesh.position.distanceTo(camera.position) })).sort((a, b2) => a.d - b2.d);
   const nearest = ranked.slice(0, 3); // (one sort of the field a frame: this list used to be filtered, measured and sorted a second time)
   // (a car keeps its slot until it has dropped to sixth nearest or is well out of earshot: two cars trading fourth place do not trade engines)
   for (let k = 0; k < 3; k++) { const i = ranked.findIndex((n) => n.c === rivalSlot[k]); if (i >= 0 && i < 5 && ranked[i].d < 160) { near[k] = ranked[i]; const j = nearest.findIndex((n) => n.c === rivalSlot[k]); if (j >= 0) nearest.splice(j, 1); } }
@@ -1772,7 +1816,7 @@ function frame(now) {
     pressed.clear();
     return;
   }
-  const hit = (id) => bindings.hit(id, pressed);
+  const hit = (id) => (!(race instanceof FirstDrive) || id === 'help' || id === 'mute') && bindings.hit(id, pressed);
   lookBack = false;
   lookSide = 0;
   if (replay) replayFrame(dt);
@@ -1795,7 +1839,9 @@ function frame(now) {
       else liveFrame(dt, hit);
     } else if (settings?.net) liveFrame(dt, hit, true); // online: a menu is open, the race goes on (hands off the controls)
   }
-  if ((paused || resultsFrozen) && !settings.net && !replay) {
+  if (!running) { pressed.clear(); return; } // the controls refresher returned to the menu
+  // Keep polling for the requested control without redrawing a frozen field.
+  if ((paused || resultsFrozen || (race instanceof FirstDrive && race.waiting)) && !settings.net && !replay) {
     if (!redrawStatic) { pressed.clear(); padFlash = false; return; }
     redrawStatic = false;
   } else redrawStatic = true;
@@ -1866,6 +1912,7 @@ function frame(now) {
 
 // A rolling handover waits for the driver, even on a slow first render.
 function waitingForPedal() {
+  if (race instanceof FirstDrive) return race.waiting;
   return settings.moment && race.time === 0 && !player.autopilot;
 }
 
@@ -1873,24 +1920,34 @@ function waitingForPedal() {
 function liveFrame(dt, hit, handsOff = false) {
   const mp = !!settings.net;
   const inp = handsOff ? HANDS_OFF : readInput(dt, player.body.speed());
-  const waiting = waitingForPedal() && inp.rawThrottle < .1 && inp.rawBrake < .1;
+  const guided = race instanceof FirstDrive;
+  const waiting = !guided && waitingForPedal() && inp.rawThrottle < .1 && inp.rawBrake < .1;
   if (race.isTimeTrial && hit('pit')) race.requestPit(player);
   if (!handsOff && race.mode === 'race' && hit('tower')) hud.toggleTower();
   if (!waiting && !handsOff && hit('reset') && race.racing && !player.launchPending && player.finishedAt == null && !player.pit && !player.autopilot) { race.recover(player); hud.toast('RESET TO TRACK'); }
-  if (!handsOff && (hit('flashback') || padFlash)) { if (mp) hud.toast('NO FLASHBACK IN AN ONLINE RACE'); else startRewind(); }
+  if (!guided && !handsOff && (hit('flashback') || padFlash)) { if (mp) hud.toast('NO FLASHBACK IN AN ONLINE RACE'); else startRewind(); }
   if (introT > 0) {
     introT -= dt;
     if (introT <= 0 && race.state === 'grid' && !mp) race.start(); // (online the host starts the lights for everyone)
   }
   if (holdT > 0) holdT -= dt; // a beat to get your hands back on the wheel after a flashback
   else if (!waiting) {
+    const wasWaiting = race.waiting;
     race.update(dt, inp);
+    if (guided) {
+      if (race.lesson === 'done') {
+        if (settings.lessonOnly) { toMenu(); return; }
+        restartSession(false);
+      }
+      if (race.waiting && !wasWaiting) audio.silence();
+      showCoach(race, settings.lessonOnly, inp.gamepad);
+    }
     if (podium && !mp) { for (let k = 0; k < 3; k++) race.update(dt, inp); } // the rest of the field finishes while the ceremony runs
     if (mp) net.frame(dt); // send this machine's cars to the room
     // flashback buffer (last ~16 s) and the replay recording
-    const live = race.racing && !podium && player.finishedAt == null && !race.quali?.done && !mp;
+    const live = !guided && race.racing && !podium && player.finishedAt == null && !race.quali?.done && !mp;
     if (live) { snapT += dt; if (snapT >= 0.2) { snapT = 0; snaps.push(takeSnapshot(race)); if (snaps.length > 82) snaps.shift(); } }
-    if (!podium && !race.quali?.done && race.state !== 'grid') recorder.sample(race, dt);
+    if (!guided && !podium && !race.quali?.done && race.state !== 'grid') recorder.sample(race, dt);
   }
   if (podium) { podiumT += dt; podium.update(dt); }
   qualiUpdate();
@@ -1909,12 +1966,12 @@ function liveFrame(dt, hit, handsOff = false) {
   emitEffects(dt);
   world.weather?.update(dt, camera, cars); // rain + spray
   updateCamera(dt);
-  if (!waiting && !podium && !race.quali?.done) updateAudio(dt);
+  if (!waiting && !race.waiting && !podium && !race.quali?.done) updateAudio(dt);
   followSun();
   hud.boost = boosting;
   hud.update(race, player, dt);
   radio.voice = cfg.get('radio') !== 'off';
-  radio.update(race, player, dt, !waiting && !handsOff && !replay && !rewind && !paused && !podium, inp.engineer);
+  if (!guided) radio.update(race, player, dt, !waiting && !handsOff && !replay && !rewind && !paused && !podium, inp.engineer);
   timeTrial();
   if (player.finishedAt == null) resultsShown = 0; // (a flashback out of a crash)
   if (race.mode === 'race' && player.finishedAt != null && !podium) {
@@ -2157,6 +2214,11 @@ function startPodium(top) {
 }
 
 function showResults(momentOutcome) {
+  if (race instanceof FirstDrive) {
+    resultsOpen = true;
+    firstDriveResult($('results'), race, momentOutcome, () => restartSession(false), toMenu);
+    return;
+  }
   if (momentOutcome) showMomentResult($('results'), race, momentOutcome);
   else hud.results(race);
   resultsOpen = true;
@@ -2205,6 +2267,7 @@ function sessionFx(dt) {
   const T = race.T;
   for (const c of cars) if (c.e.tyreChanged) { c.e.tyreChanged = false; setCompound(c.mesh, COMPOUNDS[c.e.body.compound].color); }
   player.pitExit = false;
+  if (race instanceof FirstDrive) return; // fixed coaching line, no pit calls or DRS prompts
   const pitOpen = pitFlow();
   // crews stand ready while their car is due in or being serviced
   for (let k = 0; k < pitFx.crews.length; k++) pitFx.crews[k].visible = false;
@@ -2339,7 +2402,7 @@ else {
   if (invite) { lobby.open(invite); lobby.join(invite, true); } // opened from a friend's invite on the site
   else if (platform.instantMultiplayer) { lobby.open(); lobby.create(); }
 }
-platform.onJoin((code) => { if (!running && !net.active) { lobby.open(code); lobby.join(code, true); } });
+platform.onJoin((code) => { if (!running && !net.active) { $('experience').close(); lobby.open(code); lobby.join(code, true); } });
 platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
 // ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Bird's Eye links add &inspect=x,y,z,heading,pitch.
 {

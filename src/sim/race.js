@@ -1348,6 +1348,12 @@ export class Race {
     if (lead && this.player) this.events.push({ t: this.time, type: 'go', text: 'GREEN FLAG' });
   }
 
+  driverInput(e, dt, playerInput) {
+    if (!e.isPlayer) return e.ai.control(dt);
+    const input = this.scInput(e, this.pitApproachInput(e, playerInput));
+    return (e.finishedAt != null || e.autopilot) && e.ai ? e.ai.control(dt) : input;
+  }
+
   substep(dt, playerInput) {
     this.time += dt;
     const T = this.T, P = T.pit;
@@ -1377,13 +1383,7 @@ export class Race {
         e.input = { ...IDLE, brake: 1, hold: true };
         continue;
       }
-      let inp;
-      if (e.isPlayer) {
-        inp = this.scInput(e, this.pitApproachInput(e, playerInput));
-        if ((e.finishedAt != null || e.autopilot) && e.ai) inp = e.ai.control(dt);
-      } else {
-        inp = e.ai.control(dt);
-      }
+      let inp = this.driverInput(e, dt, playerInput);
       if (e.dnf) inp = WRECK;
       // a driver stuck in the gravel, against a wall or facing the wrong way: after a few seconds
       // the driver is told how to get back (R), and a little later the car is put back for them

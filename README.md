@@ -4,6 +4,10 @@ A browser racing game with nine fictional cars, eight circuits and single-class 
 
 [Play Kerbstone GP](https://thetechdude124.github.io/apex-gp/)
 
+The first time you open the game, choose **I’m a beginner** for a short driving lesson at Larch Lantern Ring. Try the pedals, reverse, then follow the racing line through Turn 1. Green means accelerate, yellow means lift off and red means brake. **Skip to race** takes you straight to the last two laps in seventh place. Hold **W**, **↑** or the right trigger to chase the leader. Extra steering and braking help is active for this drive only. If you stop driving, the field waits for you.
+
+Choose **I’ve raced before** for a controls refresher that ends at the menu, or **Skip to main menu** to get there right away. The game remembers your choice in this browser. **How to play → Driving lesson** lets you do the whole drive again. The guided race is unranked and separate from Race Moments and Career. New Grand Prix setups start at two laps, with optional stops. Existing drivers keep their race distance.
+
 [Inspect the Kitewake Cadet](https://thetechdude124.github.io/apex-gp/showroom/?car=f2) or [hear its Cadet V6](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=f2&cam=1&opt=2&mode=auto). The showroom uses the launch blue. Your race car wears the team colours and number you choose.
 
 The Cinderlark Redshift starts in the red and burgundy #16 launch livery. **Settings → Driver & Car → Cinderlark Redshift** switches between **Factory** and **Team Design**. A personal race number or **My Colours** overrides the corresponding default. The existing `formA` ID keeps lap times, online grids and audio choices compatible.

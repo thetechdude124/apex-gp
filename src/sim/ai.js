@@ -47,6 +47,28 @@ export function laneOf(T, d, i) {
   return best;
 }
 
+// Steer towards a point between two track samples, offset by lat metres.
+// The guided first drive uses the same controller with a different target.
+export function pursuitSteer(T, body, v, j0, j1, f, lat, pace = 0) {
+  const cx = T.x[j0] * (1 - f) + T.x[j1] * f, cy = T.y[j0] * (1 - f) + T.y[j1] * f;
+  const px = cx + T.nx[j0] * lat, py = cy + T.ny[j0] * lat;
+  const c = Math.cos(body.psi), s = Math.sin(body.psi);
+  const dx = px - body.X, dy = py - body.Y;
+  const lx = dx * c + dy * s, ly = -dx * s + dy * c;
+  const kpp = (2 * ly) / Math.max(1, lx * lx + ly * ly);
+  let delta = Math.atan(body.p.L * kpp);
+  delta += kpp * v * v * (0.00045 + 0.0003 * pace);
+  delta -= 0.12 * (body.r - v * kpp);
+  const beta = Math.atan2(body.vy, Math.max(3, Math.abs(body.vx)));
+  // Aim along the velocity vector as the chassis rotates under load.
+  // Stop anticipating slip if the rear lets go and countersteer instead.
+  delta -= 0.6 * pace * clamp(beta, -0.055, 0.055) * sm01((v - 16) / 18) * (1 - body.oversteer);
+  if (Math.abs(beta) > 0.04) delta += (beta - Math.sign(beta) * 0.04) * 1.1;
+  let steer = clamp(delta / body.p.steerMax, -1, 1);
+  if (lx < 0) steer = Math.sign(ly) || 1;
+  return steer;
+}
+
 export class AIDriver {
   constructor(entry, race, opts) {
     this.e = entry;
@@ -551,22 +573,7 @@ export class AIDriver {
         }
       }
     }
-    const cx = T.x[j0] * (1 - f) + T.x[j1] * f, cy = T.y[j0] * (1 - f) + T.y[j1] * f;
-    const px = cx + T.nx[j0] * lat, py = cy + T.ny[j0] * lat;
-    const c = Math.cos(body.psi), s = Math.sin(body.psi);
-    const dx = px - body.X, dy = py - body.Y;
-    const lx = dx * c + dy * s, ly = -dx * s + dy * c;
-    const kpp = (2 * ly) / Math.max(1, lx * lx + ly * ly);
-    let delta = Math.atan(body.p.L * kpp);
-    delta += kpp * v * v * (0.00045 + 0.0003 * pace);
-    delta -= 0.12 * (body.r - v * kpp);
-    const beta = Math.atan2(body.vy, Math.max(3, Math.abs(body.vx)));
-    // Aim along the velocity vector as the chassis rotates under load.
-    // Stop anticipating slip if the rear lets go and countersteer instead.
-    delta -= 0.6 * pace * clamp(beta, -0.055, 0.055) * sm01((v - 16) / 18) * (1 - body.oversteer);
-    if (Math.abs(beta) > 0.04) delta += (beta - Math.sign(beta) * 0.04) * 1.1;
-    let steer = clamp(delta / body.p.steerMax, -1, 1);
-    if (lx < 0) steer = Math.sign(ly) || 1;
+    const steer = pursuitSteer(T, body, v, j0, j1, f, lat, pace);
 
     // ----- speed target from the blended profile, with braking look-ahead
     const p = body.p;
