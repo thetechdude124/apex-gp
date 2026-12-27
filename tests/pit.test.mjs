@@ -271,8 +271,13 @@ test('a tap at the box cue and a manual brake press work on both sides, in every
     const label = [track.id, vehicle, weather].join(' ');
     // Start in the fast lane, or just before the gate for the shortest entries.
     const r = Math.max(P.lim0 - 1, P.boxes[e.box] - 42);
-    race.place(e, r, P.side * P.laneD, 16);
-    if (r > P.lim0) race.enterPit(e, r, P.laneD);
+    race.place(e, r, P.side * P.lat(r), 16);
+    if (P.boxAt) {
+      // The fast lane is straight even where the main track curves.
+      const a = P.lanePos(r), f = P.lanePos(r + 1);
+      b.psi = Math.atan2(f.y - a.y, f.x - a.x);
+    }
+    if (r > P.lim0) race.enterPit(e, r, P.lat(r));
     const filter = new InputFilter();
     let tapAt, brakeAt, linedUp = false;
     for (let i = 0; i < 6 * 60 && e.pit?.phase !== 'stop'; i++) {
@@ -289,7 +294,7 @@ test('a tap at the box cue and a manual brake press work on both sides, in every
     }
     const p = e.pit;
     assert.ok(linedUp && p?.phase === 'stop' && p.brakeHeld && !p.jumped, label);
-    assert.ok(Math.abs(p.box - p.r) < 1 && Math.abs(p.lat - P.boxD) < .5, label);
+    assert.ok(Math.abs(p.box - p.r) < 1 && Math.abs(p.lat - (P.boxAt?.(p.r) ?? P.boxD)) < .5, label);
   }
 });
 

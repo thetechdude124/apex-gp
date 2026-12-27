@@ -126,6 +126,7 @@ for (const vehicle of ['falke', 'marlow', 'proto2']) test(vehicle + ' kerbs on e
     meadow: [340, undefined, .535 - .8],
     vallmar: [735, undefined], hallberg: [575, undefined], styria: [357, .5], valles: [792, 1],
     santerno: [1324, .6], ardennes: [2375, 1], dunes: [1455, .5], aerodrome: [479, .55], monza: [3643, .55],
+    daytona: [1430, .6],
   };
   for (const def of TRACKS) {
     const [s, pitch, crownOffset = .17] = passes[def.id];

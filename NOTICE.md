@@ -25,6 +25,14 @@ Kerbstone GP includes or was built from the third-party material below. This fil
 
 The measurements are described per circuit in the [main README](README.md#circuit-notes) and in the [Ardennes](src/sim/ardennes/README.md), [Valles](src/sim/valles/README.md) and [Aerodrome](src/render/aerodrome/README.md) notes. FIA documents, circuit operators' plans, photographs and onboard videos linked there were consulted as references and are not distributed.
 
+### Daytona Road Course
+
+The [Daytona coordinates](src/sim/daytona/coordinates.js) are derived from [OpenStreetMap relation 5254136](https://www.openstreetmap.org/relation/5254136) and ways [11371365](https://www.openstreetmap.org/way/11371365) and [352070309](https://www.openstreetmap.org/way/352070309), via [Track Atlas](https://github.com/tobi/track-atlas/tree/main/tracks/daytona/raw). The points were projected into local metres, rotated to align the backstretch, smoothed and scaled for the game. **© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).** The modified coordinate data in that file remain available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+OpenStreetMap’s [pit road](https://www.openstreetmap.org/way/352067003), [road course pit exit](https://www.openstreetmap.org/way/198465570), buildings and service roads guided the placement of the pits and surrounding structures. [RaceCapture’s start/finish waypoint](https://github.com/autosportlabs/RaceCapture-Pro-firmware-mk1/blob/master/data/start_finish_points/sf_data.gpx) provided a check on the timing line. [Track Atlas road edges](https://github.com/tobi/track-atlas/blob/main/tracks/daytona/raw/surface-gp.json), measured from Florida’s 2021 county aerial imagery, served as a visual reference.
+
+Lake Lloyd’s outline and water level were estimated from the USGS National Elevation Dataset for Volusia County, Florida (2006, public domain), via [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) and [Track Atlas](https://github.com/tobi/track-atlas/tree/main/tracks/daytona/raw/context-sources). The game ships no aerial imagery, elevation tiles or waypoint files.
+
 ## Audio
 
 | Source | Used for | Where | Licence |
@@ -35,4 +43,4 @@ The Cinderlark Redshift and Kitewake Cadet use [Grand Formula and Formula B](sou
 
 ## Designs
 
-Car names and all circuit names except Monza are fictional. Model proportions, cockpit layouts and some paint schemes draw on real designs, documented in the [model references](showroom/README.md#model-construction-and-source-provenance). The game has no affiliation with or endorsement from any venue, series or manufacturer.
+Car names and all circuit names except Monza and Daytona are fictional. Model proportions, cockpit layouts and some paint schemes draw on real designs, documented in the [model references](showroom/README.md#model-construction-and-source-provenance). The game has no affiliation with or endorsement from any venue, series or manufacturer.

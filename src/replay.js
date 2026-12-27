@@ -1,4 +1,7 @@
 // Session recording for the replay viewer: 30 samples a second of every car's pose and controls.
+import { project } from './sim/trackgen.js';
+import { bankPose } from './sim/banking.js';
+
 const F = 13; // values per car per sample: X Y h psi v delta idx d grade rpm throttle brake flags
 // flags: bit 0 DRS, 1-2 compound, 4 in the pits, 5-8 gear + 1, 9 front locked, 10 rear spinning, 11-12 and 13-14 front and rear slide (0-3)
 const q3 = (v) => Math.round(Math.max(0, Math.min(1, v || 0)) * 3);
@@ -66,6 +69,16 @@ export class Recorder {
       b.gear = ((fl >> 5) & 15) - 1;
       b.lockF = !!(fl & 512); b.spinR = !!(fl & 1024); b.slideF = ((fl >> 11) & 3) / 3; b.slideR = ((fl >> 13) & 3) / 3;
       b.drsOpen = !!(fl & 1); e.replayCompound = CODES[(fl >> 1) & 3]; e.replayPit = !!(fl & 16);
+      // Recover the bank from the recorded lane, including a replay straddling
+      // the timing line. No change to the size or format of a replay sample.
+      if (race.T.bankHeight) {
+        e.bypassU = null;
+        if (e.replayPit) e.camber = 0;
+        else {
+          const road = bankPose(race.T, project(race.T, b.X, b.Y, e.idx));
+          e.idx = road.i; e.frac = road.f; e.camber = road.camber;
+        }
+      }
       b.wheelAng += (b.vx / b.p.wheelR) * dt; b.frontWheelAng = (b.frontWheelAng || 0) + (b.vx / b.p.wheelR) * dt;
       e.ghost = 0; e.pit = null; e.s = e.idx * race.T.ds;
       // the car looks as damaged as it was then, not as it is now (the caller's snapshot puts the present back);

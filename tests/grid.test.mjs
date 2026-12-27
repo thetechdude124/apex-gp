@@ -112,20 +112,27 @@ test('auto rooms use the class default, leave room for friends and offer a full 
   }
 });
 
-test('gridStep keeps 8 m spacing up to 20 cars and compresses 40-car grids onto every straight', () => {
+test('gridStep keeps 8 m spacing up to 20 cars and fits 40 cars on every starting grid', () => {
   assert.equal(gridStep(1), 8);
   assert.equal(gridStep(20), 8);
   assert.ok(gridStep(30) < 8 && gridStep(30) > gridStep(40));
   assert.ok(gridStep(40) >= 4.5);
   assert.ok(12 + 39 * gridStep(40) <= 188.01);
   for (const def of TRACKS) {
-    const T = buildTrack(def), yaw0 = Math.atan2(T.ty[0], T.tx[0]), step = gridStep(40);
+    const T = buildTrack(def), step = gridStep(40);
+    let reference = Math.atan2(T.ty[0], T.tx[0]);
     for (let k = 0; k < 40; k++) {
       const i = Math.round((T.length - (12 + k * step)) / T.ds) % T.N;
       assert.ok(Math.abs(T.kappa[i]) < 1 / 400, `${def.id} P${k + 1} curved`);
-      let dy = Math.abs(Math.atan2(T.ty[i], T.tx[i]) - yaw0);
+      const yaw = Math.atan2(T.ty[i], T.tx[i]);
+      let dy = Math.abs(yaw - reference);
       if (dy > Math.PI) dy = 2 * Math.PI - dy;
-      assert.ok(dy < 0.05, `${def.id} P${k + 1} yaw ${dy}`);
+      // Daytona starts on the curved tri-oval. Check heading changes
+      // between adjacent slots there and against the stripe on straights.
+      if (def.id === 'daytona') {
+        assert.ok(dy < (k ? .015 : .03), `Daytona P${k + 1} yaw ${dy}`);
+        reference = yaw;
+      } else assert.ok(dy < .05, `${def.id} P${k + 1} yaw ${dy}`);
     }
   }
 });

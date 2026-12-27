@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { makeFigure } from './figures.js';
+import { pits as daytonaPits } from './daytona/pits.js';
 import { markAerodromeLane } from './aerodrome/pit.js';
 import { markSanternoLane } from './santerno/pits.js';
 import { markMonzaLane, monzaSignals } from './monza/pits.js';
@@ -132,7 +133,7 @@ function pitLegend(root, P, outbound, end = outbound ? P.lim1 : P.lim0) {
 
 function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
-  board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + y));
+  board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + (T.bankHeight?.(i, d) ?? 0) + y));
   board.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2;
   if (T.id === 'aerodrome' || T.id === 'monza') board.translateZ(.06); // Keep the posts behind the face.
   board.castShadow = true;
@@ -141,7 +142,7 @@ function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
     const foot = T.id === 'aerodrome' ? .6 : 0;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, y + foot, 6), legMat);
     const dd = d + s * w * 0.36;
-    leg.position.copy(V(T.x[i] + T.nx[i] * dd, T.y[i] + T.ny[i] * dd, T.h[i] + (y - foot) / 2));
+    leg.position.copy(V(T.x[i] + T.nx[i] * dd, T.y[i] + T.ny[i] * dd, T.h[i] + (T.bankHeight?.(i, dd) ?? 0) + (y - foot) / 2));
     root.add(leg);
   }
   root.add(board);
@@ -202,7 +203,8 @@ export function wheelSwap(f) {
 export function buildPitLane(root, T, opts = {}) {
   const teams = opts.teams || [], limited = opts.pitLimit !== false;
   // Valles builds the pit signals and signs with its own venue.
-  if (T.id !== 'valles') {
+  if (T.id === 'daytona') daytonaPits(root, T, limited, opts.night, teams);
+  else if (T.id !== 'valles') {
     buildPitStructures(root, T, teams, limited);
     buildPitGantries(root, T, limited);
   }
@@ -585,7 +587,7 @@ function buildBoxGuide(root, T, box, arrow, limited) {
   sign.scale.set(3.3, 1.1, 1);
   const light = new THREE.Mesh(new THREE.SphereGeometry(.26, 16, 10),
     new THREE.MeshBasicMaterial({ toneMapped: false }));
-  const post = P.pos(mark + 6.5, P.side * (P.boxD - 1.6));
+  const post = P.lanePos(mark + 6.5, P.boxD - P.laneD - 1.6);
   sign.position.set(post.x, post.h + 3.2, -post.y);
   light.position.copy(sign.position); light.position.y -= .92;
   boxGuide.add(sign, light);
@@ -630,7 +632,8 @@ function buildPitCrewAndGuide(root, T, teams) {
     rs.forEach((r, k) => {
       sampleGuide(r, a); sampleGuide(r + 1, b);
       const segLen = Math.max(0.25, Math.hypot(b.x - a.x, b.y - a.y));
-      e.set(0, Math.atan2(b.y - a.y, b.x - a.x), Math.atan((b.h - a.h) / segLen));
+      const roll = T.bankAngle?.(a.i, side * P.lat(r)) ?? 0;
+      e.set(roll, Math.atan2(b.y - a.y, b.x - a.x), Math.atan((b.h - a.h) / segLen));
       m4.compose(new THREE.Vector3(a.x, a.h + 0.05, -a.y), q.setFromEuler(e), new THREE.Vector3(1.1, 1, 0.85));
       mesh.setMatrixAt(k, m4);
     });
@@ -661,9 +664,10 @@ function buildPitCrewAndGuide(root, T, teams) {
       if (T.ardennes && teams.length && k >= teams.length) return;
       const t = teams[k];
       const grp = new THREE.Group();
-      P.pos(rb, side * P.boxD, o);
+      P.lanePos(rb, P.boxD - P.laneD, o);
       grp.position.set(o.x, o.h, -o.y);
-      grp.rotation.y = Math.atan2(T.ty[o.i], T.tx[o.i]);
+      const ahead = P.lanePos(rb + .25, P.boxD - P.laneD);
+      grp.rotation.y = Math.atan2(ahead.y - o.y, ahead.x - o.x);
       if (P.followApron) grp.rotation.z = Math.atan(T.grade[o.i]);
       const suitMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(t ? t.color : '#888888').lerp(new THREE.Color(0x1a1c20), 0.35), roughness: 0.9 });
       const fig = (pose) => {
@@ -737,7 +741,7 @@ export function buildDrsMarkers(root, T) {
     // activation points. The HUD handles detection and the end of the zone.
     const drs = signTexture(['DRS'], '#faf9f4', '#121317');
     for (const { start: i } of T.drs) {
-      const side = P.zone[i] ? -P.side : T.wallL[i] < T.wallR[i] ? 1 : -1;
+      const side = T.bankHeight ? 1 : P.zone[i] ? -P.side : T.wallL[i] < T.wallR[i] ? 1 : -1;
       const d = Math.min(T.edges[side].wall[i] - 1.3, T.halfWidth[i] + 5.5);
       addSign(root, T, i, side * d, drs, 1.95, 1.05, 1.65);
     }

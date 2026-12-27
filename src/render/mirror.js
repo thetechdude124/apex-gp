@@ -89,7 +89,7 @@ export class Mirror {
     return this.wings?.find(w => w.side === side)?.target.texture ?? this.rt.texture;
   }
 
-  update(scene, car, psi, grade = 0, prepare, strip = !this.wings, wings = !!this.wings) {
+  update(scene, car, psi, grade = 0, prepare, strip = !this.wings, wings = !!this.wings, banked = false) {
     const {cabin, strip: rear, wings: sides} = this.preset;
     const inCabin = wings && this.hasCenter;
     const active = (inCabin || strip ? CENTRE : 0) | (wings ? BOTH : 0);
@@ -107,7 +107,7 @@ export class Mirror {
     // advance on the single-wing frames even when that strip is present.
     const wingViews = views & BOTH;
     this.canProbe = !wingViews || (wingViews !== BOTH && (!(views & CENTRE) || rear.length === 1));
-    if (views & CENTRE) this.renderRear(scene, car.position, psi, grade, prepare);
+    if (views & CENTRE) this.renderRear(scene, car.position, psi, grade, prepare, banked && car.quaternion);
     if (!wingViews) return;
 
     const visible = car.visible;
@@ -128,11 +128,18 @@ export class Mirror {
     }
   }
 
-  renderRear(scene, pos, psi, grade, prepare) {
+  renderRear(scene, pos, psi, grade, prepare, chassis) {
     const c = this.cam;
-    const fx = Math.cos(psi), fz = -Math.sin(psi);
-    c.position.set(pos.x - fx * 2.95, pos.y + 0.98 - grade * 2.95, pos.z - fz * 2.95);
-    c.lookAt(this._v.set(pos.x - fx * 40, pos.y + 0.55 - grade * 40, pos.z - fz * 40));
+    c.up.set(0, 1, 0);
+    if (chassis) {
+      c.up.applyQuaternion(chassis);
+      c.position.set(-2.95, .98, 0).applyQuaternion(chassis).add(pos);
+      c.lookAt(this._v.set(-40, .55, 0).applyQuaternion(chassis).add(pos));
+    } else {
+      const fx = Math.cos(psi), fz = -Math.sin(psi);
+      c.position.set(pos.x - fx * 2.95, pos.y + 0.98 - grade * 2.95, pos.z - fz * 2.95);
+      c.lookAt(this._v.set(pos.x - fx * 40, pos.y + 0.55 - grade * 40, pos.z - fz * 40));
+    }
     this.renderView(scene, c, this.rt, prepare);
     this.ready = true;
   }

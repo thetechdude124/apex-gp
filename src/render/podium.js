@@ -17,7 +17,7 @@ function canvasTex(w, h, draw) {
 export function buildPodium(root, T, top3, title) {
   const P = T.pit, side = P.side;
   const r0 = (P.boxes[4] + P.boxes[5]) / 2;
-  const o = P.pos(r0, side * (P.boxD + 2.3), {});
+  const o = P.lanePos(r0, P.boxD - P.laneD + 2.3);
   const th = Math.atan2(T.ty[o.i], T.tx[o.i]);
   const grp = new THREE.Group();
   grp.position.set(o.x, o.h, -o.y);

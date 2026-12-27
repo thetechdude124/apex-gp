@@ -28,10 +28,14 @@ export function buildFlagPanels(root, T) {
     // on the driver's left unless the pit complex is there; just in front of the barrier
     let s = P && P.zone[i] && P.side === 1 ? -1 : 1;
     if (Math.abs(T.kappa[i]) > 1 / 300) s = -Math.sign(T.kappa[i]); // in a corner: on the outside, where the driver is looking
-    if ((P && P.zone[i] && s === P.side) || T.edges?.[s].open?.[i]) continue;
+    // On the banking the outer wall belongs to the continuous oval.
+    const onOval = T.oval && s < 0 && T.wallR[i] < 10;
+    if ((P && P.zone[i] && s === P.side) || T.edges?.[s].open?.[i] || (T.edges?.[s].hidden?.[i] && !onOval)) continue;
     const wall = s === 1 ? T.wallL[i] : T.wallR[i];
-    const d = s * (T.edges ? wall - 0.65 : Math.min(wall, w2 + 8) - 0.8);
-    const at = (h) => V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + h);
+    // On the speedway the wall touches the road. Mount the post on its
+    // top edge so the high lane is clear for a car running by the wall.
+    const d = s * (T.bankHeight ? wall : T.edges ? wall - 0.65 : Math.min(wall, w2 + 8) - 0.8);
+    const at = (h) => V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + (T.bankHeight?.(i, d) ?? 0) + h);
     const g = new THREE.Group();
     g.position.copy(at(0));
     g.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2 - s * 0.35; // turned a little toward the road
@@ -83,7 +87,7 @@ export function buildSafetyCar(scene, team) {
       mesh.visible = !!(c && c.vis);
       if (!mesh.visible) return;
       mesh.position.set(c.X, c.h, -c.Y);
-      mesh.rotation.set(0, c.psi, 0);
+      mesh.rotation.set(c.camber || 0, c.psi, c.pitch || 0, 'YZX');
       const ud = mesh.userData;
       spin += (c.v / 0.34) * dt;
       for (const w of ud.wheels || []) w.spin.rotation.z = -spin;

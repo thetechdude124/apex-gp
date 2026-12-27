@@ -119,7 +119,7 @@ export function boxError(P, p) {
   // Small dead bands leave room for substep and pedal resolution. A
   // correction after an overshoot still costs the original braking error.
   const along = Math.max(0, Math.abs(p.box - p.r) - .25);
-  const across = Math.max(0, Math.abs(P.boxD - p.lat) - .2);
+  const across = Math.max(0, Math.abs((P.boxAt?.(p.r) ?? P.boxD) - p.lat) - .2);
   const timing = Math.max(0, Math.abs(p.brakeError ?? 0) - 1);
   return Math.min(3, along * .55 + across * .85 + Math.min(1.25, timing * .12));
 }

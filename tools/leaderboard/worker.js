@@ -31,9 +31,16 @@ export function validLap(lap, circuit, car, minimum) {
     const u = count * s / length, i = Math.min(count - 1, Math.floor(u)), f = u - i, j = i * 4;
     const dx = line[j + 4] - line[j], dy = line[j + 5] - line[j + 1];
     const ax = x - line[j] - f * dx, ay = y - line[j + 1] - f * dy;
+    const span = Math.hypot(dx, dy);
+    let height = line[j + 2] + f * (line[j + 6] - line[j + 2]);
+    if (circuit.bank) {
+      const d = (ay * dx - ax * dy) / span;
+      const slope = circuit.bank[i] + f * (circuit.bank[i + 1] - circuit.bank[i]);
+      height += Math.min(d, line[j + 3]) * slope / 1000;
+    }
     // Allow kerbs, banking and interpolation through tight bends.
-    if (Math.hypot(ax, ay) > line[j + 3] + 360 || Math.abs(ax * dx + ay * dy) > 300 * Math.hypot(dx, dy) ||
-        Math.abs(h - line[j + 2] - f * (line[j + 6] - line[j + 2])) > 350) return false;
+    if (Math.hypot(ax, ay) > line[j + 3] + 360 || Math.abs(ax * dx + ay * dy) > 300 * span ||
+        Math.abs(h - height) > 350) return false;
     if (prev) {
       const dt = t - prev[0], ds = s - prev[5];
       if (dt < 90 || dt > 165 || Math.abs(ds) > dt * car.speed * .18 + 150) return false;

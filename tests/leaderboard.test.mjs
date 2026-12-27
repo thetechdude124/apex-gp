@@ -59,6 +59,29 @@ test('complete dry and wet laps pass circuit, speed and sector checks at differe
   }
 });
 
+test('Daytona checks the recorded height against the actual lane on the banking', async t => {
+  t.mock.method(Math, 'random', () => .5);
+  const T = buildTrack(TRACKS.find(t => t.id === 'daytona'));
+  const { circuits: { daytona }, cars } = rules([T]);
+  const time = await run(T, 'dry', 'proto1', 1 / 60);
+  const check = () => validLap(time, daytona, cars.proto1, daytona.minimum['proto1/dry']);
+  assert.ok(check());
+  // Also drive the same lap high on the outside of the first speedway
+  // turn, blending back in well before the approach to the chicane.
+  for (const row of time.trace) {
+    const s = row[5] / 100;
+    if (s < 2450 || s > 3150) continue;
+    const u = Math.min(1, (s - 2450) / 250, (3150 - s) / 250);
+    const blend = u * u * (3 - 2 * u);
+    const p = T.pit.pos(s, -6.4);
+    for (const [k, value] of [[1, p.x], [2, p.y], [4, p.h]]) row[k] += Math.round((100 * value - row[k]) * blend);
+  }
+  assert.ok(check());
+  const sample = time.trace.find(row => row[5] > 275000);
+  sample[4] = Math.round(T.h[Math.round(2750 / T.ds)] * 100);
+  assert.ok(!check());
+});
+
 test('reject implausible pace, false sectors, gaps, off-course poses, bad numbers and a partial lap', () => {
   const c = data.circuits.hallberg;
   const check = changes => validLap({ ...lap, ...changes }, c, data.cars.formA, c.minimum['formA/dry']);

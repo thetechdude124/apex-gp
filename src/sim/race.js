@@ -8,6 +8,7 @@ import {
   boxBrake, boxError, boxOffset, brakingAt, brakingDistance, bypassBraking, manualBoxInput, overPitLimit, pitProjection,
 } from './pit.js';
 import { lineFromOffsets, project } from './trackgen.js';
+import { bankPose, roadHeading } from './banking.js';
 import { AIDriver, laneOf } from './ai.js';
 import { gridStep } from './grid.js';
 import { placeMomentCar, resumeMoment } from './moments.js';
@@ -473,10 +474,13 @@ export class Race {
     const dc = Math.max(-lim, Math.min(lim, pr.d));
     e.prevIdx = e.idx;
     e.idx = pr.i; e.frac = pr.f; e.s = pr.s; e.d = pr.d;
-    e.h = pr.h + (cam ? dc * Math.sin(cam) : 0);
-    e.grade = pr.grade; e.camber = cam;
     e.pr = pr;
-    if (dc !== pr.d) T.runoffPose?.(T, e);
+    if (T.bankHeight && e.bypassU == null) bankPose(T, pr, e);
+    else {
+      e.h = pr.h + (cam ? dc * Math.sin(cam) : 0);
+      e.grade = pr.grade; e.camber = cam;
+      if (dc !== pr.d) T.runoffPose?.(T, e);
+    }
     if (e.exitLane) {
       const lane = T.pit;
       if (e.s < (lane.bendEnd ?? 0) || e.s >= (lane.guideEnd ?? lane.x1 + 80) || (e.s < lane.x0 && lane.side * e.d <= lim - 2.5)) e.exitLane = false;
@@ -783,9 +787,14 @@ export class Race {
     // The road's slope seen from the car: along its own x axis and (as a roll angle) across it. Both the
     // gradient and the banking turn with the car, so a car sideways on a hill is pulled along its y axis.
     const sh = Math.sin(herr), ch = Math.cos(herr), tc = e.camber ? Math.tan(e.camber) : 0;
+    // Horizontal centripetal acceleration in the lane the car occupies.
+    // A bank converts part of this acceleration into load on the tyres.
+    const k = T.kappa[e.idx];
+    const bankAccel = T.bankHeight && !e.pit && e.bypassU == null
+      ? (b.vx * ch - b.vy * sh) ** 2 * k * ch / Math.max(.25, 1 - k * e.d) : null;
     const throttle = b.step(dt, inp, {
       front: e.surfF, rear: e.surfR,
-      grade: e.grade * ch + tc * sh,
+      grade: e.grade * ch + tc * sh, bankAccel,
       speedLimit,
       pit: !!e.pit, verticalCurve: e.pit ? 0 : T.verticalCurve?.[e.idx],
       camber: tc || e.grade ? Math.atan(tc * ch - e.grade * sh) : 0, kerbDir: ch,
@@ -850,7 +859,7 @@ export class Race {
     for (const o of this.entries) {
       if (o === e || !o.pit || o.pit.phase === 'stop') continue;
       const g = o.pit.r - p.r;
-      const inLane = Math.abs(o.pit.lat - this.T.pit.laneD) < 3;
+      const inLane = Math.abs(o.pit.lat - this.T.pit.lat(o.pit.r)) < 3;
       const exiting = o.pit.phase === 'out' && g > -13 && g < 10;
       if ((inLane && g > -13 && g < 7 && (o.pit.v > 2.5 || g > 0)) || exiting) return;
     }
@@ -889,7 +898,7 @@ export class Race {
     const centre = P.lat(p.r);
     const half = bypass ? P.bypass.halfW : P.exitPath?.width;
     const inner = bypass || bend ? centre - half : p.r < P.nose0 ? 0 : (P.dividerAt?.(p.r) ?? P.wallD) + (P.wallHalf ?? .25);
-    const outer = bypass || bend ? centre + half : P.garageD;
+    const outer = bypass || bend ? centre + half : P.garageAt?.(p.r) ?? P.garageD;
     q.wallL = P.side > 0 ? outer : -inner;
     q.wallR = P.side < 0 ? outer : -inner;
     if (P.exitPath?.long && p.r >= P.bendEnd) Object.assign(q, P.bounds(p.r));
@@ -898,7 +907,7 @@ export class Race {
     p.v = b.speed();
     this.limitPitSpeed(e);
     if (p.stop && !p.serviced && p.v < .4 && Math.abs(p.box - p.r) <= BOX_LENGTH &&
-        Math.abs(P.boxD - p.lat) <= BOX_WIDTH && Math.cos(b.psi - q.psi) > .8 && !this.boxBusy(e)) {
+        Math.abs((P.boxAt?.(p.r) ?? P.boxD) - p.lat) <= BOX_WIDTH && Math.cos(b.psi - q.psi) > .8 && !this.boxBusy(e)) {
       this.startService(e, input);
     }
   }
@@ -980,8 +989,10 @@ export class Race {
       if (o === e || !o.pit) continue;
       const g = o.pit.r - p.r;
       if (g < 0 || (g === 0 && e.id < o.id) || g > 60) continue;
-      const sameLane = Math.abs(o.pit.lat - p.lat) <= 2.6;
-      const merging = p.phase === 'out' && o.pit.phase !== 'stop' && (o.pit.phase === 'out' || Math.abs(o.pit.lat - P.laneD) < 3);
+      // Offset from the fast lane stays comparable when a straight pit
+      // road cuts across the inside of a bend in the racing surface.
+      const sameLane = Math.abs((o.pit.lat - P.lat(o.pit.r)) - (p.lat - P.lat(p.r))) <= 2.6;
+      const merging = p.phase === 'out' && o.pit.phase !== 'stop' && (o.pit.phase === 'out' || Math.abs(o.pit.lat - P.lat(o.pit.r)) < 3);
       if (!sameLane && !merging) continue;
       const lim = g < 8 ? o.pit.v * Math.max(0, (g - 5.5) / 2.5) : o.pit.v + Math.sqrt(2 * 7 * (g - 8));
       vmax = Math.min(vmax, lim);
@@ -1251,7 +1262,13 @@ export class Race {
     }
     if (!lead) { this.green(null); return; }
     const a = this._pa || (this._pa = {}), b = this._pb || (this._pb = {});
-    const pose = (A, B) => { c.X = A.x; c.Y = A.y; c.h = A.h; c.psi = Math.atan2(B.y - A.y, B.x - A.x); };
+    const pose = (A, B) => {
+      c.X = A.x; c.Y = A.y; c.h = A.h; c.psi = Math.atan2(B.y - A.y, B.x - A.x);
+      if (T.bankHeight) {
+        c.camber = c.phase === 'lead' || c.phase === 'inlap' ? T.bankAngle(A.i, c.d) : 0;
+        c.pitch = Math.atan2(B.h - A.h, Math.hypot(B.x - A.x, B.y - A.y));
+      }
+    };
     const ahead = (s) => (((s - lead.s) % L) + L) % L; // metres from the leader on to s
     if (c.phase === 'deploy' || c.phase === 'join') {
       // waiting at the end of the pit lane; out as the leader comes by, to join the road ahead of him
@@ -1403,7 +1420,7 @@ export class Race {
       if (b.drsOpen && (!inZone || inp.brake > 0.05)) b.drsOpen = false;
 
       // surfaces per axle
-      const herr = b.psi - (e.bypassU != null ? Math.atan2(e.pr.ty, e.pr.tx) : Math.atan2(T.ty[e.idx], T.tx[e.idx]));
+      const herr = b.psi - roadHeading(T, e);
       const sh = Math.sin(herr);
       const dF = e.d + b.p.a * sh, dR = e.d - b.p.b * sh;
       // each axle's grip is the average of its left and right wheel: dropping two wheels on the
@@ -1433,7 +1450,7 @@ export class Race {
           // Require a forward crossing on the pit side of the divider.
           if (prevR <= P.lim0 && r >= P.lim0 && r > prevR && r < P.lim0 + 2) {
             const divider = P.dividerAt?.(r) ?? P.wallD;
-            if (dl > divider && dl <= P.garageD) { this.enterPit(e, r, dl); continue; }
+            if (dl > divider && dl <= (P.garageAt?.(r) ?? P.garageD)) { this.enterPit(e, r, dl); continue; }
             if (e.pitReq) {
               if (this.isTimeTrial) e.pitReq = false;
               this.events.push({ t: this.time, type: 'warn', text: 'PIT ENTRY MISSED' });

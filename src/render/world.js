@@ -1,3 +1,4 @@
+import { buildDaytona, florida } from './daytona/road.js';
 import { buildArdennesRoad, valleySample } from './ardennes/road.js';
 import { buildValles } from './valles/index.js';
 import { vallesNight } from './valles/lighting.js';
@@ -74,7 +75,7 @@ function vnoise(x, y) {
 function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s += a * vnoise(x * f, y * f); a *= 0.5; f *= 2.03; } return s; }
 
 const SCENERY = {
-  waldring,
+  waldring, daytona: florida,
   meadow: { grass: [91, 131, 60], dry: .18, terrain: [92, 124, 64], hills: 24, kinds: ['oak', 'beech', 'oak', 'pine'], count: 3500, sea: false, town: false, fields: .7 },
   aerodrome: aerodromeScenery,
   santerno: santernoLandscape,
@@ -102,7 +103,7 @@ export function buildWorld(scene, renderer, T, opts) {
   const aerodrome = T.id === 'aerodrome', desert = !!T.def.floodlit;
   const day = desert ? desertTime(TIMES.day) : aerodrome ? { ...TIMES.day, ...summerLight }
     : styria ? afternoon(TIMES.day) : sc.day ? { ...TIMES.day, ...sc.day } : TIMES.day;
-  const night = desert ? desertTime(TIMES.night) : T.id === 'valles' ? vallesNight(TIMES.night) : TIMES.night;
+  const night = sc.night ? { ...TIMES.night, ...sc.night } : desert ? desertTime(TIMES.night) : T.id === 'valles' ? vallesNight(TIMES.night) : TIMES.night;
   const { conditions } = opts, { hasNight, timeSteps } = conditions.forecast;
   const activeTime = skyAt(conditions, day, night);
   const root = new THREE.Group();
@@ -110,7 +111,7 @@ export function buildWorld(scene, renderer, T, opts) {
   root.userData.nightLevel = { value: activeTime.lamps };
   scene.add(root);
   const w2 = T.width / 2, N = T.N;
-  const atmo = buildAtmosphere(scene, renderer, { time: activeTime, sandy: !!sc.sandy, floodlit: desert });
+  const atmo = buildAtmosphere(scene, renderer, { time: activeTime, sandy: !!sc.sandy, floodlit: !!night.floodlit });
   const { sun, hemi, sky, envRT } = atmo;
   const prof = opts.profile;
   const surfaces = T.id === 'valles' ? buildValles(root, T, opts.pitLimit, hasNight, opts.gridSize)
@@ -123,7 +124,7 @@ export function buildWorld(scene, renderer, T, opts) {
     gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
     gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
     // dressGantry supplies the truss and uprights at Ardennes and Monza.
-    if (!T.ardennes && T.id !== 'monza') {
+    if (!T.ardennes && T.id !== 'monza' && T.id !== 'daytona') {
       const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
       for (const s of [-1, 1]) {
         const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
@@ -190,7 +191,10 @@ export function buildWorld(scene, renderer, T, opts) {
         for (let k = 0; k < COUNT; k++) {
           const j = (base + k * STEP) % N, j2 = (j + 1) % N;
           pp.set(path.x[j], T.h[j] + camberY(T, j, path.alpha[j]) + 0.045, -path.y[j]);
-          ee.set(T.camber ? T.camber[j] : 0, Math.atan2(path.y[j2] - path.y[j], path.x[j2] - path.x[j]), Math.atan(T.grade[j]));
+          const bank = T.bankAngle?.(j, path.alpha[j]) ?? T.camber[j];
+          const grade = T.bankHeight
+            ? (T.h[j2] + camberY(T, j2, path.alpha[j2]) - pp.y + .045) / path.ds[j] : T.grade[j];
+          ee.set(bank, Math.atan2(path.y[j2] - path.y[j], path.x[j2] - path.x[j]), Math.atan(grade));
           const fade = k > COUNT - 16 ? (COUNT - k) / 16 : 1;
           ss.set(0.95 * fade + 0.001, 1, 0.72 * fade + 0.001);
           mm.compose(pp, qq.setFromEuler(ee), ss);
@@ -288,6 +292,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   const w2 = T.width / 2, N = T.N;
   const nearest = nearestFn(T);
   const sakhir = T.id === 'dunes';
+  const daytona = T.id === 'daytona';
   const santerno = T.id === 'santerno';
   const monza = T.id === 'monza';
   const edge = i => T.halfWidth?.[i] ?? w2;
@@ -329,18 +334,19 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   track.receiveShadow = true;
   if (T.ardennes) root.add(...splitForCulling(track, 5).children);
   // The other custom roads split the mesh after attaching their shader attributes.
-  else if (!styria && !sakhir && !aerodrome && !santerno && !monza) root.add(track);
+  else if (!styria && !sakhir && !aerodrome && !santerno && !monza && !daytona) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = T.ardennes ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
   if (T.edges) lineMat.polygonOffsetUnits = -2;
-  for (const side of [1, -1]) {
+  if (!daytona) for (const side of [1, -1]) {
     const mask = T.pit?.mergeStart && side === T.pit.side ? i => i * T.ds < T.pit.mergeStart || i * T.ds > T.pit.x1 : null;
     const g = ribbon(T, { mask, d0: i => side * (edge(i) - (T.ardennes ? .6 : T.edges ? .2 : .3)), d1: i => side * (edge(i) + (T.ardennes ? .4 : T.edges ? 0 : -.08)), y: () => 0.01, vScale: 12 });
     const m = new THREE.Mesh(g, lineMat); m.receiveShadow = true; root.add(m);
   }
 
-  const edges = T.ardennes ? buildArdennesRoad(root, T, asp, sc)
+  const edges = daytona ? buildDaytona(root, T, asp, track, lineMat, hasNight)
+    : T.ardennes ? buildArdennesRoad(root, T, asp, sc)
     : styria ? buildStyriaRoad(root, T, asp, track, sc)
     : aerodrome ? buildAerodromeRoad(root, T, asp, track, sc)
     : santerno ? buildSanternoRoad(root, T, asp, track, sc)
@@ -353,6 +359,10 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   chk.repeat.set(1, Math.round(T.width / 1.2)); // 0.6 m squares, two rows deep
   sf.rotation.x = -Math.PI / 2;
   sf.rotation.z = Math.atan2(T.ty[0], T.tx[0]);
+  if (T.bankHeight) {
+    sf.rotation.set(T.camber[0] - Math.PI / 2, Math.atan2(T.ty[0], T.tx[0]), 0, 'YZX');
+    sf.scale.y = 1 / Math.cos(T.camber[0]);
+  }
   sf.position.copy(V(T.x[0], T.y[0], T.h[0] + 0.015));
   root.add(sf);
   const gridMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
@@ -371,12 +381,15 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
       const g = new THREE.PlaneGeometry(lenA, lenB);
       g.rotateX(-Math.PI / 2);
       g.translate(along, 0, across);
+      if (T.bankHeight) g.rotateX(T.camber[i]).rotateZ(Math.atan(T.grade[i]));
       g.rotateY(yaw);
       g.translate(p.x, p.y, p.z);
       gridGeos.push(g);
     }
   }
   root.add(Object.assign(new THREE.Mesh(mergeGeometries(gridGeos), gridMat), { receiveShadow: true }));
+
+  if (daytona) return { track: trackMat, line: lineMat, ...edges };
 
   // ---------- barriers, catch fences and tyre walls (barriers.js)
   if (!T.edges || T.ardennes) buildBarriers(root, T);

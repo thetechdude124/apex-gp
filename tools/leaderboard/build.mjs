@@ -10,11 +10,14 @@ import { pathToFileURL } from 'node:url';
 
 export function circuitRules(T) {
   const n = Math.ceil(T.length / 8);
-  const line = [];
+  const line = [], bank = T.bankHeight ? [] : undefined;
   for (let k = 0; k <= n; k++) {
     const u = k * T.N / n, i = Math.floor(u) % T.N, f = u - Math.floor(u);
     for (const a of [T.x, T.y, T.h]) line.push(Math.round(100 * (a[i] + f * (a[(i + 1) % T.N] - a[i]))));
     line.push(Math.round(100 * (T.halfWidth?.[i] ?? T.width / 2)));
+    // Signed rise per horizontal metre, in thousandths. The inside
+    // shoulder is the pivot between the bank and the level apron.
+    if (bank) bank.push(Math.round(1000 * (T.bankHeight(i, 1) * (1 - f) + T.bankHeight((i + 1) % T.N, 1) * f)));
   }
   const minimum = {};
   for (const [id, car] of Object.entries(VEHICLES)) {
@@ -30,7 +33,7 @@ export function circuitRules(T) {
       });
     }
   }
-  return { length: Math.round(T.length * 100), sectors: T.sectors.slice(1).map(i => Math.round(i * T.ds * 100)), line, minimum };
+  return { length: Math.round(T.length * 100), sectors: T.sectors.slice(1).map(i => Math.round(i * T.ds * 100)), line, bank, minimum };
 }
 
 export function rules(tracks) {

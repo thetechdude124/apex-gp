@@ -19,7 +19,7 @@ function advance(race, done) {
 test('rolling approaches lead into a flying start on every circuit', t => {
   t.mock.method(Math, 'random', () => 0.5);
   // Approximate distance from the first apex of the final sequence to the line.
-  const apex = { vallmar: 740, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486, monza: 923 };
+  const apex = { vallmar: 740, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486, monza: 923, daytona: 1910 };
   for (const track of circuits) for (const weather of ['dry', 'wet']) {
     const race = new Race(track, { mode: 'trial', grid, weather });
     const { player: e, T } = race;
@@ -52,7 +52,7 @@ function pit(race, request) {
   for (let k = 0; !e.pit && k < 8; k++) race.update(1 / 60, idle);
   assert.ok(e.pit?.stop && e.lapStart == null, T.id);
   advance(race, () => race.inGarage);
-  const box = P.pos(P.boxes[e.box], P.side * P.boxD);
+  const box = P.lanePos(P.boxes[e.box], P.boxD - P.laneD);
   assert.ok(Math.hypot(e.body.X - box.x, e.body.Y - box.y) < .01, T.id);
   assert.equal(e.body.speed(), 0);
   assert.equal(e.pit.phase, 'stop');

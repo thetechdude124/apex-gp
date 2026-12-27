@@ -176,7 +176,7 @@ export class CarBody {
 
   // inp: {throttle, brake, steer (-1..1, +left), keySteer (keyboard only), ers, drs, shiftUp, shiftDown}
   // env: {front, rear (surface objects), grade, slip (0..1), dirty (0..1), tc, abs, speedLimit (m/s)}
-  //       optional: pit, reverse (brake pedal backs the car up once stopped), kerbDir, camber, verticalCurve, esc
+  //       optional: pit, reverse (brake pedal backs the car up once stopped), kerbDir, camber, bankAccel, verticalCurve, esc
   step(dt, inp, env) {
     const p = this.p;
     const m = p.mass, L = p.L, a = p.a, b = p.b;
@@ -235,7 +235,9 @@ export class CarBody {
     // Soft surfaces drag hard at speed but ease off at a crawl.
     const soft = (env.front.drag + env.rear.drag) * 0.5 * W * (0.22 + 0.78 * Math.min(1, vabs / 15));
     const rollRes = (p.roll * W + soft) * Math.tanh(vx * 2);
-    const gradeF = -m * G * (env.grade || 0);
+    const banked = env.bankAccel != null;
+    const grade = env.grade || 0;
+    const gradeF = -m * G * grade / (banked ? 1 + grade * grade : 1);
 
     // Govern the engine before applying torque. Ease up to pit speed, then
     // supply just enough power for the slope, rolling resistance and drag.
@@ -251,7 +253,11 @@ export class CarBody {
     // vertical loads
     // Normal acceleration over a crest or dip. Bound the short-wave response
     // to represent suspension travel in this planar tyre model.
-    const normalLoad = W + m * clamp((env.verticalCurve || 0) * vx * vx, -MAX_RIDE_ACCEL, MAX_RIDE_ACCEL);
+    const sin = env.camber ? Math.sin(env.camber) : 0, cos = banked ? Math.cos(env.camber || 0) : 1;
+    // On a bank at constant altitude the road supports both the car's
+    // weight and the normal component of its horizontal cornering force.
+    const weight = banked ? m * Math.max(.25 * G, G * cos - env.bankAccel * sin) : W;
+    const normalLoad = weight + m * clamp((env.verticalCurve || 0) * vx * vx, -MAX_RIDE_ACCEL, MAX_RIDE_ACCEL);
     let Fzf = (normalLoad * b) / L - (m * this.axS * p.h) / L + DF * bal;
     let Fzr = (normalLoad * a) / L + (m * this.axS * p.h) / L + DF * (1 - bal);
     Fzf = Math.max(300, Fzf); Fzr = Math.max(300, Fzr);
@@ -395,9 +401,11 @@ export class CarBody {
     // body forces
     const FxBf = f.Fx * cs - f.Fy * sn;
     const FyBf = f.Fx * sn + f.Fy * cs;
-    const camberF = env.camber ? -m * G * Math.sin(env.camber) : 0;
     let Fx = FxBf + rr.Fx - drag - rollRes + gradeF;
-    let Fy = FyBf + rr.Fy + camberF;
+    let Fy = FyBf + rr.Fy - m * G * sin;
+    // Project the tyre and gravity forces back into the simulation plane.
+    // The road normal also supplies part of the centripetal acceleration.
+    if (banked) Fy = Fy * cos + m * env.bankAccel * sin * sin;
     // A wheel climbing a raised anti-cut also loads the car sideways.
     // Apply the reaction at each axle so the nose and tail respond in turn.
     let Mz = 0;
@@ -471,6 +479,12 @@ export class CarBody {
     // (a car that may not reverse is held the same way once the gearbox has dropped into R: a wreck
     // left on a hill with the brake on used to creep down it)
     if (brake > 0 && Math.abs(vx) < 0.4 && (this.gear !== -1 || !back)) vx *= 1 - Math.min(1, dt * 10);
+    // The slip-angle model has no static friction at zero wheel speed.
+    // Hold a stationary car across the banking until it pulls away.
+    if (banked && Math.abs(vx) < .1 && Math.abs(vy) < .1 && throttle < .05) {
+      vy = 0;
+      if (brake && (this.gear !== -1 || !back)) vx = 0;
+    }
     // A downhill or lateral impulse can still add speed with the engine cut.
     if (env.speedLimit) {
       const v = Math.hypot(vx, vy);
@@ -590,6 +604,24 @@ export function steerCommand(b, s, assist = true) {
 }
 
 // --- speed profile used by the AI ------------------------------------------------
+// Solve the same force balance as CarBody.step on the chosen line. The
+// bank follows the road radius, while the car can turn across lanes.
+// Cache the constant and v² terms once per line for the whole field.
+function bankProfile(T, rl) {
+  const weight = new Float64Array(T.N), load = new Float64Array(T.N);
+  const gravity = new Float64Array(T.N), turn = new Float64Array(T.N);
+  for (let i = 0; i < T.N; i++) {
+    const d = rl.alpha[i], angle = T.bankAngle(i, d);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const k = T.kappa[i] / Math.max(.25, 1 - d * T.kappa[i]);
+    weight[i] = G * c;
+    load[i] = -k * s;
+    gravity[i] = G * s;
+    turn[i] = (rl.kappa[i] - k * s * s) / c;
+  }
+  return { weight, load, gravity, turn };
+}
+
 export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeScale = 1) {
   const { N } = T;
   const cdf = (0.5 * RHO * p.ClA) / p.mass;
@@ -606,15 +638,24 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
     return G + clamp(curve * speed * speed, -MAX_RIDE_ACCEL, 0);
   };
   const bankAt = (i) => (T.camber ? -G * Math.sin(T.camber[i]) * Math.sign(rl.kappa[i]) : 0);
+  const bank = T.bankHeight ? (rl.bank ??= bankProfile(T, rl)) : null;
+  const support = (i, v) => bank ? Math.max(.25 * G, bank.weight[i] + bank.load[i] * v * v) : G;
+  const demand = (i, v) => bank ? Math.abs(bank.gravity[i] + bank.turn[i] * v * v)
+    : Math.max(0, v * v * Math.abs(rl.kappa[i]) - bankAt(i));
+  const cornerSpeed = (i, mu) => {
+    const k = bank ? bank.turn[i] : rl.kappa[i];
+    const den = Math.abs(k) - mu * (bank ? cdf + bank.load[i] : cdf);
+    if (den <= 0) return 1e3;
+    const available = bank ? mu * bank.weight[i] - Math.sign(k) * bank.gravity[i] : mu * G + bankAt(i);
+    return Math.sqrt(Math.max(1, available) / den);
+  };
   let ease = null;
   if (usage < 0.999) {
     const key = `_ideal:${p.profileKey ?? "formA/balanced"}:${gripMul}`;
     const ideal = rl[key] || (rl[key] = computeProfile(T, rl, p, 1, gripMul, 1));
     ease = new Float64Array(N);
     for (let i = 0; i < N; i++) {
-      const k = Math.abs(rl.kappa[i]);
-      const den = k - p.mu * gripMul * cdf;
-      const vlatIdeal = den <= 0 ? 1e3 : Math.sqrt(Math.max(1, p.mu * gripMul * G + bankAt(i)) / den);
+      const vlatIdeal = cornerSpeed(i, p.mu * gripMul);
       const e = (vlatIdeal / ideal.v[i] - 1.15) / 0.35;
       ease[i] = e < 0 ? 0 : e > 1 ? 1 : e;
     }
@@ -624,10 +665,7 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
   const muAt = (i) => p.mu * gripMul * (T.profileGrip?.[i] ?? 1) * (ease ? usage + (1 - usage) * ease[i] : usage);
   const vlat = new Float64Array(N);
   for (let i = 0; i < N; i++) {
-    const k = Math.abs(rl.kappa[i]);
-    const mu = muAt(i);
-    const den = k - mu * cdf;
-    vlat[i] = den <= 0 ? vTop : Math.min(vTop, Math.sqrt(Math.max(1, mu * G + bankAt(i)) / den));
+    vlat[i] = Math.min(vTop, cornerSpeed(i, muAt(i)));
   }
   // The pit-exit profile starts accelerating from the limiter at the
   // marked gate, independent of the flying-lap speed alongside it.
@@ -639,13 +677,13 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
   for (let q = 0; q < 2 * N; q++) {
     const i = (i0 + q) % N, j = (i + 1) % N;
     const vi = v[i], mu = muAt(i);
-    const lat = Math.max(0, vi * vi * Math.abs(rl.kappa[i]) - bankAt(i));
-    const ratio = Math.min(1, lat / (mu * (G + cdf * vi * vi)));
+    const normal = support(i, vi);
+    const ratio = Math.min(1, demand(i, vi) / (mu * (normal + cdf * vi * vi)));
     const grip = Math.sqrt(1 - ratio * ratio);
     const gTop = p.gears.find((g) => g > vi) ?? vTop;
     const Fe = (p.P * 0.97) / Math.max(vi, gTop * 0.24);
-    const Fz_r = p.mass * G * (p.a / p.L) + 0.5 * RHO * p.ClA * vi * vi * (1 - p.aeroBal);
-    const driveX = longitudinalGrip(p, p.driveGrip, G, cdf * vi * vi);
+    const Fz_r = p.mass * normal * (p.a / p.L) + 0.5 * RHO * p.ClA * vi * vi * (1 - p.aeroBal);
+    const driveX = longitudinalGrip(p, p.driveGrip, normal, cdf * vi * vi);
     const aDrive = Math.min(Fe / p.mass, (mu * Fz_r * grip * driveX) / p.mass);
     const acc = aDrive - cdd * vi * vi - G * T.grade[i] - p.roll * G;
     const vn = Math.sqrt(Math.max(1, vi * vi + 2 * acc * rl.ds[i]));
@@ -655,8 +693,8 @@ export function computeProfile(T, rl, p = CAR, usage = 0.97, gripMul = 1, brakeS
   for (let q = 0; q < 2 * N; q++) {
     const j = (i0 - q + 4 * N) % N, i = (j - 1 + N) % N;
     const vj = v[j], mu = muAt(j);
-    const lat = Math.max(0, vj * vj * Math.abs(rl.kappa[j]) - bankAt(j));
-    const normal = normalG(j, vj), aero = cdf * vj * vj;
+    const lat = demand(j, vj);
+    const normal = normalG(j, vj) + (bank ? support(j, vj) - G : 0), aero = cdf * vj * vj;
     const load = normal + aero;
     const ratio = Math.min(1, lat / (mu * load));
     const grip = Math.sqrt(1 - ratio * ratio);

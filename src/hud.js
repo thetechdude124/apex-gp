@@ -165,7 +165,7 @@ export function pitSignal(race, e) {
   // Lead the painted bar by the time it takes to switch keys.
   const brake = db - (assisted ? boxBrakeDistance(e) : brakingDistance(e)) - (keyboard ? .16 * p.v : 0);
   if (db > TURN_IN + 16 && brake > 22) return null;
-  const toBox = (P.boxD - (p?.lat ?? e.d * P.side)) * P.side;
+  const toBox = ((P.boxAt?.(p?.r ?? P.lim0) ?? P.boxD) - (p?.lat ?? e.d * P.side)) * P.side;
   const turn = toBox > 0 ? 'LEFT' : 'RIGHT';
   const lateral = Math.abs(toBox) < .35 ? 'CENTRED' : `${Math.abs(toBox).toFixed(1)} M ${turn}`;
   if (assisted) {

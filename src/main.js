@@ -12,7 +12,8 @@ import { createMomentPicker, showMomentResult } from './momentPicker.js';
 import { momentSettings, momentResult } from './sim/moments.js';
 import { createCareerPicker, showCareerResult, careerSeason } from './careerPicker.js';
 import { careerSettings, championship } from './sim/career.js';
-import { buildTrack } from './sim/trackgen.js';
+import { buildTrack, project } from './sim/trackgen.js';
+import { carTilt, ghostTilt, roadHeading } from './sim/banking.js';
 import { Race } from './sim/race.js';
 import { AIDriver } from './sim/ai.js';
 import { COMPOUNDS, tyreGrip } from './sim/physics.js';
@@ -727,7 +728,7 @@ function driverProfile() {
 // Beginner: four matching turns with solo practice.
 // Novice: wide, few corners, room for error. Amateur: more corners and some blind or technical ones.
 // Hard: long, fast, narrow or unforgiving.
-const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur' };
+const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur', daytona: 'Hard' };
 const trackLevel = (id) => TRACK_LEVEL[id] || 'Amateur';
 
 // the credits line on the menu, and the key chips shown while driving (always the current bindings)
@@ -742,6 +743,8 @@ function renderHelp() {
     $('showroom').hidden = true;
   }
   $('helpkeys').innerHTML = 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0).'
+    + (platform.active ? ' Daytona © OpenStreetMap contributors (ODbL 1.0).'
+      : ' Daytona © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors (ODbL 1.0)</a>.')
     // (on a games site the page may not open other pages, and the licence file is not part of that upload)
     + (platform.active ? '' : ' <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a> · <a href="./sound/" style="color:inherit">Engine lab</a>')
     + (buildNote ? `<br><b>${esc(buildNote)}</b>` : '');
@@ -1132,7 +1135,7 @@ function startSession(s, inspectionPose) {
       window.__merge = mergeStatic(world.root, { free: !FXQ.get('bench') });
       if (!fxOff.has('nosplit')) window.__merge.pieces = chunkForCulling(world.root, { only: (m) => m.userData.merged, trisPerPiece: +FXQ.get('piece') || 12000, minTris: 16000, minCell: 150 }).pieces;
     }
-    pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)), pitLimit: race.pitLimit, box: player.box });
+    pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)), pitLimit: race.pitLimit, night: race.forecast.hasNight, box: player.box });
     buildDrsMarkers(world.root, T);
     flagFx = buildFlagPanels(world.root, T);
     if (fxOff.has('chunk')) window.__chunks = chunkForCulling(world.root); // ?fx=chunk: cut site-wide meshes into pieces a camera can cull (no gain measured on an M2; meant for trying on a weak GPU)
@@ -1195,8 +1198,10 @@ function startSession(s, inspectionPose) {
       let side = (i / Math.round(220 / T.ds)) % 2 ? 1 : -1;
       if (T.pit.zone[i]) side = -T.pit.side; // never from behind the pit building
       const wall = side === 1 ? T.wallL[i] : T.wallR[i];
-      const d = side * (wall + 6);
-      tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, T.h[i] + 5 + Math.random() * 4, -(T.y[i] + T.ny[i] * d)) });
+      // Look over the lip of the speedway's tall catch fence.
+      const d = side * (wall + (T.bankHeight ? -1.5 : 6));
+      const h = T.h[i] + (T.bankHeight?.(i, side * wall) ?? 0);
+      tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, h + (T.bankHeight ? 9 : 5) + Math.random() * 4, -(T.y[i] + T.ny[i] * d)) });
     }
     beginDriving(s);
     $('loading').classList.add('hidden');
@@ -1346,9 +1351,12 @@ function syncCars(dt) {
       for (const w of mesh.userData.wheels) if (w.front) w.steer.rotation.y = 0;
       continue;
     }
-    const herr = b.psi - (e.bypassU != null ? Math.atan2(e.pr.ty, e.pr.tx) : Math.atan2(T.ty[e.idx], T.tx[e.idx]));
-    const grade = (e.grade || 0) * Math.cos(herr);
-    const camber = (e.camber || 0) * Math.cos(herr);
+    const herr = b.psi - roadHeading(T, e);
+    // A car crossing a steep bank pitches as well as rolling. Keep the
+    // road pose for the cameras, separate from suspension movement.
+    if (T.bankHeight) c.tilt = carTilt(e.grade, e.camber, herr);
+    const grade = c.tilt?.grade ?? (e.grade || 0) * Math.cos(herr);
+    const camber = c.tilt?.camber ?? (e.camber || 0) * Math.cos(herr);
     // ride height follows the surface the car is on: raised kerbs and anti-cut sausages lift the
     // chassis, verges fall away by a few centimetres, and the pit apron stays level with the track
     const over = Math.abs(e.d) - (T.halfWidth?.[e.idx] ?? T.width / 2) - 1.4;
@@ -1548,6 +1556,14 @@ function updateCamera(dt) {
   const T = race.T;
   if (podium && !replay) { podium.camera(camera, podiumT); return; }
 
+  // Keep the orbit and chase rigs above the road, even during a glance
+  // across the banking or when the car spins through ninety degrees.
+  let roadUp = upAxis;
+  if (pc.tilt) {
+    camRig.rotation.set(pc.tilt.camber, player.rPsi ?? b.psi, Math.atan(pc.tilt.grade), 'YZX');
+    roadUp = _w.copy(upAxis).applyQuaternion(camRig.quaternion);
+  }
+
   if (showroom) {
     const a = showroom.ang * Math.PI / 180 + b.psi;
     camera.position.set(m.position.x + Math.cos(a) * showroom.r, m.position.y + showroom.h, m.position.z - Math.sin(a) * showroom.r);
@@ -1560,6 +1576,7 @@ function updateCamera(dt) {
     const a = introT * 0.55 + 1.2;
     const r = 9 + introT * 1.5;
     camera.position.set(m.position.x + Math.cos(a) * r, m.position.y + 2.2 + introT * 0.5, m.position.z + Math.sin(a) * r);
+    if (pc.tilt) camera.position.y += Math.max(0, -r * (roadUp.x * Math.cos(a) + roadUp.z * Math.sin(a)) / roadUp.y);
     camera.lookAt(m.position.x, m.position.y + 0.5, m.position.z);
     camera.fov = 50; camera.updateProjectionMatrix();
     snapCamera();
@@ -1604,9 +1621,23 @@ function updateCamera(dt) {
     camDir.lerp(dir, 1 - Math.exp(-dt * (mode === 'back' ? 30 : far ? 5 : 8))).normalize();
     // Orbit the car without feeding the glance back into the chase damper.
     const facing = dir.copy(camDir).applyAxisAngle(upAxis, lookYaw);
-    camPos.copy(m.position).addScaledVector(facing, -dist * sign); camPos.y += hgt;
+    if (pc.tilt) {
+      facing.y = -facing.dot(roadUp) / roadUp.y;
+      facing.normalize();
+      camera.up.lerp(roadUp, .42).normalize();
+    }
+    camPos.copy(m.position).addScaledVector(facing, -dist * sign).addScaledVector(roadUp, hgt);
+    if (pc.tilt && !player.pit && !player.replayPit) {
+      // A sideways look can move the camera past the hinge onto the flat
+      // apron, or put it behind the catch fence on the high side.
+      const p = project(T, camPos.x, -camPos.z, player.idx);
+      const d = clamp(p.d, 1.2 - p.wallR, p.wallL - 1.2);
+      camPos.x += p.nx * (d - p.d);
+      camPos.z -= p.ny * (d - p.d);
+      camPos.y = Math.max(camPos.y, T.h[p.i] + T.bankHeight(p.i, d) + .85 * hgt);
+    }
     // look down the road ahead of the car, low, so the track surface fills the lower half of the view
-    camLook.copy(m.position).addScaledVector(facing, (far ? 10 : 9) * sign); camLook.y += far ? 0.6 : 0.45;
+    camLook.copy(m.position).addScaledVector(facing, (far ? 10 : 9) * sign).addScaledVector(roadUp, far ? 0.6 : 0.45);
     camera.position.copy(camPos);
     camera.lookAt(camLook);
   } else if (mode === 'TV POD' || mode === 'COCKPIT') {
@@ -1614,8 +1645,12 @@ function updateCamera(dt) {
     const pod = mode === 'TV POD';
     // Mounted on the chassis: follows heading, road gradient and subtle track banking. The view never
     // swings with the steering input, and pedal-induced dive / roll is left to the bodywork you see.
-    camGrade += ((player.grade || 0) - camGrade) * Math.min(1, dt * 6);
-    camCamber += ((player.camber || 0) - camCamber) * Math.min(1, dt * 6);
+    if (pc.tilt) {
+      camGrade = pc.tilt.grade; camCamber = pc.tilt.camber;
+    } else {
+      camGrade += ((player.grade || 0) - camGrade) * Math.min(1, dt * 6);
+      camCamber += ((player.camber || 0) - camCamber) * Math.min(1, dt * 6);
+    }
     camRig.position.copy(m.position);
     camRig.rotation.order = 'YZX';
     camRig.rotation.set(camCamber, player.rPsi ?? b.psi, Math.atan(camGrade));
@@ -1648,7 +1683,7 @@ function updateCamera(dt) {
     wantNear = pod ? (podAt ? 0.12 : 0.5) : 0.12; // the pod's own housing / airbox is clipped out of view
     camera.position.copy(local).applyMatrix4(camRig.matrix);
     // Use filtered chassis loads for small head movements inside the harness.
-    const roll = camCamber * .55 + (amg ? clamp(b.ayS * .00043, -.013, .013) : 0);
+    const roll = camCamber * (pc.tilt ? .92 : .55) + (amg ? clamp(b.ayS * .00043, -.013, .013) : 0);
     const targetY = instruments?.f2 ? local.y + (20 - local.x) * Math.tan(instruments.pitch * Math.PI/180 + clamp(b.axS * .00024, -.009, .004))
       : amg ? eye[1] + (20 - eye[0]) * Math.tan(instruments.pitch * Math.PI/180 + clamp(b.axS * .00039, -.008, .005))
       : oreca ? orecaAim : customSeat ? eye[1] + (20-eye[0])*Math.tan(instruments.pitch*Math.PI/180) - .13*dive
@@ -1877,7 +1912,7 @@ function frame(now) {
     for (const g of sideGlass) g.mesh.visible = false;
     try {
       mirror.update(scene, pm, race.player.rPsi ?? race.player.body.psi, camGrade,
-        prepareMirror, showMirror || !wings, wings);
+        prepareMirror, showMirror || !wings, wings, !!race.T.bankHeight);
     } finally {
       for (const g of sideGlass) g.mesh.visible = true;
     }
@@ -1978,6 +2013,7 @@ function followSun() {
   }
   world.followSun(_v);
   world.updateFloodlights?.(flight ? flight.index * race.T.ds : player.s, world.lamps);
+  world.root.userData.updatePylon?.(race);
   sunShadows?.update(frameNo++);
   headlights?.update(camera, cars.find((c) => c.e === player).mesh, world.headlights);
 }
@@ -2335,7 +2371,9 @@ function timeTrial() {
     let dpsi = c[3] - a[3]; dpsi = Math.atan2(Math.sin(dpsi), Math.cos(dpsi));
     trialGhost.visible = t < frames[frames.length - 1][0];
     trialGhost.position.set(a[1] + (c[1] - a[1]) * f, a[4] + (c[4] - a[4]) * f, -(a[2] + (c[2] - a[2]) * f));
-    trialGhost.rotation.set(0, a[3] + dpsi * f, 0);
+    const yaw = a[3] + dpsi * f;
+    const tilt = race.T.bankHeight && ghostTilt(race.T, trialGhost.position.x, -trialGhost.position.z, yaw);
+    trialGhost.rotation.set(tilt?.camber ?? 0, yaw, Math.atan(tilt?.grade ?? 0), 'YZX');
   }
 }
 
