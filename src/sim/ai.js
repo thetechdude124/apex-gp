@@ -501,12 +501,15 @@ export class AIDriver {
     if (this.thinkT > 0.12 - 0.05 * this.craft) { this.think(this.thinkT); this.thinkT = 0; }
 
     const v = body.speed();
-    // Commit to the chosen side at La Source. A full lane change at the
-    // apex runs the outside car off the road as the hairpin opens up.
-    const hairpin = T.ardennes && e.s > 220 && e.s < 314;
+    // Commit to the chosen side through La Source, the climb into Massenet
+    // and the hotel hairpin. Swapping lanes under load runs the outside car
+    // into the barrier before the corner opens up.
+    const monaco = T.id === 'monaco';
+    const holdLine = T.ardennes && e.s > 220 && e.s < 314 ||
+      monaco && (e.s > 515 && e.s < 934 || e.s > 1200 && e.s < 1300);
     const loaded = clamp(Math.abs(body.ayS) / 20, 0, 1);
     const change = this.mode === 'attack' || this.mode === 'room' ? 0.9 + 0.45 * this.intent : 0.55 + 0.35 * this.aggr;
-    const du = (hairpin ? .19 : change * (1 - 0.6 * loaded)) * dt;
+    const du = (holdLine ? .19 : change * (1 - 0.6 * loaded)) * dt;
     this.u += clamp(this.uTarget - this.u, -du, du);
 
     // ----- steering: pure pursuit to a point on the blended line
@@ -518,7 +521,11 @@ export class AIDriver {
     // On a compressed grid there can be only four metres of clear road
     // behind a stalled car. Look closer to get the steering lock on early.
     const avoiding = this.startEnd && this.stallId >= 0 && v < 10;
-    const Ld = avoiding ? 1.5 + v * 0.65 : clamp(5 + v * (0.3 + 0.15 * pace), 7, 34);
+    // At low speed the usual preview can already be looking back across
+    // the hairpin island or through the other half of a chicane.
+    const Ld = avoiding ? 1.5 + v * 0.65
+      : monaco ? clamp(2 + v * (.33 + .06 * pace), 6, 32)
+      : clamp(5 + v * (0.3 + 0.15 * pace), 7, 34);
     const jf = e.idx + e.frac + Ld / T.ds;
     const j0 = Math.floor(jf) % N, j1 = (j0 + 1) % N, f = jf - Math.floor(jf);
     let lat = laneLat(T, this.u, j0) * (1 - f) + laneLat(T, this.u, j1) * f;
@@ -556,7 +563,13 @@ export class AIDriver {
       }
     }
     const cx = T.x[j0] * (1 - f) + T.x[j1] * f, cy = T.y[j0] * (1 - f) + T.y[j1] * f;
-    const px = cx + T.nx[j0] * lat, py = cy + T.ny[j0] * lat;
+    // At Fairmont the road normal rotates by over 10° per sample. Interpolate
+    // it along with the centre so the steering target doesn't jump at each row.
+    let px = cx + T.nx[j0] * lat, py = cy + T.ny[j0] * lat;
+    if (monaco) {
+      px += (T.nx[j1] - T.nx[j0]) * (f * lat);
+      py += (T.ny[j1] - T.ny[j0]) * (f * lat);
+    }
     const c = Math.cos(body.psi), s = Math.sin(body.psi);
     const dx = px - body.X, dy = py - body.Y;
     const lx = dx * c + dy * s, ly = -dx * s + dy * c;
@@ -630,6 +643,8 @@ export class AIDriver {
         if (extra && R.flagAt(e.idx, e) !== 'yellow') vt *= 1 + extra * this.cornerCommitment;
       }
     }
+    // Keep steering grip in reserve when racing off line between the walls.
+    if (monaco) vt *= 1 - .075 * Math.max(this.inTraffic ? .8 : 0, Math.abs(this.u)) * sm01(kap * 200);
     const brakeLimit = brakingDecel(p, this.gq, v);
     // Convert the delayed braking point to the speed the driver would
     // expect to carry at this point. Bound it by the car's braking ability.
@@ -638,7 +653,7 @@ export class AIDriver {
       vt += Math.min(0.4 * brakeLimit, Math.max(0, loss) * v * this.late / (10 * T.ds));
     }
     vt *= this.form * (1 + this.drive);
-    if (hairpin && Math.abs(this.u) > .15) vt = Math.min(vt, this.vAt(0, (e.idx + look) % N));
+    if (holdLine && Math.abs(this.u) > .15) vt = Math.min(vt, this.vAt(0, (e.idx + look) % N));
     if (R.wetness && T.wetPace) vt *= 1 + (T.wetPace[e.idx] - 1) * R.wetness;
     // first lap in the rain, in the pack: nobody can see and nobody can stop, so everyone is careful
     if (R.wet && e.lap <= 1 && this.ahead && this.aheadGap < 40 && kap > 1 / 400) vt *= 0.95;
@@ -660,6 +675,9 @@ export class AIDriver {
     // point on the road: through a hairpin the car in the other lane can be
     // at our current lateral offset without being in our path.
     const corner = this.corner;
+    // At Fairmont, 9 m along the centreline is only about 6 m between
+    // two cars on the inside. Open the gap progressively on the approach.
+    const extraGap = monaco ? 3 * sm01((e.s - 1160) / 50) * sm01((1290 - e.s) / 20) : 0;
     for (const n of this.near) {
       const o = n.o;
       const ds = trackGap(e.s, o.s, T.length);
@@ -691,7 +709,7 @@ export class AIDriver {
           // Avoid a wave of unnecessary lifts all the way down the grid.
           const launch = startWeight * (1 - sm01((-o.body.axS - 1) / 4));
           const headway = (margin + 0.05 * (1 - this.craft) + (R.wet ? 0.08 : 0)) * (1 - 0.88 * launch);
-          const gap = ds - 6.4 - v * headway;
+          const gap = ds - 6.4 - v * headway - extraGap;
           const closing = Math.min(gap * 1.45, Math.sqrt((R.wet ? 11 : 17) * Math.max(0, gap)));
           const braking = clamp(-o.body.axS, 0, 40);
           vt = Math.min(vt, Math.max(0, ov + closing - braking * (this.crowd ? 0.22 : 0.1)));

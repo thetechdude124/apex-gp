@@ -16,11 +16,11 @@ const T = buildTrack(TRACKS[0]);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // a host with one remote player (car 1) and one AI car, lights out at t = 5
-function hosted(laps = 5) {
+function hosted(laps = 5, track = T) {
   const net = new Net();
   net.role = 'host'; net.id = 0; net.seq = 1; net.players = [{ id: 0 }, { id: 1 }]; net.owner = [0, 1, 0];
   net.go = { tGo: 0, grid: [{}, {}, {}] }; net.inRace = true;
-  const race = new Race(T, { grid: [{ isPlayer: true, team: 'A', vehicle: 'formA' }, { remote: true, friend: true, team: 'B' }, { team: 'C', skill: .8 }], mode: 'race', laps, clock: () => race.time });
+  const race = new Race(track, { grid: [{ isPlayer: true, team: 'A', vehicle: 'formA' }, { remote: true, friend: true, team: 'B' }, { team: 'C', skill: .8 }], mode: 'race', laps, clock: () => race.time });
   race.startAt(0, 5); race.time = 5;
   net.attach(race);
   race.substep(SUBSTEP, idle);
@@ -125,6 +125,24 @@ test('positions: no time stamps from the future, nothing off the map, no impossi
   assert.equal(race.entries[2].net ?? null, null);
   // not a buffer at all
   net._fastIn(null, 1); net._fastIn('x'.repeat(80), 1);
+});
+
+test('position packets preserve Monaco hairpin steering and the standard steering scale elsewhere', () => {
+  for (const track of [T, buildTrack(TRACKS.find(t => t.id === 'monaco'))]) {
+    const { net, race, e } = hosted(5, track);
+    const lock = track.def.steerLock ?? .3;
+    for (const delta of [-lock, .2, lock]) {
+      race.time += 1 / 30;
+      race.player.body.delta = delta;
+      const packet = new Uint8Array(37);
+      packet[0] = net.seq;
+      const record = new DataView(packet.buffer, 1);
+      net._pack(race.player, e.id, record);
+      if (track === T) assert.equal(record.getInt8(26), Math.round(delta * 300));
+      net._fastIn(packet.buffer, 1);
+      assert.ok(Math.abs(e.net.delta - delta) < .002, track.id + ' steering ' + delta);
+    }
+  }
 });
 
 test('a car that arrives from further than it could have driven cannot be hit for a moment', () => {

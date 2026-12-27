@@ -51,8 +51,8 @@
   .tinfo .textBtn { margin-top: 6px; }
   #menu #practice { margin: 10px 16px 0 0; padding: 9px 14px; border: 0; border-radius: 5px; background: #ffcf32; color: #101114; font-size: 15px; font-weight: 700; }
   #menu #practice:hover { background: #ffe17c; }
-  .tracks { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; overflow-x: auto; gap: 4px; margin-top: 20px; }
-  #menu .tcard { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 51px; padding: 8px 2px 9px; background: none; border: 0; border-top: 4px solid transparent; opacity: .72; transition: opacity .15s; }
+  .tracks { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; overflow-x: auto; gap: 2px; margin-top: 20px; }
+  #menu .tcard { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 48px; padding: 8px 2px 9px; background: none; border: 0; border-top: 4px solid transparent; opacity: .72; transition: opacity .15s; }
   #menu .tcard[data-id="indianapolis"] { min-width: 70px; }
   .tcard small { color: #ffda60; font-size: 11px; font-weight: 700; }
   #menu .tcard:hover { opacity: 1; }
@@ -120,6 +120,9 @@
   @media (max-height: 800px) and (min-width: 861px) {
     .venue { padding-top: 18px; padding-bottom: 10px; } .garage { padding-top: 14px; padding-bottom: 16px; }
     .tinfo h2 { font-size: clamp(46px, 6vw, 84px); } .tracks { margin-top: 12px; } #setupBtn { margin-top: 12px; } #menu #go { padding: 12px 20px; font-size: 28px; }
+  }
+  @media (min-width: 861px) and (max-width: 1399px) {
+    .tracks { margin-inline: -20px; }
   }
   @media (max-width: 860px) {
     #menu { display: block; }
@@ -1060,7 +1063,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=75');
+      await import('./src/main.js?v=76');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

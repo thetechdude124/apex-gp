@@ -84,11 +84,14 @@ export function roomVehicle(requested, hostVehicle, fieldType) {
   return fieldType === 'single' && VEHICLES[car].classId !== VEHICLES[host].classId ? host : car;
 }
 
-export function carParams(vehicle = 'formA', setup = 'balanced', human = false) {
+export function carParams(vehicle = 'formA', setup = 'balanced', human = false, steerLock) {
   const id = vehicleId(vehicle);
   const preset = Object.hasOwn(SETUPS, setup) ? setup : 'balanced';
   const p = { ...CAR, ...VEHICLES[id].params, downforce: preset, profileKey: id + '/' + preset };
   p.L = p.a + p.b;
+  // The Fairmont hairpin needs more rack travel, even at walking speed.
+  // Only change the mechanical stop. Steering at speed is still grip-limited.
+  if (steerLock != null) p.steerMax = steerLock;
   p.ClA *= SETUPS[preset].lift;
   p.CdA *= SETUPS[preset].drag;
   if (human) {

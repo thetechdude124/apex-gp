@@ -23,7 +23,23 @@ export function buildFlagPanels(root, T) {
   const post = new THREE.MeshStandardMaterial({ color: 0x70767c, metalness: 0.6, roughness: 0.45 });
   const face = new THREE.PlaneGeometry(1.5, 1.12), box = new THREE.BoxGeometry(1.7, 1.32, 0.16), leg = new THREE.CylinderGeometry(0.06, 0.06, 2.3, 6);
   const panels = [];
-  for (let k = 0; k < n; k++) {
+  function panel(i, g, height) {
+    const b = new THREE.Mesh(box, frame); b.position.y = height; b.castShadow = true;
+    const mat = new THREE.MeshBasicMaterial({ map: plain, color: 0x060606, toneMapped: false });
+    const f = new THREE.Mesh(face, mat); f.position.set(0, height, 0.085);
+    g.add(b, f);
+    root.add(g);
+    panels.push({ i, mat, was: '' });
+  }
+  // Street circuits can suspend the panels on the marshal-post brackets.
+  if (root.userData.flagMounts) {
+    for (const { i, centre, yaw } of root.userData.flagMounts) {
+      const g = new THREE.Group();
+      g.position.set(...centre);
+      g.rotation.y = yaw;
+      panel(i, g, 0);
+    }
+  } else for (let k = 0; k < n; k++) {
     const i = Math.round(((k + 0.35) / n) * T.N) % T.N;
     // on the driver's left unless the pit complex is there; just in front of the barrier
     let s = P && P.zone[i] && P.side === 1 ? -1 : 1;
@@ -39,13 +55,9 @@ export function buildFlagPanels(root, T) {
     const g = new THREE.Group();
     g.position.copy(at(0));
     g.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2 - s * 0.35; // turned a little toward the road
-    const b = new THREE.Mesh(box, frame); b.position.y = 2.9; b.castShadow = true;
     const l = new THREE.Mesh(leg, post); l.position.y = 1.15;
-    const mat = new THREE.MeshBasicMaterial({ map: plain, color: 0x060606, toneMapped: false });
-    const f = new THREE.Mesh(face, mat); f.position.set(0, 2.9, 0.085); // (faces the cars coming toward it)
-    g.add(b, l, f);
-    root.add(g);
-    panels.push({ i, mat, was: '' });
+    g.add(l);
+    panel(i, g, 2.9);
   }
   return {
     update(race, now) {

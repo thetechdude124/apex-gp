@@ -18,6 +18,7 @@ import { Race } from './sim/race.js';
 import { AIDriver } from './sim/ai.js';
 import { COMPOUNDS, tyreGrip } from './sim/physics.js';
 import { buildWorld } from './render/world.js';
+import { streetCameras, keepStreetView } from './render/monaco/cameras.js';
 import { chunkForCulling, setChunking } from './render/chunks.js';
 import { mergeStatic, mergeCheck, setMerged } from './render/merge.js';
 import { buildPitLane, buildDrsMarkers, wheelSwap, jackLift, STAGGER } from './render/pitlane.js';
@@ -416,7 +417,7 @@ let resultsShown = 0, resultsFrozen = false;
 let lastGear = 1;
 let camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camVel = new THREE.Vector3();
 let shake = 0;
-let tvSpots = [];
+let tvSpots = [], streetCamera = null;
 let trialGhost = null, trialRec = [], bestRec = null, recordRec = null, onlineTrial = null;
 // Distance-based rendering also applies to the ghost, which has no race entry.
 const rivalCars = [];
@@ -728,7 +729,7 @@ function driverProfile() {
 // Beginner: four matching turns with solo practice.
 // Novice: wide, few corners, room for error. Amateur: more corners and some blind or technical ones.
 // Hard: long, fast, narrow or unforgiving.
-const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur', daytona: 'Hard', indianapolis: 'Amateur' };
+const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur', daytona: 'Hard', indianapolis: 'Amateur', monaco: 'Hard' };
 const trackLevel = (id) => TRACK_LEVEL[id] || 'Amateur';
 
 // the credits line on the menu, and the key chips shown while driving (always the current bindings)
@@ -743,8 +744,8 @@ function renderHelp() {
     $('showroom').hidden = true;
   }
   $('helpkeys').innerHTML = 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0).'
-    + (platform.active ? ' Daytona © OpenStreetMap contributors (ODbL 1.0).'
-      : ' Daytona © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors (ODbL 1.0)</a>.')
+    + (platform.active ? ' Daytona and Monaco map data © OpenStreetMap contributors (ODbL 1.0).'
+      : ' Daytona and Monaco map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors (ODbL 1.0)</a>.')
     // (on a games site the page may not open other pages, and the licence file is not part of that upload)
     + (platform.active ? '' : ' <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a> · <a href="./sound/" style="color:inherit">Engine lab</a>')
     + (buildNote ? `<br><b>${esc(buildNote)}</b>` : '');
@@ -1126,7 +1127,8 @@ function startSession(s, inspectionPose) {
     $('radio').style.setProperty('--team', player.color || '#35b6ff');
     const prof = race.profileFor(1.0).I.v;
     lineGrip = 1; drsWas = '';
-    world = buildWorld(scene, renderer, T, { conditions: race, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide(), gridSize: isQuali ? s.field.length + 1 : race.entries.length });
+    const teams = race.boxTeams.map(n => TEAMS.find(t => t.name === n));
+    world = buildWorld(scene, renderer, T, { teams, conditions: race, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide(), gridSize: isQuali ? s.field.length + 1 : race.entries.length });
     if (fxOff.has('merge')) {
       // ?fx=merge: static scenery joined into one mesh per material, then cut into a few large pieces a
       // camera can cull (?fx=merge,nosplit: joined only). Measured on an M2 Pro it takes a third of the
@@ -1135,7 +1137,7 @@ function startSession(s, inspectionPose) {
       window.__merge = mergeStatic(world.root, { free: !FXQ.get('bench') });
       if (!fxOff.has('nosplit')) window.__merge.pieces = chunkForCulling(world.root, { only: (m) => m.userData.merged, trisPerPiece: +FXQ.get('piece') || 12000, minTris: 16000, minCell: 150 }).pieces;
     }
-    pitFx = buildPitLane(world.root, T, { teams: race.boxTeams.map((n) => TEAMS.find((t) => t.name === n)), pitLimit: race.pitLimit, night: race.forecast.hasNight, box: player.box });
+    pitFx = buildPitLane(world.root, T, { teams, pitLimit: race.pitLimit, night: race.forecast.hasNight, box: player.box });
     buildDrsMarkers(world.root, T);
     flagFx = buildFlagPanels(world.root, T);
     if (fxOff.has('chunk')) window.__chunks = chunkForCulling(world.root); // ?fx=chunk: cut site-wide meshes into pieces a camera can cull (no gain measured on an M2; meant for trying on a weak GPU)
@@ -1194,7 +1196,8 @@ function startSession(s, inspectionPose) {
     }
     // TV camera spots
     tvSpots = [];
-    for (let i = 0; i < T.N; i += Math.round(220 / T.ds)) {
+    streetCamera = T.id === 'monaco' ? streetCameras(T) : null;
+    if (!streetCamera) for (let i = 0; i < T.N; i += Math.round(220 / T.ds)) {
       let side = (i / Math.round(220 / T.ds)) % 2 ? 1 : -1;
       if (T.pit.zone[i]) side = -T.pit.side; // never from behind the pit building
       const wall = side === 1 ? T.wallL[i] : T.wallR[i];
@@ -1577,6 +1580,7 @@ function updateCamera(dt) {
     const r = 9 + introT * 1.5;
     camera.position.set(m.position.x + Math.cos(a) * r, m.position.y + 2.2 + introT * 0.5, m.position.z + Math.sin(a) * r);
     if (pc.tilt) camera.position.y += Math.max(0, -r * (roadUp.x * Math.cos(a) + roadUp.z * Math.sin(a)) / roadUp.y);
+    if (T.id === 'monaco') keepStreetView(T, player, camera.position);
     camera.lookAt(m.position.x, m.position.y + 0.5, m.position.z);
     camera.fov = 50; camera.updateProjectionMatrix();
     snapCamera();
@@ -1586,7 +1590,7 @@ function updateCamera(dt) {
   {
     const p = player.pit;
     if (p?.assisted && p.stop && (p.phase === 'stop' || (!p.serviced && p.box - p.r < 16) || (p.serviced && p.r - p.box < 5))) {
-      const i = player.idx, sd = -T.pit.side;
+      const i = player.idx, sd = -(T.pit.boxSide ?? T.pit.side);
       const want = m.position.clone().addScaledVector(fwd, 6.6).add(new THREE.Vector3(T.nx[i] * sd * 5.0, 2.3, -T.ny[i] * sd * 5.0));
       if (!pitCam) { pitCam = true; camPos.copy(camera.position); camLook.copy(m.position); }
       camPos.lerp(want, 1 - Math.exp(-dt * 3.2));
@@ -1639,6 +1643,7 @@ function updateCamera(dt) {
     // look down the road ahead of the car, low, so the track surface fills the lower half of the view
     camLook.copy(m.position).addScaledVector(facing, (far ? 10 : 9) * sign).addScaledVector(roadUp, far ? 0.6 : 0.45);
     camera.position.copy(camPos);
+    if (T.id === 'monaco') keepStreetView(T, player, camera.position);
     camera.lookAt(camLook);
   } else if (mode === 'TV POD' || mode === 'COCKPIT') {
     // rigidly mounted on the car: TV pod sits on top of the airbox, cockpit is the driver's eye
@@ -1703,7 +1708,7 @@ function updateCamera(dt) {
     // Interpolating from the broadcast lens temporarily crops both monitors.
     if ((instruments?.cadillac || instruments?.vantage || instruments?.evo) && Math.abs(camera.fov - fov) > 5) camera.fov = fov;
   } else if (mode === 'TRACKSIDE') {
-    let best = tvSpots[0], bd = 1e9;
+    let best = streetCamera ? streetCamera(player) : tvSpots[0], bd = 1e9;
     for (const s of tvSpots) {
       let di = player.idx - s.i;
       if (di < -T.N / 2) di += T.N; if (di > T.N / 2) di -= T.N;
@@ -1712,10 +1717,13 @@ function updateCamera(dt) {
     }
     if (best !== tvSpot) { tvSpot = best; lastCamDist = null; } // (a cut to the next camera is not the car moving: no Doppler jump)
     camera.position.copy(best.p);
-    camLook.lerp(m.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 1 - Math.exp(-dt * 12));
+    // From a pole inside the fence even a few metres of tracking lag
+    // can put the whole car out of frame at the closest pass.
+    camLook.lerp(m.position.clone().add(new THREE.Vector3(0, 0.6, 0)), streetCamera ? 1 : 1 - Math.exp(-dt * 12));
     camera.lookAt(camLook);
     const dist = best.p.distanceTo(m.position);
-    fov = clamp(2 * Math.atan(14 / dist) * 57.3, 6, 55);
+    fov = clamp(2 * Math.atan(14 / dist) * 57.3, 6, streetCamera ? 72 : 55);
+    if (streetCamera) camera.fov = fov;
   }
   // vibration: kerbs, anti-cut sausage jolts and impacts (smooth, decaying), plus a whisper at very high speed
   const maxKBump = Math.max((player.surfF?.kerb ? player.surfF.bump : 0), (player.surfR?.kerb ? player.surfR.bump : 0));

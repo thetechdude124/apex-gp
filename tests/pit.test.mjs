@@ -279,14 +279,16 @@ test('a tap at the box cue and a manual brake press work on both sides, in every
     }
     if (r > P.lim0) race.enterPit(e, r, P.lat(r));
     const filter = new InputFilter();
+    // Monaco's garages are between the racing surface and the fast lane.
+    const boxSide = P.boxSide ?? P.side;
     let tapAt, brakeAt, linedUp = false;
     for (let i = 0; i < 6 * 60 && e.pit?.phase !== 'stop'; i++) {
       // React to each HUD prompt after 200 ms at 60 frames per second.
       const action = pitSignal(race, e)?.[1];
-      if (action === (P.side > 0 ? 'TAP LEFT' : 'TAP RIGHT')) tapAt ??= i + 12;
+      if (action === (boxSide > 0 ? 'TAP LEFT' : 'TAP RIGHT')) tapAt ??= i + 12;
       if (action === 'LINING UP') linedUp = true;
       if (action === 'BRAKE') brakeAt ??= i + 12;
-      const steer = i === tapAt ? P.side : 0;
+      const steer = i === tapAt ? boxSide : 0;
       const brk = i >= brakeAt ? 1 : 0;
       const cmd = filter.update(1 / 60, { steer, thr: 1 - brk, brk }, b);
       race.update(1 / 60, { ...cmd, rawBrake: brk, rawThrottle: 1 - brk });

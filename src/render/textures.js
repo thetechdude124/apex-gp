@@ -1,10 +1,10 @@
 // Procedural canvas textures: no external assets needed.
 import * as THREE from 'three';
 
-function canvas(w, h) {
+function canvas(w, h, options) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
+  return [c, c.getContext('2d', options)];
 }
 
 // value noise (tileable)
@@ -74,7 +74,7 @@ export function asphalt() {
   const cv = cached('asphalt', () => {
     const S = 1024;
     const n = makeNoise(S, 5, 7);
-    const [c, g] = canvas(S, S);
+    const [c, g] = canvas(S, S, { willReadFrequently: true });
     const img = g.createImageData(S, S);
     let seed = 3;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

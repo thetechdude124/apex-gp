@@ -3,7 +3,7 @@ import { project } from './trackgen.js';
 // A stepped heading on a 31° slope would visibly pitch the cockpit at
 // every sample. Interpolate the tangent on the same segment as the pose.
 export function roadHeading(T, e) {
-  if (e.bypassU != null) return Math.atan2(e.pr.ty, e.pr.tx);
+  if (e.bypassU != null || (e.exitLane && T.pit.projectExit)) return Math.atan2(e.pr.ty, e.pr.tx);
   const i = e.idx;
   if (!T.bankHeight) return Math.atan2(T.ty[i], T.tx[i]);
   const j = (i + 1) % T.N, f = e.frac;

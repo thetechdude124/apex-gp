@@ -297,6 +297,8 @@ export class Net {
     if (!this.role || !this.go || (!this.isHost && !this.link)) return; // the room closed while the circuit was loading
     this.race = race;
     const n = race.entries.length, T = race.T;
+    // Keep the signed byte's existing scale unless a circuit needs more lock (Monaco).
+    this.steerScale = T.def?.steerLock > 127 / 300 ? 127 / T.def.steerLock : 300;
     this.latest = new Array(n).fill(null); this.latestT = new Float64Array(n).fill(-1);
     this.slow = new Array(n).fill(null); this.kin = new Array(n).fill(null);
     this.fastT = 0; this.slowT = 0;
@@ -393,7 +395,7 @@ export class Net {
     dv.setInt16(18, clamp(Math.round(wx * 100), -32767, 32767), true); dv.setInt16(20, clamp(Math.round(wy * 100), -32767, 32767), true);
     dv.setInt16(22, clamp(Math.round(b.r * 2000), -32767, 32767), true);
     dv.setInt8(24, clamp(Math.round(kin.ax * 2), -127, 127)); dv.setInt8(25, clamp(Math.round(kin.ay * 2), -127, 127));
-    dv.setInt8(26, clamp(Math.round(b.delta * 300), -127, 127));
+    dv.setInt8(26, clamp(Math.round(b.delta * this.steerScale), -127, 127));
     dv.setUint8(27, clamp(Math.round(b.rpm / 60), 0, 255));
     dv.setUint8(28, clamp(b.gear | 0, 0, 15) | (Math.round(clamp(inp.throttle || 0, 0, 1) * 15) << 4));
     dv.setUint8(29, Math.round(clamp(inp.brake || 0, 0, 1) * 15) | (Math.round(clamp(b.slideF || 0, 0, 1) * 3) << 4) | (Math.round(clamp(b.slideR || 0, 0, 1) * 3) << 6));
@@ -428,7 +430,7 @@ export class Net {
       this.latestT[i] = t;
       race.netState(e, {
         t, X, Y, psi: dv.getInt16(o + 16, true) / 1e4, wx, wy,
-        r: dv.getInt16(o + 22, true) / 2000, ax: dv.getInt8(o + 24) / 2, ay: dv.getInt8(o + 25) / 2, delta: dv.getInt8(o + 26) / 300,
+        r: dv.getInt16(o + 22, true) / 2000, ax: dv.getInt8(o + 24) / 2, ay: dv.getInt8(o + 25) / 2, delta: dv.getInt8(o + 26) / this.steerScale,
         rpm: u8[o + 27] * 60, gear: g & 15, input: { throttle: (g >> 4) / 15, brake: (h & 15) / 15, steer: 0 },
         slideF: ((h >> 4) & 3) / 3, slideR: ((h >> 6) & 3) / 3,
         drs: !!(f1 & 1), lockF: !!(f1 & 2), spinR: !!(f1 & 4), harvest: !!(f1 & 8), deploying: !!(f1 & 16), compound: CODES[(f1 >> 5) & 3],

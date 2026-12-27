@@ -204,9 +204,9 @@ export function wheelSwap(f) {
 
 export function buildPitLane(root, T, opts = {}) {
   const teams = opts.teams || [], limited = opts.pitLimit !== false;
-  // Valles builds the pit signals and signs with its own venue.
+  // Valles and Monaco build the pit signals and signs with their own venues.
   if (T.id === 'daytona') daytonaPits(root, T, limited, opts.night, teams);
-  else if (T.id !== 'valles') {
+  else if (T.id !== 'valles' && T.id !== 'monaco') {
     buildPitStructures(root, T, teams, limited);
     buildPitGantries(root, T, limited);
   }
@@ -596,7 +596,7 @@ function buildBoxGuide(root, T, box, arrow, limited) {
   sign.scale.set(3.3, 1.1, 1);
   const light = new THREE.Mesh(new THREE.SphereGeometry(.26, 16, 10),
     new THREE.MeshBasicMaterial({ toneMapped: false }));
-  const post = P.lanePos(mark + 6.5, P.boxD - P.laneD - 1.6);
+  const post = P.lanePos(mark + 6.5, P.boxD - P.laneD - 1.6 * P.side * (P.boxSide ?? P.side));
   sign.position.set(post.x, post.h + 3.2, -post.y);
   light.position.copy(sign.position); light.position.y -= .92;
   boxGuide.add(sign, light);
@@ -665,7 +665,7 @@ function buildPitCrewAndGuide(root, T, teams) {
     const bandG = new THREE.TorusGeometry(0.27, 0.022, 6, 28);
     const bandMats = new Map();
     const band = (hex) => { if (!bandMats.has(hex)) bandMats.set(hex, new THREE.MeshBasicMaterial({ color: hex })); return bandMats.get(hex); };
-    const zs = side === 1 ? -1 : 1; // local z of the garage side (three -z is sim left)
+    const zs = -(P.boxSide ?? side); // local z of the garage side (three -z is sim left)
     const WHEELS = [[FRONT_X, 0.8], [FRONT_X, -0.8], [REAR_X, 0.78], [REAR_X, -0.78]];
     P.boxes.forEach((rb, k) => {
       // Race assigns boxes consecutively. Leave the unused garages in
@@ -743,7 +743,7 @@ function buildPitCrewAndGuide(root, T, teams) {
 // DRS: boards at the detection and activation points, a line across the road at detection
 // and big letters painted on the asphalt where the zone starts.
 export function buildDrsMarkers(root, T) {
-  if (T.id === 'valles') return;
+  if (T.id === 'valles' || T.id === 'monaco') return;
   const N = T.N, w2 = T.width / 2, P = T.pit;
   if (T.edges) {
     // Keep the escape roads clear. The physical DRS boards are at the

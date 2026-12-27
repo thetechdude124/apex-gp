@@ -1,5 +1,5 @@
 // Geometry and braking references shared by the simulation, pit markings and HUD.
-// r runs along the pit route, lat increases towards the garages on either side.
+// r runs along the pit route, lat increases away from the main straight.
 import { G, brakingDecel, tyreGrip } from './physics.js';
 
 export const TURN_IN = 28;
@@ -25,9 +25,10 @@ export function boxOffset(P, distance) {
 // arrows. Steer away to take back the wheel. The driver still has to brake.
 export function manualBoxInput(P, e, input) {
   const p = e.pit, b = e.body, db = p.box - p.r;
-  if (!p.stop || p.serviced || input.keySteer == null || input.keySteer === -P.side ||
+  const side = P.boxSide ?? P.side;
+  if (!p.stop || p.serviced || input.keySteer == null || input.keySteer === -side ||
       db > BOX_CUE || db < -BOX_LENGTH || b.gear < 1 || b.vx < 0) p.align = false;
-  else if (input.keySteer === P.side && db > BOX_LENGTH) p.align = true;
+  else if (input.keySteer === side && db > BOX_LENGTH) p.align = true;
   if (!p.align) return input;
 
   // Aim a few metres ahead, continuing straight through the yellow mark

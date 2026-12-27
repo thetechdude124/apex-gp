@@ -155,7 +155,7 @@ export function pitSignal(race, e) {
   }
   if (p?.serviced) {
     if (p.greenAt != null && (p.t - p.greenAt < 2 || p.r - p.box < 4)) {
-      const merge = P.side > 0 ? 'RIGHT' : 'LEFT';
+      const merge = (P.boxSide ?? P.side) > 0 ? 'RIGHT' : 'LEFT';
       return ['green', 'GO', p.assisted ? 'PIT ASSIST ON' : `REJOIN ${merge} WHEN CLEAR`];
     }
     return null;
@@ -183,7 +183,7 @@ export function pitSignal(race, e) {
   }
   const cue = keyboard ? BOX_CUE : TURN_IN;
   const action = p?.align ? 'LINING UP' : db > cue ? `TURN IN ${Math.ceil(db - cue)} M`
-    : Math.abs(toBox) < .9 ? 'STRAIGHTEN' : keyboard && toBox * P.side > 0 ? `TAP ${turn}` : `TURN ${turn}`;
+    : Math.abs(toBox) < .9 ? 'STRAIGHTEN' : keyboard && toBox * (P.boxSide ?? P.side) > 0 ? `TAP ${turn}` : `TURN ${turn}`;
   return ['blue', action, `BOX ${e.box + 1} · BRAKE IN ${Math.ceil(brake)} M`];
 }
 

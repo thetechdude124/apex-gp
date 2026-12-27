@@ -123,7 +123,7 @@ export class Race {
     const step = gridStep(n);
     opts.grid.forEach((g, k) => {
       const vehicle = vehicleId(g.vehicle);
-      const body = new CarBody(carParams(vehicle, g.setup?.downforce, g.isPlayer || g.friend));
+      const body = new CarBody(carParams(vehicle, g.setup?.downforce, g.isPlayer || g.friend, T.def.steerLock));
       if (g.isPlayer) body.diff = diffPercent(g.setup?.diff ?? D.diff);
       body.compound = this.wet ? 'W' : (COMPOUNDS[g.compound] && g.compound !== 'W' ? g.compound : 'M');
       body.gripMul = COMPOUNDS[body.compound].mu;
@@ -157,7 +157,7 @@ export class Race {
       // A qualifying lap starts as a flying lap would arrive: on the racing line, pointing along it, at the
       // speed a full lap carries there, and from a straight piece of road so the first input is not a save.
       const flying = !!opts.qualifying;
-      if (flying) back = this.flyingStart(back);
+      if (flying) back = this.flyingStart(T.def.qualifyingRollBack ?? back);
       e.gridS = runUp && T.def.trialStartMetres != null ? T.def.trialStartMetres : T.length - back;
       const gi = Math.round(e.gridS / T.ds) % T.N;
       const side = runUp || flying ? T.rl.alpha[gi]
@@ -261,8 +261,8 @@ export class Race {
     if (P.exitLine) {
       const line = P.exitLine();
       // Track geometry is cached across races with different rules.
-      const { alpha, x, y, ds, kappa } = line;
-      this._exitLine = this.pitLimit ? line : { alpha, x, y, ds, kappa };
+      const { alpha, x, y, h, ds, kappa } = line;
+      this._exitLine = this.pitLimit ? line : { alpha, x, y, h, ds, kappa };
     } else {
       // Keep the exit guide on the pit side of the wall until the merge.
       const offsets = T.rl.alpha.slice();
@@ -464,7 +464,15 @@ export class Race {
   updateTrackPos(e) {
     const T = this.T, b = e.body;
     let pr = project(T, b.X, b.Y, e.idx);
-    if (T.pit.bypass && (e.isPlayer || e.friend)) {
+    if (e.remote && e.net && T.pit.remoteLane) {
+      const lane = T.pit.remoteLane(b, T.pit.rel(e.net.idx * T.ds));
+      e.bypassU = lane?.u;
+      e.exitLane = !!lane && lane.u == null;
+      if (lane) pr = lane;
+    } else if (e.exitLane && T.pit.projectExit) {
+      // At Sainte Dévote the pit exit has its own alignment and elevation.
+      pr = T.pit.projectExit(b, e.s, pr);
+    } else if (T.pit.bypass && (e.isPlayer || e.friend)) {
       const lane = e.pit || e.autopilot ? null : T.pit.bypass.project(b.X, b.Y, pr, e.bypassU);
       e.bypassU = lane?.u;
       if (lane) pr = lane;
@@ -696,6 +704,7 @@ export class Race {
     // over the lane speed at the line: see entryRef (a car never seen in the approach is measured from here)
     const ref = !this.pitLimit || !e.isPlayer || e.autopilot || r >= P.lim1 || !overPitLimit(P, v) ? null : e.entryRef ?? this.entryRef(e, 0, v);
     e.entryRef = null;
+    if (P.projectExit) e.bypassU = null;
     if (assisted) e.input = IDLE;
     e.pit = { phase: 'in', assisted, driveThrough, r, r0: r, off: entry?.off ?? dl - P.lat(r),
       blend: r >= P.lim0 ? 24 : Math.max(12, Math.min(70, P.nose0 - 6 - r)), v, box, stop, serviced: !stop,
@@ -755,7 +764,7 @@ export class Race {
   leaveGarage(downforce) {
     if (!this.inGarage || !Object.hasOwn(SETUPS, downforce)) return false;
     const e = this.player;
-    e.body.p = carParams(e.vehicle, downforce, true);
+    e.body.p = carParams(e.vehicle, downforce, true, this.T.def.steerLock);
     e.pit.awaitingSetup = false;
     e.pit.brakeHeld = false; // pedals can be released while using the garage
     return true;
@@ -1305,7 +1314,9 @@ export class Race {
     if (c.phase === 'restart') {
       if (c.pitting) {
         c.v = Math.max(P.speed, c.v - 9 * dt); c.r += c.v * dt;
-        const off = c.off * (1 - sm01((c.r - c.r0) / 60));
+        // Finish crossing the fork before the safety car reaches the divider.
+        const blend = P.projectExit ? Math.max(2, P.nose0 - c.r0 - 4) : 60;
+        const off = c.off * (1 - sm01((c.r - c.r0) / blend));
         pose(P.lanePos(c.r, off, a), P.lanePos(c.r + 1, off, b));
         if (c.r > P.nose0 + 80) { c.pitting = false; c.vis = false; }
       }
@@ -1835,7 +1846,11 @@ export class Race {
     if (!e.remote) return;
     e.remote = false; e.net = null; e.friend = false;
     if (e.driveThroughDue) e.pitReq = true;
-    if (e.pit) { e.pit = null; this.recover(e); }
+    // The player can leave while still driving a separate approach or
+    // release lane. The AI cannot pick up its racing line across the wall.
+    if (e.pit || this.T.pit.remoteLane && (e.bypassU != null || e.exitLane)) {
+      e.pit = null; this.recover(e);
+    }
     e.ai = new AIDriver(e, this, params);
   }
 

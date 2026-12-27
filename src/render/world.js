@@ -1,4 +1,5 @@
 import { buildDaytona, florida } from './daytona/road.js';
+import { buildMonaco } from './monaco/index.js';
 import { buildArdennesRoad, valleySample } from './ardennes/road.js';
 import { buildValles } from './valles/index.js';
 import { vallesNight } from './valles/lighting.js';
@@ -77,6 +78,7 @@ function vnoise(x, y) {
 function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s += a * vnoise(x * f, y * f); a *= 0.5; f *= 2.03; } return s; }
 
 const SCENERY = {
+  monaco: { day: { elev: 53, az: 140, hemi: .82, env: 1.32, cover: .19, fogD: .00047 } },
   waldring, daytona: florida,
   indianapolis: indyScenery,
   meadow: { grass: [91, 131, 60], dry: .18, terrain: [92, 124, 64], hills: 24, kinds: ['oak', 'beech', 'oak', 'pine'], count: 3500, sea: false, town: false, fields: .7 },
@@ -117,7 +119,8 @@ export function buildWorld(scene, renderer, T, opts) {
   const atmo = buildAtmosphere(scene, renderer, { time: activeTime, sandy: !!sc.sandy, floodlit: !!night.floodlit });
   const { sun, hemi, sky, envRT } = atmo;
   const prof = opts.profile;
-  const surfaces = T.id === 'valles' ? buildValles(root, T, opts.pitLimit, hasNight, opts.gridSize)
+  const surfaces = T.id === 'monaco' ? buildMonaco(root, T, opts, hasNight)
+    : T.id === 'valles' ? buildValles(root, T, opts.pitLimit, hasNight, opts.gridSize)
     : buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aerodrome);
 
   // start gantry with lights
@@ -126,8 +129,8 @@ export function buildWorld(scene, renderer, T, opts) {
     const i = 0;
     gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
     gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
-    // dressGantry supplies the truss and uprights at Ardennes and Monza.
-    if (!T.ardennes && T.id !== 'monza' && T.id !== 'daytona' && sc !== indyScenery) {
+    // These venues supply their own truss and uprights.
+    if (!T.ardennes && T.id !== 'monza' && T.id !== 'monaco' && T.id !== 'daytona' && sc !== indyScenery) {
       const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
       for (const s of [-1, 1]) {
         const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
@@ -193,10 +196,11 @@ export function buildWorld(scene, renderer, T, opts) {
         const react = Math.round((v * 0.3) / T.ds);
         for (let k = 0; k < COUNT; k++) {
           const j = (base + k * STEP) % N, j2 = (j + 1) % N;
-          pp.set(path.x[j], T.h[j] + camberY(T, j, path.alpha[j]) + 0.045, -path.y[j]);
+          // An independent pit exit can climb at a different rate from the lap.
+          pp.set(path.x[j], (path.h ?? T.h)[j] + camberY(T, j, path.alpha[j]) + 0.045, -path.y[j]);
           const bank = T.bankAngle?.(j, path.alpha[j]) ?? T.camber[j];
           const grade = T.bankHeight
-            ? (T.h[j2] + camberY(T, j2, path.alpha[j2]) - pp.y + .045) / path.ds[j] : T.grade[j];
+            ? (T.h[j2] + camberY(T, j2, path.alpha[j2]) - pp.y + .045) / path.ds[j] : path.h ? (path.h[j2] - path.h[j]) / path.ds[j] : T.grade[j];
           ee.set(bank, Math.atan2(path.y[j2] - path.y[j], path.x[j2] - path.x[j]), Math.atan(grade));
           const fade = k > COUNT - 16 ? (COUNT - k) / 16 : 1;
           ss.set(0.95 * fade + 0.001, 1, 0.72 * fade + 0.001);
