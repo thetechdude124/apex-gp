@@ -63,6 +63,31 @@ test('the rolling handover gives way to the live objective, which clears on retu
   assert.equal(els.momentGoal.innerHTML, '');
 });
 
+test('Meadow practice teaches one control at a time and steps aside after the first lap', () => {
+  const track = buildTrack(TRACKS.find(t => t.id === 'meadow'));
+  const race = new Race(track, { mode: 'trial', practice: true, grid: [{ isPlayer: true, vehicle: 'formA' }] });
+  const e = race.player;
+  const { hud, pit } = shown(race, e);
+  assert.match(pit, /W .*accelerate/);
+  assert.doesNotMatch(pit, /PIT ENTRY/);
+  assert.equal(els.drs.hidden, true);
+  e.lap = 1;
+  function advice(s, d = 0) {
+    race.place(e, s, d, 40);
+    hud.update(race, e, 1 / 60);
+    return els.pitbox.innerHTML;
+  }
+  for (const [i, start] of track.def.turns.entries()) {
+    assert.match(advice(start), new RegExp(`TURN ${i + 1} OF 4.*RIGHT.*D /`));
+    assert.match(advice(start + track.def.arcLength), /STRAIGHT/);
+  }
+  assert.match(advice(300, 15), /reset your car/);
+  e.lap = 2;
+  assert.equal(advice(300), '');
+  e.pitReq = true;
+  assert.match(advice(300), /PIT ENTRY/);
+});
+
 test('a one or two lap race never tells the player a stop is required', () => {
   for (const laps of [1, 2]) {
     const { race, e } = session({ laps });

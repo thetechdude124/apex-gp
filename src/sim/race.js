@@ -50,6 +50,7 @@ export class Race {
     this.mode = opts.mode ?? 'race'; // 'race' | 'trial'
     // One-shot qualifying also runs on an empty track with a rolling start.
     this.isTimeTrial = this.mode === 'trial' && !opts.qualifying;
+    this.practiceKmh = this.isTimeTrial && opts.practice ? (T.def.practiceKmh ?? 0) : 0;
     if (this.isTimeTrial) this.trialLaps = [];
     this.time = 0;
     this.raceTime = 0;
@@ -161,7 +162,7 @@ export class Race {
       const side = runUp || flying ? T.rl.alpha[gi]
         : rolling ? 0 : (k % 2 === 0 ? 1 : -1) * 2.7 * this.poleSide();
       e.gridD = side;
-      let v0 = rolling ? (opts.rollV ?? (runUp && this.wet ? 34 : 40)) : 0, yaw = 0;
+      let v0 = rolling && !this.practiceKmh ? (opts.rollV ?? (runUp && this.wet ? 34 : 40)) : 0, yaw = 0;
       if (flying) {
         const pv = computeProfile(T, T.rl, body.p, 0.93, this.wet ? 0.8 : 1, 0.6).v;
         v0 = pv[gi];
@@ -441,7 +442,7 @@ export class Race {
     // put the car back on the racing line, ghosted for a moment
     // (never over the start line: place() does no timing, so the lap just driven would not be counted)
     const T = this.T, i = Math.min(e.idx + 2, T.N - 1);
-    this.place(e, i * T.ds, T.rl.alpha[i], 12);
+    this.place(e, i * T.ds, T.rl.alpha[i], this.practiceKmh ? 0 : 12);
     e.ghost = 3;
   }
 
@@ -778,13 +779,14 @@ export class Race {
     // (the limiter clamps to its speed: it is only given a car that is already down to the lane speed)
     const limited = e.pit ? e.pit.limiter && !overPitLimit(T.pit, vNow) :
       e.isPlayer && this.pitLimit && !overPitLimit(T.pit, vNow) && this.pitEntryDistance(e) != null;
+    const speedLimit = limited ? (e.pit?.owed > 0 ? e.pit.cap : T.pit.speed) : this.practiceKmh / 3.6;
     // The road's slope seen from the car: along its own x axis and (as a roll angle) across it. Both the
     // gradient and the banking turn with the car, so a car sideways on a hill is pulled along its y axis.
     const sh = Math.sin(herr), ch = Math.cos(herr), tc = e.camber ? Math.tan(e.camber) : 0;
     const throttle = b.step(dt, inp, {
       front: e.surfF, rear: e.surfR,
       grade: e.grade * ch + tc * sh,
-      speedLimit: limited ? (e.pit?.owed > 0 ? e.pit.cap : T.pit.speed) : 0,
+      speedLimit,
       pit: !!e.pit, verticalCurve: e.pit ? 0 : T.verticalCurve?.[e.idx],
       camber: tc || e.grade ? Math.atan(tc * ch - e.grade * sh) : 0, kerbDir: ch,
       // (the brake pedal backs a stopped car up, as the key list says: only for a driver, never a scripted input)
@@ -793,7 +795,7 @@ export class Race {
       tc: e.assists.tc, abs: e.assists.abs || !!inp.forced, esc: !!e.assists.esc, // (braking the game applies for the driver in the pit lane never locks a wheel, ABS setting or not)
     });
     // Sound, HUD and remote cars see the governed pedal.
-    if (limited) e.input = { ...inp, throttle, ers: false };
+    if (speedLimit) e.input = { ...inp, throttle, ers: false };
     // tyre wear: a set lasts COMPOUNDS.life x the race distance; sliding and lock-ups cost extra
     const v = b.speed();
     if (this.mode === 'race' && this.racing) b.tyreWear = Math.min(1, b.tyreWear + ((v * dt) / T.length / (COMPOUNDS[b.compound].life * this.wearLaps)) * (0.75 + 1.5 * (b.slideF + b.slideR)) * (b.compound === 'W' ? 1 + 2.5 * (1 - this.wetness) : 1));
@@ -1389,7 +1391,8 @@ export class Race {
       // the driver is told how to get back (R), and a little later the car is put back for them
       if (e.isPlayer && !e.autopilot && !e.dnf && e.finishedAt == null && this.racing && !e.launchPending) {
         const herr0 = wrapPi(b.psi - Math.atan2(T.ty[e.idx], T.tx[e.idx]));
-        const stuck = b.speed() < 4 || (Math.abs(herr0) > 1.9 && b.speed() < 25);
+        // Stopping to read the controls is normal in practice.
+        const stuck = (!this.practiceKmh || inp.throttle > .1) && (b.speed() < 4 || (Math.abs(herr0) > 1.9 && b.speed() < 25));
         e.stuckT = stuck ? (e.stuckT || 0) + dt : Math.max(0, (e.stuckT || 0) - 3 * dt);
         if (e.stuckT > 7) { e.stuckT = 0; this.recover(e); this.events.push({ t: this.time, type: 'warn', text: 'BACK ON TRACK' }); }
       }
@@ -1642,7 +1645,7 @@ export class Race {
       }
       if (this.mode === 'race' && this.racing && e.lap >= this.drsLap && !this.drsEnabled && !this.scOut) {
         this.drsEnabled = true;
-        if (this.player?.body.p.drsCd) this.events.push({ t: this.time, type: 'radio', text: 'DRS ENABLED' });
+        if (T.drs.length && this.player?.body.p.drsCd) this.events.push({ t: this.time, type: 'radio', text: 'DRS ENABLED' });
       }
       if (e.finishedAt == null) this.strategy(e);
     }

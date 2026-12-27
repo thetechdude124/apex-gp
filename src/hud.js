@@ -285,12 +285,12 @@ export class HUD {
       const on = i < lit;
       d.className = !on ? '' : flash ? 'p' : i < 5 ? 'g' : i < 10 ? 'r' : 'p';
     });
-    $('ers').hidden = $('ersbar').parentElement.hidden = !b.p.ersCap;
+    $('ers').hidden = $('ersbar').parentElement.hidden = !b.p.ersCap || !!race.practiceKmh;
     if (b.p.ersCap) $('ersbar').style.width = `${(b.ers / b.p.ersCap) * 100}%`;
     $('ers').classList.toggle('on', b.deploying);
     this.put('ers', this.boost && b.deploying ? 'OVERTAKE' : 'ERS');
     const drs = $('drs');
-    drs.hidden = !b.p.drsCd;
+    drs.hidden = !b.p.drsCd || !T.drs.length;
     const inZone = b.p.drsCd && race.inDrsZone(player.idx);
     drs.className = b.drsOpen ? 'open' : player.drsAvail && inZone ? 'avail' : player.drsAvail ? 'armed' : '';
     // big DRS indicator: says what the state is and, after each detection line, why
@@ -335,6 +335,9 @@ export class HUD {
     } else if (race.quali) {
       this.put('pos', '<b>Q</b>', true);
       this.put('lap', player.lap < 1 ? 'OUT <b>LAP</b>' : `FLYING LAP <b>${Math.min(2, race.quali.attempts + 1)}</b>/2`, true);
+    } else if (race.practiceKmh) {
+      this.put('pos', 'PRACTICE');
+      this.put('lap', `${race.practiceKmh} km/h max`);
     } else {
       this.put('pos', '<b>TT</b>', true);
       this.put('lap', player.lapStart == null ? 'OUT <b>LAP</b>' : `LAP <b>${player.lap}</b>`, true);
@@ -490,6 +493,22 @@ export class HUD {
         const sign = race.pitLimit ? `<div class="roundel" role="img" aria-label="${label}">${limit}</div>` : '';
         const current = player.pit && race.pitLimit ? `<div class="current">${Math.round(v)} <small>KM/H</small></div>` : '';
         html = `${sign}${current}<div><div class="h">${title}</div><div class="s">${hint}</div></div>`;
+      } else if (race.practiceKmh && !player.pit && !player.pitReq) {
+        // Use the pit advice panel for one action at a time on the first lap.
+        const key = id => `<kbd>${esc(bindings.text(id))}</kbd>`;
+        const cue = (title, text) => `<div class="h">${title}</div><div class="s">${text}</div>`;
+        cls = 'practice';
+        if (Math.abs(player.d) > T.width / 2 || player.stuckT > 2.5) {
+          html = cue('BACK TO THE ROAD', `Press ${key('reset')} to reset your car.`);
+        } else if (v < 5) {
+          html = cue('GET MOVING', `Hold ${key('throttle')} to accelerate.`);
+        } else if (player.lap <= 1) {
+          // Give the driver half a second to react at their current speed.
+          const s = player.s + b.speed() * .5;
+          const i = T.def.turns.findIndex(start => s >= start && s < start + T.def.arcLength);
+          html = i < 0 ? cue('STRAIGHT', 'Keep going and straighten the car.')
+            : cue(`TURN ${i + 1} OF ${T.def.turns.length} · RIGHT`, `Tap ${key('right')} to follow the curve.`);
+        }
       } else if (race.isTimeTrial && !player.pit) {
         const side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
         const key = bindings.text('pit');

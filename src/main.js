@@ -550,6 +550,8 @@ function setupMenu() {
     $('tiName').textContent = def.name;
     $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '') + ` · ${trackLevel(def.id)}`;
     $('tiBlurb').textContent = def.blurb;
+    $('practice').hidden = !def.practiceKmh;
+    if (def.practiceKmh) $('practice').textContent = `Practice solo · ${def.practiceKmh} km/h max`;
     for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
     revealTrack();
     conditions.show(def); goLabel(); showHero(def.id);
@@ -577,6 +579,7 @@ function setupMenu() {
     const card = document.createElement('button');
     card.className = 'tcard'; card.dataset.id = def.id; card.title = `${def.name} · ${trackLevel(def.id)}`;
     card.innerHTML = `<canvas width="138" height="102"></canvas><span>${def.name}</span>`;
+    if (def.practiceKmh) card.insertAdjacentHTML('beforeend', `<small>${trackLevel(def.id)}</small>`);
     card.onclick = () => { selTrack = def.id; showTrack(); };
     card.onpointerenter = () => { new Image().src = heroUrl(def.id, 0); }; // (fetched ahead, so the click changes the picture at once)
     tracksEl.appendChild(card);
@@ -675,6 +678,7 @@ function setupMenu() {
   $('gridPosition').onchange = () => cfg.set('gridPosition', +$('gridPosition').value);
   setMode(cfg.get('mode'));
   showTrack();
+  $('practice').onclick = () => { audio.init(); startSession(practiceSettings(readSettings())); };
   $('go').onclick = () => { audio.init(); startSession(readSettings()); };
   $('leadersBtn').onclick = () => leaders.open(readSettings());
   $('mpBtn').onclick = () => lobby.open();
@@ -695,7 +699,11 @@ function setupMenu() {
   renderHelp();
   if (AUTO.get('leaderboard') === '1' && !['auto', 'host', 'room'].some(k => AUTO.has(k))) {
     setTimeout(() => leaders.open(readSettings()), 0);
-  } else tutorial.firstRun();
+  } else if (tutorial.firstRun()) {
+    // Put the introductory loop in view on a new driver's first visit.
+    selTrack = 'meadow';
+    showTrack();
+  }
 }
 
 // what START will do, in one line above the button
@@ -716,16 +724,19 @@ function driverProfile() {
 }
 
 // How hard each circuit is to learn and to keep a car on: a guide for picking where to start.
+// Beginner: four matching turns with solo practice.
 // Novice: wide, few corners, room for error. Amateur: more corners and some blind or technical ones.
 // Hard: long, fast, narrow or unforgiving.
-const TRACK_LEVEL = { vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur' };
+const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur' };
 const trackLevel = (id) => TRACK_LEVEL[id] || 'Amateur';
 
 // the credits line on the menu, and the key chips shown while driving (always the current bindings)
 function renderHelp() {
   // the same keys, as chips, along the bottom of the screen while driving (they dim after the first half minute)
   const k = (id, what) => `<span><kbd>${esc(bindings.text(id).split(' / ')[0])}</kbd>${what}</span>`;
-  $('camhint').innerHTML = k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>' + PAUSE_KEY + '</kbd>pause</span>';
+  $('camhint').innerHTML = settings?.practice
+    ? k('throttle', 'accelerate') + k('left', 'left') + k('right', 'right') + k('brake', 'brake') + k('flashback', 'rewind 10 s') + '<span><kbd>' + PAUSE_KEY + '</kbd>pause</span>'
+    : k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>' + PAUSE_KEY + '</kbd>pause</span>';
   if (platform.active) {
     document.querySelector('#pause .pkey kbd').textContent = PAUSE_KEY;
     $('showroom').hidden = true;
@@ -756,6 +767,13 @@ function readSettings() {
   };
 }
 
+// A local practice session leaves the driver's normal setup and race rules intact.
+const practiceAids = { manual: false, tc: true, abs: true, steerAssist: true, line: true };
+function practiceSettings(s) {
+  return { ...s, ...practiceAids, mode: 'trial', practice: true, weather: 'sunny', time: 'midday',
+    damage: 'off', limits: 'off' };
+}
+
 // settings changed in the overlay while a session is running: apply the ones that can change live
 function applyLive() {
   syncSharing();
@@ -768,11 +786,13 @@ function applyLive() {
   s.tc = on('tc'); s.abs = on('abs'); s.steerAssist = on('stability'); s.brakeAssist = on('brakeAssist'); s.drsAuto = cfg.get('drs') === 'assist';
   race.pitAssist = s.pitAssist = on('pitAssist');
   s.steerSpeed = cfg.get('steerSpeed') / 100; s.manual = cfg.get('gearbox') === 'manual';
+  s.line = on('line');
+  if (s.practice) Object.assign(s, practiceAids);
   const p = race.player;
   p.assists.tc = s.tc; p.assists.abs = s.abs; p.assists.esc = s.steerAssist; p.body.manual = s.manual;
   s.rotation = cfg.get('diffOpen'); p.body.diff = s.rotation;
   inputFilter.speed = s.steerSpeed;
-  lineOn = on('line');
+  lineOn = s.line;
   if (on('mirror') !== mirrorOn && usesCenterGlass()) extraMirror = on('mirror');
   mirrorOn = on('mirror');
   if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = pickQuality(s.quality); onResize(); applyWorldQuality(); }
@@ -1060,6 +1080,7 @@ function beginDriving(s) {
 function startSession(s, inspectionPose) {
   music.stop();
   settings = s;
+  renderHelp();
   inputFilter.speed = s.steerSpeed || 1;
   inputFilter.wheel = inputFilter.throttle = inputFilter.brake = 0;
   quality = pickQuality(s.quality);
@@ -1094,7 +1115,7 @@ function startSession(s, inspectionPose) {
       const mixed = s.field.some(f => VEHICLES[f.vehicle].classId !== race.player.classId);
       race.quali = { board: s.qualiBoard, mixed, attempts: 0, lapSeen: 0, time: null, endT: null, done: false };
     } else {
-      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s, playerEntry(s)), pits: s.pits, forecast, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage, moment: s.moment,
+      race = new Race(T, { laps: s.laps, mode: s.mode, grid: s.net ? netGrid(s) : buildGrid(s, playerEntry(s)), pits: s.pits, forecast, pitAssist: s.pitAssist, pitLimit: s.pitLimit, trackLimits: s.limits, safetyCar: s.safetyCar, damage: s.damage, moment: s.moment, practice: s.practice,
         ...(s.net ? { clock: net.clock() } : {}) });
     }
     T = race.T;
@@ -1186,7 +1207,8 @@ function startSession(s, inspectionPose) {
     }
     const wxNote = (LABEL[period(forecast.phase)] + ' · ' + LABEL[forecast.start]).toUpperCase();
     if (s.moment) return;
-    if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST${trialGhost ? '' : ' HIDDEN'} · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
+    if (s.practice) hud.toast('PRACTICE · FOLLOW THE YELLOW SIGNS');
+    else if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST${trialGhost ? '' : ' HIDDEN'} · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
     else if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote}`);
     else if (isQuali) hud.toast(wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP');
     else hud.toast(`${wxNote} · ${s.laps} LAPS`);
@@ -1481,7 +1503,7 @@ function inspectTrack(pose) {
   flight = new BirdsEye({
     camera, canvas, hud, start: settings.preview ? 0 : player.idx, pose,
     time: period(race.dayPhase),
-    weather: race.sky, mode: race.mode, vehicle: player.vehicle, mixed: settings.mixed,
+    weather: race.sky, mode: settings.practice ? 'practice' : race.mode, vehicle: player.vehicle, mixed: settings.mixed,
     opponents: race.entries.length - 1,
     rivals: settings.rivalCounts && settings.field?.map(e => vehicleSlug(e.vehicle)),
     exit() {
@@ -1743,7 +1765,7 @@ const HANDS_OFF = { throttle: 0, brake: 0, steer: 0, drs: false, ers: false, shi
 let resultsLive = false, resultsT = 0, resultsOpen = false, siteMuted = false, inAd = false, celebrated = false;
 const syncSiteMute = () => { const m = siteMuted || inAd; audio.setSiteMuted(m); music.setMuted(m); };
 function makeOnlineTrial(s) {
-  if (!race?.isTimeTrial || !prefs.get('postLaps', true) || s?.preview || s?.net || AUTO.has('at') || AUTO.has('bench') || AUTO.has('autopilot')) return null;
+  if (!race?.isTimeTrial || s?.practice || !prefs.get('postLaps', true) || s?.preview || s?.net || AUTO.has('at') || AUTO.has('bench') || AUTO.has('autopilot')) return null;
   const session = race;
   return new OnlineTrial(race, publicDriver(), message => {
     if (running && race === session) hud.toast(message);
@@ -1869,9 +1891,9 @@ function frame(now) {
   pressed.clear(); padFlash = false;
 }
 
-// A rolling handover waits for the driver, even on a slow first render.
+// Let the driver read the controls before practice or a rolling handover.
 function waitingForPedal() {
-  return settings.moment && race.time === 0 && !player.autopilot;
+  return (settings.moment || settings.practice) && race.time === 0 && !player.autopilot;
 }
 
 // one frame of normal play
@@ -2346,12 +2368,14 @@ else {
 }
 platform.onJoin((code) => { if (!running && !net.active) { lobby.open(code); lobby.join(code, true); } });
 platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
-// ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Bird's Eye links add &inspect=x,y,z,heading,pitch.
+// ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Meadow also accepts mode=practice. Bird's Eye links add &inspect=x,y,z,heading,pitch.
 {
   const q = AUTO;
   if (q.get('auto') && !q.get('host') && !q.get('room')) {
     const s = readSettings();
-    if (q.get('mode')) s.mode = q.get('mode');
+    if (q.get('mode') === 'practice') {
+      if (TRACKS.find(t => t.id === selTrack)?.practiceKmh) Object.assign(s, practiceSettings(s));
+    } else if (q.get('mode')) s.mode = q.get('mode');
     const pose = q.get('inspect');
     if (pose != null && !q.has('mode')) {
       s.mode = q.get('field') === 'mixed' ? 'race' : 'trial';

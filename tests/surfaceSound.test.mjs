@@ -120,13 +120,15 @@ test('ORECA 07 kerb strikes require tyre contact, including in the wet', () => {
 });
 
 for (const vehicle of ['falke', 'marlow', 'proto2']) test(vehicle + ' kerbs on every circuit use the local pitch and respond to how far the tyre climbs', () => {
-  // Left kerbs, in lap metres. Vallmar and Hallberg use the sound profile's spacing.
+  // Left kerbs, in lap metres. Undefined uses the sound profile's spacing.
   const passes = {
+    // Meadow's 1.12 m flat strip peaks .535 m from the edge, under the left tyre (+.8 m).
+    meadow: [340, undefined, .535 - .8],
     vallmar: [735, undefined], hallberg: [575, undefined], styria: [357, .5], valles: [792, 1],
     santerno: [1324, .6], ardennes: [2375, 1], dunes: [1455, .5], aerodrome: [479, .55], monza: [3643, .55],
   };
   for (const def of TRACKS) {
-    const [s, pitch] = passes[def.id];
+    const [s, pitch, crownOffset = .17] = passes[def.id];
     const track = buildTrack(def);
     const session = new Race(track, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle }] });
     const i = Math.floor(s / track.ds);
@@ -136,7 +138,7 @@ for (const vehicle of ['falke', 'marlow', 'proto2']) test(vehicle + ' kerbs on e
       return tyreContacts(session, session.player, 'COCKPIT');
     }
     assert.equal(at(0), null, def.id);
-    const crown = at(edge + .17);
+    const crown = at(edge + crownOffset);
     assert.match(crown.wheels[0].material, /^kerb/, def.id);
     assert.equal(crown.wheels[0].pitch, pitch, def.id);
     const level = rms(render(crown).subarray(4800));

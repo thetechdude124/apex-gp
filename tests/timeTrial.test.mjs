@@ -16,7 +16,7 @@ function advance(race, done) {
   assert.ok(done(), `${race.T.id} timed out at ${race.player.s} m`);
 }
 
-test('rolling approaches lead into the last turns and a flying start on every circuit', t => {
+test('rolling approaches lead into a flying start on every circuit', t => {
   t.mock.method(Math, 'random', () => 0.5);
   // Approximate distance from the first apex of the final sequence to the line.
   const apex = { vallmar: 740, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486, monza: 923 };
@@ -25,6 +25,9 @@ test('rolling approaches lead into the last turns and a flying start on every ci
     const { player: e, T } = race;
     if (T.id === 'hallberg') {
       assert.ok(Math.abs(e.s - 4172) < .01, 'Hallberg starts on the approach to T14');
+    } else if (T.id === 'meadow') {
+      assert.ok(T.length - e.s >= 240, 'leave room to get up to speed');
+      assert.ok(T.kappa.subarray(e.idx).every(k => Math.abs(k) < 1 / 1000), 'a straight run to the line');
     } else {
       const run = T.length - e.s - apex[T.id];
       assert.ok(run >= 95 && run <= (T.id === 'aerodrome' ? 300 : 125), T.id);

@@ -64,6 +64,7 @@ export class TrialGarage {
   open(race, activeGhost) {
     this.race = race;
     this.activeGhost = activeGhost;
+    $('globalTab').hidden = !!race.practiceKmh;
     this.switchBoard(false);
     const p = race.player;
     $('trialVenue').textContent = `${race.T.name} · ${VEHICLES[p.vehicle].name}`;

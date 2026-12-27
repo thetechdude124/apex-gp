@@ -9,6 +9,7 @@ import { dunes } from './track_dunes.js';
 import { aerodrome } from './track_aerodrome.js';
 import { hallberg } from './track_hallberg.js';
 import { monza } from './track_monza.js';
+import { meadow } from './track_meadow.js';
 
 // Circuit ids before the circuits were renamed, still found in saved settings and shared links.
 export const OLD_TRACK_IDS = {
@@ -71,6 +72,7 @@ export const TRACKS = [
     scenery: 'med',
     time: 'day',
   },
+  meadow,
   hallberg,
   styria,
   valles,

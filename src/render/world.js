@@ -31,6 +31,7 @@ import { buildMonzaRoad } from './monza/road.js';
 import { buildMonzaVenue } from './monza/venue.js';
 import { monzaLandscape } from './monza/landscape.js';
 import { buildHallbergVenue, waldring } from './hallberg.js';
+import { buildMeadowSigns } from './meadow.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -74,6 +75,7 @@ function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s 
 
 const SCENERY = {
   waldring,
+  meadow: { grass: [91, 131, 60], dry: .18, terrain: [92, 124, 64], hills: 24, kinds: ['oak', 'beech', 'oak', 'pine'], count: 3500, sea: false, town: false, fields: .7 },
   aerodrome: aerodromeScenery,
   santerno: santernoLandscape,
   monza: monzaLandscape,
@@ -639,6 +641,8 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   const surfaces = { track: trackMat, line: lineMat, ...edges };
   if (sc === waldring) {
     buildHallbergVenue(root, T, { night: hasNight, surfaces, grid: gridMat, finish: sf.material });
+  } else if (T.id === 'meadow') {
+    buildMeadowSigns(root, T);
   } else if (T.id === 'ardennes') {
     const lm = buildArdennesLandmarks(root, T, { heightAt, night: hasNight });
     treeClear.push(...lm.clearZones);
@@ -850,7 +854,7 @@ function standardEdges(root, T, sc, asp) {
     const wall = side === 1 ? T.wallL : T.wallR;
     const add = (g, mat) => { if (!g.index.count) return; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; root.add(m); };
     // Back the narrow flat strips and the seams of the raised anti-cuts.
-    add(ribbon(T, { d0: () => side * (w2 + 0.1), d1: () => side * (w2 + 1.4), mask: (i) => !kerbF[i] || sc === waldring, uScale: 1 / 7, vScale: 7, y: () => -0.005 }), runMat);
+    add(ribbon(T, { d0: () => side * (w2 + 0.1), d1: () => side * (w2 + 1.4), mask: (i) => !kerbF[i] || kerbF[i] === 5 || sc === waldring, uScale: 1 / 7, vScale: 7, y: () => -0.005 }), runMat);
     add(ribbon(T, { d0: () => side * (w2 + 1.4), d1: (i) => side * Math.min(wall[i], w2 + 9), mask: (i) => ro[i] === 1, uScale: 1 / 7, vScale: 7, y: () => -0.01 }), runMat);
     add(ribbon(T, { d0: () => side * (w2 + 2.6), d1: () => side * (w2 + 3.2), mask: (i) => ro[i] === 1 && !hasMultiKerb, y: () => 0.0 }), blueMat);
     if (hasStriped) {

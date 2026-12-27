@@ -1,8 +1,10 @@
 # KERBSTONE GP
 
-A browser racing game with nine fictional cars, nine circuits and single-class or mixed racing. Race the 2021 Cinderlark Redshift, the Kitewake Cadet, two prototypes or one of five GT3 cars. The Vesperweald Pike competes in Hypercar and the Rillstone Dart in LMP2. The GT3 field includes the 2024 Alderrook Gale, [Ironthrush Toll](https://thetechdude124.github.io/apex-gp/?vehicle=mercedes), Emberfin Rondo, Sablewick Swift and Flintmere Quill. Under **Rival cars**, choose **Same class as mine** or **Multi-class**. Mixed grids show both overall and in-class positions.
+A browser racing game with nine fictional cars, ten circuits and single-class or mixed racing. Race the 2021 Cinderlark Redshift, the Kitewake Cadet, two prototypes or one of five GT3 cars. The Vesperweald Pike competes in Hypercar and the Rillstone Dart in LMP2. The GT3 field includes the 2024 Alderrook Gale, [Ironthrush Toll](https://thetechdude124.github.io/apex-gp/?vehicle=mercedes), Emberfin Rondo, Sablewick Swift and Flintmere Quill. Under **Rival cars**, choose **Same class as mine** or **Multi-class**. Mixed grids show both overall and in-class positions.
 
 [Play Kerbstone GP](https://thetechdude124.github.io/apex-gp/)
+
+**First drive?** [Practice solo on Meadow Loop](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice). Hold **W** or **↑** to go. Tap **D** or **→** to follow the yellow signs around each right turn. Release the steering key on the straights. The car starts from rest and limits your speed to 150 km/h, so you can focus on steering.
 
 [Inspect the Kitewake Cadet](https://thetechdude124.github.io/apex-gp/showroom/?car=f2) or [hear its Cadet V6](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=f2&cam=1&opt=2&mode=auto). The showroom uses the launch blue. Your race car wears the team colours and number you choose.
 
@@ -78,7 +80,7 @@ Click the map to jump to a corner. Move with **WASD**, descend with **Q**, climb
 
 Choose low, medium or high downforce before a session. In **Advanced settings → Driving aids**, adjust differential openness from 0% (most stable) to 100% (most rotation).
 
-**Time Trial** starts on the approach to the final turns. At Rainbell Rise you start 100 m before the first apex of the final chicane. Cross the timing line to start your first flying lap.
+**Time Trial** starts on the approach to the final turns on most circuits. Meadow Loop starts on the straight, 250 m before the timing line. At Rainbell Rise you start 100 m before the first apex of the final chicane. Cross the timing line to start your first flying lap.
 
 **Show ghost car** is off by default. Turn it on in the Time Trial menu or on the leaderboard to see your fastest valid lap this session or the record ghost you selected. You can also pause and change **Settings → Graphics & View → Time Trial ghost car**. Your browser remembers the choice. Hiding the car keeps your lap recordings and sharing settings intact.
 
@@ -119,6 +121,8 @@ A perfect stop takes 2.15 seconds, 0.35 seconds quicker than an assisted stop. B
 Hold the brake while the light is red. Releasing early or pressing the throttle makes the car lurch and adds 1.5 seconds. Accelerate on green and follow the green arrows back to the fast lane. A drive-through skips the box.
 
 ## Circuit notes
+
+Meadow Loop is a flat, 2.474 km driving school circuit with four identical turns. The road is 24 m wide, with low kerbs and paved space to steer back on. **Practice solo** gives you a sunny track, automatic gears and a 150 km/h speed limit. The first lap shows when to steer and when to straighten up. Press **R** to reset on the road if you get lost. You can practise without rivals, damage or track limit penalties. Practice times stay local. Choose **Grand Prix** or **Time Trial** for full speed and your usual settings.
 
 [Drive Monza](https://thetechdude124.github.io/apex-gp/?auto=monza&mode=trial&vehicle=f1&cam=1) in Lombardy, Italy. The 5.793 km Grand Prix layout of the Autodromo Nazionale Monza has 11 turns. Watch for the 300 m board on the left before Rettifilo. The first two chicanes have raised yellow kerbs and marked escape roads. The first DRS zone runs from the second Lesmo towards Ascari, under the old banked oval. The other is on the pit straight.
 
