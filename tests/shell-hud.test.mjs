@@ -27,7 +27,7 @@ const { buildGrid, makeField } = await import('../src/sim/grid.js');
 const { TRACKS } = await import('../src/sim/tracks.js');
 const { buildTrack } = await import('../src/sim/trackgen.js');
 
-const T = buildTrack(TRACKS[0]);
+const T = buildTrack(TRACKS.find(t => t.id === 'vallmar'));
 function session(opts = {}) {
   const race = new Race(T, { grid: [{ isPlayer: true, team: 'Test' }], mode: 'race', laps: 5, pits: 'required', ...opts });
   race.state = 'racing'; race.racing = true;

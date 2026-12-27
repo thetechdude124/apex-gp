@@ -1,5 +1,6 @@
 import { fmtTime } from './hud.js';
 import { prefs } from './prefs.js';
+import { circuitLabel, circuitPhoto } from './circuitPhotos.js';
 import { TRACKS } from './sim/tracks.js';
 import { CLASSES, VEHICLES, SETUPS } from './sim/vehicles.js';
 import { boardFor, requestBoard, unrankedReason } from './net/leaderboard.js';
@@ -32,7 +33,7 @@ export class Leaderboard {
     this.onSharing = onSharing;
     this.dialog = $('leaders');
     this.revision = 0;
-    for (const t of TRACKS) $('leaderTrack').add(new Option(t.name, t.id));
+    for (const t of TRACKS) $('leaderTrack').add(new Option(circuitLabel(t), t.id));
     for (const [id, label] of Object.entries(CLASSES)) $('leaderClass').add(new Option(label, id));
     for (const id of filters) $(id).onchange = () => this.load();
     for (const id of ['postLaps', 'postGlobal']) $(id).onchange = () => {
@@ -92,7 +93,7 @@ export class Leaderboard {
     const revision = ++this.revision;
     this.board = this.race ? boardFor(this.race) : filters.map(id => $(id).value).join('/');
     this.leader = null;
-    if (!this.race) $('leaderStatus').style.setProperty('--circuit', `url("./assets/menu/${$('leaderTrack').value}.webp?v=59")`);
+    if (!this.race) $('leaderStatus').style.setProperty('--circuit', `url("${circuitPhoto($('leaderTrack').value)}")`);
     $('myRank').textContent = '';
     $('leaderStatus').textContent = 'Loading times…';
     $('leaderStatus').hidden = false;

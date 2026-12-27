@@ -6,7 +6,7 @@ import { TRACKS } from '../src/sim/tracks.js';
 import { buildTrack } from '../src/sim/trackgen.js';
 import { Recorder } from '../src/replay.js';
 
-const T = buildTrack(TRACKS[0]);
+const T = buildTrack(TRACKS.find(t => t.id === 'vallmar'));
 const idle = { throttle: 0, brake: 0, steer: 0 };
 function started(grid = [{ isPlayer: true, team: 'Test' }]) {
   const r = new Race(T, { mode: 'race', laps: 5, pits: 'off', grid });

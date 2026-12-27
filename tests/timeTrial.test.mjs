@@ -133,7 +133,7 @@ test('only valid flying laps rank, with the setup used at the time, across visit
 });
 
 test('qualifying starts as a flying lap and cannot open the garage', () => {
-  const T = circuits[0];
+  const T = circuits.find(t => t.id === 'vallmar');
   const race = new Race(T, { mode: 'trial', qualifying: true, rollBack: 280, rollV: 55, grid });
   const e = race.player;
   // a flying start: at least 280 m back, on the racing line, at the speed a full lap carries there

@@ -5,6 +5,7 @@ import { EnvProbe } from './render/probe.js';
 import { TRACKS, OLD_TRACK_IDS, trackId } from './sim/tracks.js';
 import { VEHICLES, vehicleId, vehicleSlug, roomVehicle, CLASSES, SETUPS } from './sim/vehicles.js';
 import { GRID_SEATS, GRID_SIZE, buildGrid, byClass, classSlots, makeField, modelCounts, qualifyingGrid, rivalModels, roomRivals, shuffle } from './sim/grid.js';
+import { circuitLabel, circuitPhoto, createPhotoTour, scenes } from './circuitPhotos.js';
 import { createConditionPicker } from './conditionPicker.js';
 import { conditionsFor, forecastFor, LABEL, period } from './sim/conditions.js';
 import { createRivalPicker } from './rivalPicker.js';
@@ -451,7 +452,7 @@ function drawTrackPreview(cv, T) {
   c.beginPath();
   for (let i = 0; i <= T.N; i += 3) { const k = i % T.N; const x = ox + (T.x[k] - minx) * s, y = 200 - (oy + (T.y[k] - miny) * s); i ? c.lineTo(x, y) : c.moveTo(x, y); }
   c.closePath();
-  c.strokeStyle = '#fff'; c.lineWidth = 11; c.stroke();
+  c.strokeStyle = '#fff'; c.lineWidth = 6; c.stroke();
 }
 
 function getTrack(id) {
@@ -538,7 +539,9 @@ function paintGarage() {
 }
 
 function setupMenu() {
-  const tracksEl = $('tracks'), previews = [], lengths = {};
+  const tracksEl = $('tracks');
+  const tour = createPhotoTour(TRACKS, showTrack, () => !running && !$('menu').classList.contains('hidden')
+    && !tutorial.isOpen && !options.isOpen && !lobby.isOpen && !document.querySelector('dialog[open]'));
   // On narrow screens a partially visible circuit can be selected. Reveal
   // its entire card without moving the rest of the menu vertically.
   const revealTrack = () => {
@@ -548,54 +551,39 @@ function setupMenu() {
     tracksEl.scrollLeft = clamp(tracksEl.scrollLeft, end - tracksEl.clientWidth, card.offsetLeft);
   };
   addEventListener('resize', revealTrack);
-  const showTrack = () => {
-    const def = TRACKS.find((t) => t.id === selTrack);
+  function showTrack(def) {
+    selTrack = def.id;
+    // Only the selected track needs a map. Skip the racing-line solver until we drive.
+    const T = trackCache.get(def.id) || buildTrack(def, { lines: false });
+    drawTrackPreview($('tiMap'), T);
     $('tiName').textContent = def.name;
-    $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '') + ` · ${trackLevel(def.id)}`;
+    const { layout } = scenes[def.id];
+    $('tiMeta').textContent = [layout, def.country, (T.length / 1000).toFixed(3) + ' km', trackLevel(def.id)].filter(Boolean).join(' · ');
     $('tiBlurb').textContent = def.blurb;
     $('practiceModes').hidden = !def.practiceKmh;
     if (def.practiceKmh) $('practiceLimit').textContent = `${def.practiceKmh} km/h max`;
-    for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
+    for (const c of tracksEl.children) {
+      const on = c.dataset.id === selTrack;
+      c.classList.toggle('sel', on);
+      c.setAttribute('aria-pressed', on);
+    }
     revealTrack();
-    conditions.show(def); goLabel(); showHero(def.id);
-  };
-  // The circuit's pictures behind the menu: two frames of a race there, changing every few seconds.
-  // Two layers: the new picture fades in over the old one once it has loaded.
-  let heroOn = 0, heroId = '', heroShot = 0, heroKey = '';
-  const heroUrl = (id, k) => `./assets/menu/${id}${k ? '-2' : ''}.webp?v=59`;
-  const showHero = (id, shot = 0) => {
-    const key = id + ':' + shot;
-    if (key === heroKey) return;
-    heroKey = key; heroId = id; heroShot = shot;
-    const url = heroUrl(id, shot), img = new Image();
-    img.onload = () => {
-      if (heroKey !== key) return;
-      const next = $(heroOn ? 'heroA' : 'heroB'), prev = $(heroOn ? 'heroB' : 'heroA');
-      next.style.backgroundImage = `url("${url}")`; next.classList.add('on'); prev.classList.remove('on');
-      heroOn = 1 - heroOn;
-      new Image().src = heroUrl(id, 1 - shot); // (the other frame, fetched ahead)
-    };
-    img.src = url;
-  };
-  setInterval(() => { if (!running && !document.hidden && heroId && !$('menu').classList.contains('hidden')) showHero(heroId, 1 - heroShot); }, 7000);
+    conditions.show(def);
+    goLabel();
+    tour(def);
+  }
   TRACKS.forEach((def) => {
     const card = document.createElement('button');
-    card.className = 'tcard'; card.dataset.id = def.id; card.title = `${def.name} · ${trackLevel(def.id)}`;
-    card.innerHTML = `<canvas width="138" height="102"></canvas><span>${def.name}</span>`;
+    const scene = scenes[def.id];
+    card.className = 'tcard';
+    card.dataset.id = def.id;
+    card.title = circuitLabel(def) + ' · ' + trackLevel(def.id);
+    card.innerHTML = `<img width="384" height="216" src="${circuitPhoto(def.id, true)}" alt=""><span>${scene.card || def.name}</span>`;
+    if (scene.layout) card.insertAdjacentHTML('beforeend', `<span class="layoutName">${scene.short || scene.layout}</span>`);
     if (def.practiceKmh) card.insertAdjacentHTML('beforeend', `<small>${trackLevel(def.id)}</small>`);
-    card.onclick = () => { selTrack = def.id; showTrack(); };
-    card.onpointerenter = () => { new Image().src = heroUrl(def.id, 0); }; // (fetched ahead, so the click changes the picture at once)
+    card.onclick = () => showTrack(def);
     tracksEl.appendChild(card);
-    previews.push(() => {
-      const T = trackCache.get(def.id) || buildTrack(def, { lines: false }); // (outline only: not kept, a session builds the full track)
-      drawTrackPreview(card.querySelector('canvas'), T);
-      lengths[def.id] = (T.length / 1000).toFixed(3);
-      if (def.id === selTrack) showTrack();
-    });
   });
-  // one circuit at a time, between frames: building all of them in one go froze the menu as it appeared
-  const nextPreview = () => { const job = previews.shift(); if (job) { job(); setTimeout(nextPreview, 30); } };
-  setTimeout(nextPreview, 50);
   $('vehicle').innerHTML = vehicleOptions();
   for (const [id, preset] of Object.entries(SETUPS)) {
     $('downforce').add(new Option(`${preset.name} · ${preset.detail.toLowerCase()}`, id));
@@ -680,7 +668,7 @@ function setupMenu() {
   $('grid').addEventListener('change', syncGridSetup);
   $('gridPosition').onchange = () => cfg.set('gridPosition', +$('gridPosition').value);
   setMode(cfg.get('mode'));
-  showTrack();
+  showTrack(TRACKS.find(t => t.id === selTrack));
   const practice = opps => { audio.init(); startSession(practiceSettings(readSettings(), opps)); };
   $('practice').onclick = () => practice(0);
   $('practiceRace').textContent = `Race ${PRACTICE_RIVALS} rivals`;
@@ -705,11 +693,7 @@ function setupMenu() {
   renderHelp();
   if (AUTO.get('leaderboard') === '1' && !['auto', 'host', 'room'].some(k => AUTO.has(k))) {
     setTimeout(() => leaders.open(readSettings()), 0);
-  } else if (tutorial.firstRun()) {
-    // Put the introductory loop in view on a new driver's first visit.
-    selTrack = 'meadow';
-    showTrack();
-  }
+  } else tutorial.firstRun();
 }
 
 // what START will do, in one line above the button

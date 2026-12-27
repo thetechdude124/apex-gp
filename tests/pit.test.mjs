@@ -11,7 +11,7 @@ import { pitGateStatus, pitSignal } from '../src/hud.js';
 const idle = { steer: 0, throttle: 0, brake: 0 };
 const gas = { ...idle, throttle: 1 }, brake = { ...idle, brake: 1 };
 const circuits = TRACKS.map(def => buildTrack(def));
-const home = circuits[0];
+const home = circuits.find(t => t.id === 'vallmar');
 
 function session(opts = {}, track = home) {
   const race = new Race(track, { grid: [{ isPlayer: true, team: 'Test' }], laps: 5, pits: 'required', ...opts });

@@ -7,7 +7,7 @@
 functions with the most self time. --seed N replaces Math.random with a fixed sequence, so two
 runs build the same grid and scenery and their screenshots can be compared.
 
-steps:  wait:<seconds>   shot:<file.png>   eval:<javascript expression (may be a promise)>
+steps:  viewport:<width,height>   wait:<seconds>   shot:<file.png>   eval:<javascript expression (may be a promise)>
         until:<js expression>  (polls until truthy, 60 s limit)   key:<KeyCode e.g. KeyC>
 Console messages and exceptions are printed as they arrive.
 """
@@ -151,7 +151,10 @@ def main():
         page.call('Page.navigate', url=url)
         for step in args:
             kind, _, val = step.partition(':')
-            if kind == 'wait':
+            if kind == 'viewport':
+                width, height = map(int, val.split(','))
+                page.call('Emulation.setDeviceMetricsOverride', width=width, height=height, deviceScaleFactor=float(dsf), mobile=False)
+            elif kind == 'wait':
                 page.wait(float(val))
             elif kind == 'shot':
                 r = page.call('Page.captureScreenshot', format='png')

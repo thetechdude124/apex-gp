@@ -46,7 +46,20 @@ function vallmarCornerPace(s, classId) {
   return 0;
 }
 
+// Shared display order for the menu, room host and Time Trial boards.
+// Keep saved settings, records and championship rounds keyed by circuit id.
 export const TRACKS = [
+  monaco,
+  indianapolis,
+  daytona,
+  hallberg,
+  monza,
+  aerodrome,
+  ardennes,
+  santerno,
+  valles,
+  styria,
+  dunes,
   {
     id: 'vallmar',
     name: 'Circuito de Vallmar',
@@ -76,15 +89,4 @@ export const TRACKS = [
     time: 'day',
   },
   meadow,
-  hallberg,
-  styria,
-  valles,
-  santerno,
-  ardennes,
-  dunes,
-  aerodrome,
-  monza,
-  daytona,
-  indianapolis,
-  monaco,
 ];

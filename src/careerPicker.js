@@ -1,5 +1,6 @@
 // Career: the championship ladder dialog and the block it adds to the results screen.
 import { CHAMPIONSHIPS, POINTS, championship, cleanCareer, newSeason, unlocked, standings, scoreRound } from './sim/career.js';
+import { circuitPhoto } from './circuitPhotos.js';
 import { TRACKS } from './sim/tracks.js';
 import { VEHICLES, CLASSES } from './sim/vehicles.js';
 import { LABEL } from './sim/conditions.js';
@@ -40,7 +41,7 @@ export function createCareerPicker(dialog, me, drive) {
     }).join('');
     const before = CHAMPIONSHIPS[CHAMPIONSHIPS.indexOf(c) - 1];
     detail.innerHTML = `
-      <div class="momentVenue" style="background-image:linear-gradient(transparent, #090b11), url('./assets/menu/${next[0]}.webp')">
+      <div class="momentVenue" style="background-image:linear-gradient(transparent, #090b11), url('${circuitPhoto(next[0])}')">
         <span class="step">${c.rounds.length} rounds · ${c.laps} laps each · ${c.level} rivals</span>
         <h3>${c.name}</h3>
       </div>

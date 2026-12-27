@@ -4,6 +4,8 @@ A browser racing game with nine fictional cars, thirteen circuits and single-cla
 
 [Play Kerbstone GP](https://thetechdude124.github.io/apex-gp/)
 
+Choose a circuit from the photos on the main menu. The slideshow visits all thirteen circuits, starting with your selection. Each caption names the circuit and the corner or landmark in view. Press **Select circuit** to drive at the featured venue, or pause the slideshow to keep a photo on screen. The selected circuit stays the same until you change it. The slideshow starts paused if you prefer reduced motion.
+
 **First drive?** [Practice solo on Meadow Loop](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice) or [race five rivals](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice&opps=5). Hold **W** or **↑** to go. Follow the yellow arrows with **A** and **D** or **←** and **→**. At each red **BRAKE** sign, let go of the throttle and press **S** or **↓**. Aim for **90 km/h** at the tight right on Turn 2 and **100 km/h** at the left on Turn 4.
 
 [Race at Indianapolis](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&mode=race&vehicle=f1) or [fly over the Yard of Bricks](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=pagoda).
@@ -74,7 +76,7 @@ Zoomed cameras keep more detail at a distance. The rear-view mirror chooses deta
 
 Drive Hallberg Waldring [by day](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=midday&wx=cloudy) or [at night](https://thetechdude124.github.io/apex-gp/?auto=hallberg&mode=trial&time=night). Hallberg defaults to **Midday** and **Cloudy**. Choose **Night** for a floodlit main straight and softer lighting around the grandstands and along the second DRS zone from Turn 6 to the hairpin. Headlights pick out the braking boards in the forest. Turns 10 and 11 share a 200 m countdown. The pit exit returns control at the green line. [See the full 4.890 km circuit from above](https://thetechdude124.github.io/apex-gp/?auto=hallberg&inspect=overview).
 
-Select **Fly over this circuit** beside the circuit picker to open Bird’s Eye above the start/finish straight. Press **F** for the full circuit or click the map to jump. On Hallberg, use the buttons below the map to inspect the raised yellow kerb at Turn 5 and the wide one at Turn 13. The 100 m and 50 m braking boards before Turn 12 are on the left. **Esc** returns to the picker.
+Select **Fly over it** under the circuit map to open Bird’s Eye above the start/finish straight. Press **F** for the full circuit or click the map to jump. On Hallberg, use the buttons below the map to inspect the raised yellow kerb at Turn 5 and the wide one at Turn 13. The 100 m and 50 m braking boards before Turn 12 are on the left. **Esc** returns to the picker.
 
 On any circuit, pause a single-player **Time Trial** or **Grand Prix** race with **Esc**. Choose **Options · Controls → View → Open Bird’s Eye**, or use **Bird’s Eye** on the pause menu. The session stays paused while you explore. The camera is unavailable during qualifying, replays and online races.
 
@@ -90,7 +92,7 @@ At Hallberg, Time Trial starts at 4,172 m, just after T13. T14 and T15 form one 
 
 Drive into the pit lane on any lap. Press **P** for blue entry arrows or press it again to cancel the request. Stop in your box to open the garage. Use **Setup** to change downforce, or open **Leaderboard** to compare valid laps from this session and the downforce used for each. Choose **Return to track** for fresh tyres and wait for green. The clock restarts when you finish the out lap. Your best time and ghost carry over.
 
-**[Global leaderboard](https://thetechdude124.github.io/apex-gp/?leaderboard=1)** opens the top 100 for each circuit, class and weather. In the Time Trial garage, choose **Leaderboard → Session** for this run or **Global** for the worldwide ranking. Your personal best and rank appear even outside the top 100. All GT3 cars share one class. Equal times are ordered by when they were posted.
+**[Global leaderboard](https://thetechdude124.github.io/apex-gp/?leaderboard=1)** opens the top 100 for each of the thirteen circuits, split by class and dry or wet conditions. In the Time Trial garage, choose **Leaderboard → Session** for this run or **Global** for the worldwide ranking. Your personal best and rank appear even outside the top 100. All GT3 cars share one class. Equal times are ordered by when they were posted.
 
 Valid flying laps post automatically with track limits on in fixed dry or wet conditions. Laps with a reset, flashback or autopilot stay local. If the server is unreachable, you can keep driving and the game tries again on the next lap. Open **Settings → Driver & Car** to set a public name or use the assigned alias. Uncheck **Share times and record ghosts publicly** before driving to keep new runs local. No account is needed. Your driver key stays in this browser’s site storage, so clearing site data, switching browsers or switching between the local and hosted game gives you a new identity.
 
@@ -124,6 +126,8 @@ Hold the brake while the light is red. Releasing early or pressing the throttle 
 
 ## Circuit notes
 
+The menu photos come from the game's Bird’s Eye camera. With the [development server](tools/dev/serve.py) running on port 8123, run `python3 tools/dev/menu_circuits.py 8123` in the game root to capture them in Chrome on macOS. Append circuit IDs such as `monaco ardennes` to capture just those tracks. Each view produces a 1920 × 1080 WebP and a 384 × 216 thumbnail (`-2.webp`). When adding a circuit, include its view in [the capture script](tools/dev/menu_circuits.py), add its [caption](src/circuitPhotos.js) and [rebuild the leaderboard service](tools/leaderboard/README.md#updating-the-service).
+
 **Indianapolis** uses the counterclockwise 2.5-mile (4.023 km) oval. Each lap links two 5/8-mile straights and two 1/8-mile short chutes with four quarter-mile turns. The road widens from 50 to 60 feet as the banking rises to 9°12′. There are no raised kerbs or DRS zones. [Time Trial](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&mode=trial) starts on the backstretch before Turn 3. The scoring pylon beside the Pagoda shows car numbers in race order, or your times in Time Trial.
 
 Press **P** for guidance and go left onto the flat apron between Turns 3 and 4. Follow the yellow edge through Turn 4 and brake for the **PIT ENTRY** sign. Pit assist releases you at the green stripe. Stay low through Turns 1 and 2, then check traffic and merge right onto the backstretch.
@@ -140,13 +144,11 @@ Both beginner sessions have a 180 km/h cap, automatic gears and gentler steering
 
 For the pits, press **P** to see the guide. Take the **right fork just after La Rascasse**, before the last corner. The standard limit is 60 km/h. The garages face the harbour, so in manual mode **turn left** from the fast lane to reach your box. The pit wall ends just beyond the start line. Stay to the right of the solid white line along the shared straight, take the inside of the red-and-white island at Sainte Dévote and rejoin on the climb. Inspect [pit entry](https://thetechdude124.github.io/apex-gp/?auto=monaco&inspect=pit-entry), [the boxes](https://thetechdude124.github.io/apex-gp/?auto=monaco&inspect=pit-boxes) or [pit exit](https://thetechdude124.github.io/apex-gp/?auto=monaco&inspect=pit-exit) in Bird’s Eye.
 
-The [Monaco modelling notes](src/render/monaco/README.md) cover the mapped centreline, city blocks, harbour, elevation estimates and pit geometry. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Run `node --test tests/monaco*.test.mjs` for the circuit checks. Time Trial records laps and ghosts in the session. Global rankings require Monaco’s circuit data on the separate [leaderboard service](tools/leaderboard/README.md#updating-the-service).
+The [Monaco modelling notes](src/render/monaco/README.md) cover the mapped centreline, city blocks, harbour, elevation estimates and pit geometry. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Run `node --test tests/monaco*.test.mjs` for the circuit checks.
 
 [Drive Monza](https://thetechdude124.github.io/apex-gp/?auto=monza&mode=trial&vehicle=f1&cam=1) in Lombardy, Italy. The 5.793 km Grand Prix layout of the Autodromo Nazionale Monza has 11 turns. Watch for the 300 m board on the left before Rettifilo. The first two chicanes have raised yellow kerbs and marked escape roads. The first DRS zone runs from the second Lesmo towards Ascari, under the old banked oval. The other is on the pit straight.
 
 Stay right out of Curva Alboreto (Parabolica) and follow the blue **PIT IN** sign. Press **P** for the entry guide. The game’s standard 60 km/h limit applies between the white entry stripe and the green release line unless you select **Unlimited**. With assist on, take the wheel at the green line, stay right of the wall and merge left when the line turns dashed and the straight is clear. In Bird’s Eye, jump to [pit entry](https://thetechdude124.github.io/apex-gp/?auto=monza&inspect=pit-entry), the [garages](https://thetechdude124.github.io/apex-gp/?auto=monza&inspect=pit-boxes) or [pit exit](https://thetechdude124.github.io/apex-gp/?auto=monza&inspect=pit-exit).
-
-Time Trial records laps and ghosts in the session. Global rankings for Monza and Indianapolis require their circuit data on the separate [leaderboard service](tools/leaderboard/README.md#updating-the-service).
 
 Monza’s [mapped centreline](https://github.com/bacinger/f1-circuits/blob/master/circuits/it-1922.geojson) was refitted through the first two chicanes and scaled to the lap distance after smoothing. The game uses one start/finish line. Elevation, camber, widths, kerb profiles, timing loops, pit dimensions and buildings are modelled estimates. Run the circuit checks with `node --test tests/monza*.test.mjs`.
 
@@ -154,7 +156,7 @@ Monza’s [mapped centreline](https://github.com/bacinger/f1-circuits/blob/maste
 
 To pit, move left onto the flat apron at **PIT ENTRY** as you come off the final banking. The default limit is 60 km/h. The numbered boxes are on the left. Pit assist hands back control at the green **END LIMIT** sign (**PIT EXIT** with the limiter disabled). Stay in the separate lane through the opening bends, check for traffic on your right and merge before the International Horseshoe. Use [Bird’s Eye](https://thetechdude124.github.io/apex-gp/?auto=daytona&inspect=pit-boxes) to inspect the entry, boxes, exit and merge.
 
-Run `node --test tests/daytona*.test.mjs` for the circuit checks. Local Time Trial laps and ghosts work in the game. Global rankings need the new circuit data on the separate [leaderboard service](tools/leaderboard/README.md#updating-the-service).
+Run `node --test tests/daytona*.test.mjs` for the circuit checks.
 
 Daytona’s centreline uses data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Road widths, banking transitions, kerbs, pits and scenery are hand-modelled estimates. Sector splits and the backstretch DRS zone are game settings. [Daytona sources and modelling notes](NOTICE.md#daytona-road-course)
 

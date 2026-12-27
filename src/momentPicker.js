@@ -1,4 +1,5 @@
 import { MOMENTS, objective } from './sim/moments.js';
+import { circuitPhoto } from './circuitPhotos.js';
 import { TRACKS } from './sim/tracks.js';
 import { VEHICLES, CLASSES } from './sim/vehicles.js';
 import { showCar } from './carCard.js';
@@ -18,7 +19,7 @@ export function createMomentPicker(dialog, drive) {
     const car = VEHICLES[m.vehicle], track = TRACKS.find(t => t.id === m.track);
     for (const b of list.children) b.setAttribute('aria-pressed', b.dataset.id === m.id);
     detail.innerHTML = `
-      <div class="momentVenue" style="background-image:linear-gradient(transparent, #090b11), url('./assets/menu/${m.track}.webp')">
+      <div class="momentVenue" style="background-image:linear-gradient(transparent, #090b11), url('${circuitPhoto(m.track)}')">
         <span class="step">${track.name} · ${time[m.time]} · ${weather[m.weather]}</span>
         <h3>${m.name}</h3>
       </div>

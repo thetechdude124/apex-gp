@@ -12,7 +12,7 @@ import { cfg } from '../src/options.js';
 import { conditionsFor } from '../src/sim/conditions.js';
 import { prefs } from '../src/prefs.js';
 
-const T = buildTrack(TRACKS[0]);
+const T = buildTrack(TRACKS.find(t => t.id === 'vallmar'));
 
 test('open lobbies keep every requested chassis and class locks preserve eligible models', () => {
   for (const host of Object.keys(VEHICLES)) {

@@ -12,7 +12,7 @@ const { Net, cleanGo, cleanCfg, PROTO } = await import('../src/net/session.js');
 const { GRID_SIZE, GRID_SEATS } = await import('../src/sim/grid.js');
 
 const idle = { steer: 0, brake: 0, throttle: 0 };
-const T = buildTrack(TRACKS[0]);
+const T = buildTrack(TRACKS.find(t => t.id === 'vallmar'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // a host with one remote player (car 1) and one AI car, lights out at t = 5
