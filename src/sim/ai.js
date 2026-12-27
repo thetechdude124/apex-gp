@@ -116,6 +116,11 @@ export class AIDriver {
     for (const k of ['I', 'L', 'R']) {
       const lo = this.profLo[k].v, hi = this.profHi[k].v, out = this.prof[k].v;
       for (let i = 0; i < out.length; i++) out[i] = lo[i] + (hi[i] - lo[i]) * w;
+      // Plan around the practice limit, with room for a learner to pass on a straight.
+      if (this.race.practiceKmh) {
+        const limit = this.race.practiceKmh / 3.6 * .95;
+        for (let i = 0; i < out.length; i++) out[i] = Math.min(out[i], limit);
+      }
     }
   }
 

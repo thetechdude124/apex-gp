@@ -209,6 +209,7 @@ export class BirdsEye {
     on(copy, 'click', async () => {
       const link = new URL(location.pathname, location.origin);
       link.search = new URLSearchParams({ auto: t.id, mode, vehicle, time, wx: weather, inspect: this.fly.pose() });
+      if (mode === 'practice' && opponents) link.searchParams.set('opps', opponents);
       if (mode === 'race') {
         link.searchParams.set('field', mixed ? 'mixed' : 'single');
         if (mixed) link.searchParams.set('opps', opponents);

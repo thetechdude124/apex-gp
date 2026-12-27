@@ -49,8 +49,11 @@
   .tinfo p { margin: 5px 0 0; max-width: 56ch; font-size: 15px; line-height: 1.45; color: var(--quiet); }
   #menu .textBtn { background: none; border: 0; padding: 4px 0; font-size: 14px; font-weight: 650; }
   .tinfo .textBtn { margin-top: 6px; }
-  #menu #practice { margin: 10px 16px 0 0; padding: 9px 14px; border: 0; border-radius: 5px; background: #ffcf32; color: #101114; font-size: 15px; font-weight: 700; }
-  #menu #practice:hover { background: #ffe17c; }
+  #practiceModes:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #menu #practiceModes button { padding: 9px 13px; border: 1px solid #ffcf32; border-radius: 5px; background: #ffcf32; color: #101114; font-size: 15px; font-weight: 700; }
+  #menu #practiceModes #practiceRace { background: #101114b3; color: #ffda60; }
+  #menu #practiceModes button:hover, #menu #practiceModes #practiceRace:hover { background: #ffe17c; color: #101114; }
+  #practiceLimit { margin-left: 4px; font-size: 14px; font-weight: 650; }
   .tracks { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; overflow-x: auto; gap: 2px; margin-top: 20px; }
   #menu .tcard { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 48px; padding: 8px 2px 9px; background: none; border: 0; border-top: 4px solid transparent; opacity: .72; transition: opacity .15s; }
   #menu .tcard[data-id="indianapolis"] { min-width: 70px; }
@@ -415,6 +418,8 @@
   #pitbox.practice { border-left-color: #ffcf32; }
   #pitbox.practice .h { color: #ffda60; }
   #pitbox.practice .s { color: #fff; font-size: 14px; }
+  #pitbox.practice.brake { background: #a81620eb; border-left-color: #fff; }
+  #pitbox.practice.brake .h { color: #fff; }
   #pitbox.released { border-left-color: #39ff6a; }
   #pitbox.gate { align-items: center; gap: 12px; width: 280px; }
   #pitbox.gate:has(.current) { width: 328px; }
@@ -814,7 +819,11 @@
       <h2 id="tiName"></h2>
       <div class="meta" id="tiMeta"></div>
       <p id="tiBlurb"></p>
-      <button id="practice" hidden></button>
+      <div id="practiceModes" role="group" aria-label="Beginner sessions" aria-describedby="practiceLimit" hidden>
+        <button id="practice">Practice solo</button>
+        <button id="practiceRace"></button>
+        <span id="practiceLimit"></span>
+      </div>
       <button class="textBtn" id="inspectTrack" title="Fly over the selected circuit with a free camera">Fly over it</button>
     </div>
     <div class="tracks" id="tracks" role="group" aria-label="Choose a circuit"></div>
@@ -1063,7 +1072,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=76');
+      await import('./src/main.js?v=77');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

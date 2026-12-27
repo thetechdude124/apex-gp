@@ -11,6 +11,7 @@ import { lineFromOffsets, project } from './trackgen.js';
 import { bankPose, roadHeading } from './banking.js';
 import { AIDriver, laneOf } from './ai.js';
 import { gridStep } from './grid.js';
+import { markPracticeBraking } from './practice.js';
 import { placeMomentCar, resumeMoment } from './moments.js';
 
 export const SUBSTEP = 1 / 240;
@@ -51,7 +52,7 @@ export class Race {
     this.mode = opts.mode ?? 'race'; // 'race' | 'trial'
     // One-shot qualifying also runs on an empty track with a rolling start.
     this.isTimeTrial = this.mode === 'trial' && !opts.qualifying;
-    this.practiceKmh = this.isTimeTrial && opts.practice ? (T.def.practiceKmh ?? 0) : 0;
+    this.practiceKmh = opts.practice && !opts.qualifying ? (T.def.practiceKmh ?? 0) : 0;
     if (this.isTimeTrial) this.trialLaps = [];
     this.time = 0;
     this.raceTime = 0;
@@ -292,7 +293,11 @@ export class Race {
     const kg = Math.round(grip * 50) / 50, line = this.drivingLine();
     const key = (this.player?.body.p.profileKey ?? '') + (line === this.T.rl ? ':' : ':exit:') + kg;
     this._human = this._human || new Map();
-    if (!this._human.has(key)) this._human.set(key, computeProfile(this.T, line, this.player?.body.p ?? CAR, 0.93, kg, 0.6).v);
+    if (!this._human.has(key)) {
+      const speeds = computeProfile(this.T, line, this.player?.body.p ?? CAR, 0.93, kg, 0.6).v;
+      if (this.practiceKmh && line === this.T.rl) markPracticeBraking(this.T, speeds);
+      this._human.set(key, speeds);
+    }
     return this._human.get(key);
   }
 
@@ -804,7 +809,7 @@ export class Race {
     const throttle = b.step(dt, inp, {
       front: e.surfF, rear: e.surfR,
       grade: e.grade * ch + tc * sh, bankAccel,
-      speedLimit,
+      speedLimit, limitAccel: this.practiceKmh && !limited ? 8.5 : undefined,
       pit: !!e.pit, verticalCurve: e.pit ? 0 : T.verticalCurve?.[e.idx],
       camber: tc || e.grade ? Math.atan(tc * ch - e.grade * sh) : 0, kerbDir: ch,
       // (the brake pedal backs a stopped car up, as the key list says: only for a driver, never a scripted input)
@@ -1043,7 +1048,7 @@ export class Race {
     const down = raw > (e.launchHeld ? 0.06 : 0.14);
     const pressed = input.throttlePressed || (down && !e.launchHeld);
     const fiveReds = input.fiveReds ?? (this.state === 'lights' && this.lightsOn === 5);
-    if (pressed && fiveReds) {
+    if (pressed && fiveReds && !this.practiceKmh) {
       if (!e.driveThroughDue) {
         e.driveThroughDue = Math.min(3, this.laps);
         this.events.push({ t: this.time, type: 'pen', text: 'FALSE START · DRIVE-THROUGH' });

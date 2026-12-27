@@ -735,7 +735,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   }
 
   // sponsor bridge over the second DRS straight (or mid-lap); skip circuits with their own bridges
-  if (T.id !== 'ardennes' && T.id !== 'styria' && sc !== waldring && !T.edges) {
+  if (T.id !== 'ardennes' && T.id !== 'styria' && T.id !== 'meadow' && sc !== waldring && !T.edges) {
     const z = T.drs[1] || T.drs[0];
     const i = z ? Math.floor((z.start + (z.end > z.start ? z.end : z.end + N)) / 2) % N : Math.floor(N / 2);
     const g = new THREE.Group();

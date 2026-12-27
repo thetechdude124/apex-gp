@@ -1,27 +1,31 @@
 import { kerbContactHeight } from './kerbs.js';
 
-// Four identical quarter circles. Practise one turn and the other three
-// need the same steering input, with a straight to settle the car each time.
-const radius = 195, straight = 470, short = 155;
-const x = straight + 2 * radius, y = short + 2 * radius;
-const arcLength = Math.PI * radius / 2;
-const halfLap = straight + short + 2 * arcLength;
-const first = straight - 282; // room for the grid and pit entry after turn four
-const second = first + arcLength + short;
-const turns = [first, second, first + halfLap, second + halfLap];
+// Metres from the timing line on the smoothed centreline. The signs, kerbs
+// and driving prompts share these limits. Only two turns need the brakes.
+const turns = [
+  { start: 213, end: 485 },
+  { start: 1067, end: 1133, brakeAt: 972, targetKmh: 90 },
+  { start: 1297, end: 1493 },
+  { start: 1645, end: 1709, left: true, brakeAt: 1550, targetKmh: 100 },
+  { start: 2039, end: 2289 },
+  { start: 2353, end: 2617 },
+];
 
 export const meadow = {
   id: 'meadow',
   name: 'Meadow Loop',
   country: 'Driving school',
-  blurb: 'Four gentle right turns, all the same. Follow the yellow signs and let the wheel straighten between turns.',
-  poly: [[0, 0, radius], [x, 0, radius], [x, -y, radius], [0, -y, radius]],
-  startOffset: arcLength + straight - first,
-  turns, arcLength,
+  blurb: 'Six turns. Brake for the tight right at 2 and the left at 4. Follow the yellow arrows through the sweeping bends.',
+  poly: [
+    [0, 0, 170], [840, 0, 175], [840, -806, 36],
+    [532, -698, 160], [532, -392, 42], [0, -392, 160],
+  ],
+  startOffset: Math.PI * 170 / 2 + 282, // leave room for the grid after turn six
+  turns,
   width: 24,
   lineMargin: 8, // keep the guide and solo racing line well inside both edges
   trialRollBack: 250, // a straight run to the line, clear of the pit entrance
-  practiceKmh: 150,
+  practiceKmh: 180,
   // Keep the merge on the straight. Leave room for a car to pull out
   // alongside a neighbour that is still being serviced.
   pitScale: .75,
@@ -33,12 +37,12 @@ export const meadow = {
   drsZones: 0,
   time: 'midday',
   scenery: 'meadow',
-  stands: [{ m: -50, side: 1, len: 200 }, { m: first + arcLength / 2, side: 1, len: 100 }],
+  stands: [{ m: -50, side: 1, len: 200 }, { m: 349, side: 1, len: 100 }],
   // Flush kerbs mark the extent of each turn. Paved shoulders on both
   // sides let the driver steer back on without crossing grass or gravel.
   kerbColors: ['#ecac13', '#faf9f0'],
-  kerbZones: turns.flatMap(m => [1, -1].map(side => [side, m, m + arcLength, 5])),
+  kerbZones: turns.flatMap(({ start, end }) => [1, -1].map(side => [side, start, end, 5])),
   runoffColors: ['#137667', '#258876'],
-  runoffZones: [[1, 0, 2 * halfLap, 3, 40], [-1, 0, 2 * halfLap, 3, 30]],
+  runoffZones: [[1, 0, 2902, 3, 40], [-1, 0, 2902, 3, 40]],
   finishRoad(T) { T.contactHeight = kerbContactHeight; },
 };

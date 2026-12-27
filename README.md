@@ -4,7 +4,7 @@ A browser racing game with nine fictional cars, thirteen circuits and single-cla
 
 [Play Kerbstone GP](https://thetechdude124.github.io/apex-gp/)
 
-**First drive?** [Practice solo on Meadow Loop](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice). Hold **W** or **↑** to go. Tap **D** or **→** to follow the yellow signs around each right turn. Release the steering key on the straights. The car starts from rest and limits your speed to 150 km/h, so you can focus on steering.
+**First drive?** [Practice solo on Meadow Loop](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice) or [race five rivals](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice&opps=5). Hold **W** or **↑** to go. Follow the yellow arrows with **A** and **D** or **←** and **→**. At each red **BRAKE** sign, let go of the throttle and press **S** or **↓**. Aim for **90 km/h** at the tight right on Turn 2 and **100 km/h** at the left on Turn 4.
 
 [Race at Indianapolis](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&mode=race&vehicle=f1) or [fly over the Yard of Bricks](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=pagoda).
 
@@ -130,7 +130,11 @@ Press **P** for guidance and go left onto the flat apron between Turns 3 and 4. 
 
 Explore [pit road](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=pits), [Turn 1](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=t1) and the [infield](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=infield) in Bird’s Eye. The [mapped road course](https://github.com/bacinger/f1-circuits/blob/master/circuits/us-1909.geojson) has been adapted as infield scenery. The oval uses analytic arcs and straights. Banking transitions, pit layout, buildings and neighbourhood are estimates. The grid, ten team boxes and optional 60 km/h pit limit follow the game’s race rules. Run the oval checks with `node --test tests/indianapolis*.test.mjs`.
 
-Meadow Loop is a flat, 2.474 km driving school circuit with four identical turns. The road is 24 m wide, with low kerbs and paved space to steer back on. **Practice solo** gives you a sunny track, automatic gears and a 150 km/h speed limit. The first lap shows when to steer and when to straighten up. Press **R** to reset on the road if you get lost. You can practise without rivals, damage or track limit penalties. Practice times stay local. Choose **Grand Prix** or **Time Trial** for full speed and your usual settings.
+**Meadow Loop** is a flat, 2.902 km driving school circuit with four sweeping bends and two tighter turns. The road is 24 m wide, with low kerbs and paved space to steer back on. Press **R** to reset on the road if you get lost.
+
+**Practice solo** starts you from rest. **Race 5 rivals** puts you third on the grid for three laps against beginner drivers. Wait for the red lights to go out before accelerating. An early press carries no penalty here.
+
+Both beginner sessions have a 180 km/h cap, automatic gears and gentler steering. The first lap shows when to steer. Braking prompts stay on every lap and you control the brakes. Damage and track limit penalties are off, and practice times stay local. Choose **Grand Prix** or **Time Trial** for full speed and your usual settings.
 
 [Drive the Circuit de Monaco](https://thetechdude124.github.io/apex-gp/?auto=monaco&mode=trial&vehicle=f1&cam=1). The 3.337 km street lap has 19 turns. Climb past Sainte Dévote to Casino Square and use the extra low-speed steering lock at the hotel hairpin. Look for the **200** board on the right at the tunnel exit. The braking zone drops towards the Nouvelle Chicane. One DRS zone crosses the start line.
 

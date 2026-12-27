@@ -64,7 +64,7 @@ const PAGES = [
         <div>${key('[')} ${key(']')}<span>Field of view of the current camera</span></div>
         <div>${key(platform.active ? 'TAB' : 'ESC', 'w')}<span>Pause: replay, options, this guide</span></div>
       </div>
-      <p class="tnote">First drive? Pick <b>Meadow Loop → Practice solo</b>. Hold the throttle and tap right to follow the yellow signs.</p>
+      <p class="tnote">First drive? Pick <b>Meadow Loop → Practice solo</b>. Follow the yellow arrows. Brake under the red signs at turns 2 and 4.</p>
       <p class="tnote">Change these keys in Settings · Controls. Adjust Look to apex, field of view and track map style in Settings · Graphics &amp; View.</p>
       <p class="tnote">On a gamepad, use the triggers for pedals, left stick to steer, A for DRS, X for ERS and D-pad up for an engineer update. Follow the arrows for pit entry.</p>`,
   },

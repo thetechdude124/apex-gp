@@ -63,7 +63,7 @@ test('the rolling handover gives way to the live objective, which clears on retu
   assert.equal(els.momentGoal.innerHTML, '');
 });
 
-test('Meadow practice teaches one control at a time and steps aside after the first lap', () => {
+test('Meadow teaches the first lap and keeps both braking prompts on later laps', () => {
   const track = buildTrack(TRACKS.find(t => t.id === 'meadow'));
   const race = new Race(track, { mode: 'trial', practice: true, grid: [{ isPlayer: true, vehicle: 'formA' }] });
   const e = race.player;
@@ -72,18 +72,24 @@ test('Meadow practice teaches one control at a time and steps aside after the fi
   assert.doesNotMatch(pit, /PIT ENTRY/);
   assert.equal(els.drs.hidden, true);
   e.lap = 1;
-  function advice(s, d = 0) {
-    race.place(e, s, d, 40);
+  function advice(s, d = 0, kmh = 180) {
+    race.place(e, s, d, kmh / 3.6);
     hud.update(race, e, 1 / 60);
     return els.pitbox.innerHTML;
   }
-  for (const [i, start] of track.def.turns.entries()) {
-    assert.match(advice(start), new RegExp(`TURN ${i + 1} OF 4.*RIGHT.*D /`));
-    assert.match(advice(start + track.def.arcLength), /STRAIGHT/);
+  for (const [i, { start, end, left, targetKmh }] of track.def.turns.entries()) {
+    const direction = left ? 'LEFT.*A' : 'RIGHT.*D';
+    assert.match(advice(start, 0, targetKmh), new RegExp(`TURN ${i + 1} OF 6.*${direction} /`));
+    if (!track.def.turns[i + 1]?.brakeAt) assert.match(advice(end), /STRAIGHT/);
   }
   assert.match(advice(300, 15), /reset your car/);
   e.lap = 2;
   assert.equal(advice(300), '');
+  for (const { brakeAt, targetKmh } of track.def.turns.filter(t => t.brakeAt)) {
+    assert.match(advice(brakeAt - 40), /Brake at the red sign/);
+    assert.match(advice(brakeAt + 1), new RegExp(`BRAKE.*S /.*${targetKmh} km/h`));
+    assert.match(advice(brakeAt + 40, 0, targetKmh), /Release the brake/);
+  }
   e.pitReq = true;
   assert.match(advice(300), /PIT ENTRY/);
 });

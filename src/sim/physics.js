@@ -239,13 +239,13 @@ export class CarBody {
     const grade = env.grade || 0;
     const gradeF = -m * G * grade / (banked ? 1 + grade * grade : 1);
 
-    // Govern the engine before applying torque. Ease up to pit speed, then
+    // Govern the engine before applying torque. Ease up to the speed cap, then
     // supply just enough power for the slope, rolling resistance and drag.
     const pedal = clamp(inp.throttle, 0, 1);
     const power = enginePower(this.rpm, p), driveSpeed = Math.max(vabs, gTop * 0.24);
     let throttle = pedal;
     if (env.speedLimit && this.gear >= 1) {
-      const acc = Math.min(6, (env.speedLimit - this.speed()) * 6);
+      const acc = Math.min(env.limitAccel ?? 6, (env.speedLimit - this.speed()) * 6);
       const force = Math.max(0, m * acc + drag + rollRes - gradeF);
       throttle = inp.brake > .1 ? 0 : Math.min(pedal, force * driveSpeed / power);
     }

@@ -8,7 +8,7 @@ export const RAMP = { lead: 1.75, leadFast: 0.5, tail: 0.3 };
 export class InputFilter {
   constructor() { this.throttle = 0; this.brake = 0; this.wheel = 0; this.speed = 1; }
   // raw: {thr 0..1, brk 0..1, steer -1..1, analog bool}
-  update(dt, raw, body, assist = true) {
+  update(dt, raw, body, assist = true, sensitivity = 1) {
     const v = body.speed();
     if (raw.analog) {
       this.throttle = raw.thr; this.brake = raw.brk;
@@ -30,7 +30,9 @@ export class InputFilter {
       const rate = raw.steer === 0 || opposite ? off : on;
       this.wheel += clamp(raw.steer - this.wheel, -dt * rate, dt * rate);
     }
-    return { throttle: this.throttle, brake: this.brake, steer: steerCommand(body, this.wheel, assist),
+    // Soften small taps and stick movements while retaining full steering lock.
+    const wheel = this.wheel * (sensitivity + (1 - sensitivity) * Math.abs(this.wheel));
+    return { throttle: this.throttle, brake: this.brake, steer: steerCommand(body, wheel, assist),
       keySteer: raw.analog ? null : raw.steer };
   }
 }

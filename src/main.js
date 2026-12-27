@@ -15,6 +15,7 @@ import { careerSettings, championship } from './sim/career.js';
 import { buildTrack, project } from './sim/trackgen.js';
 import { carTilt, ghostTilt, roadHeading } from './sim/banking.js';
 import { Race } from './sim/race.js';
+import { practiceAids, practiceSettings, PRACTICE_RIVALS } from './sim/practice.js';
 import { AIDriver } from './sim/ai.js';
 import { COMPOUNDS, tyreGrip } from './sim/physics.js';
 import { buildWorld } from './render/world.js';
@@ -362,7 +363,7 @@ function readInput(dt, v) {
     if (v > tgt + 0.5) { brkT = Math.max(brkT, clamp((v - tgt) / 5, 0.25, 1)); thrT = 0; }
   }
   if (player.launchPending) inputFilter.throttle = 0;
-  const out = inputFilter.update(dt, { thr: thrT, brk: brkT, steer: steerT, analog }, player.body, settings?.steerAssist !== false);
+  const out = inputFilter.update(dt, { thr: thrT, brk: brkT, steer: steerT, analog }, player.body, settings?.steerAssist !== false, settings?.steerSensitivity);
   // DRS assist: the flap opens by itself whenever it is allowed
   if (settings?.drsAuto && player.drsAvail && race.inDrsZone(player.idx) && brkT < 0.05) drs = true;
   // overtake button: full electric boost wherever you ask for it. ERS assist: the battery is also
@@ -552,8 +553,8 @@ function setupMenu() {
     $('tiName').textContent = def.name;
     $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '') + ` · ${trackLevel(def.id)}`;
     $('tiBlurb').textContent = def.blurb;
-    $('practice').hidden = !def.practiceKmh;
-    if (def.practiceKmh) $('practice').textContent = `Practice solo · ${def.practiceKmh} km/h max`;
+    $('practiceModes').hidden = !def.practiceKmh;
+    if (def.practiceKmh) $('practiceLimit').textContent = `${def.practiceKmh} km/h max`;
     for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
     revealTrack();
     conditions.show(def); goLabel(); showHero(def.id);
@@ -680,7 +681,10 @@ function setupMenu() {
   $('gridPosition').onchange = () => cfg.set('gridPosition', +$('gridPosition').value);
   setMode(cfg.get('mode'));
   showTrack();
-  $('practice').onclick = () => { audio.init(); startSession(practiceSettings(readSettings())); };
+  const practice = opps => { audio.init(); startSession(practiceSettings(readSettings(), opps)); };
+  $('practice').onclick = () => practice(0);
+  $('practiceRace').textContent = `Race ${PRACTICE_RIVALS} rivals`;
+  $('practiceRace').onclick = () => practice(PRACTICE_RIVALS);
   $('go').onclick = () => { audio.init(); startSession(readSettings()); };
   $('leadersBtn').onclick = () => leaders.open(readSettings());
   $('mpBtn').onclick = () => lobby.open();
@@ -726,7 +730,7 @@ function driverProfile() {
 }
 
 // How hard each circuit is to learn and to keep a car on: a guide for picking where to start.
-// Beginner: four matching turns with solo practice.
+// Beginner: guided practice or a short race with a speed cap.
 // Novice: wide, few corners, room for error. Amateur: more corners and some blind or technical ones.
 // Hard: long, fast, narrow or unforgiving.
 const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur', daytona: 'Hard', indianapolis: 'Amateur', monaco: 'Hard' };
@@ -769,13 +773,6 @@ function readSettings() {
     driver: driverProfile(), car: { custom, showroom: cfg.get('livery') === 'showroom', color: cfg.get('color'), color2: cfg.get('color2'), number: +cfg.get('number') || 0 },
     quality: cfg.get('quality'), pits: cfg.get('pits'), pitLimit: cfg.get('pitLimit'), limits: cfg.get('limits'), safetyCar: 'off', /* (taken out: a crashed rival gets yellow flags and is cleared; ?sc=lap,frac still runs one for tests) */ damage: cfg.get('damage'), rotation: cfg.get('diffOpen'), mirror: on('mirror'), drsAuto: cfg.get('drs') === 'assist',
   };
-}
-
-// A local practice session leaves the driver's normal setup and race rules intact.
-const practiceAids = { manual: false, tc: true, abs: true, steerAssist: true, line: true };
-function practiceSettings(s) {
-  return { ...s, ...practiceAids, mode: 'trial', practice: true, weather: 'sunny', time: 'midday',
-    damage: 'off', limits: 'off' };
 }
 
 // settings changed in the overlay while a session is running: apply the ones that can change live
@@ -1215,7 +1212,7 @@ function startSession(s, inspectionPose) {
     }
     const wxNote = (LABEL[period(forecast.phase)] + ' · ' + LABEL[forecast.start]).toUpperCase();
     if (s.moment) return;
-    if (s.practice) hud.toast('PRACTICE · FOLLOW THE YELLOW SIGNS');
+    if (s.practice) hud.toast(`${race.isTimeTrial ? 'PRACTICE' : s.laps + ' LAPS'} · ${race.practiceKmh} km/h MAX`);
     else if (race.isTimeTrial && s.record) hud.toast(`RECORD GHOST${trialGhost ? '' : ' HIDDEN'} · ${s.record.name} · ${fmtTime(s.record.ms / 1000)}`);
     else if (race.isTimeTrial) hud.toast(`TIME TRIAL · ${wxNote}`);
     else if (isQuali) hud.toast(wetStart ? 'WET QUALIFYING · ONE FLYING LAP' : 'QUALIFYING · ONE FLYING LAP');
@@ -1936,7 +1933,7 @@ function frame(now) {
 
 // Let the driver read the controls before practice or a rolling handover.
 function waitingForPedal() {
-  return (settings.moment || settings.practice) && race.time === 0 && !player.autopilot;
+  return (settings.moment || (settings.practice && race.isTimeTrial)) && race.time === 0 && !player.autopilot;
 }
 
 // one frame of normal play
@@ -2414,13 +2411,14 @@ else {
 }
 platform.onJoin((code) => { if (!running && !net.active) { lobby.open(code); lobby.join(code, true); } });
 platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
-// ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Meadow also accepts mode=practice. Bird's Eye links add &inspect=x,y,z,heading,pitch.
+// ?auto=<trackId>[&cam=n][&mode=trial] starts a session. Meadow also accepts mode=practice[&opps=5]. Bird's Eye links add &inspect=x,y,z,heading,pitch.
 {
   const q = AUTO;
   if (q.get('auto') && !q.get('host') && !q.get('room')) {
     const s = readSettings();
+    const opps = q.has('opps') ? clamp(parseInt(q.get('opps'), 10) || 0, 0, GRID_SIZE - 1) : null;
     if (q.get('mode') === 'practice') {
-      if (TRACKS.find(t => t.id === selTrack)?.practiceKmh) Object.assign(s, practiceSettings(s));
+      if (TRACKS.find(t => t.id === selTrack)?.practiceKmh) Object.assign(s, practiceSettings(s, opps ?? 0));
     } else if (q.get('mode')) s.mode = q.get('mode');
     const pose = q.get('inspect');
     if (pose != null && !q.has('mode')) {
@@ -2432,7 +2430,7 @@ platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
     // The actual grid determines Ardennes's exit. Older mixed views omitted
     // the count, so include enough rivals to reach a non-Formula class.
     if (s.mode === 'race' && (q.has('opps') || q.has('rivals') || (pose != null && q.get('field') === 'mixed'))) {
-      s.opps = q.has('opps') ? clamp(parseInt(q.get('opps'), 10) || 0, 0, GRID_SIZE - 1) : Math.max(2, s.opps);
+      s.opps = opps ?? Math.max(2, s.opps);
       s.rivalCounts = q.has('rivals') ? modelCounts(q.get('rivals').split(',', GRID_SIZE - 1).map(id => vehicleId(id, null)).filter(Boolean)) : null;
     }
     if (q.get('q')) s.quality = q.get('q');

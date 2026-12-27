@@ -187,6 +187,37 @@ export function pitSignal(race, e) {
   return ['blue', action, `BOX ${e.box + 1} · BRAKE IN ${Math.ceil(brake)} M`];
 }
 
+// Show the basics on lap one. Keep the braking prompts in sync with the
+// overhead boards on every lap, in both solo practice and the short race.
+function practiceCue(race, player, kmh) {
+  if (!race.racing || player.launchPending || player.finishedAt != null) return null;
+  const { T } = race, { turns } = T.def;
+  const key = id => `<kbd>${esc(bindings.text(id))}</kbd>`;
+  if (Math.abs(player.d) > T.width / 2 || player.stuckT > 2.5) {
+    return ['BACK TO THE ROAD', `Press ${key('reset')} to reset your car.`];
+  }
+  if (kmh < 5) return ['GET MOVING', `Hold ${key('throttle')} to accelerate.`];
+
+  const s = player.s, ahead = s + player.body.speed() * .5;
+  const i = turns.findIndex(t => ahead < t.end);
+  const turn = turns[i];
+  if (turn && (player.lap <= 1 || turn.brakeAt != null)) {
+    const title = `TURN ${i + 1} OF ${turns.length} · ${turn.left ? 'LEFT' : 'RIGHT'}`;
+    if (turn.brakeAt != null && s >= turn.brakeAt - 90 && s < turn.start) {
+      if (s < turn.brakeAt) return [title, 'Brake at the red sign.'];
+      if (kmh > turn.targetKmh + 4) {
+        return [`BRAKE · TURN ${i + 1}`, `Hold ${key('brake')} to slow to ${turn.targetKmh} km/h.`, 'brake'];
+      }
+      if (ahead < turn.start) return [title, `Release the brake. Aim for ${turn.targetKmh} km/h.`];
+    }
+    if (ahead >= turn.start) {
+      const steer = key(turn.left ? 'left' : 'right');
+      return [title, turn.targetKmh ? `Steer with ${steer} at ${turn.targetKmh} km/h.` : `Tap ${steer} to follow the curve.`];
+    }
+  }
+  return player.lap <= 1 ? ['STRAIGHT', 'Keep going and straighten the car.'] : null;
+}
+
 export function fmtTime(t, plus = false) {
   if (t == null || !isFinite(t)) return '--:--.---';
   const neg = t < 0; t = Math.abs(t);
@@ -331,7 +362,8 @@ export class HUD {
       const classRank = race.mixed ? `<small>${CLASSES[player.classId]} · P${player.classPos}</small>` : '';
       const position = `<b>P${player.pos}</b><span>/${n}</span>${classRank}`;
       this.put('pos', position, true);
-      this.put('lap', `LAP <b>${Math.min(race.laps, Math.max(1, player.lap))}</b>/${race.laps}`, true);
+      const cap = race.practiceKmh ? `<small> · ${race.practiceKmh} km/h max</small>` : '';
+      this.put('lap', `LAP <b>${Math.min(race.laps, Math.max(1, player.lap))}</b>/${race.laps}${cap}`, true);
     } else if (race.quali) {
       this.put('pos', '<b>Q</b>', true);
       this.put('lap', player.lap < 1 ? 'OUT <b>LAP</b>' : `FLYING LAP <b>${Math.min(2, race.quali.attempts + 1)}</b>/2`, true);
@@ -494,20 +526,10 @@ export class HUD {
         const current = player.pit && race.pitLimit ? `<div class="current">${Math.round(v)} <small>KM/H</small></div>` : '';
         html = `${sign}${current}<div><div class="h">${title}</div><div class="s">${hint}</div></div>`;
       } else if (race.practiceKmh && !player.pit && !player.pitReq) {
-        // Use the pit advice panel for one action at a time on the first lap.
-        const key = id => `<kbd>${esc(bindings.text(id))}</kbd>`;
-        const cue = (title, text) => `<div class="h">${title}</div><div class="s">${text}</div>`;
-        cls = 'practice';
-        if (Math.abs(player.d) > T.width / 2 || player.stuckT > 2.5) {
-          html = cue('BACK TO THE ROAD', `Press ${key('reset')} to reset your car.`);
-        } else if (v < 5) {
-          html = cue('GET MOVING', `Hold ${key('throttle')} to accelerate.`);
-        } else if (player.lap <= 1) {
-          // Give the driver half a second to react at their current speed.
-          const s = player.s + b.speed() * .5;
-          const i = T.def.turns.findIndex(start => s >= start && s < start + T.def.arcLength);
-          html = i < 0 ? cue('STRAIGHT', 'Keep going and straighten the car.')
-            : cue(`TURN ${i + 1} OF ${T.def.turns.length} · RIGHT`, `Tap ${key('right')} to follow the curve.`);
+        const cue = practiceCue(race, player, v);
+        if (cue) {
+          cls = cue[2] ? 'practice ' + cue[2] : 'practice';
+          html = `<div class="h">${cue[0]}</div><div class="s">${cue[1]}</div>`;
         }
       } else if (race.isTimeTrial && !player.pit) {
         const side = T.pit.side === 1 ? 'LEFT' : 'RIGHT';
