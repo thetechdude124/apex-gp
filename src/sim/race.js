@@ -86,7 +86,7 @@ export class Race {
     this.cpEvery = 25; // samples
     this.finishOrder = [];
     this.events = []; // {t, type, text}
-    this.drsEnabled = this.mode === 'trial'; // time trial: DRS every lap; race: from lap 2
+    this.drsEnabled = this.mode === 'trial' && T.drs.length > 0; // time trial: DRS every lap; race: from lap 2
     this.acc = 0;
     // flags and the safety car (see safetyCar): local yellows wherever a car is stopped on the road,
     // and, in some races, a car that breaks down and brings the safety car out
@@ -952,6 +952,9 @@ export class Race {
       p.exitSpeed ??= this.exitSpeed(e, P.lim1);
       vmax = Math.sqrt(p.exitSpeed ** 2 + 2 * ASSIST_DECEL * (P.lim1 - p.r));
     }
+    // Stay at the approach pace on a long unbanked entry. If still above
+    // it at the fork, finish slowing at the car's estimated braking rate.
+    if (P.approachSpeed && p.r < P.lim0) vmax = Math.min(vmax, Math.max(P.approachSpeed, p.v - p.decel * dt));
     const posAt = (r, out) => P.lanePos(r, this.pitLat(p, r) - P.lat(r), out);
     // on curved pit entries/exits (e.g. Styria Ring bypass & inside T1 exit), cap speed to realistic cornering grip
     const onExit = P.exitLine && p.r >= P.lim1;
@@ -1387,7 +1390,7 @@ export class Race {
           e.s = (p.r + T.length) % T.length;
           e.idx = Math.floor(e.s / T.ds); e.frac = e.s / T.ds - e.idx;
           e.d = p.lat * P.side;
-          if (p.assisted) { e.h = p.h; e.grade = p.grade; e.camber = 0; }
+          if (p.assisted) { e.h = p.h; e.grade = p.grade; e.camber = T.bankAngle?.(e.idx, e.d) ?? 0; }
         }
         this.timing(e, pI, pS);
         continue;
@@ -1660,7 +1663,7 @@ export class Race {
         if (e.lap > this.laps || this.leaderFinished) this.finish(e, tCross);
         else if (e.driveThroughDue && e.lap > e.driveThroughDue && !e.pit?.driveThrough) this.disqualify(e, tCross);
       }
-      if (this.mode === 'race' && this.racing && e.lap >= this.drsLap && !this.drsEnabled && !this.scOut) {
+      if (this.mode === 'race' && this.racing && T.drs.length && e.lap >= this.drsLap && !this.drsEnabled && !this.scOut) {
         this.drsEnabled = true;
         if (T.drs.length && this.player?.body.p.drsCd) this.events.push({ t: this.time, type: 'radio', text: 'DRS ENABLED' });
       }
@@ -1795,7 +1798,7 @@ export class Race {
     // sides of the line for a moment
     const N = T.N;
     e.lap = n.lap + (n.idx > N * 0.8 && e.idx < N * 0.2 ? 1 : n.idx < N * 0.2 && e.idx > N * 0.8 ? -1 : 0);
-    if (this.racing && e.lap >= 2) this.drsEnabled = true;
+    if (this.racing && this.T.drs.length && e.lap >= 2) this.drsEnabled = true;
     this.checkpoint(e, prevIdx);
     e.dist = e.lap * T.length + e.s;
   }

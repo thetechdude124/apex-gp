@@ -1,10 +1,12 @@
 # KERBSTONE GP
 
-A browser racing game with nine fictional cars, eleven circuits and single-class or mixed racing. Race the 2021 Cinderlark Redshift, the Kitewake Cadet, two prototypes or one of five GT3 cars. The Vesperweald Pike competes in Hypercar and the Rillstone Dart in LMP2. The GT3 field includes the 2024 Alderrook Gale, [Ironthrush Toll](https://thetechdude124.github.io/apex-gp/?vehicle=mercedes), Emberfin Rondo, Sablewick Swift and Flintmere Quill. Under **Rival cars**, choose **Same class as mine** or **Multi-class**. Mixed grids show both overall and in-class positions.
+A browser racing game with nine fictional cars, twelve circuits and single-class or mixed racing. Race the 2021 Cinderlark Redshift, the Kitewake Cadet, two prototypes or one of five GT3 cars. The Vesperweald Pike competes in Hypercar and the Rillstone Dart in LMP2. The GT3 field includes the 2024 Alderrook Gale, [Ironthrush Toll](https://thetechdude124.github.io/apex-gp/?vehicle=mercedes), Emberfin Rondo, Sablewick Swift and Flintmere Quill. Under **Rival cars**, choose **Same class as mine** or **Multi-class**. Mixed grids show both overall and in-class positions.
 
 [Play Kerbstone GP](https://thetechdude124.github.io/apex-gp/)
 
 **First drive?** [Practice solo on Meadow Loop](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice). Hold **W** or **↑** to go. Tap **D** or **→** to follow the yellow signs around each right turn. Release the steering key on the straights. The car starts from rest and limits your speed to 150 km/h, so you can focus on steering.
+
+[Race at Indianapolis](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&mode=race&vehicle=f1) or [fly over the Yard of Bricks](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=pagoda).
 
 [Inspect the Kitewake Cadet](https://thetechdude124.github.io/apex-gp/showroom/?car=f2) or [hear its Cadet V6](https://thetechdude124.github.io/apex-gp/sound/?round=3&car=f2&cam=1&opt=2&mode=auto). The showroom uses the launch blue. Your race car wears the team colours and number you choose.
 
@@ -122,13 +124,19 @@ Hold the brake while the light is red. Releasing early or pressing the throttle 
 
 ## Circuit notes
 
+**Indianapolis** uses the counterclockwise 2.5-mile (4.023 km) oval. Each lap links two 5/8-mile straights and two 1/8-mile short chutes with four quarter-mile turns. The road widens from 50 to 60 feet as the banking rises to 9°12′. There are no raised kerbs or DRS zones. [Time Trial](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&mode=trial) starts on the backstretch before Turn 3. The scoring pylon beside the Pagoda shows car numbers in race order, or your times in Time Trial.
+
+Press **P** for guidance and go left onto the flat apron between Turns 3 and 4. Follow the yellow edge through Turn 4 and brake for the **PIT ENTRY** sign. Pit assist releases you at the green stripe. Stay low through Turns 1 and 2, then check traffic and merge right onto the backstretch.
+
+Explore [pit road](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=pits), [Turn 1](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=t1) and the [infield](https://thetechdude124.github.io/apex-gp/?auto=indianapolis&inspect=infield) in Bird’s Eye. The [mapped road course](https://github.com/bacinger/f1-circuits/blob/master/circuits/us-1909.geojson) has been adapted as infield scenery. The oval uses analytic arcs and straights. Banking transitions, pit layout, buildings and neighbourhood are estimates. The grid, ten team boxes and optional 60 km/h pit limit follow the game’s race rules. Run the oval checks with `node --test tests/indianapolis*.test.mjs`.
+
 Meadow Loop is a flat, 2.474 km driving school circuit with four identical turns. The road is 24 m wide, with low kerbs and paved space to steer back on. **Practice solo** gives you a sunny track, automatic gears and a 150 km/h speed limit. The first lap shows when to steer and when to straighten up. Press **R** to reset on the road if you get lost. You can practise without rivals, damage or track limit penalties. Practice times stay local. Choose **Grand Prix** or **Time Trial** for full speed and your usual settings.
 
 [Drive Monza](https://thetechdude124.github.io/apex-gp/?auto=monza&mode=trial&vehicle=f1&cam=1) in Lombardy, Italy. The 5.793 km Grand Prix layout of the Autodromo Nazionale Monza has 11 turns. Watch for the 300 m board on the left before Rettifilo. The first two chicanes have raised yellow kerbs and marked escape roads. The first DRS zone runs from the second Lesmo towards Ascari, under the old banked oval. The other is on the pit straight.
 
 Stay right out of Curva Alboreto (Parabolica) and follow the blue **PIT IN** sign. Press **P** for the entry guide. The game’s standard 60 km/h limit applies between the white entry stripe and the green release line unless you select **Unlimited**. With assist on, take the wheel at the green line, stay right of the wall and merge left when the line turns dashed and the straight is clear. In Bird’s Eye, jump to [pit entry](https://thetechdude124.github.io/apex-gp/?auto=monza&inspect=pit-entry), the [garages](https://thetechdude124.github.io/apex-gp/?auto=monza&inspect=pit-boxes) or [pit exit](https://thetechdude124.github.io/apex-gp/?auto=monza&inspect=pit-exit).
 
-Time Trial records Monza laps and ghosts in the session. Global rankings require Monza’s circuit data on the separate [leaderboard service](tools/leaderboard/README.md#updating-the-service).
+Time Trial records laps and ghosts in the session. Global rankings for Monza and Indianapolis require their circuit data on the separate [leaderboard service](tools/leaderboard/README.md#updating-the-service).
 
 Monza’s [mapped centreline](https://github.com/bacinger/f1-circuits/blob/master/circuits/it-1922.geojson) was refitted through the first two chicanes and scaled to the lap distance after smoothing. The game uses one start/finish line. Elevation, camber, widths, kerb profiles, timing loops, pit dimensions and buildings are modelled estimates. Run the circuit checks with `node --test tests/monza*.test.mjs`.
 
@@ -173,4 +181,4 @@ Made by Aditya Dewan and Nico Dascombe. The game has no affiliation with or endo
 - Circuit centrelines: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT) and the [TUMFTM racetrack database](https://github.com/TUMFTM/racetrack-database) ([LGPL-3.0](src/sim/ardennes/LGPL-3.0.txt), see [the Ardennes notes](src/sim/ardennes/README.md)); orthophotos © basemap.at (CC BY 4.0); terrain data from the Environment Agency (OGL v3).
 - Every third-party source and its licence is listed in [NOTICE.md](NOTICE.md).
 
-Car names and all circuit names except Monza and Daytona are fictional. Legacy link parameters, storage keys, filenames and model identifiers retain their historical values. Model proportions, cockpit layouts and some paint schemes draw on real designs. The [model references](showroom/README.md#model-construction-and-source-provenance) and [recording notes](sound/README.md#audio-source-provenance-and-construction) document their origins. The two formula cars use new [engine recordings](sound/recordings/) by default. The original onboard banks were removed in build 43. Redistribution rights for the reference-derived designs have not been established. The game is not open source: see [LICENSE](LICENSE).
+Car names and all circuit names except Monza, Daytona and Indianapolis are fictional. Legacy link parameters, storage keys, filenames and model identifiers retain their historical values. Model proportions, cockpit layouts and some paint schemes draw on real designs. The [model references](showroom/README.md#model-construction-and-source-provenance) and [recording notes](sound/README.md#audio-source-provenance-and-construction) document their origins. The two formula cars use new [engine recordings](sound/recordings/) by default. The original onboard banks were removed in build 43. Redistribution rights for the reference-derived designs have not been established. The game is not open source: see [LICENSE](LICENSE).

@@ -118,7 +118,7 @@ The [builder](tools/build-marlow.py) tracks a 720° cycle with 32 half-orders in
 
 The clean windows span roughly 4,000–7,550 rpm. The end cycles extend in pitch to idle and the limiter. Part throttle blends the pull and coast maps. Exterior microphones use camera mixes of the onboard. Kerbs and other surfaces enter through live tyre contacts.
 
-To rebuild the 246 kB bank from the untrimmed recording, install FFmpeg, NumPy and SciPy and run `python3 sound/tools/build-marlow.py /path/to/mclaren.m4a`. Run `node --test tests/marlow-sound.test.mjs tests/surfaceSound.test.mjs` for ten-second isolated holds, upshifts, downshifts and kerb contacts on all ten circuits.
+To rebuild the 246 kB bank from the untrimmed recording, install FFmpeg, NumPy and SciPy and run `python3 sound/tools/build-marlow.py /path/to/mclaren.m4a`. Run `node --test tests/marlow-sound.test.mjs tests/surfaceSound.test.mjs` for ten-second isolated holds, upshifts, downshifts and kerb contacts on the eleven road circuits and smooth apron contacts at Indianapolis.
 
 ## Cadillac V-Series.R
 

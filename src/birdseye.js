@@ -25,9 +25,11 @@ export class FlyCamera {
     camera.updateProjectionMatrix();
     this.jump(start);
     const spot = track.def?.antiCuts?.find(k => 't' + k.turn === pose);
+    const landmark = track.def?.landmarks?.find(view => view.id === pose);
     const pit = track.def?.pitViews?.find(view => 'pit-' + view.id === pose);
     if (spot) this.inspectKerb(spot);
     else if (pit) this.inspect(pit);
+    else if (landmark) this.inspectWorld(landmark);
     else if (pose === 'overview') this.overview();
     else if (pose) {
       const values = pose.split(',').map(n => n.trim() ? Number(n) : NaN);
@@ -62,10 +64,14 @@ export class FlyCamera {
   inspect({ eye: [s, d, height], target: [at, offset, lift] }) {
     const eye = this.track.pit.pos(s, d);
     const target = this.track.pit.pos(at, offset);
-    this.camera.position.set(eye.x, eye.h + height, -eye.y);
-    const dx = target.x - eye.x, dy = target.y - eye.y;
-    this.heading = Math.atan2(dy, dx);
-    this.pitch = Math.atan2(target.h + lift - this.camera.position.y, Math.hypot(dx, dy));
+    this.inspectWorld({ eye: [eye.x, eye.h + height, -eye.y], target: [target.x, target.h + lift, -target.y] });
+  }
+
+  inspectWorld({ eye, target }) {
+    this.camera.position.fromArray(eye);
+    const dx = target[0] - eye[0], dz = target[2] - eye[2];
+    this.heading = Math.atan2(-dz, dx);
+    this.pitch = Math.atan2(target[1] - eye[1], Math.hypot(dx, dz));
     this.look(0, 0);
   }
 
@@ -180,22 +186,23 @@ export class BirdsEye {
     on($('flightOverview'), 'click', () => this.fly.overview());
     const spots = $('flightSpots');
     spots.replaceChildren();
-    for (const view of t.def.pitViews ?? []) {
+    function addSpot(label, detail, title, visit) {
       const button = document.createElement('button');
-      const pit = document.createElement('b');
-      pit.textContent = 'PIT';
-      button.append(pit, view.label);
-      on(button, 'click', () => this.fly.inspect(view));
+      const heading = document.createElement('b');
+      heading.textContent = label;
+      button.append(heading, detail);
+      button.title = title;
+      on(button, 'click', visit);
       spots.append(button);
     }
     for (const k of t.def.antiCuts ?? []) {
-      const button = document.createElement('button');
-      const turn = document.createElement('b');
-      turn.textContent = 'T' + k.turn;
-      button.append(turn, k.profile.name);
-      button.title = 'Inspect the raised kerb at turn ' + k.turn;
-      on(button, 'click', () => this.fly.inspectKerb(k));
-      spots.append(button);
+      addSpot('T' + k.turn, k.profile.name, 'Inspect the raised kerb at turn ' + k.turn, () => this.fly.inspectKerb(k));
+    }
+    for (const view of t.def.pitViews ?? []) {
+      addSpot('PIT', view.label, 'Inspect ' + view.label, () => this.fly.inspect(view));
+    }
+    for (const view of t.def.landmarks ?? []) {
+      addSpot(view.label, view.detail, 'Fly to ' + view.label, () => this.fly.inspectWorld(view));
     }
     const copy = $('flightCopy');
     copy.textContent = 'Copy view';

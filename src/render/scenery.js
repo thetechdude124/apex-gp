@@ -159,7 +159,7 @@ function upgradeTrees(root, T, ctx) {
   if (!kinds.length) return;
   foliageLight.bind(ctx.scene, tint);
   const lightHook = renderer => foliageLight.update(renderer);
-  const extra = T.id === 'aerodrome' ? {} : treeLines(T, ctx, kinds);
+  const extra = T.id === 'aerodrome' || T.id === 'indianapolis' ? {} : treeLines(T, ctx, kinds);
   const m = new THREE.Matrix4(), c = new THREE.Color(), pos = new THREE.Vector3();
   const q = new THREE.Quaternion(), e = new THREE.Euler(), scale = new THREE.Vector3();
   for (const kind of kinds) {
@@ -287,6 +287,11 @@ export function upgradeScenery(root, T) {
   const scene = root.parent;
   if (!scene) return;
   const ctx = { scene, woodland: root.userData.woodland, nearest: nearestFn(T), height: root.userData.terrainHeight ?? terrainSampler(root), q: sceneryQuality() };
+  if (T.id === 'indianapolis') {
+    // The oval has its own paddock, spectator decks and explicit tree lots.
+    ctx.blocked = () => false;
+    return upgradeTrees(root, T, ctx);
+  }
   // grandstands first: the simple ones world.js built are replaced in place
   new StandBatch(T).adopt(root);
   if (T.pit) buildPaddock(root, T, getVenue(root).mats, ctx.height);

@@ -37,6 +37,33 @@ test('kerb links point at the crown of each Hallberg profile', () => {
   }
 });
 
+test('Indianapolis flyover links frame the structures, pit boxes and banked racing surface', () => {
+  const t = buildTrack(TRACKS.find(t => t.id === 'indianapolis'), { lines: false });
+  const point = (s, d) => {
+    const p = t.pit.pos(s, d);
+    return [p.x, p.h + d * Math.sin(t.camber[p.i]), -p.y];
+  };
+  const sights = {
+    pagoda: [[0, 58, 57], [-63, 29, 35], point(0, 0)],
+    pits: [point(t.pit.boxes[1], t.pit.boxD), point(t.pit.boxes[2], t.pit.garageD)],
+    t1: [point(690, -9), point(690, 9)],
+    infield: [[-510, 0, 342], [0, 0, 640], [342, 0, 255]],
+  };
+  for (const [id, targets] of Object.entries(sights)) {
+    const camera = new PerspectiveCamera(60, 4 / 3, .1, 30000);
+    const flight = new FlyCamera(camera, t, 0, id);
+    assert.ok(!flight.overhead, id);
+    camera.updateMatrixWorld();
+    for (const target of targets) {
+      const p = new Vector3(...target).project(camera);
+      assert.ok(Math.abs(p.z) < 1 && Math.max(Math.abs(p.x), Math.abs(p.y)) < .88, id + ' ' + target);
+    }
+    const restored = new FlyCamera(new PerspectiveCamera(), t, 0, flight.pose());
+    near(camera.quaternion.angleTo(restored.camera.quaternion), 0);
+  }
+  assert.ok(new FlyCamera(new PerspectiveCamera(), track, 0, 'pagoda').overhead);
+});
+
 test('only local time trials and races can open the inspection camera', () => {
   for (const mode of ['trial', 'race']) {
     const session = { mode, player: { finishedAt: null } };

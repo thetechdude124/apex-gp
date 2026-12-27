@@ -16,10 +16,14 @@ const LANES = [-1, -0.5, 0, 0.5, 1];
 // tyre-grip range the two anchor speed profiles are built for: [dry], [wet]
 const G_RANGE = { dry: [0.8, 1.04], wet: [0.6, 0.78], mixed: [0.56, 1.04] }; // mixed: a race in which the weather changes
 
+// The oval's banked turns are wider than the bends we look for on road courses.
+const turnCurvature = T => 1 / (T.def.aiTurnRadius ?? 220);
+
 // Find turn-in and exit for the first real bend on the racing line. The distance from
 // the grid to turn-in varies by hundreds of metres between circuits.
 function firstCorner(T) {
-  let j = T.rl.kappa.findIndex(k => Math.abs(k) > 1 / 220);
+  const threshold = turnCurvature(T);
+  let j = T.rl.kappa.findIndex(k => Math.abs(k) > threshold);
   if (j < 0) return { turn: 0, exit: 0, inside: 0 };
   const turn = T.length + j * T.ds, inside = Math.sign(T.rl.kappa[j]);
   while (j < T.N && Math.abs(T.rl.kappa[j]) > 1 / 350) j++;
@@ -123,10 +127,10 @@ export class AIDriver {
 
   nextCorner(i, maxDist) {
     const T = this.race.T;
-    const n = Math.round(maxDist / T.ds);
+    const n = Math.round(maxDist / T.ds), threshold = turnCurvature(T);
     for (let q = 4; q < n; q++) {
       const j = (i + q) % T.N;
-      if (Math.abs(T.rl.kappa[j]) > 1 / 220) return { dist: q * T.ds, side: Math.sign(T.kappa[j] || T.rl.kappa[j]), idx: j };
+      if (Math.abs(T.rl.kappa[j]) > threshold) return { dist: q * T.ds, side: Math.sign(T.kappa[j] || T.rl.kappa[j]), idx: j };
     }
     return null;
   }
@@ -716,7 +720,7 @@ export class AIDriver {
       else vt *= q || c.phase === 'lead' || c.phase === 'inlap' ? 0.95 : 0.8; // (a held pace until it is out; then catch the queue)
       if (q) { const d = q.gap - (11 + 0.2 * v); vt = Math.min(vt, Math.max(0, q.v + Math.sign(d) * Math.sqrt(8 * Math.abs(d)) * 0.8)); }
     }
-    if (pitR !== null) vt = Math.min(vt, Math.sqrt(60 * 60 + 2 * 24 * Math.max(0, P.e0 - pitR)));
+    if (pitR !== null) vt = Math.min(vt, Math.sqrt((P.approachSpeed ?? 60) ** 2 + 2 * 24 * Math.max(0, P.e0 - pitR)));
     if (!R.racing) vt = 0;
 
     let throttle = 0, brake = 0;

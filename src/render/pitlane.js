@@ -17,6 +17,8 @@ import { Batch, lin } from './batch.js';
 import { lattice, trussZ } from './furniture.js';
 import { FRONT_X, REAR_X } from './carmodel.js';
 import { buildPitBuilding, buildPitWallStands } from './pitbuilding.js';
+import { buildGarages } from './indianapolis/garages.js';
+import { markPitRoad } from './indianapolis/road.js';
 import { markHallbergApron } from './hallbergPits.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -214,7 +216,7 @@ export function buildPitLane(root, T, opts = {}) {
 
 function pitApron(root, T, add, venue, outer) {
   // These circuits already include the fast lane and apron in their road meshes.
-  if (T.id === 'santerno' || T.id === 'aerodrome' || T.id === 'monza') return null;
+  if (T.id === 'santerno' || T.id === 'aerodrome' || T.id === 'monza' || T.id === 'indianapolis') return null;
   const P = T.pit, w2 = T.width / 2;
   // ---------- surfaces: apron + lane, working area, paddock
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
@@ -253,6 +255,12 @@ function pitApron(root, T, add, venue, outer) {
 }
 
 function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
+  if (T.id === 'indianapolis') {
+    pitLegend(root, T.pit, false, T.pit.e1);
+    pitLegend(root, T.pit, false);
+    pitLegend(root, T.pit, true);
+    return markPitRoad(T.pit, ln, bar, yellow);
+  }
   if (T.id === 'aerodrome') return markAerodromeLane(T, ln, bar, yellow);
   if (T.id === 'santerno') return markSanternoLane(T, ln, bar, yellow);
   if (T.id === 'monza') {
@@ -329,14 +337,14 @@ function buildPitStructures(root, T, teams, limited) {
   // ---------- paint
   const white = new THREE.Color(0.93, 0.93, 0.93), yellow = new THREE.Color(0.95, 0.78, 0.1);
   const paint = [];
-  const lineY = P.exitPath ? .018 : .004;
+  const lineY = P.exitPath || T.id === 'indianapolis' ? .018 : .004;
   const ln = (r0, r1, d, w = 0.18, c = white, y = lineY) => paint.push(strip(T, r0, r1, (r) => (typeof d === 'function' ? d(r) : d) - w / 2, (r) => (typeof d === 'function' ? d(r) : d) + w / 2, y, P.exitPath || apron ? 1 : 2, 1, c));
   const bar = (r, d0, d1, w = 0.4, c = white) => paint.push(strip(T, r, r + w, () => d0, () => d1, lineY, 1, 1, c));
   const exit = P.exitPath;
   const gateHalf = exit && (exit.long ? exit.enduranceWidth : exit.width);
   laneMarkings(root, T, { ln, bar, white, yellow, gateHalf });
   // team boxes
-  const paintBays = apron || T.id === 'monza';
+  const paintBays = apron || T.id === 'monza' || T.id === 'indianapolis';
   P.boxes.forEach((rb, k) => {
     const t = teams[k];
     const c = new THREE.Color(t ? t.color : '#ffffff');
@@ -452,7 +460,8 @@ function buildPitStructures(root, T, teams, limited) {
   }
   // pit-wall timing stands (one per team), then the pit building: garages, hospitality, race control
   buildPitWallStands(root, T, teams, venue.mats);
-  buildPitBuilding(root, T, teams, venue, idxAt);
+  if (T.id === 'indianapolis') buildGarages(root, T, !!venue.floodlights);
+  else buildPitBuilding(root, T, teams, venue, idxAt);
 
   // ---------- signs
   {

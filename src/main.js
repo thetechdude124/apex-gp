@@ -728,7 +728,7 @@ function driverProfile() {
 // Beginner: four matching turns with solo practice.
 // Novice: wide, few corners, room for error. Amateur: more corners and some blind or technical ones.
 // Hard: long, fast, narrow or unforgiving.
-const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur', daytona: 'Hard' };
+const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur', daytona: 'Hard', indianapolis: 'Amateur' };
 const trackLevel = (id) => TRACK_LEVEL[id] || 'Amateur';
 
 // the credits line on the menu, and the key chips shown while driving (always the current bindings)
@@ -1201,7 +1201,7 @@ function startSession(s, inspectionPose) {
       // Look over the lip of the speedway's tall catch fence.
       const d = side * (wall + (T.bankHeight ? -1.5 : 6));
       const h = T.h[i] + (T.bankHeight?.(i, side * wall) ?? 0);
-      tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, h + (T.bankHeight ? 9 : 5) + Math.random() * 4, -(T.y[i] + T.ny[i] * d)) });
+      tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, h + (T.id === 'indianapolis' && i === 0 ? 13 : (T.bankHeight ? 9 : 5) + Math.random() * 4), -(T.y[i] + T.ny[i] * d)) });
     }
     beginDriving(s);
     $('loading').classList.add('hidden');

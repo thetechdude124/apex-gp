@@ -33,6 +33,8 @@ import { buildMonzaVenue } from './monza/venue.js';
 import { monzaLandscape } from './monza/landscape.js';
 import { buildHallbergVenue, waldring } from './hallberg.js';
 import { buildMeadowSigns } from './meadow.js';
+import { buildIndianapolis, indyScenery } from './indianapolis/venue.js';
+import { buildOvalEdges, yardOfBricks } from './indianapolis/road.js';
 import * as DT from './detail.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
@@ -76,6 +78,7 @@ function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s 
 
 const SCENERY = {
   waldring, daytona: florida,
+  indianapolis: indyScenery,
   meadow: { grass: [91, 131, 60], dry: .18, terrain: [92, 124, 64], hills: 24, kinds: ['oak', 'beech', 'oak', 'pine'], count: 3500, sea: false, town: false, fields: .7 },
   aerodrome: aerodromeScenery,
   santerno: santernoLandscape,
@@ -124,7 +127,7 @@ export function buildWorld(scene, renderer, T, opts) {
     gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
     gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
     // dressGantry supplies the truss and uprights at Ardennes and Monza.
-    if (!T.ardennes && T.id !== 'monza' && T.id !== 'daytona') {
+    if (!T.ardennes && T.id !== 'monza' && T.id !== 'daytona' && sc !== indyScenery) {
       const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
       for (const s of [-1, 1]) {
         const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
@@ -295,6 +298,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   const daytona = T.id === 'daytona';
   const santerno = T.id === 'santerno';
   const monza = T.id === 'monza';
+  const oval = sc === indyScenery;
   const edge = i => T.halfWidth?.[i] ?? w2;
   const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
 
@@ -332,7 +336,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   trackGeo.deleteAttribute('color');
   const track = new THREE.Mesh(trackGeo, trackMat);
   track.receiveShadow = true;
-  if (T.ardennes) root.add(...splitForCulling(track, 5).children);
+  if (T.ardennes || oval) root.add(...splitForCulling(track, 5).children);
   // The other custom roads split the mesh after attaching their shader attributes.
   else if (!styria && !sakhir && !aerodrome && !santerno && !monza && !daytona) root.add(track);
 
@@ -346,6 +350,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   }
 
   const edges = daytona ? buildDaytona(root, T, asp, track, lineMat, hasNight)
+    : oval ? buildOvalEdges(root, T, asp, sc)
     : T.ardennes ? buildArdennesRoad(root, T, asp, sc)
     : styria ? buildStyriaRoad(root, T, asp, track, sc)
     : aerodrome ? buildAerodromeRoad(root, T, asp, track, sc)
@@ -354,9 +359,9 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     : sakhir ? buildRoadside(root, T, asp, track, fixedNight) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
-  const chk = TX.checker();
-  const sf = new THREE.Mesh(new THREE.PlaneGeometry(1.2, T.width), new THREE.MeshStandardMaterial({ map: chk, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3 }));
-  chk.repeat.set(1, Math.round(T.width / 1.2)); // 0.6 m squares, two rows deep
+  const chk = oval ? yardOfBricks() : TX.checker();
+  const sf = new THREE.Mesh(new THREE.PlaneGeometry(oval ? .9144 : 1.2, oval ? 39.5 : T.width), new THREE.MeshStandardMaterial({ map: chk, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3 }));
+  if (!oval) chk.repeat.set(1, Math.round(T.width / 1.2)); // 0.6 m squares, two rows deep
   sf.rotation.x = -Math.PI / 2;
   sf.rotation.z = Math.atan2(T.ty[0], T.tx[0]);
   if (T.bankHeight) {
@@ -364,6 +369,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     sf.scale.y = 1 / Math.cos(T.camber[0]);
   }
   sf.position.copy(V(T.x[0], T.y[0], T.h[0] + 0.015));
+  if (oval) sf.position.z = 9.5; // span the track and pit lane through to the plaza
   root.add(sf);
   const gridMat = new THREE.MeshStandardMaterial({ color: 0xe4e4e0, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3 });
   const gridGeos = [];
@@ -400,7 +406,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   havg /= N;
   const M = 900;
   const X0 = minx - M, X1 = maxx + M, Y0 = miny - M, Y1 = maxy + M;
-  const spacing = 7;
+  const spacing = sc.terrainSpacing ?? 7;
   const grid = sc.terrainGrid?.(X0, X1, Y0, Y1, spacing, M);
   const nxv = grid ? grid.x.length - 1 : Math.ceil((X1 - X0) / spacing);
   const nyv = grid ? grid.y.length - 1 : Math.ceil((Y1 - Y0) / spacing);
@@ -438,6 +444,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     // Inside the barriers the verges are their own surfaces, so the terrain is sunk well below
     // the road there: it can never poke through or z-fight with the track at a distance.
     const lat = (x - T.x[i]) * T.nx[i] + (y - T.y[i]) * T.ny[i];
+    if (oval) return { h: sc.ground(x, y, far(x, y)), dist: nr.dist, wl, lat, i };
     const wallHere = lat > 0 ? T.wallL[i] : T.wallR[i];
     // Ease the ground up behind the guardrail. Following the banking
     // here keeps the coarse terrain grid from exposing the back of the wall.
@@ -521,7 +528,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     // Vertex tints for fields, woodland floor, steep ground and beaches.
     tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
-  const ttex = sakhir || aerodrome || santerno || monza ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
+  const ttex = oval || sakhir || aerodrome || santerno || monza ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, {
     base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, vertexColors: true, sandy: !!sc.sandy,
     stripe: styria ? 0.048 : aerodrome ? .05 : 0, stripeW: styria ? 8 : aerodrome ? 6 : 2.6,
@@ -569,7 +576,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const customStands = styria || sakhir || aerodrome || santerno || monza || T.ardennes;
+  const customStands = oval || styria || sakhir || aerodrome || santerno || monza || T.ardennes;
   const standMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
   const roofMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
   const crowdMat = customStands ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
@@ -652,7 +659,9 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     root.add(g);
   }
   const surfaces = { track: trackMat, line: lineMat, ...edges };
-  if (sc === waldring) {
+  if (oval) {
+    buildIndianapolis(root, T, hasNight, opts.conditions, surfaces, gridMat, sf.material);
+  } else if (sc === waldring) {
     buildHallbergVenue(root, T, { night: hasNight, surfaces, grid: gridMat, finish: sf.material });
   } else if (T.id === 'meadow') {
     buildMeadowSigns(root, T);
@@ -795,7 +804,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   }
 
   // ---------- distant ridges for depth (clouds are part of the sky dome)
-  if (!aerodrome) atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
+  if (!aerodrome && !oval) atmo.addHorizon(root, { cx: (minx + maxx) / 2, cz: -(miny + maxy) / 2, radius: Math.max(maxx - minx, maxy - miny) / 2 + 3600, baseY: havg, sea: !!sc.sea });
 
   return surfaces;
 }

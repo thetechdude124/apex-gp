@@ -28,6 +28,8 @@ test('rolling approaches lead into a flying start on every circuit', t => {
     } else if (T.id === 'meadow') {
       assert.ok(T.length - e.s >= 240, 'leave room to get up to speed');
       assert.ok(T.kappa.subarray(e.idx).every(k => Math.abs(k) < 1 / 1000), 'a straight run to the line');
+    } else if (T.id === 'indianapolis') {
+      assert.ok(Math.abs(T.length - e.s - 1650) < .01, 'Indianapolis starts on the backstretch before T3');
     } else {
       const run = T.length - e.s - apex[T.id];
       assert.ok(run >= 95 && run <= (T.id === 'aerodrome' ? 300 : 125), T.id);

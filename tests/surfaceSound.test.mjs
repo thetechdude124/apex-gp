@@ -129,6 +129,16 @@ for (const vehicle of ['falke', 'marlow', 'proto2']) test(vehicle + ' kerbs on e
     daytona: [1430, .6],
   };
   for (const def of TRACKS) {
+    if (def.id === 'indianapolis') {
+      // The oval's white line borders smooth asphalt, with no kerb teeth.
+      const track = buildTrack(def);
+      const race = new Race(track, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle }] });
+      for (const s of [704, 1308, 2716, 3319]) {
+        race.place(race.player, s, track.halfWidth[Math.floor(s / track.ds)] + .17, 50);
+        assert.equal(tyreContacts(race, race.player, 'COCKPIT').wheels[0].material, 'runoff');
+      }
+      continue;
+    }
     const [s, pitch, crownOffset = .17] = passes[def.id];
     const track = buildTrack(def);
     const session = new Race(track, { mode: 'trial', grid: [{ isPlayer: true, team: 'Apex', vehicle }] });
