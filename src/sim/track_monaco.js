@@ -217,12 +217,13 @@ export const monaco = {
   kerbZones, camber, shapeRoad, pitSpec,
   finishRoad(T) { finishRoad(T); finishPit(T); },
   lineMargin: 1.8, steerLock: .48, trialRollBack: 742, qualifyingRollBack: 160,
-  sectorMetres: [980, 2285],
-  drsMetres: [{ detect: 2800, start: 3056, end: 115 }],
+  // 2025 FIA circuit map, measured back 60 m from T5 and 67 m from T13.
+  sectorMetres: [1058, 2457],
+  drsMetres: [{ detect: 2800, start: 3022, end: 115 }],
   pitViews: [
-    { id: 'entry', label: 'Entry', eye: [-407, 2, 19], target: [-367, -8, 0] },
+    { id: 'entry', label: 'Entry', eye: [-405, 4, 22], target: [-365, -12, 1] },
     { id: 'boxes', label: 'Boxes', eye: [-129, -29, 8], target: [-93, -20, 2] },
-    { id: 'exit', label: 'Exit', eye: [135, -14, 21], target: [206, -10, 0] },
+    { id: 'exit', label: 'Exit', eye: [-22, -38, 32], target: [18, -9, 1] },
   ],
   scenery: 'monaco', stands: [], time: 'day',
 };

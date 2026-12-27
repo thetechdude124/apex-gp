@@ -41,7 +41,7 @@ test('Each axle feels the island and chicane ramps, with dry and wet kerb grip',
     const race = new Race(T, { mode: 'trial', weather, grid: [{ isPlayer: true, vehicle: 'formA' }] });
     for (const [s, side, d, expected] of [
       [194, -1, .53, S.kerbHigh], [754, 1, .6, S.kerb], [1252, 1, .7, S.kerbHigh],
-      [2090, 1, 1.42, S.sausage], [2400, -1, .5, S.kerbExit], [2720, 1, 1.42, S.sausage],
+      [2110, -1, 1.42, S.sausage], [2400, -1, .5, S.kerbExit], [2720, 1, 1.42, S.sausage],
     ]) {
       const i = at(s), f = .34, edge = T.halfWidth[i] * (1 - f) + T.halfWidth[i + 1] * f;
       assert.equal(race.surfaceAt(i, side * (edge - .01), f), S.track);
@@ -52,6 +52,8 @@ test('Each axle feels the island and chicane ramps, with dry and wet kerb grip',
       assert.ok(axle.roll * side > 0 && axle.h > 0);
       if (expected === S.sausage) assert.ok(axle.h > .06 && axle.kerbSlope * side > 0);
     }
+    // The left turn is bounded by a rail. The raised island is on the right.
+    assert.equal(race.surfaceAt(at(2090), T.halfWidth[at(2090)] + .27), S.runoff);
     const i = at(1236), e = race.player;
     e.frac = 0;
     assert.ok(race.axleSurface(e, 'bF', i, T.halfWidth[i] - .2, 1.6).h > 0);
@@ -89,6 +91,38 @@ test('Monaco geometry agrees with per-wheel contact across the rib faces and sho
         const d = side * (T.halfWidth[i] * (1 - f) + T.halfWidth[i + 1] * f + x);
         assert.ok(Math.abs(T.contactHeight(T, i, f, d) - heights[k]) < 1e-8);
       }
+    }
+  }
+});
+
+test('Monaco junction paving reaches the barrier with matching UVs, heights and no inverted faces', () => {
+  const root = new THREE.Group(), mat = new THREE.MeshBasicMaterial();
+  for (const side of [1, -1]) shoulders(root, T, side, mat);
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  for (const bay of T.escapes) {
+    const { turn, side, start, end, vertices, triangles, points } = bay;
+    const label = 'Turn ' + turn;
+    assert.equal(triangles.length, vertices.length - 2, label);
+    const edge = T.edges[side];
+    assert.equal(edge.escape[start - 1], 0);
+    assert.equal(edge.escape[end], 0);
+    for (let i = start; i < end; i++) assert.equal(edge.escape[i], turn);
+    for (const [p, i] of [[points[0], start], [points.at(-1), end]]) {
+      const d = side * edge.paved[i];
+      assert.ok(Math.abs(p.x - T.x[i] - d * T.nx[i]) < 1e-6, label);
+      assert.ok(Math.abs(p.y - T.y[i] - d * T.ny[i]) < 1e-6, label);
+    }
+    for (const face of triangles) {
+      const [a, b, c] = face.map(i => vertices[i]);
+      const mean = k => (a[k] + b[k] + c[k]) / 3;
+      const x = mean('x'), y = mean('y'), h = mean('h');
+      ray.ray.origin.set(x, h + 1, -y);
+      const hits = ray.intersectObjects(root.children);
+      assert.equal(hits.length, 1, label + ' missing or overlapping paving ' + face);
+      const hit = hits[0];
+      assert.ok(hit.face.normal.y > .99, label + ' steep or inverted grade ' + face);
+      assert.ok(Math.abs(hit.point.y - h) < .001, label);
+      assert.ok(Math.hypot(hit.uv.x * 7 - x, hit.uv.y * 7 - y) < .001, label);
     }
   }
 });

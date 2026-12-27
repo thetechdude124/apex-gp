@@ -9,6 +9,7 @@ import { canvasTex, cnv, rng } from '../scenery_textures.js';
 import { runoffSurface, trackSurface } from '../surface.js';
 import { asphalt } from '../textures.js';
 import { spacing } from './streetlights.js';
+import { junctionPaint } from './junctions.js';
 import { tunnel } from './tunnel.js';
 
 const material = opts => new THREE.MeshStandardMaterial(opts);
@@ -89,6 +90,19 @@ function street(root, T, asp, profile) {
 }
 
 export function shoulders(root, T, side, mat) {
+  for (const bay of T.escapes) {
+    if (bay.side !== side) continue;
+    const g = new THREE.BufferGeometry();
+    const xyz = bay.vertices.flatMap(({ x, y, h }) => [x, h, -y]);
+    const uv = bay.vertices.flatMap(({ x, y }) => [x / 7, y / 7]);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(bay.triangles.flat());
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
   const w = T.halfWidth, outer = T.edges[side].paved;
   const bank = outer.map((v, i) => Math.min(w[i] + 2.5, v));
   for (const [start, end] of [[w, bank], [bank, outer]]) {
@@ -213,6 +227,7 @@ export function buildMonacoRoad(root, T, opts = {}) {
     casts(root, T, side, mats);
   }
   markings(root, T, mats.line, opts);
+  junctionPaint(root, T);
   brakingMarks(root, T);
   return mats;
 }
@@ -258,19 +273,60 @@ function markings(root, T, mat, opts) {
     const count = Math.floor(T.halfWidth[i] - .5);
     for (let k = -count; k < count; k++) {
       const d = k + .5, off = Math.abs(d - T.rl.alpha[i]);
-      const tone = (.066 + .051 * clamp(off / 3)) * (.86 + random() * .26);
+      const visible = [511, 977, 1182, 1382, 2670, 2901].includes(s);
+      const tone = (visible ? .34 : .067) * (.74 + .58 * clamp(off / 3)) * (.86 + random() * .26);
       // Split at centreline samples to follow changes of grade downhill.
       for (const j of [i - 1, i]) {
         bar(j * T.ds, d, T.ds, .48, [tone, tone, tone * .98]);
       }
     }
   }
-  for (const [start, end, offset] of [[350, 452, .16], [523, 612, -.09],
-    [948, 1080, -.3], [1526, 1860, 0], [2228, 2325, .23], [2774, 2836, -.08]]) {
-    for (let s = start; s < end; s += 10) {
-      const tint = .12 + random() * .034;
-      bar(s, offset, 2.7, .11, [tint, tint, tint]);
+  // The public roads have their own lane paint. Split each stroke at
+  // station boundaries to follow the fall into Mirabeau and the tunnel.
+  const ivory = lin('#cecfc9'), worn = lin('#999a93'), ochre = lin('#d8ac48');
+  function lane(start, end, offset, color = ivory, width = .13, dash = 0, gap = 0) {
+    const d = s => typeof offset === 'function' ? offset(s) : offset;
+    for (let a = start; a < end; a += dash ? dash + gap : end - start) {
+      let s = a;
+      const stop = dash ? Math.min(a + dash, end) : end;
+      while (s < stop) {
+        const next = Math.min(stop, (Math.floor(s / T.ds + 1e-6) + 1) * T.ds);
+        strip(s, next, d(s), d(next), width, color);
+        s = next;
+      }
     }
+  }
+  // Beau Rivage changes from three lanes to two at the crest.
+  lane(249, 636, 1.57, ivory, .22, 2.95, 1.58);
+  lane(255, 651, -1.65);
+  lane(638, 723, 1.58, worn, .11, 1.48, 1.51);
+  lane(663, 743, -2.25, ivory, .12, 1.48, 1.51);
+  lane(771, 829, -.55, worn);
+  // Boulevard des Moulins to the avenue, then the hotel hairpin.
+  lane(1008, 1104, .34, ochre, .14);
+  lane(1039, 1104, -3.74, ivory);
+  lane(1104, 1120, .34, ivory, .18, .89, .67);
+  lane(1120, 1143, .34);
+  lane(1144, 1181, .34, worn, .14, 1.64, 1.64);
+  lane(1184, 1296, .38);
+  lane(1197, 1240, -3.13, ivory, .15, 1.54, 1.49);
+  lane(1310, 1376, .49);
+  lane(1376, 1406, -.84, worn, .16, 1.5, 1.5);
+  // Paired guide lines in the gallery narrow to a single line at the
+  // harbour exit, then point down the straight road past the chicane.
+  lane(1444, 2076, s => .28 + .78 * clamp((s - 1470) / 60) - .89 * clamp((s - 1840) / 42));
+  lane(1510, 1716, s => .28 + .78 * clamp((s - 1470) / 60) - .41, ivory, .11);
+  lane(2076, 2090, s => .17 - .028 * (s - 2076) ** 2, ivory, .38, .72, .57);
+  lane(2380, 2520, 1.76);
+  lane(2505, 2558, -.68, worn, .15, 1.8, 1.44);
+  lane(2568, 2668, .55);
+  lane(2608, 2669, -2.82, ivory, .13, 1.44, 1.58);
+  lane(2902, 2924, .79, ivory, .16, 2.4, 2.47);
+  lane(2925, 2977, .79, worn, .11, 1.15, 3.18);
+  // Lane arrows on the approach to Portier and the second pool chicane.
+  for (const [s, d] of [[1370, -1.85], [2641, 2.2], [2641, -1.66]]) {
+    bar(s, d, 4.55, .23, ivory);
+    for (const side of [-1, 1]) strip(s + 3, s + 4.58, d + side * .58, d, .32, ivory);
   }
   // Welded service covers sit just inside the white edge, with a few
   // in the old traffic lanes. Avoid the pit merge and the grid.
@@ -289,7 +345,10 @@ function markings(root, T, mat, opts) {
       const j = (i + 1) % T.N, s = i * T.ds, r = P.rel(s);
       const merge = side === P.side && ((r >= P.e0 && r < P.entryEnd) || (r >= P.x0 && r < P.x1));
       const edge = k => side * (T.halfWidth[k] - .09);
-      if (!merge || i % 2 === 0) strip(s, s + T.ds, edge(i), edge(j), .18, white);
+      // Avoid painting a continuous race-track outline across side roads.
+      const stripe = s > 3050 || s < 145 || (s > 1474 && s < 1952)
+        || (kerb[i] && !T.edges[side].escape[i] && s > 1900 && s < 2840);
+      if (!merge && stripe) strip(s, s + T.ds, edge(i), edge(j), .13, white);
       if (merge || kerb[i] || kerb[i - 1] || kerb[j] || i % 11 !== 3 || paved[i] - T.halfWidth[i] < .38) continue;
       const drain = side * (T.halfWidth[i] + .19);
       strip(s, s + .5, drain, drain, .28, white, .51, .23);

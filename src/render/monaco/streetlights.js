@@ -14,12 +14,21 @@ export function streetlights(root, T, night) {
   const enamel = lin(0x404549), grey = lin(0x7f8488);
   for (let s = spacing / 2; s < T.length; s += spacing) {
     if (s >= tunnel.entry - 4 && s <= tunnel.exit + 4) continue;
-    const i = Math.round(s / T.ds);
-    // Cabling is mounted on the outside of the circuit, continuous past
-    // the pit openings. The barrier folds back around the escape roads.
-    const d = T.wallL[i] + .64;
-    const yaw = Math.atan2(T.ty[i], T.tx[i]);
-    const p = T.pit.pos(s, d);
+    if (s >= 1370 && s <= 1400) continue; // overhead lighting at Portier
+    // Put the mast across the street where a side road opens up. At
+    // Sainte Dévote the opposite side carries pit traffic, so put the
+    // pair just before and after the mouth, behind its two returns.
+    let i = Math.round(s / T.ds), side = 1, at = s;
+    const bay = T.escapes.find(b => b.side === 1 && i >= b.start && i <= b.end);
+    if (bay) {
+      if (T.pit.entryGap[i]) {
+        i = i - bay.start < bay.end - i ? bay.start - 2 : bay.end + 2;
+        at = i * T.ds;
+      } else side = -1;
+    }
+    const d = side * (T.edges[side].wall[i] + .64);
+    const yaw = Math.atan2(T.ty[i], T.tx[i]) + (side < 0 ? Math.PI : 0);
+    const p = T.pit.pos(at, d);
     B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(p.x, p.h, -p.y));
     B.tube(iron, [0, -2, 0], [0, 8.3, 0], .124, 6, { r1: .074, color: grey });
     B.tube(iron, [0, -.5, 0], [0, 1.3, 0], .17, 6, { color: enamel });

@@ -150,7 +150,7 @@ export function gardens(root, T, ground = relief(T)) {
   // Boulingrins, Petite Afrique and the sloping garden between the descent
   // to Mirabeau and the outside of the hairpin. Vary the crowns in groups,
   // preserving the gap over the track even at the closest point.
-  const { height, nearest } = ground;
+  const { surface, nearest } = ground;
   function grove(x, y, radius, count) {
     for (let j = 0; j < count; j++) {
       const kind = ['umbrella', 'palm', 'oak', 'oak', 'cypress'][j % 5];
@@ -158,14 +158,22 @@ export function gardens(root, T, ground = relief(T)) {
       const u = x + d * Math.cos(t), v = y + d * Math.sin(t);
       const { i, d: clearance } = nearest(u, v);
       if (clearance < Math.max(13, T.wallL[i] + 5, T.wallR[i] + 5)) continue;
-      const base = height(u, v);
+      const base = surface(u, v);
       if (base < 23) continue;
       tree(kind, u, v, base - 2, 11 + random() * 12, kind === 'cypress' ? 5.5 : 8 + random() * 7);
     }
   }
   for (const group of [[526, 1113, 30, 23], [547, 1153, 36, 30], [577, 1123, 19, 12],
     [684, 1146, 26, 20], [704, 1181, 34, 34], [734, 1151, 23, 24],
-    [653, 932, 17, 12], [701, 980, 21, 10]]) grove(...group);
+    [653, 932, 17, 12], [701, 980, 21, 10], [709, 1206, 16, 13]]) grove(...group);
+  // Follow the tip of the Jardins du Café de Paris inside Mirabeau.
+  for (let i = 0; i <= 18; i++) {
+    const t = i*Math.PI/18;
+    const x = 710.5 + 10.5*Math.cos(t), y = 1213 + 10*Math.sin(t) + 3*Math.cos(t);
+    const h = surface(x, y);
+    B.tube(solid, [x, h-.68, -y], [x, h, -y], .85, 10, { color: stone });
+    flowerBox(x, y, h, 1, flowers[Math.floor(i/4)%3]);
+  }
   for (const mesh of B.flush(root)) {
     mesh.name = 'Monte Carlo gardens';
     if (mesh.material.map?.userData.apexTreeKind) mesh.onBeforeRender = renderer => foliageLight.update(renderer);

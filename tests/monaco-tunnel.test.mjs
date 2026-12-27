@@ -9,6 +9,7 @@ registerThree();
 const THREE = await import('three');
 const { buildTunnel, tunnel } = await import('../src/render/monaco/tunnel.js');
 const { streetCameras, keepStreetView } = await import('../src/render/monaco/cameras.js');
+const { streetlights } = await import('../src/render/monaco/streetlights.js');
 const { buildWeather } = await import('../src/render/weather.js');
 const T = buildTrack(monaco);
 const root = new THREE.Group();
@@ -35,6 +36,37 @@ test('Portier balconies, tunnel supports and portals leave the whole road clear'
     const i = Math.round(s / T.ds);
     const obstruction = distance(s, -T.wallR[i], 1.1, 1, T.wallR[i] + T.wallL[i]);
     assert.equal(obstruction, Infinity, 'obstruction at ' + s);
+  }
+});
+
+test('the Larvotto overpass spans the skew crossing, clear of both fences, lamps and trackside cameras', () => {
+  const shot = streetCameras(T);
+  for (let s = 1380; s <= 1408; s += 2) {
+    const i = Math.round(s / T.ds);
+    for (const d of [-T.wallR[i] - .6, 0, T.wallL[i] + .6]) {
+      const roof = distance(s, d, 0, 0, 9);
+      assert.ok(roof > 5.1, 'insufficient headroom at ' + [s, d]);
+      if (s === 1394) assert.ok(roof < 7.4, 'missing span over ' + d);
+      if (s === 1380 || s === 1408) assert.equal(roof, Infinity);
+    }
+    const { p } = shot({ idx: i });
+    const car = new THREE.Vector3(T.rl.x[i], T.h[i] + .65, -T.rl.y[i]);
+    ray.set(p, car.clone().sub(p).normalize());
+    ray.far = p.distanceTo(car);
+    assert.equal(ray.intersectObjects(root.children).length, 0, 'blocked camera at ' + s);
+  }
+  // Check actual lamp posts and cantilevers against the deck, including
+  // the portion of the span beyond the track-edge fencing.
+  const lights = new THREE.Group();
+  streetlights(lights, T, true);
+  const deck = new THREE.Box3(new THREE.Vector3(795.8, 23.45, -1243.3), new THREE.Vector3(807.1, 26.4, -1217.3));
+  const tri = new THREE.Triangle();
+  for (const { geometry } of lights.children) {
+    const { position } = geometry.attributes, ids = geometry.index;
+    for (let j = 0; j < ids.count; j += 3) {
+      tri.setFromAttributeAndIndices(position, ids.getX(j), ids.getX(j + 1), ids.getX(j + 2));
+      assert.ok(!deck.intersectsTriangle(tri), 'streetlight intersects the deck');
+    }
   }
 });
 

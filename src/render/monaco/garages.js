@@ -84,17 +84,30 @@ export function garages(B, P, { metal, glow, art }, teams, night) {
     const a = x - (back ? -width : width)/2, b = 2*x - a;
     B.quad(tex,[a,y,z],[b,y,z],[b,y+height,z],[a,y+height,z],{uv:area});
   };
-  function align(r) {
+  function align(r, length = w) {
     const p = P.pos(r, -P.wallD-P.wallHalf), q = P.pos(r+.2,-P.wallD-P.wallHalf);
-    B.setFrame(new THREE.Matrix4().makeRotationY(Math.atan2(q.y-p.y,q.x-p.x)).setPosition(p.x,p.h,-p.y));
+    // The bay drawings use a 20-unit grid. Size them to the spacing
+    // of the actual stopping marks, including the two end half-bays.
+    B.setFrame(new THREE.Matrix4().makeRotationY(Math.atan2(q.y-p.y,q.x-p.x))
+      .scale(new THREE.Vector3(length/w,1,1)).setPosition(p.x,p.h,-p.y));
   }
   const handrail = (y,z) => {
     for (const h of [.52,1.02]) block(0,y+h,z,w,.052,.056,zinc);
     for (let j = -9; j <= 9; j += 2) block(j,y+.52,z,.048,1.05,.048,frame);
   };
   for (const [i,r] of P.boxes.entries()) {
-    align(r);
+    align(r, P.boxes[1]-P.boxes[0]);
     const team = teams[i], color = lin(team?.color ?? '#59636d'), accent = lin(team?.color2 ?? '#eeeeea');
+    if (i === 0) {
+      // The incoming driver sees the end elevation before the doors.
+      // Continue the hospitality glazing and ground-floor fascia around it.
+      block(-10.07,2.24,-5.1,.18,2.48,9.66,charcoal);
+      B.quad(art,[-10.18,1.14,-9.82],[-10.18,1.14,-.38],
+        [-10.18,3.34,-.38],[-10.18,3.34,-9.82],{uv:[.01,.007,.99,.243]});
+      B.quad(panels,[-10.02,4.29,-9.09],[-10.02,4.29,-1.23],
+        [-10.02,7.5,-1.23],[-10.02,7.5,-9.09],{uv:uv(0,960,1024,360)});
+      for (let j = 0; j < 5; j++) block(-10.04,5.89,-9.1+j*1.97,.1,3.33,.094,zinc);
+    }
     // Shared centre pier and pair of open bays. The opening faces the pit
     // lane. Equipment and hoses stop short of the animated crews.
     block(0,-.17,z0/2,w,.34,depth,charcoal);
@@ -208,7 +221,7 @@ export function garages(B, P, { metal, glow, art }, teams, night) {
   }
 
   // Timing tower and the glazed race-control room at the outgoing end.
-  align(P.boxes.at(-1)+18);
+  align(P.boxes.at(-1)+16.5);
   block(0,4,-6,15,8.6,9,white);
   block(0,9.84,-6,16.2,3.3,10,dark);
   block(0,11.55,-6,16.9,.34,10.6,white);

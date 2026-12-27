@@ -19,6 +19,10 @@ export const railProfiles = [.71, .38, .05].map(y => [
   [0, y + .262, .79], [.074, y + .33, 1],
 ]);
 export const netProfile = [[.27, 1, 0], [.27, 3.55, 2.28], [-.31, 4.25, 3.09]];
+// The upper return on the full-height screens is angled at 45 degrees,
+// including the section from turns 13 to 15 upgraded for the 2024 race.
+const grandstandNet = [netProfile[0], netProfile[1], [-.43, 4.25, 3.16]];
+const lowNet = [[.27, 1, 0], [.27, 2.55, 1.38]];
 
 function galvanised() {
   const [c, g] = cnv(1024, 96), rand = rng(316);
@@ -44,7 +48,7 @@ function galvanised() {
 export function barrierKit(root) {
   if (root.userData.monacoRails) return root.userData.monacoRails;
   const armco = material({ map: galvanised(), metalness: .46, roughness: .53 });
-  const net = material({ map: fenceFine(), transparent: true, depthWrite: false, roughness: .78 });
+  const net = material({ map: fenceFine(), transparent: true, opacity: .69, depthWrite: false, roughness: .78 });
   // Two-sided transparent wires don't need separate front/back passes.
   net.forceSinglePass = true;
   const steel = material({ vertexColors: true, metalness: .24, roughness: .66 });
@@ -84,11 +88,11 @@ const campaigns = [
   ['MONACO', '#aa0020', '#ffffff', 'bold 96px Georgia, serif'],
   ['V E L O C E', '#006555', '#ffffff', 'italic 900 88px Arial'],
   ['KERBSTONE  GP', '#171b24', '#ffffff', 'italic 900 88px Arial'],
-  ['A V I O R A', '#233432', '#e9ca82', 'bold 95px Georgia, serif'],
-  ['NORDLINE', '#102659', '#ffffff', '900 96px Arial'],
+  ['A V I O R A', '#00543f', '#f2d773', 'bold 95px Georgia, serif'],
+  ['NORDLINE', '#16336a', '#ffffff', '900 96px Arial'],
   ['MERIDIAN', '#5b1436', '#ffffff', '91px Georgia, serif'],
   ['TYREX', '#ffcf18', '#b21822', 'italic 900 106px Arial'],
-  ['TUNDRA', '#f3f3ee', '#116f8c', 'bold 95px Arial'],
+  ['TUNDRA', '#f3f3ee', '#b21d36', 'bold 95px Arial'],
 ];
 
 function decals() {
@@ -135,151 +139,247 @@ function decals() {
 
 const uv = (row, a = 0, b = 1) => [a, 1 - (row + .96) / 8, b, 1 - (row + .04) / 8];
 
-// [side, start, end, artwork]. Hand-picked stretches leave the harbour and
-// the Fairmont island open and keep the approaches to the boards legible.
+// Race-week colour changes follow the lap. Short breaks at access points
+// leave the Armco exposed. A zero side dresses both sides of the street.
+// [side, start, end, campaign]
 const posters = [
-  [L, 6, 78, 2], [L, 110, 166, 3], [L, 240, 320, 0],
-  [R, 394, 512, 1], [L, 560, 612, 4], [R, 638, 712, 4],
-  [R, 752, 822, 3], [L, 872, 928, 2],
-  [R, 1000, 1076, 5], [L, 1124, 1174, 0], [R, 1276, 1316, 6],
-  [L, 1340, 1376, 4], [R, 1410, 1456, 7], [L, 1450, 1482, 7],
-  [R, 1890, 2004, 5], [L, 1980, 2062, 0],
-  [R, 2174, 2272, 1], [R, 2326, 2370, 0],
-  [L, 2418, 2498, 6], [R, 2530, 2574, 7], [L, 2602, 2676, 7],
-  [R, 2716, 2762, 2], [R, 2794, 2872, 3], [L, 2930, 2968, 0],
-  [L, 3006, 3048, 1], [L, 3120, 3210, 4], [L, 3272, 3336, 2],
+  [L, 4, 92, 3], [R, 44, 86, 3], [0, 96, 148, 3], [0, 154, 178, 3],
+  [L, 216, 224, 2], [R, 210, 238, 1],
+  [L, 234, 358, 4], [R, 264, 356, 4], [0, 376, 450, 1], [0, 454, 530, 4],
+  [L, 536, 610, 4], [R, 544, 692, 4], [L, 628, 720, 4], [R, 702, 798, 4],
+  [L, 726, 774, 4], [L, 800, 886, 2], [R, 816, 914, 2],
+  [L, 892, 976, 5], [R, 928, 978, 5], [0, 984, 1066, 5], [R, 1070, 1174, 5],
+  [L, 1080, 1104, 5], [L, 1138, 1212, 5], [R, 1180, 1212, 5],
+  [R, 1224, 1286, 2], [R, 1292, 1312, 2], [L, 1326, 1374, 2],
+  [L, 1386, 1410, 7], [R, 1372, 1458, 7], [L, 1458, 1474, 7],
+  [0, 1482, 1506, 2], [0, 1510, 1648, 2], [0, 1676, 1786, 2],
+  [R, 1792, 2034, 2], [L, 1800, 1900, 2], [L, 1914, 2022, 2], [0, 2040, 2072, 2],
+  [L, 2072, 2086, 2], [L, 2096, 2112, 1], [L, 2116, 2140, 1],
+  [L, 2144, 2264, 1], [R, 2194, 2268, 1], [0, 2276, 2354, 1],
+  [R, 2360, 2418, 4], [L, 2360, 2464, 4], [R, 2426, 2528, 4],
+  [L, 2470, 2564, 4], [R, 2542, 2580, 4], [0, 2596, 2670, 4],
+  [R, 2680, 2742, 2], [L, 2750, 2788, 2], [0, 2794, 2856, 7],
+  [L, 2862, 2904, 7], [R, 2870, 2904, 7], [0, 2910, 2938, 6],
+  [L, 2942, 3024, 6], [R, 2974, 3010, 6], [L, 3042, 3138, 3],
+  [R, 3050, 3170, 3], [L, 3148, 3248, 3], [R, 3180, 3310, 3],
+  [L, 3260, 3328, 3],
 ];
+const returns = { 1: 2, 5: 5, 8: 7, 10: 2, 15: 2 };
+// Exposed orange ends at the hairpin, chicane and entrance to the straight.
+const paintedTips = { [L]: [[2086, 2094]], [R]: [[1286, 1292], [3010, 3016]] };
 
 const indexAt = (T, s) => Math.round(s / T.ds) % T.N;
 const wallAt = (T, i, side) => side * (side === L ? T.wallL[i] : T.wallR[i]);
-const closed = (T, i, side) => side !== T.pit.side || !T.pit.entryGap[i];
+const closed = (T, i, side) => (side !== T.pit.side || !T.pit.entryGap[i]) && !T.edges[side].escape[i];
 
 function point(T, i, d, h = 0) {
   return [T.x[i] + T.nx[i] * d, T.h[i] + camberY(T, i, d) + h, -T.y[i] - T.ny[i] * d];
 }
 
-function hoardings(B, T, art, steel) {
-  const reverse = lin('#b3b7b7');
-  for (const [side, start, end, row] of posters) {
-    const a = indexAt(T, start), b = Math.min(T.N, Math.round(end / T.ds));
-    const points = [], backs = [], lengths = [0];
+// Wrap the three steel beams with a printed panel. Raising it above the
+// railing would put an opaque band across the driver's view of the town.
+function hoardings(B, { S, artwork }, side, art) {
+  for (let a = 0, b; a < S.N; a = b) {
+    const row = artwork[a];
+    b = a + 1;
+    while (b < S.N && artwork[b] === row) b++;
+    if (row < 0) continue;
+    const points = [], lengths = [0];
     for (let i = a; i <= b; i++) {
-      const j = i % T.N;
-      const d = wallAt(T, j, side) + side * .15;
-      const p = point(T, j, d, 1.07);
-      backs.push(point(T, j, d + side * .05, 1.07));
+      const p = point(S, i % S.N, -side * .018, .075);
       const prev = points.at(-1);
       if (prev) lengths.push(lengths.at(-1) + Math.hypot(p[0] - prev[0], p[2] - prev[2]));
       points.push(p);
     }
     const span = lengths.at(-1), repeats = Math.max(1, Math.round(span / 6.4));
     const u = k => repeats * lengths[k] / span;
-    const top = ([x, h, z]) => [x, h + .95, z];
+    const top = ([x, h, z]) => [x, h + .94, z];
     for (let k = 0; k < points.length - 1; k++) {
-      if (!closed(T, a + k, side)) continue;
       const l = side === L ? k : k + 1, r = side === L ? k + 1 : k;
       B.quad(art, points[l], points[r], top(points[r]), top(points[l]), { uv: uv(row, side * u(l), side * u(r)) });
-      // Across the harbour and from the hill the backs are visible, too.
-      B.quad(steel, backs[r], backs[l], top(backs[l]), top(backs[r]), { color: reverse });
     }
   }
 }
 
-// Loews has a low inner garden wall and rail. The tunnel has continuous
-// guardrails beneath the gallery. The tall fence ends at the portals.
-function fenced(T, i, side) {
-  const s = (i + .5) * T.ds;
-  return (s < tunnel.entry || s > tunnel.exit) && !(side === L && s > 1240 && s < 1300);
+// The full-height screens with a returned top protect the spectator banks.
+// Short vertical panels leave sight of the quay and the streets beyond.
+// The island at Loews and the tunnel lining sit directly behind bare rails.
+const OPEN = 0, LOW = 1, HIGH = 2;
+const screens = {
+  [L]: [
+    [286, 617, LOW], [714, 840, LOW],                 // Beau Rivage, Hôtel de Paris
+    [1150, 1206, LOW], [1206, 1330, OPEN],            // upper and lower garden
+    [1330, 1384, LOW], [1424, tunnel.entry, LOW],     // Mirabeau Bas, Portier
+    [tunnel.exit, 2062, LOW], [2062, 2120, OPEN],     // quay and chicane island
+    [2120, 2180, LOW], [2320, 2416, LOW],             // Tabac inside
+    [2910, 2944, LOW],
+  ],
+  [R]: [
+    [362, 552, LOW], [837, 944, LOW],                // climb and Casino garden
+    [1090, 1164, LOW], [1308, 1380, LOW],
+    [1408, tunnel.entry, LOW], [tunnel.exit, 2042, LOW],
+    [2150, 2280, LOW], [2590, 2698, LOW],            // retaining wall, pool
+    [2712, 2778, LOW], [2888, 2944, LOW],
+  ],
+};
+function screen(s, side) {
+  if (s >= tunnel.entry && s < tunnel.exit) return OPEN;
+  for (const [a, b, level] of screens[side]) if (s >= a && s < b) return level;
+  return HIGH;
 }
 
 // [receiving side, from, to], including the recovery bays, not the inside
 // of the apex where the driver needs to sight the next change of direction.
 const impactZones = [
-  [L, 185, 226], [R, 762, 794], [L, 898, 924], [L, 1122, 1156],
-  [R, 1244, 1290], [L, 1352, 1370], [L, 1430, 1464],
-  [R, 2076, 2118], [L, 2120, 2152], [R, 2378, 2412],
-  [R, 2548, 2564], [L, 2690, 2714], [R, 2734, 2754],
+  [L, 216, 226], [R, 762, 794], [L, 898, 924], [L, 1138, 1156],
+  [R, 1244, 1286], [L, 1352, 1370], [L, 1458, 1464],
+  [L, 2120, 2152], [R, 2378, 2412],
+  [R, 2548, 2564], [R, 2734, 2754],
   [L, 2912, 2944], [L, 3000, 3024],
 ];
 const crush = [[0, -.16, 0], [0, 1.01, .93], [.075, 1.09, 1], [.87, 1.09, .96]];
 const pack = [[.87, -.14, 0], [.87, 1.32, 1]];
 const sill = [[.19, -2], [.19, .08], [.35, .08], [.35, -2]];
 const lid = [[.87, 1.32], [1.4, 1.32], [1.4, -2]];
-const cables = [[.27, 2.8], [.27, 3.55], [-.31, 4.25]].map(([d, h]) => [[d, h - .016], [d, h + .016]]);
+const cable = ([d, h]) => [[d, h - .012], [d, h + .012]];
+const cables = [[.27, 2.8], grandstandNet[1], grandstandNet[2]].map(cable);
+const lowCables = [[.27, 1.83], [.27, 2.55]].map(cable);
 
-function barriers(root, T, kit) {
+// Sweep all the fittings along one continuous contour per side. A runoff
+// can turn back on itself in road coordinates. Splice in its actual outline
+// so neither the rails nor the thinner cables can bridge the opening.
+function boundary(T, side) {
+  const zones = impactZones.filter(([q]) => q === side);
+  const mouths = new Map(T.escapes.filter(b => b.side === side).map(b => [b.start, b]));
+  const S = { x: [], y: [], h: [], nx: [], ny: [], camber: [], ds: T.ds, width: T.width };
+  // The shared pit walls use the same T.wallR offsets. Their structure
+  // is built in pits.js but their track-facing panels continue through.
+  const print = new Int8Array(T.N).fill(-1);
+  for (const [q, a, b, row] of posters) {
+    if (!q || q === side) print.fill(row, indexAt(T, a), indexAt(T, b));
+  }
+  const solid = [], pad = [], level = [], station = [], artwork = [];
+  function row(x, y, h, bank, closed, cushion, mesh, i, sign = print[i]) {
+    artwork.push(sign);
+    S.x.push(x); S.y.push(y); S.h.push(h); S.camber.push(bank);
+    solid.push(closed); pad.push(cushion); level.push(mesh); station.push(i);
+  }
+  for (let i = 0; i < T.N; i++) {
+    const bay = mouths.get(i);
+    if (bay) {
+      for (const p of bay.points.slice(0, -1)) {
+        const sign = p.pad || bay.turn === 5 || bay.turn === 10 ? returns[bay.turn] : -1;
+        row(p.x, p.y, p.h, 0, true, !!p.pad, LOW, -1, sign);
+      }
+      i = bay.end - 1;
+      continue;
+    }
+    const d = wallAt(T, i, side), s = (i + .5) * T.ds, wall = closed(T, i, side);
+    const cushion = wall && zones.some(([, a, b]) => s >= a && s < b);
+    row(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + camberY(T, i, d),
+      T.camber[i], wall, cushion, wall ? screen(s, side) : OPEN, i);
+  }
+  S.N = S.x.length;
+  const offset = new Float32Array(S.N), setback = new Float32Array(T.N);
+  for (let i = 0; i < S.N; i++) {
+    const a = (i + S.N - 1) % S.N, b = (i + 1) % S.N;
+    const dx = S.x[b] - S.x[a], dy = S.y[b] - S.y[a], m = Math.hypot(dx, dy);
+    S.nx.push(-dy / m); S.ny.push(dx / m);
+    // The posts stand behind the entire cushion and tyre stack. Taper
+    // the wire over two panels either side of an exposed end plate.
+    offset[i] = pad[a] || pad[i] ? 1.16 : pad[(a + S.N - 1) % S.N] || pad[b] ? .48 : 0;
+    if (station[i] >= 0) setback[station[i]] = offset[i];
+  }
+  return { S, solid, pad, level, offset, setback, artwork, station };
+}
+
+function barriers(root, T, kit, B, art) {
   const { net, steel, armco } = kit;
   const pads = material({ map: cushions(), roughness: .81 });
   const rubber = material({ map: tyreWall(), roughness: .9 });
+  const painted = material({ color: 0xff7b0b, map: armco.map, roughness: .59 });
   const backing = material({ color: 0x37393d, roughness: .92 });
   const shade = new THREE.MeshBasicMaterial({ map: contactStrip(), transparent: true, depthWrite: false,
     color: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -1 });
-  const B = new Batch({ uv: false });
+  const supports = new Batch({ uv: false });
   const add = (geom, mat, cast = false) => {
     const mesh = new THREE.Mesh(geom, mat);
     mesh.receiveShadow = true; mesh.castShadow = cast;
     if (mat === net) { mesh.renderOrder = 3; mesh.userData.noAO = true; }
     root.add(mesh);
   };
+  const setback = {};
   for (const side of [L, R]) {
-    const zones = impactZones.filter(([q]) => q === side);
-    const d = i => wallAt(T, i, side), solid = i => closed(T, i, side);
-    const buffered = i => solid(i) && zones.some(([, a, b]) => i * T.ds >= a && i * T.ds < b);
-    const rail = i => solid(i) && !buffered(i), fence = i => solid(i) && fenced(T, i, side);
-    const sweep = (profiles, mat, mask, uLen, cast) => add(profileStrip(T,
-      { d, side, profiles, mask, uLen, compact: true, uv: !!uLen }), mat, cast);
+    const edge = boundary(T, side);
+    hoardings(B, edge, side, art);
+    const { S, solid, pad, level, offset, station } = edge;
+    setback[side] = edge.setback;
+    const rail = i => solid[i] && !pad[i], buffered = i => pad[i];
+    const high = i => level[i] === HIGH, low = i => level[i] === LOW;
+    const sweep = (profiles, mat, mask, uLen, wire, cast) => add(profileStrip(S,
+      { d: i => wire ? side * offset[i] : 0, side, profiles, mask, uLen, compact: true, uv: !!uLen }), mat, cast);
 
-    sweep(railProfiles, armco, rail, 4);
+    const tip = i => paintedTips[side].some(([a, b]) => {
+      const s = (station[i] + .5) * T.ds;
+      return s >= a && s < b;
+    });
+    sweep(railProfiles, armco, i => rail(i) && !tip(i), 4);
+    sweep(railProfiles, painted, i => rail(i) && tip(i), 4);
     sweep([sill], backing, rail);
     sweep([crush], pads, buffered, 7.2);
     sweep([pack], rubber, buffered, 5.4);
     sweep([lid], backing, buffered);
-    sweep([netProfile], net, fence, 1.12);
-    sweep(cables, backing, fence);
+    sweep([grandstandNet], net, high, 1.12, true);
+    sweep(cables, backing, high, null, true);
+    sweep([lowNet], net, low, 1.12, true);
+    sweep(lowCables, backing, low, null, true);
     // The single backing strip casts the shadow of the folded steel.
-    sweep([[[.12, -.28], [.12, 1.03]]], backing, solid, null, true);
-    add(ribbon(T, { d0: d, d1: i => d(i) - side * .83, compact: true,
-      mask: i => solid(i) && solid((i + T.N - 1) % T.N), y: () => .006 }), shade);
+    sweep([[[.12, -.28], [.12, 1.03]]], backing, i => solid[i], null, false, true);
+    add(ribbon(S, { d0: () => 0, d1: () => -side * .83, compact: true,
+      mask: i => solid[i] && solid[(i + S.N - 1) % S.N], y: () => .006 }), shade);
 
     // Measure along the fence itself. Around the hairpin the two sides
     // have radically different lengths between identical lap stations.
     let step = 0, count = 0;
-    for (let i = 0; i < T.N; i++) {
-      if (!solid(i)) { step = count = 0; continue; }
-      const j = (i + 1) % T.N, a = point(T, i, d(i)), b = point(T, j, d(j));
+    for (let i = 0; i < S.N; i++) {
+      if (!solid[i]) { step = count = 0; continue; }
+      const j = (i + 1) % S.N, a = point(S, i, 0), b = point(S, j, 0);
       const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
       if (buffered(i) !== buffered(j)) {
-        const p = (off, h) => point(T, j, d(j) + side * off, h);
-        B.quad(steel, p(0, -.2), p(.87, -.2), p(.87, 1.09), p(0, 1.09), { color: graphite });
-        B.quad(steel, p(.87, -.2), p(1.4, -.2), p(1.4, 1.32), p(.87, 1.32), { color: graphite });
+        const p = (off, h) => point(S, j, side * off, h);
+        supports.quad(steel, p(0, -.2), p(.87, -.2), p(.87, 1.09), p(0, 1.09), { color: graphite });
+        supports.quad(steel, p(.87, -.2), p(1.4, -.2), p(1.4, 1.32), p(.87, 1.32), { color: graphite });
       }
-      const upright = at => {
-        B.beam(steel, at(.29, -.12), at(.29, 3.59), .094, { color: zinc });
-        B.beam(steel, at(.29, 3.55), at(-.31, 4.29), .088, { color: zinc });
+      const upright = (at, height, back) => {
+        supports.beam(steel, at(back + .29, -.12), at(back + .29, height === HIGH ? 3.59 : 2.59), .085, { color: zinc });
+        if (height === HIGH) supports.beam(steel, at(back + .29, 3.55), at(back - .43, 4.27), .078, { color: zinc });
       };
-      if (fence(i) !== fence(j)) upright((x, h) => point(T, j, d(j) + side * x, h));
+      if (level[i] !== level[j]) {
+        upright((x, h) => point(S, j, side * x, h), Math.max(level[i], level[j]), offset[j]);
+      }
       for (; step < len; step += 2) {
         const t = step / len, mix = (v, w) => v + (w - v) * t;
-        const at = (x, h) => [mix(a[0], b[0]) + side * x * mix(T.nx[i], T.nx[j]),
-          mix(a[1], b[1]) + h, mix(a[2], b[2]) - side * x * mix(T.ny[i], T.ny[j])];
-        if (rail(i)) B.beam(steel, at(.15, -.1), at(.15, 1.07), .157, { color: zinc });
-        if (++count % 2 || !fence(i)) continue;
-        upright(at);
-        if (count % 14 === 0) B.box(steel, .15, .3, .15, ...at(.23, 2.16), { color: orange });
+        const at = (x, h) => [mix(a[0], b[0]) + side * x * mix(S.nx[i], S.nx[j]),
+          mix(a[1], b[1]) + h, mix(a[2], b[2]) - side * x * mix(S.ny[i], S.ny[j])];
+        if (rail(i)) supports.beam(steel, at(.15, -.1), at(.15, 1.07), .157, { color: zinc });
+        if (++count % 2 || level[i] === OPEN) continue;
+        const back = mix(offset[i], offset[j]);
+        upright(at, level[i], back);
       }
       step -= len;
-      if (i % 420 === 419) B.flush(root, () => ({ cast: false }));
+      if (i % 420 === 419) supports.flush(root, () => ({ cast: false }));
     }
   }
-  B.flush(root, () => ({ cast: false }));
+  supports.flush(root, () => ({ cast: false }));
+  return setback;
 }
 
 // Distances count back from turn-in, in lap metres. The fast run out of
 // the tunnel gets the longest sequence, with the first sign in daylight.
 export const brakingBoards = [
-  { turn: 1, at: 178, side: L, max: 150 },
+  { turn: 1, at: 178, side: R, max: 150 },
   { turn: 3, at: 698, side: R, max: 100 },
-  { turn: 5, at: 1098, side: L, max: 100 },
+  { turn: 5, at: 1098, side: R, max: 100 },
   { turn: 6, at: 1230, side: R, max: 50 },
   { turn: 8, at: 1404, side: L, max: 50 },
   { turn: 10, at: 2080, side: R, max: 200 },
@@ -289,16 +389,20 @@ export const brakingBoards = [
   { turn: 17, at: 2894, side: L, max: 100 },
 ];
 
-function countdown(root, T, B, steel, night) {
+function countdown(root, T, B, steel, night, setback) {
   const faces = new Map();
   function plate(text) {
     if (!faces.has(text)) {
-      const [c, g] = cnv(384, 256);
-      g.fillStyle = '#fafaf6'; g.fillRect(0, 0, 384, 256);
-      g.fillStyle = g.strokeStyle = '#080a10'; g.lineWidth = 8;
-      g.strokeRect(10, 10, 364, 236);
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 211px Arial';
-      g.fillText(text, 192, 139, 330);
+      // Upright numbers on the outside of the street, including
+      // Mirabeau and the tunnel descent. Keep each digit full-sized.
+      const [c, g] = cnv(192, 448);
+      g.fillStyle = '#fafaf6'; g.fillRect(0, 0, 192, 448);
+      g.fillStyle = g.strokeStyle = '#080a10'; g.lineWidth = 6;
+      g.strokeRect(8, 8, 176, 432);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 161px Arial';
+      for (let i = 0; i < text.length; i++) {
+        g.fillText(text[i], 96, 236 + 133 * (i - (text.length - 1) / 2), 148);
+      }
       const map = canvasTex(c);
       // Reflective white backing stays readable in shade and under headlights.
       faces.set(text, material({ map, vertexColors: true, emissiveMap: map, emissive: night ? 0xc4c4bd : 0x727273 }));
@@ -306,17 +410,18 @@ function countdown(root, T, B, steel, night) {
     return faces.get(text);
   }
   const hang = (i, side, text) => {
-    const d = wallAt(T, i, side), [x, h, z] = point(T, i, d - side * .84, 3.04);
+    const d = wallAt(T, i, side), [x, h, z] = point(T, i, d - side * .39, 2.14);
     const j = (i + T.N - Math.round(32 / T.ds)) % T.N;
     const yaw = Math.atan2(T.x[j] - x, -T.y[j] - z);
-    const mount = point(T, i, d + side * .29, 3.33);
+    const post = d + side * (.29 + setback[side][i]);
     B.setFrame();
-    B.beam(steel, point(T, i, d + side * .29, .6), mount, .104, { color: zinc });
-    B.beam(steel, mount, [x, h + .29, z], .087, { color: zinc });
-    B.beam(steel, mount, [x, h - .3, z], .067, { color: zinc });
+    B.beam(steel, point(T, i, post, .6), point(T, i, post, 2.72), .082, { color: zinc });
+    for (const y of [-.48, .48]) {
+      B.beam(steel, point(T, i, post, 2.14 + y), [x, h + y, z], .056, { color: zinc });
+    }
     B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, h, z));
-    B.box(steel, 1.51, 1.04, .10, 0, 0, -.01, { color: graphite, skip: 'f' });
-    B.quad(plate(text), [-.75, -.51, .04], [.75, -.51, .04], [.75, .51, .04], [-.75, .51, .04]);
+    B.box(steel, .64, 1.46, .10, 0, 0, -.01, { color: graphite, skip: 'f' });
+    B.quad(plate(text), [-.31, -.72, .04], [.31, -.72, .04], [.31, .72, .04], [-.31, .72, .04]);
   };
   for (const { at, side, max } of brakingBoards) {
     for (let n = 50; n <= max; n += 50) hang(indexAt(T, at - n), side, String(n));
@@ -354,13 +459,16 @@ function startBridge(B, T, steel, art) {
   B.setFrame();
 }
 
-function crossings(B, T, steel, art) {
+function crossings(B, T, steel, art, setback) {
   // Spectator routes and light race trusses. In local coordinates +z
   // faces the approaching driver and +x is the right side of the road.
-  for (const [s, row, walkway] of [[390, 1], [1020, 0], [2030, 5], [2330, 4, true], [2870, 0, true]]) {
+  // Leave the downhill sight line from the tunnel to the chicane clear,
+  // including the 50 m board that hangs on the right at kilometre 2.03.
+  for (const [s, row, walkway] of [[256, 1], [586, 4], [988, 5], [2302, 4, true], [2860, 7], [2938, 6, true]]) {
     const i = indexAt(T, s), yaw = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2;
     B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(T.x[i], T.h[i], -T.y[i]));
-    const a = -T.wallL[i] - .86, b = T.wallR[i] + .86, centre = (a + b) / 2;
+    const a = -T.wallL[i] - .86 - setback[L][i], b = T.wallR[i] + .86 + setback[R][i];
+    const centre = (a + b) / 2;
     const w = b - a, depth = walkway ? 1.22 : .48;
     for (const x of [a, b]) {
       B.box(steel, .68, .48, depth * 2.35, x, .2, 0, { color: graphite });
@@ -389,19 +497,18 @@ function crossings(B, T, steel, art) {
 // Sheltered marshal stations and brackets for the live flag displays.
 // The apron rises above the sill, with a handrail and an extinguisher
 // behind the catch fence. Folded flags stay put when the circuit is clear.
-function marshals(root, B, T, steel) {
-  const mounts = root.userData.flagMounts = [];
+function marshals(root, B, T, steel, setback) {
   const posts = [
-    [176, L], [336, L], [522, R], [721, R], [856, L], [1088, L], [1208, R],
-    [1320, L], [1470, R], [1952, L], [2070, R], [2230, L], [2350, R],
-    [2510, R], [2662, L], [2890, L], [2984, L], [3226, L],
+    [150, L], [368, R], [536, R], [624, L], [698, R], [790, L], [922, R],
+    [1074, L], [1230, R], [1380, L], [1478, L], [1906, L], [2028, L],
+    [2188, R], [2422, R], [2536, R], [2748, R], [2864, R], [3034, L], [3252, L],
   ];
   const paint = material({ vertexColors: true, roughness: .82 });
   paint.userData.noUV = true;
-  for (const [station, side] of posts) {
+  for (const [n, [station, side]] of posts.entries()) {
     const i = indexAt(T, station), d = wallAt(T, i, side);
     const yaw = Math.atan2(T.ty[i], T.tx[i]) + (side === R ? Math.PI : 0);
-    const p = point(T, i, d + 1.14 * side);
+    const p = point(T, i, d + (1.14 + setback[side][i]) * side);
     B.setFrame(new THREE.Matrix4().makeRotationY(yaw).setPosition(...p));
     B.box(steel, 2.52, .14, 1.17, 0, .34, 0, { color: graphite });
     for (const x of [-1.18, 1.18]) {
@@ -422,25 +529,51 @@ function marshals(root, B, T, steel) {
       B.tube(paint, [x, .5, .25], [x, 1.58 + .04 * k, .28], .045, 5, { color: lin(color) });
     }
 
-    // Suspend from the fence. No posts on the running surface.
-    const at = point(T, i, d + .29 * side);
-    const centre = point(T, i, d - .94 * side, 3.23);
+    // White extinguisher placard and the fluorescent recovery markings
+    // from sections 25–26 of the 2025 Monaco race director's notes.
+    const white = lin('#fffdf7'), red = lin('#d11525');
+    B.box(paint, .41, .55, .026, -.97, 1.94, .94, { color: white });
+    B.box(paint, .155, .268, .01, -.97, 1.90, .961, { color: red });
+    B.box(paint, .045, .06, .01, -.97, 2.06, .961, { color: red });
+    B.box(paint, .188, .035, .01, -.97, 2.103, .961, { color: red });
+    B.beam(paint, [-.84, 1.88, .966], [-.87, 2.08, .966], .029, { color: red });
     B.setFrame();
+    const j = i + 1;
+    if (closed(T, i, side) && !setback[side][i] && !setback[side][j]) {
+      const patch = (k, h) => point(T, k, wallAt(T, k, side) - side * .031, h);
+      const a = patch(i, .07), b = patch(j, .07), c = patch(j, 1.02), e = patch(i, 1.02);
+      const trim = (u, v) => u.map((x, k) => x + .34 * (v[k] - x));
+      B.quad(steel, a, trim(a, b), trim(e, c), e, { color: orange });
+    }
+    if (n % 4 === 3) B.flush(root, () => ({ cast: false }));
+  }
+
+  // The numbered light panels on the 2025 FIA circuit plan have their
+  // own stations. This puts panels 11 and 12 under the gallery without
+  // squeezing a marshal cabin between the rail and the tunnel lining.
+  const mounts = root.userData.flagMounts = [];
+  for (const [station, side] of [
+    [3306, L], [136, L], [418, R], [566, L], [744, R], [904, L], [1082, L],
+    [1238, R], [1330, L], [1388, L], [1512, L], [1740, L], [1988, L],
+    [2238, L], [2506, R], [2666, L], [2858, L], [2984, L], [3158, L],
+  ]) {
+    const i = indexAt(T, station), d = wallAt(T, i, side);
+    const at = point(T, i, d + (.29 + setback[side][i]) * side);
+    const centre = point(T, i, d - .94 * side, 3.23);
     B.beam(steel, at, [at[0], at[1] + 3.62, at[2]], .094, { color: zinc });
     B.beam(steel, [at[0], at[1] + 3.23, at[2]], centre, .09, { color: graphite });
-    mounts.push({ i, centre, yaw: Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2 + side * .2 });
-    if (mounts.length % 4 === 0) B.flush(root, () => ({ cast: false }));
+    const j = (i + T.N - indexAt(T, 22)) % T.N;
+    mounts.push({ i, centre, yaw: Math.atan2(T.x[j] - centre[0], -T.y[j] - centre[2]) });
   }
   B.flush(root, () => ({ cast: false }));
 }
 
 export function buildPerimeter(root, T, night = false) {
   const kit = barrierKit(root), art = decals(), B = new Batch();
-  barriers(root, T, kit);
-  hoardings(B, T, art, kit.steel);
+  const setback = barriers(root, T, kit, B, art);
   startBridge(B, T, kit.steel, art);
-  crossings(B, T, kit.steel, art);
+  crossings(B, T, kit.steel, art, setback);
   B.flush(root);
-  countdown(root, T, B, kit.steel, night);
-  marshals(root, B, T, kit.steel);
+  countdown(root, T, B, kit.steel, night, setback);
+  marshals(root, B, T, kit.steel, setback);
 }

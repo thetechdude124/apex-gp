@@ -38,16 +38,20 @@ test('Monaco grandstands, retaining wall and Rascasse leave the street and both 
     assert.ok(hit && hit.point.y > h, 'missing viewing terrace at ' + [x, y]);
   }
   function check(a, b, c, d, name) {
-    const t1 = new THREE.Triangle(a, b, c), t2 = new THREE.Triangle(a, c, d);
-    const reach = Math.max(a.distanceTo(b), a.distanceTo(c), a.distanceTo(d));
+    const t1 = new THREE.Triangle(a, b, c), t2 = d && new THREE.Triangle(a, c, d);
+    const reach = Math.max(a.distanceTo(b), a.distanceTo(c), d ? a.distanceTo(d) : 0);
     vertices.query(a.x, a.y, reach, v => {
-      if (t1.containsPoint(v) || t2.containsPoint(v)) assert.fail(name + ' obstructed at ' + [v.x, v.y]);
+      if (t1.containsPoint(v) || t2?.containsPoint(v)) assert.fail(name + ' obstructed at ' + [v.x, v.y]);
     });
   }
   const road = (i, d) => new THREE.Vector3(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, 0);
   for (let i = 0; i < T.N; i++) {
     const j = (i + 1) % T.N;
     check(road(i, T.wallL[i]), road(i, -T.wallR[i]), road(j, -T.wallR[j]), road(j, T.wallL[j]), 'track ' + i * T.ds);
+  }
+  for (const bay of T.escapes) {
+    const v = bay.vertices.map(({ x, y }) => new THREE.Vector3(x, y, 0));
+    for (const [a, b, c] of bay.triangles) check(v[a], v[b], v[c], null, 'escape at T' + bay.turn);
   }
   const lane = (r, d) => {
     const q = P.lanePos(r, d);

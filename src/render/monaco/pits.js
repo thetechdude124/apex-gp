@@ -24,11 +24,18 @@ function signs(limited) {
     g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 236);
     g.font = i === 3 ? 'bold 120px Georgia' : 'italic 900 136px Arial';
     g.fillStyle = '#ffffff';
-    if (i === 0 && limited) {
-      g.fillText('PIT ENTRY', 397, 138, 690);
-      g.beginPath(); g.arc(878, 128, 91, 0, 2*Math.PI); g.fill();
-      g.strokeStyle = '#e52131'; g.lineWidth = 21; g.stroke();
-      g.font = '900 106px Arial'; g.fillStyle = '#111821'; g.fillText('60', 878, 138);
+    if (i === 0 || i === 1) {
+      g.fillText(i ? 'PIT EXIT' : 'PIT ENTRY', 380, 138, 660);
+      g.fillRect(768,0,256,256);
+      g.beginPath(); g.arc(896,128,94,0,2*Math.PI);
+      g.strokeStyle = !i && limited ? '#e52131' : '#111821';
+      g.lineWidth = 16; g.stroke();
+      g.font = '900 113px Arial'; g.fillStyle = '#111821';
+      if (!i && limited) g.fillText('60',896,138);
+      else {
+        g.translate(896,128); g.rotate(.69);
+        for (let k = -2; k <= 2; k++) g.fillRect(8*k-3,-94,6,188);
+      }
     } else if (i === 2) {
       g.fillText('PIT', 335, 138);
       g.beginPath(); g.moveTo(563, 105); g.lineTo(785, 105); g.lineTo(785, 47);
@@ -46,41 +53,51 @@ function frame(B, p, q) {
 }
 
 function gates(B, P, { metal, glow, art }) {
-  const lens = new THREE.CircleGeometry(.169, 14);
+  // Low pit signals and roadside speed boards leave an unobstructed
+  // sightline through both bends. The gantry on SC1 spans the main road.
+  const lens = new THREE.CircleGeometry(.138, 18);
   for (const [r, exit] of [[P.lim0, false], [P.lim1, true]]) {
     frame(B, P.lanePos(r), P.lanePos(r+1));
+    const z = exit ? -3.19 : 3.19;
     const light = exit ? [.06, 3.8, .62] : [3.1, .73, .06];
-    for (const side of [-1, 1]) {
-      const z = side*3.55;
-      B.box(metal, 1.3, 1.2, .75, 0, .6, z, { color: concrete });
-      for (const dx of [-.29, .29]) B.box(metal, .12, 5, .14, dx, 3.4, z, { color: silver });
-      for (let i = 0; i < 7; i++) {
-        const h = 1.15 + i*.65, x = (i%2 ? -.29 : .29);
-        B.beam(metal, [-x,h,z], [x,h+.65,z], .065, { color: silver });
-      }
-      B.box(metal, .48, 1.17, .56, -.34, 2.45, z-side*.36, { color: black });
-      for (const y of [2.17, 2.73]) {
-        const cz = z-side*.36;
-        B.geo(glow, lens, new THREE.Matrix4().makeRotationY(-Math.PI/2).setPosition(-.59,y,cz), light);
-        B.box(metal, .35, .045, .45, -.69, y+.22, cz, { color: black });
-      }
+    B.box(metal,.19,3.02,.19,0,1.51,z,{ color: silver });
+    B.box(metal,.35,1.39,.47,-.25,2.05,z,{ color: black });
+    for (let i = 0; i < 3; i++) {
+      const y = 1.62+i*.43;
+      B.tube(metal,[-.43,y,z],[-.475,y,z],.17,14,{ color: navy });
+      B.geo(glow,lens,new THREE.Matrix4().makeRotationY(-Math.PI/2).setPosition(-.48,y,z),
+        i === (exit ? 0 : 1) ? light : [.02,.02,.025]);
+      B.box(metal,.28,.035,.36,-.54,y+.18,z,{ color: black });
     }
-    B.box(metal, .78, 1.63, 7.44, 0, 5.06, 0, { color: navy });
-    B.quad(art, [-.4,4.32,-2.96],[-.4,4.32,2.96],[-.4,5.8,2.96],[-.4,5.8,-2.96], { uv: label(+exit) });
-    for (const s of [-1,1]) B.box(glow, .1, 1.28, .22, -.36, 5.06, s*3.32, { color: light });
+    const [u, v, w, h] = label(+exit);
+    B.box(metal,.15,.52,1.5,0,3,z,{ color: navy });
+    B.quad(art,[-.08,2.75,z-.75],[-.08,2.75,z+.75],[-.08,3.25,z+.75],[-.08,3.25,z-.75],
+      { uv:[u,v,.749,h] });
+    B.box(metal,.17,.85,.85,-.56,.73,2.93,{ color: white });
+    B.quad(art,[-.65,.31,2.51],[-.65,.31,3.35],[-.65,1.15,3.35],[-.65,1.15,2.51],
+      { uv:[.751,v,w,h] });
   }
   // Provide an early sighting from Rascasse, outside the opening.
   const r = P.e0 + 12;
   frame(B, P.lanePos(r, 3.4), P.lanePos(r+1, 3.4));
-  B.box(metal, .18, 4.7, .2, 0, 2.35, 0, { color: silver });
-  B.box(metal, .21, 1.09, 4.2, 0, 4.8, -1.82, { color: navy });
-  B.quad(art, [-.12,4.3,-3.82],[-.12,4.3,.18],[-.12,5.3,.18],[-.12,5.3,-3.82], { uv: label(2) });
+  B.box(metal, .18, 5.25, .2, 0, 2.625, 0, { color: silver });
+  B.box(metal, .21, 1.09, 4.2, 0, 5.27, -1.82, { color: navy });
+  B.quad(art, [-.12,4.77,-3.82],[-.12,4.77,.18],[-.12,5.77,.18],[-.12,5.77,-3.82], { uv: label(2) });
+  // The green chevrons above the low parapet are visible from the
+  // service bays before the exit signal comes into view around the bend.
+  const clear = P.boxes.at(-1)+7;
+  frame(B, P.lanePos(clear,3.25), P.lanePos(clear+1,3.25));
+  B.box(metal,.15,2,.15,0,1,0,{color:silver});
+  B.box(metal,.27,1.38,.89,0,1.91,0,{color:black});
+  for (const y of [1.54,2.04]) for (const sign of [-1,1]) {
+    B.beam(glow,[-.151,y,sign*.32],[-.151,y+.34,0],.094,{color:[.05,3.67,.52]});
+  }
   B.setFrame(null);
 }
 
 // Rail sweep in metres along each wall, including the independent bends.
 // Right edge of the track uses the same triple W-profile as the perimeter.
-const skirt = [[.17,-2.5,0],[.17,.1,.4],[.4,.1,.74],[.4,-2.5,1]];
+const skirt = [[0,-2.5,0],[0,.055,.4],[.4,.055,.74],[.4,-2.5,1]];
 const parapet = [[0,-1.1,0],[0,.86,.82],[.055,1,.94],[.42,1,1],[.42,-1.1,0]];
 function rail(B, kit, at, from, to, side, armco, fenced) {
   const n = Math.ceil((to-from)/2);
@@ -88,7 +105,7 @@ function rail(B, kit, at, from, to, side, armco, fenced) {
     const p = at(r, 0), q = at(r, side);
     return (d,h) => [p.x + (q.x-p.x)*d, p.h+h, -p.y - (q.y-p.y)*d];
   }
-  let a = section(from), s = 0;
+  let a = section(from), s = 0, nextPost = 0;
   for (let k = 1; k <= n; k++) {
     const b = section(from + (to-from)*k/n), p = a(0,0), q = b(0,0);
     const t = s + Math.hypot(p[0]-q[0], p[2]-q[2]);
@@ -107,7 +124,10 @@ function rail(B, kit, at, from, to, side, armco, fenced) {
     }
     if (fenced) {
       wall(kit.net, netProfile, 1.12);
-      if (k%2) {
+      // The inside of T1 covers only a fraction of the centreline
+      // distance. Space fence posts in actual metres along the wall.
+      if (s >= nextPost) {
+        nextPost = s + 3.6;
         B.beam(kit.metal, a(.31,.94), a(.31,3.56), .08, { color: silver });
         B.beam(kit.metal, a(.31,3.56), a(-.28,4.27), .08, { color: silver });
       }
@@ -132,9 +152,8 @@ function walls(B, T, kit) {
   const right = (r,d) => P.lanePos(r, P.laneHalf + d);
   const left = (r,d) => P.lanePos(r, -P.leftWidth(r)+d);
   const divider = (r,d) => roadEdge(T, r, d);
-  // Each pair of rails converges into one tapered divider. The two
-  // surfaces are at different heights on the climb. Build each face
-  // directly from its own edge, keeping both roads clear to the tip.
+  // The two short noses end at the fork and the start of the painted
+  // exit. Build each face from its own edge to meet at the tip.
   function nose(tip, main, pit) {
     const n = Math.ceil(Math.abs(pit-tip));
     const row = t => [divider(tip+(main-tip)*t), left(tip+(pit-tip)*t,0)];
@@ -150,20 +169,26 @@ function walls(B, T, kit) {
     }
   }
   const fork = P.entryEnd, merge = P.x0;
+  const bay = (P.boxes[1]-P.boxes[0])/2;
   nose(fork, fork+2, fork+2);
-  nose(merge, merge-18, merge-22);
-  rail(B, kit, divider, fork+2, merge-18, 1, true, true);
+  nose(merge, merge-4, merge-4);
+  rail(B, kit, divider, fork+2, -23, 1, true, true);
+  rail(B, kit, divider, -23, merge-4, 1, true, false);
   rail(B, kit, right, P.e0, P.lim0, 1, true, true);
-  rail(B, kit, right, P.lim0, P.lim1, 1, false, true);
+  rail(B, kit, right, P.lim0, P.lim1, 1, false, false);
   rail(B, kit, right, P.lim1, P.x1, 1, true, true);
-  rail(B, kit, left, fork+2, P.lim0+28, -1, false, true);
-  rail(B, kit, left, P.lim0+28, P.boxes[0]-10, -1, false, false);
-  rail(B, kit, left, P.boxes.at(-1)+10, P.lim1, -1, false, false);
-  rail(B, kit, left, P.lim1, merge-22, -1, false, true);
+  rail(B, kit, left, fork+2, P.boxes[0]-bay, -1, false, false);
+  rail(B, kit, left, P.boxes.at(-1)+bay, merge-4, -1, false, false);
+  // Mount individual panels on the pit side opposite each pair of doors.
+  for (const r of P.boxes) {
+    frame(B, right(r,0), right(r+1,0));
+    B.box(kit.metal,4.22,.9,.04,0,.49,0,{color:navy});
+    B.quad(kit.art,[2.06,.07,-.03],[-2.06,.07,-.03],[-2.06,.91,-.03],[2.06,.91,-.03],{uv:label(3)});
+  }
 
   // Red split bollards are deliberately behind the impact point. Leave
   // both carriageways clear all the way to their collision faces.
-  for (const [r,dir] of [[fork,1],[merge-15,-1]]) {
+  for (const [r,dir] of [[fork,1],[merge,-1]]) {
     const a = divider(r + dir*5,.33), b = divider(r + dir*7,.33);
     frame(B, a, b);
     B.tube(kit.metal, [0,0,0],[0,1.72,0], .145, 8, { color: red });
@@ -174,7 +199,8 @@ function walls(B, T, kit) {
 
 function pave(B, T, kit) {
   const P = T.pit;
-  const asphalt = lin('#c3c5c9'), edge = lin('#999da2'), pad = lin('#e1e1dd');
+  const asphalt = lin('#e6e5e2'), edge = lin('#cccac9'), pad = lin('#ebe3d8');
+  const chestnut = lin('#f4beb1'), faded = lin('#deb3a6');
   const offset = (r,d,h) => xyz(P.lanePos(r,d),h);
   function stripe(a,b,l,r,color=white) {
     B.quad(kit.paint,offset(a,l,.014),offset(a,r,.014),offset(b,r,.014),offset(b,l,.014),{ color });
@@ -196,11 +222,14 @@ function pave(B, T, kit) {
       } else {
         const l1 = P.leftWidth(a), l2 = P.leftWidth(b);
         if (l1 > 3 || l2 > 3) band(-l1,-l2,-3,[edge,pad,pad,edge]);
-        band(-3,-3,3,[asphalt,edge,edge,asphalt]);
-        stripe(a,b,-2.36,-2.19);
-        if (l1 > 4) stripe(a,b,-2.84,-2.65,yellow);
+        const limited = a >= P.lim0 && a < P.lim1;
+        band(-3,-3,3,limited ? [chestnut,faded,faded,chestnut] : [asphalt,edge,edge,asphalt]);
+        if (l1 > 4) stripe(a,b,-2.97,-2.83);
       }
-      stripe(a,b,2.04,2.22);
+      // One continuous white line on the shared straight. At Sainte
+      // Dévote it leaves the red and white island to the driver's left.
+      stripe(a,b,-2.46,-2.29);
+      if (a < P.x0) stripe(a,b,2.20,2.35);
     }
   }
   run(P.e0,P.entryEnd,true);
@@ -208,13 +237,33 @@ function pave(B, T, kit) {
   run(P.lim0,P.lim1,false);
   run(P.lim1,P.x0,false);
   run(P.x0,P.x1,true);
-  for (const r of [P.lim0, P.lim1]) stripe(r-.18,r+.18,-3,3);
+  // The second branch of the white Y leads past the divider at SC1
+  // and up to the near tip of the striped island at Sainte Dévote.
+  function fork(from,to,endD) {
+    const startD = P.lat(from)-2.375;
+    const point = (t,d) => xyz(P.pos(from+t*(to-from), d-startD-(endD-startD)*t*(2-t)),.014);
+    const n = Math.ceil(to-from);
+    for (let i = 0; i < n; i++) {
+      const a = i/n, b = (i+1)/n;
+      B.quad(kit.paint,point(a,.07),point(a,-.07),point(b,-.07),point(b,.07),{color:white});
+    }
+  }
+  fork(P.e0+8,P.entryEnd+4,4.44);
+  fork(171,190,5.42);
+  for (const r of [P.lim0, P.lim1]) stripe(r-.115,r+.115,-3,3);
+  // Safety car lines span the entire street at the two junctions.
+  for (const r of [P.e0,P.x1]) {
+    const i = Math.round((r < 0 ? r+T.length : r)/T.ds);
+    const cross = (x,d) => xyz(P.pos(r+x,d),.015);
+    const l = T.wallL[i], right = -T.wallR[i];
+    B.quad(kit.paint,cross(-.08,l),cross(-.08,right),cross(.08,right),cross(.08,l),{color:white});
+  }
   // Box outlines, air-jack marks, service lane separation and the four
   // contact patches use the actual wheelbase of the rendered chassis.
-  const base = P.boxD-P.laneD;
+  const base = P.boxD-P.laneD, bay = (P.boxes[1]-P.boxes[0])/2;
   for (const r of P.boxes) {
-    stripe(r-9,r-3.6,base-.065,base+.065,yellow);
-    stripe(r+3.7,r+9,base-.065,base+.065,yellow);
+    stripe(r-bay+1,r-3.6,base-.065,base+.065,yellow);
+    stripe(r+3.7,r+bay-1,base-.065,base+.065,yellow);
     for (const d of [-1,1]) {
       const z = base + d*1.79;
       stripe(r-3.6,r+3.7,z-.055,z+.055);
@@ -225,9 +274,9 @@ function pave(B, T, kit) {
     for (const x of [-3.6,3.58]) stripe(r+x,r+x+.12,base-1.84,base+1.84);
     stripe(r+FRONT_X-.08,r+FRONT_X+.08,base-2,base-1.1);
     stripe(r+FRONT_X-.08,r+FRONT_X+.08,base+1.1,base+2);
-    stripe(r-10,r-9.86,base-3.45,base+2.15);
+    stripe(r-bay,r-bay+.14,base-3.45,base+2.15);
     // High contrast diagonal hatching on the no-stop margin.
-    for (let k = -9; k < 10; k += 2) {
+    for (let k = 1-bay; k < bay; k += 2) {
       const x = r+k;
       B.quad(kit.paint,offset(x,2.31,.013),offset(x+.55,2.91,.013),
         offset(x+.72,2.91,.013),offset(x+.17,2.31,.013),{color:yellow});

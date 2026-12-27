@@ -12,6 +12,22 @@ import { FlyCamera } from '../src/birdseye.js';
 const T = buildTrack(monaco), P = T.pit;
 const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.h - q.h);
 
+test('the limiter spans the approach bend and releases beside the timing line', () => {
+  const approach = P.lanePos(P.lim0), release = P.lanePos(P.lim1);
+  assert.ok(Math.hypot(approach.x-224, approach.y-283) < 4);
+  assert.ok(Math.hypot(release.x-108, release.y-587) < 4);
+  let travel = 0;
+  for (let r = P.lim0; r < P.lim1; r++) travel += dist(P.lanePos(r), P.lanePos(r+1));
+  assert.ok(travel > 320 && travel < 345);
+  assert.ok(P.x0 < 30 && P.x1 > 235);
+  // Registered from the FIA practice-start diagram. The white line and
+  // the two adjacent car paths fit between the inner kerb and guardrail.
+  for (const [r,x,y] of [[172,120,745], [188,127,758], [208,132,764], [218,139,769], [228,149,774]]) {
+    const p = P.lanePos(r);
+    assert.ok(Math.hypot(p.x-x,p.y-y) < 2.5, 'exit alignment at ' + r);
+  }
+});
+
 test('both sides of the Rascasse fork and Sainte Dévote merge join the street without a step', () => {
   for (const [r, sign] of [[P.e0, 1], [P.entryEnd, -1], [P.x0, -1], [P.x1, 1]]) {
     const i = Math.round((r < 0 ? T.length + r : r) / T.ds);
@@ -67,21 +83,25 @@ test('the two edges of the oblique entry stay on the pit side of the divider', (
 test('remote cars keep the elevation of their road on each side of the divider', () => {
   const { race, e, b } = session('formA', 'dry');
   e.remote = true;
-  for (const r of [-369, -341, -295, -252, 75, 152, 201, 229, 250]) {
+  // The two paths share the straight. At the kerb island, a pit car
+  // has left the racing surface and uses the pit projection again.
+  const shared = [75, 152];
+  for (const r of [-369, -341, -295, -252, -26, -15, 0, P.x0-16, P.x0-3, ...shared, 190, 201, 210]) {
     e.net = { idx: Math.floor((r < 0 ? T.length+r : r) / T.ds) };
     for (const lane of [true, false]) {
       const p = lane ? P.lanePos(r, 1.4) : P.pos(r, -3);
       e.idx = e.net.idx;
       b.setPose(p.x, p.y, 0, 20);
       race.updateTrackPos(e);
-      assert.equal(e.bypassU != null || e.exitLane, lane);
+      assert.equal(e.pr.r != null, lane && !shared.includes(r), 'branch at ' + r);
+      if (e.pr.r != null) assert.ok(Math.abs(e.pr.r-r) < .01);
       assert.ok(Math.abs(e.h-p.h) < .015, 'height at ' + r);
     }
   }
 });
 
 test('a disconnected car rejoins on the racing side of the divider under AI control', () => {
-  for (const r of [-330, 175]) {
+  for (const r of [-330, P.lim1+4]) {
     const { race, e, b } = session('formA', 'dry');
     const p = P.lanePos(r);
     e.remote = true;
@@ -98,7 +118,7 @@ test('a disconnected car rejoins on the racing side of the divider under AI cont
 
 // Only steer the approach and the exit. Between the two signs the assist
 // must visit the exact stall at which the crew and yellow tyre marks sit.
-test('manual approach, assisted service and player-driven pit exit stay on the separate roadway', () => {
+test('manual approach, assisted service and player-driven pit exit follow the pit road and shared T1 exit', () => {
   const { race, e, b } = session('formA','dry');
   race.place(e, P.e0-8, P.entryTarget(P.e0-8), 11);
   let entered = false, stopped = false, released = false;
@@ -112,7 +132,10 @@ test('manual approach, assisted service and player-driven pit exit stay on the s
     const target = r < -326 ? 10 : r < 70 ? 15 : 18;
     race.update(1/60, { steer, throttle: v < target ? .4 : 0, brake: v > target+1 ? .2 : 0 });
     const s = P.rel(e.s);
-    assert.ok(s >= r-.01 && s < r+.75, 'continuous timing at ' + r);
+    // A metre at the inside of the T1 island can span four street
+    // metres. Check both monotonic timing and physical travel per frame.
+    const step = dist(P.lanePos(r), P.lanePos(s));
+    assert.ok(s >= r-.01 && step < .6, 'continuous timing at ' + r);
     if (e.pit && !entered) {
       assert.ok(Math.abs(s-P.lim0) < .5 && e.pit.limiter);
       entered = true;
@@ -126,7 +149,7 @@ test('manual approach, assisted service and player-driven pit exit stay on the s
       assert.ok(Math.abs(s-P.lim1) < .5);
       released = true;
     }
-    if (s > P.lim1+1 && s < P.x0) {
+    if (s > P.lim1+1 && s < P.x1) {
       assert.ok(e.exitLane && Math.abs(e.h - P.lanePos(s).h) < .03);
       assert.ok(Math.abs(e.d + P.lat(s)) < 1.5, 'exit lane at ' + s);
     }
@@ -151,14 +174,16 @@ test('wet GT and dry formula opponents can peel off after Rascasse and rejoin th
   }
 });
 
-test('the garage, barriers and timing gantries leave a paved and unobstructed fast lane', async () => {
+test('garages, barriers and timing boards leave a paved and unobstructed fast lane', async () => {
   registerThree();
   const original = globalThis.document;
   globalThis.document = mockDocument();
   try {
     const { buildMonacoPits } = await import('../src/render/monaco/pits.js');
     const { Group, PerspectiveCamera, Vector3, Raycaster } = await import('three');
+    const { buildMonacoRoad } = await import('../src/render/monaco/road.js');
     const root = new Group();
+    buildMonacoRoad(root,T);
     buildMonacoPits(root,T,true,false,TEAMS);
     for (const obj of root.children) {
       for (const attr of Object.values(obj.geometry.attributes)) assert.ok(attr.array.every(Number.isFinite));
@@ -181,6 +206,15 @@ test('the garage, barriers and timing gantries leave a paved and unobstructed fa
         const [first] = ray.intersectObjects(root.children);
         assert.ok(first && Math.abs(first.point.y-p.h) < .03, 'clearance at ' + r);
       }
+    }
+    // A car can cross the painted exit during reconnaissance. Neither
+    // the rendered rail nor the physical boundary should block the way.
+    for (let i = Math.ceil(P.x0/T.ds)+1; i*T.ds < P.x1; i += 3) {
+      const r = i*T.ds, far = P.lat(r)+1.5;
+      assert.ok(!P.wall[i] && T.wallR[i] > far, 'collision divider at ' + r);
+      const origin = new Vector3(T.x[i], T.h[i]+.66, -T.y[i]);
+      const ray = new Raycaster(origin, new Vector3(-T.nx[i],0,T.ny[i]), 0, far);
+      assert.equal(ray.intersectObjects(root.children).length, 0, 'rendered divider at ' + r);
     }
   } finally {
     if (original == null) delete globalThis.document;

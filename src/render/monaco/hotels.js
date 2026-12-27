@@ -3,7 +3,8 @@
 // contributors, Monaco 2021 extract (https://www.openstreetmap.org/copyright).
 import * as THREE from 'three';
 import { lin } from '../batch.js';
-import { cnv, canvasTex, rng } from '../scenery_textures.js';
+import { treeGeometry } from '../nature.js';
+import { cnv, canvasTex, rng, treeAtlas } from '../scenery_textures.js';
 import { crowdStrips } from '../venue_textures.js';
 
 const ivory = lin('#f2ecde'), cream = lin('#f4dcb9'), trim = lin('#deded2'), slate = lin('#33404b');
@@ -168,6 +169,136 @@ function gardens(B, m, x, y, h, yaw, width) {
   B.setFrame(null);
 }
 
+function portierBanner() {
+  const [c, g] = cnv(1024, 128);
+  g.fillStyle = '#f5dd8e'; g.fillRect(0, 0, 1024, 128);
+  g.fillStyle = '#054239'; g.font = 'bold 91px Georgia';
+  g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.fillText('M O N A C O', 512, 69, 768);
+  for (const y of [6, 119]) g.fillRect(0, y, 1024, 3);
+  for (const x of [60, 956]) {
+    for (let i = -1; i <= 1; i++) {
+      const u = x + i * 23;
+      g.beginPath(); g.moveTo(u - 11, 64); g.lineTo(u + 11, 26);
+      g.lineTo(u + 11, 64); g.lineTo(u - 11, 102); g.closePath(); g.fill();
+    }
+  }
+  return new THREE.MeshBasicMaterial({ vertexColors: true, map: canvasTex(c) });
+}
+
+// The Boulevard du Larvotto follows an old railway alignment. It crosses
+// the circuit obliquely at Portier, then dives into its own short tunnel
+// next to Sardanapale (OSM ways 92627405 and 254596487). Local X is north,
+// Z east. The circuit drops almost a metre under the level central span.
+function larvotto(B, m, T) {
+  const height = T.h[Math.round(1394 / T.ds)] + 7.75;
+  B.setFrame(frame(801.6, 1230.3, height, Math.PI / 2));
+  const asphalt = lin('#575758'), steel = lin('#989d9e'), shade = lin('#514d49');
+  const stations = [[-57.5, -2.2, .18], [-21, -.55, 0], [-13, 0, 0], [13, 0, 0],
+    [34, -1, 0], [57, -2.8, .17], [84, -5.95, .75]];
+  for (let k = 1; k < stations.length; k++) {
+    const [x, z, h] = stations[k - 1], [xx, zz, hh] = stations[k];
+    const length = xx - x;
+    const p = (f, d, y) => [x + f * length, h + f * (hh - h) + y, z + f * (zz - z) + d];
+    const strip = (mat, d, y, e, v, color) => B.quad(mat, p(0, d, y), p(0, e, v), p(1, e, v), p(1, d, y),
+      { color, uv: [0, 0, Math.hypot(e - d, v - y) / 4, length / 4] });
+    strip(m.trim, -5.5, 0, 5.5, 0, asphalt);
+    for (let j = 0; j < length - 2.5; j += 6) {
+      const a = j / length, b = (j + 2.5) / length;
+      B.quad(m.trim, p(a, -.075, .02), p(a, .075, .02), p(b, .075, .02), p(b, -.075, .02), { color: ivory });
+    }
+    for (const side of [-1, 1]) {
+      const e = side * 5.5;
+      strip(m.trim, side * 4.03, .02, side * 4.16, .02, ivory);
+      strip(m.stone, e, -1.2, e, .68, ivory);
+      strip(m.trim, e, .68, e - side * .55, .68, trim);
+      strip(m.stone, e - side * .55, .68, e - side * .55, 0, trim);
+      if (x !== -13) {
+        strip(m.trim, e, -1.2, side * 5, -1.2, shade);
+        strip(m.stone, side * 5, -1.2, side * 5, -12, trim);
+      }
+      B.beam(m.trim, p(0, e, -.86), p(1, e, -.86), .13, { color: trim });
+      const rail = e - side * .27;
+      B.beam(m.trim, p(0, rail, 1.12), p(1, rail, 1.12), .09, { color: steel });
+      const n = Math.ceil(length / 3);
+      for (let j = 0; j < n; j++) B.beam(m.trim, p(j / n, rail, .66), p(j / n, rail, 1.12), .09, { color: slate });
+    }
+  }
+
+  // Recessed bearings, longitudinal beams and service lights. Both
+  // abutments sit beyond the catch fencing and the marshal's platform.
+  B.box(m.stone, 26, 1.18, 10.98, 0, -.61, 0, { color: ivory, botColor: shade, skip: 't' });
+  for (const side of [-1, 1]) {
+    B.box(m.stone, 1.6, 11, 10.05, side * 13.75, -6.7, 0, { color: trim });
+    B.box(m.stone, 2.5, .96, 10.28, side * 13.2, -1.68, 0, { color: ivory });
+    for (const z of [-4.48, 0, 4.48]) {
+      B.box(m.stone, .41, 9, .8, side * 12.8, -6.63, z, { color: cream });
+      B.box(m.trim, .46, .65, .85, side * 12.8, -5.2, z, { color: red });
+    }
+  }
+  for (let z = -4.8; z < 5; z += 1.6) {
+    B.box(m.stone, 24, .44, .35, 0, -1.4, z, { color: steel });
+    B.box(m.trim, 24, .12, .55, 0, -1.61, z, { color: shade });
+  }
+  for (const z of [-4, -.8, 2.4]) for (const d of [-3, 3]) {
+    const x = d + z * .39;
+    B.box(m.trim, 1.62, .19, .54, x, -1.29, z, { color: slate });
+    B.box(m.light, 1.48, .06, .39, x, -1.4, z, { color: [1.52, 1.39, 1.15] });
+  }
+  // The downhill face is visible all the way from Mirabeau Bas.
+  B.box(m.trim, 25.5, 2.29, .21, 0, -.18, -5.62, { color: slate });
+  const banner = portierBanner();
+  for (const a of [12.61, 0]) {
+    B.quad(banner, [a, -1.25, -5.74], [a - 12.6, -1.25, -5.74],
+      [a - 12.6, .88, -5.74], [a, .88, -5.74]);
+  }
+  // Southern end of the boulevard, behind the palms on the upper road.
+  B.setFrame(frame(799.4, 1172.8, height + .18, -.05));
+  B.box(m.stone, 12, 1.02, 11, 0, 5.19, 5.35, { color: ivory });
+  B.box(m.trim, 10, .42, 11, 0, -.21, 5.45, { color: asphalt });
+  B.box(m.trim, 10, 5, .5, 0, 2.4, 10.5, { color: lin('#08090a') });
+  for (const side of [-1, 1]) {
+    B.box(m.stone, 1.28, 10, 11, side * 5.33, -.32, 5.35, { color: ivory });
+    B.box(m.light, .3, .28, .16, side * 2.1, 4.42, -.04, { color: [.09, .98, .22] });
+    B.box(m.trim, .15, .035, 10, side * 4, .02, 5, { color: ivory });
+  }
+  gardens(B, m, 799.13, 1167.5, height + 5.88, -.05, 11.7);
+}
+
+// Terraced planting inside the Rond-Point du Portier. The southern tip
+// of the park sits just beyond the outside barrier (OSM relation 8147748).
+function portierGarden(B, m) {
+  const h = 18.6, R = rng(861), flowers = [0xc13454, 0xdf5182, 0xf5dec8].map(lin);
+  B.setFrame(frame(818, 1255, h, 0));
+  const crown = new THREE.IcosahedronGeometry(1, 0);
+  function plant(x, y, z, r, color) {
+    B.geo(m.trim, crown, new THREE.Matrix4().makeScale(r, r * .72, r).setPosition(x, y, z), color);
+  }
+  const arc = (k, y) => [10 * Math.cos(k * Math.PI / 12), y, 7 * Math.sin(k * Math.PI / 12)];
+  for (let k = 0; k < 24; k++) {
+    const a = arc(k, 0), b = arc(k + 1, 0);
+    B.quad(m.stone, arc(k, -5), arc(k + 1, -5), b, a, { uv: [0, 0, .58, 1.25], color: cream });
+    B.quad(m.trim, b, a, [0, 0, 0], [0, 0, 0], { color: green });
+    B.beam(m.trim, a, b, .25, { color: ivory });
+    const [x, , z] = arc(k + .5, 0);
+    plant(x * .88, .34, z * .88, 1.4 + R() * .5, R() < .5 ? green : lin('#849642'));
+    if (z > 0) for (let j = 0; j < 3; j++) {
+      plant(x + R() - .5, .7 + R() * .44, z, .34, flowers[Math.floor(R() * 3)]);
+    }
+  }
+  crown.dispose();
+  const palm = treeGeometry(1, 1, 'palm');
+  const leaves = new THREE.MeshLambertMaterial({ vertexColors: true, map: treeAtlas('palm').map,
+    side: THREE.DoubleSide, alphaTest: .4 });
+  for (const [x, z, size] of [[-6, 1, 8], [-1, 4, 10], [5, 1, 8], [1, -4, 12]]) {
+    const matrix = new THREE.Matrix4().makeRotationY(R() * Math.PI);
+    matrix.scale(new THREE.Vector3(.7 * size, size, .7 * size)).setPosition(x, -.1, z);
+    B.geo(leaves, palm, matrix);
+  }
+  palm.dispose();
+  B.setFrame(null);
+}
+
 export function buildWaterfrontHotels(B, m, T, deck, night) {
   m.glass = roomTexture(night);
   m.crowd = new THREE.MeshLambertMaterial({
@@ -187,6 +318,8 @@ export function buildWaterfrontHotels(B, m, T, deck, night) {
     [825, 1215], [820, 1222], [815, 1224]], 14, 3, 4.1,
   { color: trim, balcony: .48, foundation: 6, roof: slate });
   gardens(B, m, 819, 1198, niBox, 1.5, 28);
+  larvotto(B, m, T);
+  portierGarden(B, m);
 
   // Fairmont's saw-tooth sea front, rooftop pool and restaurant terrace.
   const fairmont = building(B, m, [[796, 1111], [772, 1114], [757, 1093], [762, 1044],

@@ -16,6 +16,7 @@ import { placeMomentCar, resumeMoment } from './moments.js';
 
 export const SUBSTEP = 1 / 240;
 const CAR_R = 0.95;
+const WALL_RADIUS = 1, WALL_HALF_LENGTH = 2.2; // rounded ends and half the straight section
 // Damage, by level. Speeds are m/s straight into a wall, or closing on another car.
 //   'on' (FORGIVING, the default): people race on laptop keyboards and touch things. Only a real
 //        blow with the nose breaks the front wing, the wing never costs more than a fifth of the
@@ -434,9 +435,15 @@ export class Race {
     s = ((s % T.length) + T.length) % T.length;
     const fi = s / T.ds;
     const i = Math.floor(fi) % T.N, j = (i + 1) % T.N, f = fi - Math.floor(fi);
-    const x = T.x[i] + (T.x[j] - T.x[i]) * f + T.nx[i] * d;
-    const y = T.y[i] + (T.y[j] - T.y[i]) * f + T.ny[i] * d;
-    e.body.setPose(x, y, Math.atan2(T.ty[i], T.tx[i]) + yaw, v);
+    const entry = T.pit.placeEntry?.(T.pit.rel(s), d);
+    if (entry) {
+      e.bypassU = entry.u;
+      e.body.setPose(entry.x, entry.y, entry.psi + yaw, v);
+    } else {
+      const x = T.x[i] + (T.x[j] - T.x[i]) * f + T.nx[i] * d;
+      const y = T.y[i] + (T.y[j] - T.y[i]) * f + T.ny[i] * d;
+      e.body.setPose(x, y, Math.atan2(T.ty[i], T.tx[i]) + yaw, v);
+    }
     e.idx = i;
     this.updateTrackPos(e);
     e.dist = e.lap * T.length + e.s;
@@ -475,13 +482,14 @@ export class Race {
       e.exitLane = !!lane && lane.u == null;
       if (lane) pr = lane;
     } else if (e.exitLane && T.pit.projectExit) {
-      // At Sainte Dévote the pit exit has its own alignment and elevation.
+      // The bends between the garages and start line have their own alignment.
       pr = T.pit.projectExit(b, e.s, pr);
     } else if (T.pit.bypass && (e.isPlayer || e.friend)) {
       const lane = e.pit || e.autopilot ? null : T.pit.bypass.project(b.X, b.Y, pr, e.bypassU);
       e.bypassU = lane?.u;
       if (lane) pr = lane;
     }
+    if (T.projectRunoff && !e.pit && e.bypassU == null && (!e.exitLane || pr.s >= T.pit.x0)) T.projectRunoff(pr, b);
     const cam = pr.camber || 0;
     const lim = (T.halfWidth?.[pr.i] ?? T.width / 2) + 2.5;
     const dc = Math.max(-lim, Math.min(lim, pr.d));
@@ -490,13 +498,13 @@ export class Race {
     e.pr = pr;
     if (T.bankHeight && e.bypassU == null) bankPose(T, pr, e);
     else {
-      e.h = pr.h + (cam ? dc * Math.sin(cam) : 0);
+      e.h = pr.runoffH ?? pr.h + (cam ? dc * Math.sin(cam) : 0);
       e.grade = pr.grade; e.camber = cam;
       if (dc !== pr.d) T.runoffPose?.(T, e);
     }
     if (e.exitLane) {
       const lane = T.pit;
-      if (e.s < (lane.bendEnd ?? 0) || e.s >= (lane.guideEnd ?? lane.x1 + 80) || (e.s < lane.x0 && lane.side * e.d <= lim - 2.5)) e.exitLane = false;
+      if (pr.runoffH != null || e.s < (lane.bendEnd ?? 0) || e.s >= (lane.guideEnd ?? lane.x1 + 80) || (e.s < lane.x0 && lane.side * e.d <= lim - 2.5)) e.exitLane = false;
       else if (lane.exitPath && e.s < lane.x0) {
         // Ardennes's downhill paddock has its own road and divider.
         if (e.s < lane.lim1) Object.assign(pr, lane.bounds(e.s));
@@ -1513,7 +1521,7 @@ export class Race {
 
   walls(e, pr, herr) {
     const b = e.body;
-    const hw = 1.0 + Math.abs(Math.sin(herr)) * 2.2;
+    const hw = WALL_RADIUS + Math.abs(Math.sin(herr)) * WALL_HALF_LENGTH;
     const P = this.T.pit;
     const manual = e.isPlayer && !e.autopilot;
     const r = P.rel(e.s);
@@ -1530,6 +1538,17 @@ export class Race {
     // A car can be behind the wall before assist takes over and after release.
     const inside = divider != null && (manual || P.dividerAt ? e.d * P.side > divider : e.exitLane && halfWall);
     for (const side of [1, -1]) {
+      // A separate road can fold back behind the normal rail. Its barrier
+      // supplies a world contact, including both faces at an inside corner.
+      if (pr.barrier?.side === side) {
+        for (let pass = 0; pass < 3; pass++) {
+          const touch = pr.barrier.contact(b, WALL_RADIUS, WALL_HALF_LENGTH);
+          if (!touch) break;
+          this.wallHit(e, touch.nx, touch.ny, touch.pen);
+          this.updateTrackPos(e);
+        }
+        continue;
+      }
       let wall = side === 1 ? pr.wallL : pr.wallR;
       const edge = this.T.edges?.[side];
       if (!e.pit && e.bypassU == null && edge?.open?.[pr.i]) {
@@ -1547,29 +1566,34 @@ export class Race {
       }
       const pen = side * e.d + hw - wall;
       if (pen > 0) {
-        const nx = side * pr.nx, ny = side * pr.ny; // outward
-        b.X -= nx * pen; b.Y -= ny * pen;
-        const c = Math.cos(b.psi), s = Math.sin(b.psi);
-        let wx = b.vx * c - b.vy * s, wy = b.vx * s + b.vy * c;
-        const vn = wx * nx + wy * ny;
-        if (vn > 0) {
-          // The barrier takes nearly all of the speed into it and gives little back; sliding along it
-          // scrubs speed in proportion to how hard the car is pressed on; and because the car hits
-          // with its nose or its tail, not its middle, the blow turns it (nose-in: round and along
-          // the wall; tail-in: the other way), harder the harder the hit.
-          const tx = -ny, ty = nx, vt = wx * tx + wy * ty;
-          const jn = (1 + (vn > 6 ? 0.12 : 0.3)) * vn, jt = Math.sign(vt) * Math.min(Math.abs(vt), 0.42 * jn);
-          wx -= jn * nx + jt * tx; wy -= jn * ny + jt * ty;
-          const lever = (c * nx + s * ny) > 0 ? b.p.a + 0.9 : -(b.p.b + 0.7); // which end met the wall
-          const tq = (lever * c) * -(jn * ny + jt * ty) - (lever * s) * -(jn * nx + jt * tx);
-          b.r = b.r * 0.6 + Math.max(-5, Math.min(5, tq * (b.p.mass / b.p.Iz) * 0.45));
-          e.impact = Math.max(e.impact, vn);
-          this.hit(e, vn, lever > 0);
-        }
-        b.vx = wx * c + wy * s; b.vy = -wx * s + wy * c;
+        this.wallHit(e, side * pr.nx, side * pr.ny, pen);
         e.d -= side * pen;
       }
     }
+  }
+
+  // Outward unit normal and overlap in metres, for either kind of rail.
+  wallHit(e, nx, ny, pen) {
+    const b = e.body;
+    b.X -= nx * pen; b.Y -= ny * pen;
+    const c = Math.cos(b.psi), s = Math.sin(b.psi);
+    let wx = b.vx * c - b.vy * s, wy = b.vx * s + b.vy * c;
+    const vn = wx * nx + wy * ny;
+    if (vn > 0) {
+      // The barrier takes nearly all of the speed into it and gives little back; sliding along it
+      // scrubs speed in proportion to how hard the car is pressed on; and because the car hits
+      // with its nose or its tail, not its middle, the blow turns it (nose-in: round and along
+      // the wall; tail-in: the other way), harder the harder the hit.
+      const tx = -ny, ty = nx, vt = wx * tx + wy * ty;
+      const jn = (1 + (vn > 6 ? 0.12 : 0.3)) * vn, jt = Math.sign(vt) * Math.min(Math.abs(vt), 0.42 * jn);
+      wx -= jn * nx + jt * tx; wy -= jn * ny + jt * ty;
+      const lever = (c * nx + s * ny) > 0 ? b.p.a + 0.9 : -(b.p.b + 0.7); // which end met the wall
+      const tq = (lever * c) * -(jn * ny + jt * ty) - (lever * s) * -(jn * nx + jt * tx);
+      b.r = b.r * 0.6 + Math.max(-5, Math.min(5, tq * (b.p.mass / b.p.Iz) * 0.45));
+      e.impact = Math.max(e.impact, vn);
+      this.hit(e, vn, lever > 0);
+    }
+    b.vx = wx * c + wy * s; b.vy = -wx * s + wy * c;
   }
 
   collisions() {

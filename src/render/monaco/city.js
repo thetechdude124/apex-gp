@@ -5,6 +5,7 @@ import { crowdStrips } from '../venue_textures.js';
 import { apartments } from './facades.js';
 import { blocks } from './blocks.js';
 import { rocher } from './rocher.js';
+import { streetTerraces } from './terraces.js';
 import { chapel } from './chapel.js';
 
 const stucco = [0xfbf0df, 0xffdbbe, 0xfdf7f1, 0xe5d7bc, 0xfffcf5, 0xe3e2db, 0xeab59e, 0xffebbb].map(lin);
@@ -85,11 +86,43 @@ function balconies(B, m, width, floors, pitch, style, colour, close, r) {
   }
 }
 
+// Le Renzo rises out of the reclaimed waterfront across from Portier.
+// The open base, recessed centre and tapering decks break up the long
+// silhouette when seen over the trees from the Mirabeau approach.
+function renzo(B, m, floors, coords) {
+  const [x, y, u, v, a, b] = coords;
+  const frame = new THREE.Matrix4().makeRotationY(Math.atan2(v-y,u-x));
+  B.setFrame(frame.setPosition((x+a)/2, 0, -(y+b)/2));
+  const white = lin(0xfafbf7), windows = lin(0x6a8794);
+  const slab = (x,y,z,w,h,d,color) => B.box(m.trim, w, h, d, x, y, z, { color });
+  for (const side of [-1, 1]) {
+    slab(22*side, 7, 0, 12, 14, 19, windows);
+    for (const z of [-10,10]) {
+      B.beam(m.trim, [32*side, 1, z], [44*side, 14, z], 1.65, { color: white });
+      B.beam(m.trim, [32*side, 1, z], [30*side, 14, z], 1.65, { color: white });
+    }
+  }
+  slab(0, 14, 0, 89, 1.6, 26, white);
+  for (let i = 0; i < floors-2; i++) {
+    const y = 14.7 + 3.9*i;
+    const width = 53 - Math.max(0, 3-i)*3 - Math.max(0, i-9)*4;
+    slab(0, y+1.8, 0, 14, 3.9, 12, windows);
+    slab(0, y+3.72, 0, 14, .36, 16, white);
+    for (const side of [-1,1]) {
+      const x = side*(width+6)/2, w = width-6;
+      B.box(m.facades[1], w-4, 3.9, 22, x, y+1.95, 0, { color: white, uv: .05 });
+      slab(x, y+3.65, 0, w, .5, 28, white);
+      for (const z of [-13.9,13.9]) slab(x, y+1, z, w, .18, .24, white);
+    }
+  }
+  B.setFrame();
+}
+
 function building(B, m, ground, id, floors, coords) {
   const r = rng(id), outline = [];
   let low = Infinity, high = -Infinity, x = 0, y = 0;
   for (let i = 0; i < coords.length; i += 2) {
-    const a = coords[i], b = coords[i+1], h = ground.height(a, b);
+    const a = coords[i], b = coords[i+1], h = ground.surface(a, b);
     outline.push(new THREE.Vector2(a, b));
     low = Math.min(low, h); high = Math.max(high, h); x += a; y += b;
   }
@@ -153,8 +186,10 @@ export function buildCity(root, ground, night) {
   };
   const B = new Batch();
   rocher(B, m.trim, ground);
+  streetTerraces(B, m, ground);
   for (const [id, floors, coords] of blocks) {
     if (id === 94399398) chapel(B, m.trim, ground);
+    else if (id === 686696680) renzo(B, m, floors, coords);
     else building(B, m, ground, id, floors, coords);
   }
   for (const [id, floors, coords] of ground.villas) building(B, m, ground, id, floors, coords);

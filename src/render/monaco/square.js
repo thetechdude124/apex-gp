@@ -55,6 +55,9 @@ export function casinoSquare(root, night) {
   // balcony or a narrow projecting string course.
   const hotel = [[5.7, ARCH], [4.8, LOGGIA, BALUSTER], [4, ROOM, IRON], [4, ROOM],
     [4, ROOM, IRON], [4, ROOM], [3.5, ARCH, IRON]];
+  // The hotel entrances are at plaza height. Its harbour face exposes two
+  // lower levels on the climb from Beau Rivage up to Massenet.
+  const lower = [[4.6, ARCH], [4, BRASSERIE]];
   const casino = [[7.1, ARCH], [6, LOGGIA, BALUSTER], [3.6, ROOM]];
   const cafe = [[5.9, BRASSERIE], [5.2, ARCH, IRON], [4.3, ROOM, BALUSTER]];
   function elevation(x, z, a, width, profile, y, dressed, round = false) {
@@ -103,6 +106,8 @@ export function casinoSquare(root, night) {
     box(x, (top + bottom) / 2, z, w - .14, top - bottom, d - .14, shell);
     for (const [key, a, dx, dz, span] of [['s', 0, 0, d / 2, w], ['n', pi, 0, -d / 2, w],
       ['e', pi / 2, w / 2, 0, d], ['w', -pi / 2, -w / 2, 0, d]]) {
+      if (profile === hotel && (key === 's' || key === 'w'))
+        elevation(x + dx, z + dz, a, span, lower, bottom - 8.6, false);
       elevation(x + dx, z + dz, a, span, profile, bottom, fronts.includes(key));
     }
     box(x, top + .17, z, w + .25, .36, d + .25, slate);
@@ -114,6 +119,9 @@ export function casinoSquare(root, night) {
     if (y < 1) pole([x, y - 24, z], [x, y, z], r, shadow, r, segments);
     for (let i = 0; i < segments; i++) {
       const a = (i + .5) * step;
+      if (profile === hotel && z > 45)
+        elevation(x + sin(a)*(apothem+.16), z + cos(a)*(apothem+.16), a,
+          (r+.16) * 2 * sin(step / 2), lower, y - 8.6, true, true);
       elevation(x + sin(a) * apothem, z + cos(a) * apothem, a, r * 2 * sin(step / 2), profile, y, true, true);
     }
     cap(x, top + .12, z, r + .25, segments, slate);

@@ -1,5 +1,5 @@
-// Mobile recovery cranes on the islands separating the approach and exit
-// from the main circuit. Local X is the direction of travel on the street.
+// Mobile recovery cranes at the pit approaches and behind the outside
+// barriers at Sainte Dévote and Piscine. Local X is the direction of travel on the street.
 import * as THREE from 'three';
 import { lin } from '../batch.js';
 import { addPerson } from '../figures.js';
@@ -12,7 +12,11 @@ export function recovery(B, metal) {
   const box = (x,y,z,w,h,d,color) => B.box(metal,w,h,d,x,y,z,{ color });
   const tube = (a,b,r,color) => B.tube(metal,a,b,r,10,{ color });
   const strut = (a,b,w,color) => B.beam(metal,a,b,w,{ color });
-  for (const [x,y,h,yaw,paint] of [[185,321,2.8,2.19,amber], [112,685,3.42,1.29,red]]) {
+  const stations = [
+    [183.6,320.5,2.8,2.19,amber], [115,660,3.42,1.42,red],
+    [136,790.6,4.52,.085,red], [209,457,2.57,1.58,amber],
+  ];
+  for (const [x,y,h,yaw,paint] of stations) {
     B.setFrame(frame.makeRotationY(yaw).setPosition(x,h,-y));
     box(0,-.95,0,25,1.9,7.6,pad);
     box(0,1.28,0,10.4,.51,2.56,dark);

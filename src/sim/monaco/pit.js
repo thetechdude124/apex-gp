@@ -4,10 +4,10 @@ import { lineFromOffsets } from '../trackgen.js';
 
 export const pitSpec = {
   side: -1, customWalls: true, followApron: true, releaseAtLimit: true,
-  e0: -394, entryEnd: -372, nose0: -372, e1: -216, lim0: -216,
+  e0: -396, entryEnd: -376, nose0: -376, e1: -355, lim0: -355,
   laneD: 26.4, boxD: 21.35, garageD: 29.4,
-  boxes: Array.from({ length: 10 }, (_, k) => -171 + 20 * k),
-  lim1: 54, nose1: 258, x0: 258, x1: 330,
+  boxes: Array.from({ length: 10 }, (_, k) => -200 + 17 * k),
+  lim1: 8, nose1: 20, x0: 20, x1: 250,
 };
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -16,17 +16,17 @@ function ease(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-// The normals of the two hairpins intersect before reaching the other
+// The normals through Noghès intersect before reaching the other
 // carriageway. Fit the independent roads in plan view with cubic Beziers,
 // sampling in equal road metres. Match the tangents at the two joins.
-function branch(P, start, end, controls, riseStart = start) {
+function branch(P, start, end, controls, headLen, tailLen) {
   const at = r => P.pos(r, -P.lat(r));
   const a = at(start), b = at(end), before = at(start - 1), after = at(end + 1);
   function handle(p, q, len) {
     const scale = len / Math.hypot(p.x - q.x, p.y - q.y);
     return [p.x + scale * (p.x - q.x), p.y + scale * (p.y - q.y)];
   }
-  const pts = [[a.x,a.y], handle(a,before,10), ...controls, handle(b,after,14), [b.x,b.y]];
+  const pts = [[a.x,a.y], handle(a,before,headLen), ...controls, handle(b,after,tailLen), [b.x,b.y]];
   const dense = [{ x: a.x, y: a.y, s: 0 }];
   for (let i = 0; i < pts.length - 1; i += 3) {
     for (let k = 1; k <= 120; k++) {
@@ -43,8 +43,8 @@ function branch(P, start, end, controls, riseStart = start) {
     while (j < dense.length - 2 && s > dense[j+1].s) j++;
     const p = dense[j], q = dense[j+1], t = (s-p.s)/(q.s-p.s);
     const x = mix(p.x, q.x, t), y = mix(p.y, q.y, t);
-    const f = Math.max(0, (mix(start, end, k/n) - riseStart) / (end-riseStart));
-    const h = mix(a.h, b.h, f*f*(3-2*f)) - (after.h-b.h)*(end-riseStart)*f*f*(1-f);
+    const f = k/n;
+    const h = mix(a.h, b.h, f*f*(3-2*f)) - (after.h-b.h)*(end-start)*f*f*(1-f);
     rows.push({ x, y, h });
   }
   for (let i = 0; i <= n; i++) {
@@ -56,10 +56,14 @@ function branch(P, start, end, controls, riseStart = start) {
     rows[i].rx = mix(edge.x-c.x, (q.y - p.y)/m, blend);
     rows[i].ry = mix(edge.y-c.y, (p.x - q.x)/m, blend);
   }
+  // The shortcut across Noghès is shorter than the racing line. Absorb
+  // the difference in the middle of the bend so a metre at the speed
+  // gate or on the service apron is also a metre in world coordinates.
+  const distance = end - start;
   return {
-    length,
     point(r, offset, out) {
-      const k = n * (r-start) / (end-start), i = Math.min(n-1, Math.floor(k)), t = k-i;
+      const s = r-start + (length-distance)*ease(.18,.82,(r-start)/distance);
+      const k = n*s/length, i = Math.min(n-1, Math.floor(k)), t = k-i;
       const p = rows[i], q = rows[i+1];
       out.x = mix(p.x, q.x, t) + offset * mix(p.rx, q.rx, t);
       out.y = mix(p.y, q.y, t) + offset * mix(p.ry, q.ry, t);
@@ -72,9 +76,9 @@ function branch(P, start, end, controls, riseStart = start) {
 function exitGuide(T) {
   const P = T.pit;
   const alpha = T.rl.alpha.slice(), x = T.x.slice(), y = T.y.slice(), h = T.h.slice();
-  for (let i = 0; i*T.ds < P.guideEnd; i++) {
-    const r = i*T.ds, p = P.lanePos(r);
-    const t = ease(0, P.lim1 - 10, r) * (1 - ease(P.x1, P.guideEnd, r));
+  for (let k = Math.floor(-50/T.ds); k*T.ds < P.guideEnd; k++) {
+    const i = (k+T.N)%T.N, r = k*T.ds, p = P.lanePos(r);
+    const t = ease(-50, -16, r) * (1 - ease(P.x1, P.guideEnd, r));
     // Use the actual route to calculate the speed profile through the exit.
     x[i] += t * (p.x - T.x[i] + P.lat(r) * T.nx[i]);
     y[i] += t * (p.y - T.y[i] + P.lat(r) * T.ny[i]);
@@ -103,30 +107,46 @@ export function finishPit(T) {
   const start = idx(P.e0), split = idx(P.entryEnd), join = idx(P.x0), end = idx(P.x1);
   const forkD = paved[split] + P.laneHalf, exitD = paved[join] + P.laneHalf;
   P.edgeD = paved[start] - P.laneHalf;
+  // FIA 2025 Monaco Race Director's Event Notes, 08_MON. On the shared
+  // straight the pit car runs just inside the track edge. The paths
+  // diverge across the painted island before rejoining up Beau Rivage.
+  // Fit offsets and their slopes so the pit car takes a larger radius
+  // than a parallel offset of the racing line would allow.
+  const line = [[P.x0, exitD, -.24], [56, 4.1, 0], [145, 4.1, 0],
+    [171, 6.44, .313], [185, 10.86, .215], [196, 11.67, -.002],
+    [208, 10.66, -.162], [229, 4.09, -.227], [P.x1, paved[end]-P.laneHalf, 0]];
+  function shared(r) {
+    if (r >= P.x1) return line.at(-1)[1];
+    let i = 1;
+    while (r > line[i][0]) i++;
+    const [a, p, u] = line[i-1], [b, q, v] = line[i], t = (r-a)/(b-a);
+    return mix(p, q, t*t*(3-2*t)) + (b-a)*t*(1-t)*(u*(1-t)-v*t);
+  }
   P.lat = r => {
     if (r <= P.e0) return P.edgeD;
     if (r < P.entryEnd) return mix(P.edgeD, forkD, ((r-P.e0)/(P.entryEnd-P.e0)) ** 1.5);
-    if (r < P.e1) return mix(forkD, P.laneD, ease(P.entryEnd, P.e1, r));
+    if (r < P.e1) return mix(forkD, P.laneD, ease(P.entryEnd, P.e1-4, r));
     if (r <= P.lim1) return P.laneD;
     if (r < P.x0) return mix(P.laneD, exitD, ease(P.lim1, P.x0, r));
-    return mix(exitD, paved[end] - P.laneHalf, ease(P.x0, P.x1, r));
+    return shared(r);
   };
-  const entry = branch(P, P.entryEnd, P.e1, [
-    [218, 274], [218, 285], [218, 297],
-    [217, 302], [209, 311], [187, 335],
-  ]);
-  const exit = branch(P, P.lim1, P.x0, [
-    [118, 673], [124, 700], [130, 727],
-    [133, 750], [145, 762], [153, 770],
-  ], 164);
+  // The speed gates stand on the bends, not at the ends of the garages.
+  // FIA pit lane drawing (23 May 2025) and race telemetry, laps 19–20.
+  const first = -210, last = -34;
+  const entry = branch(P, P.entryEnd, first, [
+    [224.6, 274.4], [224.3, 281], [224, 287.6],
+    [226, 296], [221, 302], [216, 308],
+    [194.3, 322], [182, 337], [175.8, 344.5],
+  ], 7.9, 31);
+  const exit = branch(P, last, P.x0, [], 22, 16);
   P.lanePos = (r, offset = 0, out = {}) => {
-    if (r > P.entryEnd && r < P.e1) return entry.point(r, offset, out);
-    if (r > P.lim1 && r < P.x0) return exit.point(r, offset, out);
+    if (r > P.entryEnd && r < first) return entry.point(r, offset, out);
+    if (r > last && r < P.x0) return exit.point(r, offset, out);
     return P.pos(r, -P.lat(r)-offset, out);
   };
   // Bounds relative to the fast lane, including the opening for the boxes.
   P.leftWidth = r => P.laneHalf + (P.laneD - P.wallD - P.wallHalf - P.laneHalf)
-    * ease(P.lim0, P.lim0+25, r) * (1 - ease(P.lim1-25, P.lim1, r));
+    * ease(first-25, first, r) * (1 - ease(last-5, last+17, r));
   P.dividerAt = r => r >= P.lim0 && r <= P.lim1 ? P.laneD - P.leftWidth(r) - P.wallHalf : null;
   P.onEntry = (r, d) => r >= P.e0 && r < P.entryEnd && d > T.halfWidth[idx(r)] && Math.abs(d - P.lat(r)) < P.laneHalf;
   P.entryTarget = r => {
@@ -140,7 +160,9 @@ export function finishPit(T) {
     const i = k%N, r = P.rel(i*ds);
     P.entryGap[i] = P.zone[i] = 1;
     if ((i < split && i >= start) || (i >= join && i < end)) {
-      P.apronZone[i] = 1;
+      // Only cars actually leaving the pits may take the shortcut on
+      // the inside of the raised T1 island (handled via exitLane).
+      if (r < 171) P.apronZone[i] = 1;
       T.wallR[i] = Math.max(paved[i], P.lat(r) + P.laneHalf);
     } else P.wall[i] = 1;
   }
@@ -154,14 +176,20 @@ export function finishPit(T) {
     for (let k = 0; k < 5; k++) {
       P.lanePos(r, 0, a);
       P.lanePos(r, -1, b);
-      P.lanePos(r + .25, 0, c);
       nx = b.x - a.x; ny = b.y - a.y;
       const dx = body.X - a.x, dy = body.Y - a.y;
-      const along = (c.x-a.x)*ny - (c.y-a.y)*nx;
+      // Around the island, two cars abreast have quite different
+      // distances to travel per metre of lap station. Differentiate
+      // at the actual offset, including the rotation of the normal.
+      const local = (dx*nx + dy*ny)/(nx*nx + ny*ny);
+      const offset = Math.max(-P.laneHalf, Math.min(P.laneHalf, local));
+      P.lanePos(r + .25, -offset, c);
+      const tx = c.x-a.x-offset*nx, ty = c.y-a.y-offset*ny;
+      const along = tx*ny - ty*nx;
       const step = (dx*ny - dy*nx)*.25/along;
       if (Math.abs(step) < .0001 || k === 4) {
-        d = (dx*nx + dy*ny)/(nx*nx + ny*ny) - P.lat(r);
-        grade = (c.h - a.h)/Math.hypot(c.x-a.x, c.y-a.y);
+        d = local - P.lat(r);
+        grade = (c.h - a.h)/Math.hypot(tx, ty);
         break;
       }
       r += step;
@@ -171,10 +199,18 @@ export function finishPit(T) {
     return { r, s, i, f: s/ds-i, d, h:a.h, grade, nx, ny, tx: ny, ty: -nx,
       wallL: -mid + P.leftWidth(r), wallR: mid + P.laneHalf };
   }
-  const approach = P.entryEnd - P.e0, len = approach + entry.length;
+  const approach = P.entryEnd - P.e0;
+  const len = P.e1 - P.e0;
   const splitU = approach/len;
-  const fraction = r => r < P.entryEnd ? (r-P.e0)/len : mix(splitU, 1, (r-P.entryEnd)/(P.e1-P.entryEnd));
-  const station = u => u < splitU ? P.e0 + u*len : mix(P.entryEnd, P.e1, (u-splitU)/(1-splitU));
+  const fraction = r => (r-P.e0)/len;
+  const station = u => P.e0 + u*len;
+  // A reset on the bypass uses pit stationing, even where there is no
+  // one-to-one projection onto a cross section of the racing surface.
+  P.placeEntry = (r, d) => {
+    if (r <= P.entryEnd || r >= first || Math.abs(d+P.lat(r)) > P.laneHalf) return null;
+    const off = -d-P.lat(r), a = P.lanePos(r, off), b = P.lanePos(r+.25, off);
+    return { ...a, psi: Math.atan2(b.y-a.y,b.x-a.x), u: r <= P.lim0 ? fraction(r) : null };
+  };
   const M = Math.ceil(len);
   const bp = P.bypass = {
     M, len, split: splitU, halfW: P.laneHalf,
@@ -206,20 +242,33 @@ export function finishPit(T) {
     bp.tx[i] = (b.x-a.x)/d; bp.ty[i] = (b.y-a.y)/d;
   }
   P.projectExit = (body, r, road) => {
-    if (r >= P.x0 || r < P.lim1-2) return road;
+    if (r >= P.x1 || r < P.lim1-2 || (r >= P.x0 && road.d >= -2)) return road;
     const q = projectLane(body, r);
-    return q.r >= P.x0 ? road : q;
+    // In the shared section use the street's walls on both sides. Keep
+    // projecting onto its interpolated normals. A nearest-chord search
+    // otherwise skips nearly 2 m of timing at the inside of Sainte Dévote.
+    if (q.r >= P.x0) {
+      if (Math.abs(road.s - q.r) > T.ds) return road;
+      const at = arr => mix(arr[q.i], arr[q.i+1], q.f);
+      q.wallL = at(T.wallL);
+      q.wallR = at(T.wallR);
+      q.grade = at(T.grade);
+    }
+    return q;
   };
   // Network snapshots carry the owner's station and plan coordinates,
   // not the road height. Use both to identify the correct branch even
   // after a dropped packet, without capturing cars on the adjacent road.
   P.remoteLane = (body, r) => {
-    const entering = r >= P.entryEnd && r < P.lim0;
-    if (!entering && !(r >= P.lim1-ds && r < P.x0)) return null;
+    const entering = r >= P.entryEnd && r < first;
+    if (!entering && !(r >= last && r < P.x1)) return null;
     const p = P.lanePos(r);
     if (Math.hypot(body.X-p.x, body.Y-p.y) > 12) return null;
     const q = projectLane(body, r);
     if (q.d > q.wallL || q.d < -q.wallR) return null;
+    // Beyond the merge the racing surface is common. Only use a pit
+    // projection for a car unambiguously past the edge of the street.
+    if (q.r >= P.x0 && (-q.d <= T.halfWidth[q.i] + .5 || Math.abs(q.r-r) > 6)) return null;
     if (entering) q.u = Math.min(1, fraction(q.r));
     return q;
   };
