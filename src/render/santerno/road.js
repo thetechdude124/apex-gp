@@ -1,6 +1,6 @@
 // Millrace Steps: painted concrete, escape roads and the gravel beds.
 import * as THREE from 'three';
-import { profiles, kerbVertex, peak, trapCols } from '../../sim/santerno_surface.js';
+import { kerbVertex, peak, trapCols } from '../../sim/santerno_surface.js';
 import { Batch, splitForCulling } from '../batch.js';
 import { camberY, ribbon } from '../ribbons.js';
 import { grassSurface, gravelSurface, GRAVEL_TILE } from '../surface.js';
@@ -135,7 +135,7 @@ export function castings(root, T, side, mats) {
   let first, last;
   for (let i = 0; i < T.N - 1; i++) {
     if (i % 420 === 0) batch.flush(root, shadows);
-    const type = e.kerb[i], p = profiles[type];
+    const type = e.kerb[i], p = T.kerbProfiles[type];
     if (!p) continue;
     if (type !== e.kerb[i - 1]) {
       first = e.distance[i];
@@ -203,13 +203,28 @@ export function buildSanternoShoulders(root, T, side, mats) {
     const limit = a.map((v, i) => Math.max(v, Math.min(w[i] + 2.5, b[i])));
     return [[a, limit], [limit, b]];
   };
+  // Use the same straightened fence rows for paved escape roads and
+  // gravel traps. The first vertex of each row is at the camber break.
+  const fitFan = g => {
+    const { position, uv } = g.attributes;
+    for (let k = 0; k < uv.count; k++) {
+      const row = e.fan[uv.getY(k) % T.N];
+      if (!row) continue;
+      const p = row[k % (trapCols + 1)];
+      position.setXYZ(k, p.x, p.h - .002, -p.y);
+    }
+  };
   const P = T.pit;
   for (const [a, b] of split(w, paved)) {
     const g = strip(a, b, {
       y: (i, t, d) => -.002 * Math.min(1, (Math.abs(d) - w[i]) * 3),
-      cols: 3, uScale: side, vScale: T.ds,
+      cols: trapCols, uScale: side, vScale: T.ds,
       color: (i, t, d) => [Math.abs(d) - w[i], green[i], i * T.ds * side],
     });
+    if (b === paved && e.fanSurface === 'paved') {
+      fitFan(g);
+      g.computeVertexNormals();
+    }
     // One pavement across the bank break, including the fast lane and
     // service apron. The grass meets this exact edge at both tapers.
     const uv = g.attributes.uv, lane = new THREE.BufferAttribute(new Float32Array(uv.count * 4), 4);
@@ -229,15 +244,9 @@ export function buildSanternoShoulders(root, T, side, mats) {
     // Keep the original station in V until planar() replaces the UVs. A
     // compact strip skips whole stretches between the two gravel fans.
     const trap = strip(a, b, { cols: trapCols, uScale: side, vScale: T.ds, y: () => -0.002 });
-    const { position, uv } = trap.attributes, rake = new Float32Array(uv.count);
-    for (let k = 0; k < uv.count; k++) {
-      const i = uv.getY(k) % T.N;
-      if (b === gravel && e.fan?.[i]) {
-        const p = e.fan[i][k % (trapCols + 1)];
-        position.setXYZ(k, p.x, p.h - 0.002, -p.y);
-      }
-      rake[k] = uv.getX(k);
-    }
+    const { uv } = trap.attributes, rake = new Float32Array(uv.count);
+    if (b === gravel && e.fanSurface === 'gravel') fitFan(trap);
+    for (let k = 0; k < uv.count; k++) rake[k] = uv.getX(k);
     trap.computeVertexNormals();
     trap.setAttribute('aRake', new THREE.BufferAttribute(rake, 1));
     add(root, planar(trap, GRAVEL_TILE), mats.gravel);
@@ -249,20 +258,21 @@ export function buildSanternoShoulders(root, T, side, mats) {
   }
 }
 
-function apron(asp) {
+function apron(asp, flag) {
   const mat = material({ map: asp.map, normalMap: asp.normal, normalScale: new THREE.Vector2(0.24, 0.24), roughness: 0.82 });
   mat.onBeforeCompile = sh => {
     const varyings = 'varying vec3 vApron; varying vec4 vLane;\n';
+    sh.uniforms.uFlag = { value: new THREE.Vector3(...flag) };
     sh.vertexShader = varyings + 'attribute vec3 aApron; attribute vec4 aLane;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vApron = aApron; vLane = aLane;');
-    sh.fragmentShader = varyings + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = varyings + 'uniform vec3 uFlag;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       float x = vApron.x;
       float aa = max(.005, fwidth(x)*.55);
       float paint = 1.-smoothstep(vApron.y-aa,vApron.y+aa,x);
       float s = vApron.z;
       vec3 ink = vec3(.008,.335,.135);
-      // Acque Minerali's flag wraps around the lip of the outer gravel.
-      if (s>2780. && s<2930.) ink = s<2840. ? vec3(.83,.81,.75) : vec3(.65,.017,.034);
+      // Tricolore around the lip of the outer gravel bed.
+      if (s>uFlag.x && s<uFlag.z) ink = s<uFlag.y ? vec3(.83,.81,.75) : vec3(.65,.017,.034);
       float grain = clamp(diffuseColor.g/.085,.38,1.6);
       vec3 paving = vec3(.1,.097,.095);
       if (vLane.w > 0.) {
@@ -285,13 +295,13 @@ function apron(asp) {
 
 // Paired braking traces straighten as the driver locks a wheel. Scatter
 // coarse stones along the lip and loose rubber outside the clean line.
-function debris(root, T) {
+function debris(root, T, stops) {
   const rand = rng(1995), B = new Batch({ uv: false });
   const marks = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true,
     blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide });
   const chips = material({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.96 });
   const at = (i, d, lift) => [T.x[i] + d * T.nx[i], T.h[i] + camberY(T, i, d) + lift, -T.y[i] - d * T.ny[i]];
-  for (const stop of [696, 1420, 1706, 2330, 2852, 3358, 4144, 4270]) {
+  for (const stop of stops) {
     for (let k = 0; k < 11; k++) {
       const a = Math.round((stop - 34 - rand() * 90) / T.ds), count = Math.floor(5 + 23 * rand());
       const shift = (rand() - 0.5) * 2, drift = (rand() - 0.5) * 2.6;
@@ -326,13 +336,13 @@ function debris(root, T) {
   B.flush(root, m => ({ cast: false, receive: m === chips }));
 }
 
-export function buildSanternoRoad(root, T, asp, track, sc) {
+export function buildItalianRoad(root, T, asp, track, sc, { flag, stops }) {
   asphalt(track, T);
   // Split only after adding the tyre attributes. Each section uses the
   // same vertex buffers and can be culled independently in the mirrors.
   root.add(...splitForCulling(track, 4).children);
   const mats = {
-    run: apron(asp),
+    run: apron(asp, flag),
     kerb: kerbMaterial(paint(), asp.map, .64),
     sausage: kerbMaterial(yellowPaint(), asp.map, .57),
     gravel: gravelSurface(TX.gravel(), true),
@@ -343,7 +353,14 @@ export function buildSanternoRoad(root, T, asp, track, sc) {
     buildSanternoShoulders(root, T, side, mats);
     castings(root, T, side, mats);
   }
-  debris(root, T);
+  debris(root, T, stops);
+  return mats;
+}
+
+export function buildSanternoRoad(root, T, asp, track, sc) {
+  const mats = buildItalianRoad(root, T, asp, track, sc, {
+    flag: [2780, 2840, 2930], stops: [696, 1420, 1706, 2330, 2852, 3358, 4144, 4270],
+  });
   perimeter(root, T);
   return mats;
 }

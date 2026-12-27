@@ -27,6 +27,9 @@ import { buildAerodromeRoad } from './aerodrome/road.js';
 import { buildAerodromeVenue, aerodromeScenery, summerLight } from './aerodrome/venue.js';
 import { buildSanternoRoad } from './santerno/road.js';
 import { buildSanternoVenue, santernoLandscape } from './santerno/venue.js';
+import { buildMonzaRoad } from './monza/road.js';
+import { buildMonzaVenue } from './monza/venue.js';
+import { monzaLandscape } from './monza/landscape.js';
 import { buildHallbergVenue, waldring } from './hallberg.js';
 import * as DT from './detail.js';
 
@@ -73,6 +76,7 @@ const SCENERY = {
   waldring,
   aerodrome: aerodromeScenery,
   santerno: santernoLandscape,
+  monza: monzaLandscape,
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
@@ -116,8 +120,8 @@ export function buildWorld(scene, renderer, T, opts) {
     const i = 0;
     gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
     gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
-    // Ardennes's truss and uprights are supplied by dressGantry.
-    if (!T.ardennes) {
+    // dressGantry supplies the truss and uprights at Ardennes and Monza.
+    if (!T.ardennes && T.id !== 'monza') {
       const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
       for (const s of [-1, 1]) {
         const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
@@ -283,6 +287,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   const nearest = nearestFn(T);
   const sakhir = T.id === 'dunes';
   const santerno = T.id === 'santerno';
+  const monza = T.id === 'monza';
   const edge = i => T.halfWidth?.[i] ?? w2;
   const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
 
@@ -322,7 +327,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   track.receiveShadow = true;
   if (T.ardennes) root.add(...splitForCulling(track, 5).children);
   // The other custom roads split the mesh after attaching their shader attributes.
-  else if (!styria && !sakhir && !aerodrome && !santerno) root.add(track);
+  else if (!styria && !sakhir && !aerodrome && !santerno && !monza) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = T.ardennes ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -337,6 +342,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     : styria ? buildStyriaRoad(root, T, asp, track, sc)
     : aerodrome ? buildAerodromeRoad(root, T, asp, track, sc)
     : santerno ? buildSanternoRoad(root, T, asp, track, sc)
+    : monza ? buildMonzaRoad(root, T, asp, track, sc)
     : sakhir ? buildRoadside(root, T, asp, track, fixedNight) : standardEdges(root, T, sc, asp);
 
   // start / finish line + grid boxes
@@ -385,7 +391,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   const nyv = grid ? grid.y.length - 1 : Math.ceil((Y1 - Y0) / spacing);
   const tpos = new Float32Array((nxv + 1) * (nyv + 1) * 3), tuv = new Float32Array((nxv + 1) * (nyv + 1) * 2), tcol = new Float32Array((nxv + 1) * (nyv + 1) * 3);
   const tout = new Float32Array((nxv + 1) * (nyv + 1)); // metres outside the barrier, per vertex
-  const underPaving = sakhir || santerno ? new Uint8Array(tout.length) : null;
+  const underPaving = sakhir || santerno || monza ? new Uint8Array(tout.length) : null;
   const midY = (miny + maxy) / 2;
   const seaY = miny - 120; // sea to the "south"
   // the sea surface must sit below the lowest point of the circuit (and its sunk verges),
@@ -466,7 +472,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
       const edge = T.edges[r.lat > 0 ? 1 : -1];
       underPaving[p] = r.dist + spacing < edge.paved[r.i]
         && Math.abs(T.kappa[r.i]) < 1 / 500 && Math.abs(T.grade[r.i]) < 0.005;
-    } else if (santerno) {
+    } else if (santerno || monza) {
       // Only trim beneath the continuous pit apron. Keep two cells at
       // the outer wall and all the backing beneath the hillside turns.
       underPaving[p] = T.pit.wall[r.i] && r.lat * T.pit.side > 0
@@ -500,7 +506,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     // Vertex tints for fields, woodland floor, steep ground and beaches.
     tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
-  const ttex = sakhir || aerodrome || santerno ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
+  const ttex = sakhir || aerodrome || santerno || monza ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, {
     base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, vertexColors: true, sandy: !!sc.sandy,
     stripe: styria ? 0.048 : aerodrome ? .05 : 0, stripeW: styria ? 8 : aerodrome ? 6 : 2.6,
@@ -548,7 +554,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const customStands = styria || sakhir || aerodrome || santerno || T.ardennes;
+  const customStands = styria || sakhir || aerodrome || santerno || monza || T.ardennes;
   const standMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
   const roofMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
   const crowdMat = customStands ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
@@ -643,6 +649,8 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     treeClear.push(...buildAerodromeVenue(root, T, heightAt));
   } else if (santerno) {
     treeClear.push(...buildSanternoVenue(root, T, heightAt));
+  } else if (monza) {
+    treeClear.push(...buildMonzaVenue(root, T, heightAt, hasNight));
   } else if (sakhir) {
     treeClear.push(...buildVenue(root, T, { heightAt, night: hasNight, surfaces, grid: gridMat, finish: sf.material }));
   }

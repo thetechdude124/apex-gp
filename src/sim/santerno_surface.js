@@ -127,6 +127,17 @@ function sample(T, rows, put) {
 }
 
 export function shapeRoad(T) {
+  shapeShoulders(T, { widths, bumps, left, right });
+  // Wet braking into Rivazza: the profile's steady-state grip estimate
+  // is optimistic while braking downhill and turning in together.
+  T.wetPace = new Float32Array(T.N);
+  sample(T, [[0, 1], [3900, 1], [4000, 0.92], [4130, 0.92], [4190, 1], [4909, 1]],
+    (i, at) => { T.wetPace[i] = at(1); });
+}
+
+// Both Italian circuits use measured distances from the edge stripe. Set
+// the profiles before trackgen smooths the fences and fits the pit road.
+export function shapeShoulders(T, { widths, bumps, left, right }) {
   const field = () => new Float32Array(T.N);
   T.halfWidth = field();
   sample(T, widths, (i, at) => { T.halfWidth[i] = at(1) / 2; });
@@ -139,11 +150,6 @@ export function shapeRoad(T) {
   for (let i = 0; i < T.N; i++) {
     T.verticalCurve[i] = (T.h[(i + 2) % T.N] + T.h[(i + T.N - 2) % T.N] - 2 * T.h[i]) / (4 * T.ds ** 2);
   }
-  // Wet braking into Rivazza: the profile's steady-state grip estimate
-  // is optimistic while braking downhill and turning in together.
-  T.wetPace = field();
-  sample(T, [[0, 1], [3900, 1], [4000, 0.92], [4130, 0.92], [4190, 1], [4909, 1]],
-    (i, at) => { T.wetPace[i] = at(1); });
   T.edges = {};
   for (const side of [1, -1]) {
     const wall = side > 0 ? T.wallL : T.wallR;
@@ -164,7 +170,7 @@ function ease(x) {
   return f * f * (3 - 2 * f);
 }
 
-function configurePits(T) {
+export function configurePits(T) {
   const P = T.pit;
   // Both ends of the lane taper into the actual edge stripe. Use the same
   // offsets for the road mesh, the paint and the grass contact boundary.
@@ -183,7 +189,7 @@ function configurePits(T) {
     const offsets = T.rl.alpha.slice();
     for (let i = Math.floor((P.lim1 - 65) / T.ds); i * T.ds < P.guideEnd; i++) {
       const r = i * T.ds;
-      const f = ease((r - P.lim1 + 65) / 55) * ease((P.guideEnd - r) / (P.guideEnd - P.x1));
+      const f = ease((r - P.lim1 + 65) / 55) * ease((P.guideEnd - r) / (P.guideEnd - (P.mergeStart ?? P.x1)));
       offsets[i] += (P.side * P.lat(r) - offsets[i]) * f;
     }
     guide = lineFromOffsets(T, offsets);
@@ -194,7 +200,14 @@ function configurePits(T) {
 
 export function finishRoad(T) {
   configurePits(T);
+  finishShoulders(T, profiles);
+  straightenTrap(T, 706, 818);
+  straightenTrap(T, 1372, 1484);
+}
+
+export function finishShoulders(T, profiles) {
   const P = T.pit;
+  T.kerbProfiles = profiles;
   for (const side of [1, -1]) {
     const edge = T.edges[side];
     edge.wall = side > 0 ? T.wallL : T.wallR;
@@ -230,8 +243,6 @@ export function finishRoad(T) {
       }
     }
   }
-  straightenTrap(T, 706, 818);
-  straightenTrap(T, 1372, 1484);
   T.runoffPose = runoffPose;
   T.surfaceAt = surfaceAt;
   T.contactHeight = contactHeight;
@@ -250,28 +261,30 @@ function kerbSlope(T, i, f, d, height) {
 
 export const trapCols = 3;
 
-// Across the inside of T3 and T6, the gravel extends beyond the centre
-// of curvature. Normals cross there. Intersect each with the straight
-// outer fence for collision, but join the lip to that fence in order for
-// the mesh, avoiding folded triangles or a spur of wall in the gravel.
-function straightenTrap(T, start, end) {
-  const edge = T.edges[-1];
+// Through a chicane the escape road or gravel can extend well beyond the
+// centre of curvature. Intersect each normal with the straight outer fence
+// for collision, but join the lip to that fence in order for the mesh.
+export function straightenTrap(T, start, end, side = -1, surface = 'gravel') {
+  const edge = T.edges[side];
+  const paved = surface === 'paved';
   const a = Math.round(start / T.ds), b = Math.round(end / T.ds);
-  const A = T.pit.pos(a * T.ds, -edge.wall[a]), B = T.pit.pos(b * T.ds, -edge.wall[b]);
+  const A = T.pit.pos(a * T.ds, side * edge.wall[a]), B = T.pit.pos(b * T.ds, side * edge.wall[b]);
   const dx = B.x - A.x, dy = B.y - A.y;
   edge.fan ??= new Array(T.N);
+  edge.fanSurface = surface;
   edge.shiftX ??= new Float32Array(T.N);
   edge.shiftY ??= new Float32Array(T.N);
   for (let i = a; i <= b; i++) {
     const t = (i - a) / (b - a);
-    const d = ((T.x[i] - A.x) * dy - (T.y[i] - A.y) * dx) / (T.nx[i] * dy - T.ny[i] * dx);
+    const d = -side * ((T.x[i] - A.x) * dy - (T.y[i] - A.y) * dx) / (T.nx[i] * dy - T.ny[i] * dx);
     edge.wall[i] = edge.gravel[i] = d;
-    edge.shiftX[i] = A.x + dx * t - T.x[i] + d * T.nx[i];
-    edge.shiftY[i] = A.y + dy * t - T.y[i] + d * T.ny[i];
+    edge.shiftX[i] = A.x + dx * t - T.x[i] - side * d * T.nx[i];
+    edge.shiftY[i] = A.y + dy * t - T.y[i] - side * d * T.ny[i];
+    if (paved) edge.paved[i] = d;
 
-    const inner = Math.max(edge.paved[i], T.halfWidth[i] + 2.5);
-    const x = T.x[i] - inner * T.nx[i], y = T.y[i] - inner * T.ny[i];
-    const h = T.h[i] - (T.halfWidth[i] + 2.5) * Math.sin(T.camber[i]);
+    const lip = T.halfWidth[i] + 2.5, inner = paved ? lip : Math.max(edge.paved[i], lip);
+    const x = T.x[i] + side * inner * T.nx[i], y = T.y[i] + side * inner * T.ny[i];
+    const h = T.h[i] + side * lip * Math.sin(T.camber[i]);
     edge.fan[i] = Array.from({ length: trapCols + 1 }, (_, k) => ({
       x: x + (A.x + dx * t - x) * k / trapCols,
       y: y + (A.y + dy * t - y) * k / trapCols,
@@ -285,8 +298,8 @@ function straightenTrap(T, start, end) {
 // the exact triangles used by ribbon(), including its choice of diagonal.
 function runoffPose(T, e) {
   e.camber = 0;
-  const { fan } = T.edges[-1];
-  if (e.d > 0 || !fan[e.idx]) {
+  const { fan } = T.edges[Math.sign(e.d)];
+  if (!fan?.[e.idx]) {
     // At long offsets the closest centreline chord can be a fraction
     // of a sample away from the cross-section directly under the car.
     // Interpolate between the two neighbouring cross-sections instead.
@@ -302,18 +315,24 @@ function runoffPose(T, e) {
     }
     return;
   }
-  let i = e.idx;
+  sampleFan(fan, e.idx, e.body.X, e.body.Y, e);
+}
+
+// Shared by wheel contact and by the flexible markers on the escape road.
+export function sampleFan(fan, index, x, y, out) {
+  let i = index;
   while (fan[i - 1]) i--;
   for (; fan[i + 1]; i++) {
     const a = fan[i], b = fan[i + 1];
     for (let k = 0; k < trapCols; k++) {
-      if (onFace(e, a[k], a[k + 1], b[k]) || onFace(e, b[k + 1], b[k], a[k + 1])) return;
+      if (onFace(x, y, out, a[k], a[k + 1], b[k]) || onFace(x, y, out, b[k + 1], b[k], a[k + 1])) return true;
     }
   }
+  return false;
 }
 
-function onFace(e, a, b, c) {
-  const x = e.body.X - a.x, y = e.body.Y - a.y;
+function onFace(px, py, e, a, b, c) {
+  const x = px - a.x, y = py - a.y;
   const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - a.x, vy = c.y - a.y;
   const det = ux * vy - uy * vx;
   if (Math.abs(det) < 1e-9) return false;
@@ -321,6 +340,7 @@ function onFace(e, a, b, c) {
   if (u < 0 || v < 0 || u + v > 1) return false;
   // a and b are on the same row at the same elevation.
   e.h = a.h + v * (c.h - a.h);
+  if (!e.pr) return true;
   const slope = (c.h - a.h) / det;
   e.grade = slope * (ux * e.pr.ty - uy * e.pr.tx);
   e.camber = Math.atan(slope * (ux * e.pr.ny - uy * e.pr.nx));
@@ -331,7 +351,7 @@ function surfaceAt(T, S, i, d, f) {
   const j = (i + 1) % T.N, mix = a => a[i] + (a[j] - a[i]) * f;
   const edge = T.edges[d > 0 ? 1 : -1], ad = Math.abs(d), x = ad - mix(T.halfWidth);
   if (x <= 0) return S.track;
-  const p = profiles[edge.kerb[i]];
+  const p = T.kerbProfiles[edge.kerb[i]];
   if (p && x <= p.section.at(-1)[0]) return p.yellow && x > p.yellow ? S.sausage : S[p.surface];
   if (ad <= mix(edge.paved)) return S.runoff;
   return ad <= mix(edge.gravel) ? S.gravel : S.grass;
@@ -345,7 +365,7 @@ export function kerbVertex(p, point, metres, taper) {
 }
 
 function contactHeight(T, i, f, d) {
-  const edge = T.edges[d > 0 ? 1 : -1], p = profiles[edge.kerb[i]];
+  const edge = T.edges[d > 0 ? 1 : -1], p = T.kerbProfiles[edge.kerb[i]];
   if (!p) return 0;
   const j = (i + 1) % T.N;
   const { section, pitch } = p;

@@ -25,7 +25,9 @@ export class FlyCamera {
     camera.updateProjectionMatrix();
     this.jump(start);
     const spot = track.def?.antiCuts?.find(k => 't' + k.turn === pose);
+    const pit = track.def?.pitViews?.find(view => 'pit-' + view.id === pose);
     if (spot) this.inspectKerb(spot);
+    else if (pit) this.inspect(pit);
     else if (pose === 'overview') this.overview();
     else if (pose) {
       const values = pose.split(',').map(n => n.trim() ? Number(n) : NaN);
@@ -54,12 +56,16 @@ export class FlyCamera {
   inspectKerb({ start, end, side, profile }) {
     const t = this.track, mid = (start + end) / 2;
     const offset = t.width / 2 + STRIP + profile.width / 2;
-    const eye = t.pit.pos(mid - 5, side * (offset - 3));
-    const target = t.pit.pos(mid, side * offset);
-    this.camera.position.set(eye.x, eye.h + 2.3, -eye.y);
+    this.inspect({ eye: [mid - 5, side * (offset - 3), 2.3], target: [mid, side * offset, profile.height] });
+  }
+
+  inspect({ eye: [s, d, height], target: [at, offset, lift] }) {
+    const eye = this.track.pit.pos(s, d);
+    const target = this.track.pit.pos(at, offset);
+    this.camera.position.set(eye.x, eye.h + height, -eye.y);
     const dx = target.x - eye.x, dy = target.y - eye.y;
     this.heading = Math.atan2(dy, dx);
-    this.pitch = Math.atan2(target.h + profile.height - this.camera.position.y, Math.hypot(dx, dy));
+    this.pitch = Math.atan2(target.h + lift - this.camera.position.y, Math.hypot(dx, dy));
     this.look(0, 0);
   }
 
@@ -174,6 +180,14 @@ export class BirdsEye {
     on($('flightOverview'), 'click', () => this.fly.overview());
     const spots = $('flightSpots');
     spots.replaceChildren();
+    for (const view of t.def.pitViews ?? []) {
+      const button = document.createElement('button');
+      const pit = document.createElement('b');
+      pit.textContent = 'PIT';
+      button.append(pit, view.label);
+      on(button, 'click', () => this.fly.inspect(view));
+      spots.append(button);
+    }
     for (const k of t.def.antiCuts ?? []) {
       const button = document.createElement('button');
       const turn = document.createElement('b');

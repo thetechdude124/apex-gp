@@ -7,6 +7,7 @@ import * as TX from './textures.js';
 import { makeFigure } from './figures.js';
 import { markAerodromeLane } from './aerodrome/pit.js';
 import { markSanternoLane } from './santerno/pits.js';
+import { markMonzaLane, monzaSignals } from './monza/pits.js';
 import { camberY } from './ribbons.js';
 import { fenceFine } from './detail.js';
 import { upgradeScenery } from './scenery.js';
@@ -133,7 +134,7 @@ function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
   board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + y));
   board.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2;
-  if (T.id === 'aerodrome') board.translateZ(.06); // Keep the posts behind the face.
+  if (T.id === 'aerodrome' || T.id === 'monza') board.translateZ(.06); // Keep the posts behind the face.
   board.castShadow = true;
   const legMat = new THREE.MeshStandardMaterial({ color: 0x70767c, metalness: 0.6, roughness: 0.45 });
   for (const s of [-1, 1]) {
@@ -211,7 +212,7 @@ export function buildPitLane(root, T, opts = {}) {
 
 function pitApron(root, T, add, venue, outer) {
   // These circuits already include the fast lane and apron in their road meshes.
-  if (T.id === 'santerno' || T.id === 'aerodrome') return null;
+  if (T.id === 'santerno' || T.id === 'aerodrome' || T.id === 'monza') return null;
   const P = T.pit, w2 = T.width / 2;
   // ---------- surfaces: apron + lane, working area, paddock
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
@@ -252,6 +253,11 @@ function pitApron(root, T, add, venue, outer) {
 function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
   if (T.id === 'aerodrome') return markAerodromeLane(T, ln, bar, yellow);
   if (T.id === 'santerno') return markSanternoLane(T, ln, bar, yellow);
+  if (T.id === 'monza') {
+    pitLegend(root, T.pit, false, T.pit.nose0 - 47);
+    pitLegend(root, T.pit, true);
+    return markMonzaLane(T, ln, bar, yellow);
+  }
   const P = T.pit, w2 = T.width / 2, exit = P.exitPath, apron = P.apron;
   if (exit) {
     pitLegend(root, P, true);
@@ -328,19 +334,20 @@ function buildPitStructures(root, T, teams, limited) {
   const gateHalf = exit && (exit.long ? exit.enduranceWidth : exit.width);
   laneMarkings(root, T, { ln, bar, white, yellow, gateHalf });
   // team boxes
+  const paintBays = apron || T.id === 'monza';
   P.boxes.forEach((rb, k) => {
     const t = teams[k];
     const c = new THREE.Color(t ? t.color : '#ffffff');
     if (c.getHSL({}).l < 0.25) c.offsetHSL(0, 0, 0.3);
     const a = rb - 3.4, b = rb + 3.7, d0 = P.boxD - 1.7, d1 = P.boxD + 1.7;
-    if (apron) {
+    if (paintBays) {
       bar(a, d1 + .25, P.garageD - .25, b - a, c);
       ln(rb - 9, a, P.boxD, .12, yellow);
       ln(b, rb + 9, P.boxD, .12, yellow);
     }
     ln(a, b, d0, 0.14, c); ln(a, b, d1, 0.14, c);
     bar(a, d0, d1, 0.14, c);
-    if (apron) {
+    if (paintBays) {
       // Project the front axle mark beyond both tyres for the mechanics.
       bar(b, d0, d1, .14, c);
       bar(rb + FRONT_X - .1, d0 - .4, P.boxD - 1.1, .2);
@@ -456,6 +463,9 @@ function buildPitStructures(root, T, teams, limited) {
       const fork = idxAt(P.e0 + 32);
       addSign(root, T, fork, -(T.wallR[fork] + 2.5), signTexture(['PIT IN'], '#104791', '#fff', 1), 3, 1.5, 1.65);
       pitLegend(root, P, false, P.entryEnd + 24);
+    } else if (T.id === 'monza') {
+      const fork = idxAt(P.e0 + 42);
+      addSign(root, T, fork, -(T.wallR[fork] - 1.6), signTexture(['PIT IN'], '#104791', '#fff', 1), 3, 1.5, 1.65);
     }
   }
   if (limited) {
@@ -469,7 +479,7 @@ function buildPitStructures(root, T, teams, limited) {
     pole.position.copy(s.position); pole.position.y -= 1.3;
     root.add(s, pole);
   }
-  // The paired signals on the Ardennes and Santerno gantries mark the handoff.
+  // On guided exits the paired gantry signals already mark the handoff.
   if (!P.exitLine) {
     const iX = idxAt(P.releaseAtLimit ? P.nose1 - 1 : P.lim1 + 6);
     const dx = side * (P.releaseAtLimit ? P.wallD : P.laneD - 3.8);
@@ -525,6 +535,7 @@ function buildPitGantries(root, T, limited) {
       }
     }
   }
+  if (T.id === 'monza') monzaSignals(B, mats, T);
   B.setFrame(null);
   B.flush(root, (mat) => (mat === entry || mat === board ? { cast: false } : venueFlush(mats)(mat)));
 }

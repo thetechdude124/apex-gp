@@ -39,7 +39,7 @@ function dressGantry(root, T, mats) {
   for (const m of g.children) if (m.isMesh && m.geometry.type === 'BoxGeometry' && (m.geometry.parameters.height === 9 || m.geometry.parameters.height === 1.6)) m.visible = false;
   const B = new Batch(), zt = T.width / 2 + 2.6;
   const [left, right] = T.id === 'aerodrome' ? [-T.wallL[0] - 1.4, T.pit.wallD + .7]
-    : T.id === 'santerno' ? [-T.wallL[0] - 1.4, T.pit.wallD] : [-zt, zt];
+    : (T.id === 'santerno' || T.id === 'monza') ? [-T.wallL[0] - 1.4, T.pit.wallD] : [-zt, zt];
   for (const z of [left, right]) {
     lattice(B, mats.steel, 0, z, 1.2, 0, 9.5, STEEL);
     B.box(mats.conc, 1.9, 0.5, 1.9, 0, 0.25, z, { color: CONC, skip: 'b' });

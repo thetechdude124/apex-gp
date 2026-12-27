@@ -19,7 +19,7 @@ function advance(race, done) {
 test('rolling approaches lead into the last turns and a flying start on every circuit', t => {
   t.mock.method(Math, 'random', () => 0.5);
   // Approximate distance from the first apex of the final sequence to the line.
-  const apex = { vallmar: 740, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486 };
+  const apex = { vallmar: 740, styria: 652, valles: 704, santerno: 764, ardennes: 368, dunes: 640, aerodrome: 486, monza: 923 };
   for (const track of circuits) for (const weather of ['dry', 'wet']) {
     const race = new Race(track, { mode: 'trial', grid, weather });
     const { player: e, T } = race;
@@ -38,6 +38,7 @@ test('rolling approaches lead into the last turns and a flying start on every ci
     assert.ok(!e.impact && !race.recoveries && !e.pit && e.lapStart > 0 && e.lastLap == null, T.id);
     assert.deepEqual(race.trialLaps, []);
     if (T.id === 'ardennes') assert.ok(e.body.drsOpen, 'Ardennes starts after DRS detection');
+    if (T.id === 'monza') assert.ok(e.body.drsOpen, 'Monza carries DRS across the timing line');
   }
 });
 

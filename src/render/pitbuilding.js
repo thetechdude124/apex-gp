@@ -10,6 +10,7 @@ import { venueFlush, flagMesh, indoorMaterial } from './grandstand.js';
 import { addPerson } from './figures.js';
 import { canvasTex, cnv } from './scenery_textures.js';
 import { styriaPits } from './styria/pits.js';
+import { monzaPits } from './monza/boxes.js';
 
 const lum = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
 
@@ -40,7 +41,7 @@ const SUITS = ['#3a6ea5', '#d9d9d6', '#2f3338', '#b0413e', '#e0b82e', '#4a7c59',
 
 export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   const P = T.pit, side = P.side;
-  const wing = T.id === 'aerodrome';
+  const wing = T.id === 'aerodrome', monza = T.id === 'monza';
   const nB = P.boxes.length, bay = P.boxes[1] - P.boxes[0];
   const r0 = P.boxes[0] - bay / 2, r1 = P.boxes[nB - 1] + bay / 2, len = r1 - r0, depth = 15, F = depth / 2;
   const ic = idxAt((r0 + r1) / 2), off = side * (P.garageD + depth / 2);
@@ -61,7 +62,7 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     fascia.emissive.setHex(0xb8b8b8);
   }
   const inner = indoorMaterial(); // garage interiors: lit by their own strip lights
-  if (wing || T.id === 'santerno' || T.ardennes) inner.userData.noUV = true;
+  if (wing || monza || T.id === 'santerno' || T.ardennes) inner.userData.noUV = true;
   const B = new Batch();
   const XL = len / 2 + 12, gh = 5.4, doorH = 3.95, gd = 10; // half length incl. end blocks, ground-floor height, door height, garage depth
   const flags = [];
@@ -140,13 +141,14 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     B.box(mats.steel, 0.16, 3.5, 0.16, xa, gh + 2.0, F + 0.9, { color: STEEL_L, skip: 'tb' });
     addPerson(B, mats.paint, k % 2 ? 'idle' : 'hips', x0 + ((k * 37) % 9) - 4, gh + 0.3, F + 0.55, 0.2 * ((k % 3) - 1), { suit: SUITS[k % SUITS.length], lid: SUITS[(k + 3) % SUITS.length] });
     if (k % 2 === 0) addPerson(B, mats.paint, 'idle', x0 + ((k * 53) % 7) - 6, gh + 0.3, F + 0.4, 0.3, { suit: SUITS[(k + 2) % SUITS.length], lid: SUITS[(k + 5) % SUITS.length] });
-    // The Wing's solid slab (9.15–10.75 m) encloses the rooftop plant.
-    if (!wing) {
+    // Both the Wing and Monza's upper terrace occupy this roof deck.
+    if (!wing && !monza) {
       B.box(mats.paint, 2.4, 1.2, 1.5, x0 + bay * 0.2, 9.48 + 0.6, -F + 2.2, { color: lin('#b9bdc2'), topColor: lin('#5a5f66'), skip: 'b' });
       B.box(mats.paint, 1.2, 0.7, 1.2, x0 - bay * 0.25, 9.48 + 0.35, -F + 3.5, { color: lin('#a9adb3'), topColor: lin('#4a4f56'), skip: 'b' });
     }
-    B.tube(mats.steel, [xa, 9.5, F + 1.3], [xa, 13.2, F + 1.3], 0.05, 5, { color: STEEL_L });
-    flags.push({ x: xa, y: 13.1, z: F + 1.3, w: 2.3, h: 1.4, k });
+    const flagBase = monza ? 14.25 : 9.5, flagZ = monza ? 10.8 : F + 1.3;
+    B.tube(mats.steel, [xa, flagBase, flagZ], [xa, flagBase + 3.7, flagZ], 0.05, 5, { color: STEEL_L });
+    flags.push({ x: xa, y: flagBase + 3.6, z: flagZ, w: 2.3, h: 1.4, k: monza && k % 2 ? 1 : k });
   }
   // ---- canopy over the garage doors (also the balcony), with a lit soffit edge
   B.box(mats.paint, XL * 2, 0.3, depth + 3.4, 0, gh + 0.15, 1.7, { color: WHITE, botColor: lin('#b7bbc0') });
@@ -169,6 +171,8 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   if (!wing) B.box(mats.paint, XL * 2, 0.06, 1.2, 0, 9.7, -F + 0.4, { color: lin('#7d838a') });
   if (T.id === 'styria') {
     styriaPits(B, mats, XL);
+  } else if (monza) {
+    monzaPits(B, mats, XL, P);
   } else {
     for (let k = 0; k < nB; k++) {
       const x0 = (P.boxes[k] - (r0 + r1) / 2) * zf;
@@ -182,7 +186,7 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   if (wing) {
     g.rotation.z = side * Math.atan(T.grade[ic]);
     buildWing(B, mats);
-  } else if (T.id !== 'styria' && T.id !== 'santerno') {
+  } else if (!monza && T.id !== 'styria' && T.id !== 'santerno') {
     const tx = -(len / 2 + 20) * zf;
     if (T.ardennes) {
       // Keep the control tower vertical and sink its foot into its own pad.

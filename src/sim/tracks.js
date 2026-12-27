@@ -8,6 +8,7 @@ import { styria } from './track_styria.js';
 import { dunes } from './track_dunes.js';
 import { aerodrome } from './track_aerodrome.js';
 import { hallberg } from './track_hallberg.js';
+import { monza } from './track_monza.js';
 
 // Circuit ids before the circuits were renamed, still found in saved settings and shared links.
 export const OLD_TRACK_IDS = {
@@ -77,4 +78,5 @@ export const TRACKS = [
   ardennes,
   dunes,
   aerodrome,
+  monza,
 ];

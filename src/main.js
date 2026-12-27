@@ -536,12 +536,22 @@ function paintGarage() {
 
 function setupMenu() {
   const tracksEl = $('tracks'), previews = [], lengths = {};
+  // On narrow screens a partially visible circuit can be selected. Reveal
+  // its entire card without moving the rest of the menu vertically.
+  const revealTrack = () => {
+    const card = tracksEl.querySelector('.sel');
+    if (!card || tracksEl.scrollWidth <= tracksEl.clientWidth) return;
+    const end = card.offsetLeft + card.offsetWidth;
+    tracksEl.scrollLeft = clamp(tracksEl.scrollLeft, end - tracksEl.clientWidth, card.offsetLeft);
+  };
+  addEventListener('resize', revealTrack);
   const showTrack = () => {
     const def = TRACKS.find((t) => t.id === selTrack);
     $('tiName').textContent = def.name;
     $('tiMeta').textContent = def.country + (lengths[def.id] ? ` · ${lengths[def.id]} km` : '') + ` · ${trackLevel(def.id)}`;
     $('tiBlurb').textContent = def.blurb;
     for (const c of tracksEl.children) { const on = c.dataset.id === selTrack; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }
+    revealTrack();
     conditions.show(def); goLabel(); showHero(def.id);
   };
   // The circuit's pictures behind the menu: two frames of a race there, changing every few seconds.
@@ -708,7 +718,7 @@ function driverProfile() {
 // How hard each circuit is to learn and to keep a car on: a guide for picking where to start.
 // Novice: wide, few corners, room for error. Amateur: more corners and some blind or technical ones.
 // Hard: long, fast, narrow or unforgiving.
-const TRACK_LEVEL = { vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard' };
+const TRACK_LEVEL = { vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur' };
 const trackLevel = (id) => TRACK_LEVEL[id] || 'Amateur';
 
 // the credits line on the menu, and the key chips shown while driving (always the current bindings)

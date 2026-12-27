@@ -152,6 +152,7 @@ test('a full field clears the first braking zone without a pileup', t => {
     ['ardennes', 'wet', 50, true, 350],
     ['dunes', 'dry', 110, false, 640],
     ['valles', 'dry', 110, true, 850],
+    ['monza', 'dry', 110, true, 850],
   ]) {
     t.mock.method(Math, 'random', seeded(23));
     const T = track(id), race = start(T, field(diff, mixed), weather);

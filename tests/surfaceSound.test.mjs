@@ -123,7 +123,7 @@ for (const vehicle of ['falke', 'marlow', 'proto2']) test(vehicle + ' kerbs on e
   // Left kerbs, in lap metres. Vallmar and Hallberg use the sound profile's spacing.
   const passes = {
     vallmar: [735, undefined], hallberg: [575, undefined], styria: [357, .5], valles: [792, 1],
-    santerno: [1324, .6], ardennes: [2375, 1], dunes: [1455, .5], aerodrome: [479, .55],
+    santerno: [1324, .6], ardennes: [2375, 1], dunes: [1455, .5], aerodrome: [479, .55], monza: [3643, .55],
   };
   for (const def of TRACKS) {
     const [s, pitch] = passes[def.id];

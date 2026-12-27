@@ -49,7 +49,7 @@
   .tinfo p { margin: 5px 0 0; max-width: 56ch; font-size: 15px; line-height: 1.45; color: var(--quiet); }
   #menu .textBtn { background: none; border: 0; padding: 4px 0; font-size: 14px; font-weight: 650; }
   .tinfo .textBtn { margin-top: 6px; }
-  .tracks { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 20px; }
+  .tracks { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(60px, 1fr); overflow-x: auto; gap: 6px; margin-top: 20px; }
   #menu .tcard { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 2px 9px; background: none; border: 0; border-top: 4px solid transparent; opacity: .72; transition: opacity .15s; }
   #menu .tcard:hover { opacity: 1; }
   #menu .tcard.sel { opacity: 1; border-top-color: var(--accent); }
@@ -122,7 +122,7 @@
     .heroShade { background: linear-gradient(0deg, rgba(9,10,13,.94) 0%, rgba(9,10,13,.74) 60%, rgba(9,10,13,.5) 100%); }
     .venue { min-height: 58vh; padding: 18px 18px 14px; }
     .garage { padding: 16px 18px 24px; } .stage { flex: none; height: 44vw; margin: 4px -10px 0; }
-    .tracks { grid-template-columns: repeat(8, 84px); overflow-x: auto; }
+    .tracks { grid-auto-columns: 78px; }
   }
   /* ---- pieces shared with the lobby and dialogs ---- */
   .schedule { grid-column: 1 / -1; min-width: 0; background: #10131b; border: 1px solid #303541; border-radius: 8px; padding: 10px; font-size: 12px; }
@@ -1051,7 +1051,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=71');
+      await import('./src/main.js?v=72');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
