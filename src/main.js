@@ -21,7 +21,10 @@ import { AIDriver } from './sim/ai.js';
 import { COMPOUNDS, tyreGrip } from './sim/physics.js';
 import { buildWorld } from './render/world.js';
 import { streetCameras, keepStreetView } from './render/monaco/cameras.js';
+import { PitStopView, pitRoadCameras } from './render/pitCameras.js';
+import { FLYBY, planFlyby, flybyCamera } from './render/gridFlyby.js';
 import { chunkForCulling, setChunking } from './render/chunks.js';
+import { culled, cullByRuns, installRuns, nextFrame, updateOncePerFrame } from './render/runs.js';
 import { mergeStatic, mergeCheck, setMerged } from './render/merge.js';
 import { buildPitLane, buildDrsMarkers, wheelSwap, jackLift, STAGGER } from './render/pitlane.js';
 import { buildPodium } from './render/podium.js';
@@ -68,6 +71,8 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // and the travelling reflection probe in render/probe.js; this section wires them to the presets)
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+installRuns(renderer);
+renderer.debug.checkShaderErrors = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); // (asking for a shader's log makes the browser wait for the graphics driver: development only)
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; // (the main view is tone mapped in the lens pass; this is for what is drawn straight to the canvas, like the mirror strip)
@@ -81,8 +86,10 @@ let composer, post = null, sunShadows = null, frameNo = 0;
 // pr: canvas pixel ratio. samples: MSAA. shadow / shadowHalf: near shadow cascade (map size, half-width in metres);
 // far / farEvery: wide cascade (map size, frames between redraws). ao: resolution divisor + samples.
 // blurTaps / blurMask: motion blur quality. probe: seconds between reflection captures (0 = static sky map).
+// Low gives up effects, never sharpness: a player has to be able to read the road. It draws at up to
+// 1.25 pixels per point with clean edges, and pays for that with no ambient occlusion or motion blur.
 const QUALITY = {
-  low: { rivals: RIVAL_RANGES.low, pr: 1, samples: 0, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: { div: 3, samples: 6, radius: 1.0, intensity: 0.9 }, contact: false, bloom: false, blurTaps: 4, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrors: MIRROR_PRESETS.low, carFine: 0.5 },
+  low: { rivals: RIVAL_RANGES.low, pr: Math.min(1.25, devicePixelRatio), samples: 2, shadow: 1024, shadowHalf: 50, far: 0, farEvery: 0, ao: null, contact: false, bloom: false, blurTaps: 0, blurMask: false, rainLens: false, heat: false, wetRefl: 0, probe: 0, mirrors: MIRROR_PRESETS.low, carFine: 0.5 },
   med: { rivals: RIVAL_RANGES.med, pr: Math.min(1.5, devicePixelRatio), samples: 4, shadow: 2048, shadowHalf: 45, far: 2048, farEvery: 4, ao: { div: 3, samples: 6 }, contact: true, bloom: true, blurTaps: 6, blurMask: false, rainLens: true, heat: true, wetRefl: 3, probe: 1.6, mirrors: MIRROR_PRESETS.med, carFine: 0.62 },
   high: { rivals: RIVAL_RANGES.high, pr: Math.min(2, devicePixelRatio), samples: 4, shadow: 4096, shadowHalf: 45, far: 2048, farEvery: 3, ao: { div: 3, samples: 9 }, contact: true, bloom: true, blurTaps: 8, blurMask: true, rainLens: true, heat: true, wetRefl: 2, probe: 0.6, mirrors: MIRROR_PRESETS.high, carFine: 1 },
 };
@@ -112,7 +119,8 @@ const pickQuality = (q) => {
 };
 // The picture is never traded away cheaply: resolution only drops when the frame rate is clearly low (under 48),
 // never below three quarters, and AUTO steps down one preset at most (to Medium), never to Low by itself.
-const MIN_SCALE = 0.75;
+// Low never goes under one pixel per point: below that, signs and the dash cannot be read.
+const minScale = () => quality === QUALITY.low ? Math.min(1, Math.max(0.75, 1 / quality.pr)) : 0.75;
 const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, slow: 0, told: false, fixed: +FXQ.get('rs') || 0 };
 if (dyn.fixed) dyn.scale = dyn.fixed;
 function applyRenderScale() {
@@ -136,7 +144,7 @@ function adaptResolution(now) {
   // it back (the browser is capping frames: battery saver, Low Power Mode, a 30 Hz display; or the
   // slow part is not the graphics chip). The blur would cost sharpness for nothing, so the full
   // picture comes back and the scaler, and AUTO's preset drop, stand down for this visit.
-  if (dyn.probe && dyn.scale <= MIN_SCALE) {
+  if (dyn.probe && dyn.scale <= minScale()) {
     const before = dyn.probe; dyn.probe = 0;
     if (fps < before * 1.12) {
       dyn.scale = 1; dyn.capped = true; dyn.bad = dyn.good = dyn.slow = 0;
@@ -145,10 +153,10 @@ function adaptResolution(now) {
     }
   }
   if (dyn.capped) return;
-  if (fps < 48 && dyn.scale > MIN_SCALE) {
+  if (fps < 48 && dyn.scale > minScale()) {
     dyn.good = 0;
     if (++dyn.bad < 2) return; // one slow window can be a shader compile or a loading hitch
-    dyn.scale = Math.max(MIN_SCALE, dyn.scale * (fps < 36 ? 0.85 : 0.92));
+    dyn.scale = Math.max(minScale(), dyn.scale * (fps < 36 ? 0.85 : 0.92));
     if (dyn.scale >= 0.999 || !dyn.probe) dyn.probe = fps; // the frame rate the descent started from
     // a step up that had to be taken straight back is not retried for a long while
     dyn.bad = 0; dyn.block = now - (dyn.upAt || -1e9) < 20000 ? 400 : 45;
@@ -158,12 +166,12 @@ function adaptResolution(now) {
   }
   dyn.bad = 0;
   // Already at the lowest resolution and still slow: say so once, and leave the choice to the player.
-  if (fps < 40 && dyn.scale <= MIN_SCALE && quality === QUALITY.high && running && !paused && cfg.get('quality') === 'auto' && ++dyn.slow >= 4) {
+  if (fps < 40 && dyn.scale <= minScale() && quality === QUALITY.high && running && !paused && cfg.get('quality') === 'auto' && ++dyn.slow >= 4) {
     // AUTO: one preset down, and start that one at full resolution again
     autoLevel = 'med'; quality = QUALITY[autoLevel]; dyn.slow = 0;
     dyn.scale = 0.9; onResize(); applyWorldQuality();
     hud.toast(`GRAPHICS LOWERED TO ${autoLevel === 'med' ? 'MEDIUM' : 'LOW'} FOR A SMOOTHER FRAME RATE`, 'warn');
-  } else if (fps < 40 && dyn.scale <= MIN_SCALE && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
+  } else if (fps < 40 && dyn.scale <= minScale() && quality !== QUALITY.low && running && !paused && !dyn.told && ++dyn.slow >= 3) {
     dyn.told = true;
     hud.toast(`RUNNING SLOW? SET GRAPHICS TO ${quality === QUALITY.high ? 'MEDIUM' : 'LOW'} IN SETTINGS (${PAUSE_KEY})`, 'warn');
   } else if (fps >= 40) dyn.slow = 0;
@@ -424,7 +432,8 @@ let trialGhost = null, trialRec = [], bestRec = null, recordRec = null, onlineTr
 // Distance-based rendering also applies to the ghost, which has no race entry.
 const rivalCars = [];
 let pitFx = null, lineGrip = 1, drsWas = '', lineOn = true;
-let podium = null, podiumT = 0, pitCam = false;
+let podium = null, podiumT = 0, pitCam = false, flyby = null, pitRoadCamera = null;
+const pitView = new PitStopView();
 let boosting = false, bottoming = 0;
 let playerRig = null, mfd = null, sideGlass = null;
 const mirror = new Mirror(renderer);
@@ -1049,7 +1058,8 @@ function beginDriving(s) {
   hud.mapMode = view.map; hud.towerStyle = cfg.get('tower');
   hud.lastEvt = 0;
   hud.show(true);
-  introT = race.mode === 'race' && !s.moment ? 3.0 : 0;
+  introT = race.mode === 'race' && !s.moment ? FLYBY : 0;
+  flyby = null;
   mirrorOn = s.mirror !== false;
   extraMirror = false;
   lineOn = s.line;
@@ -1124,6 +1134,8 @@ function startSession(s, inspectionPose) {
     if (fxOff.has('chunk')) window.__chunks = chunkForCulling(world.root); // ?fx=chunk: cut site-wide meshes into pieces a camera can cull (no gain measured on an M2; meant for trying on a weak GPU)
     if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#c9ced4', color2: '#d6ff3d' }));
     world.startWeather({ wet: race.forecast.canRain, wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
+    if (!fxOff.has('noruns')) cullByRuns(world.root);
+    updateOncePerFrame(world.root);
     applyWorldQuality();
     lineOn = s.line;
     world.line.mesh.visible = s.line;
@@ -1178,6 +1190,7 @@ function startSession(s, inspectionPose) {
     // TV camera spots
     tvSpots = [];
     streetCamera = T.id === 'monaco' ? streetCameras(T) : null;
+    pitRoadCamera = T.id === 'daytona' ? pitRoadCameras(T) : null;
     if (!streetCamera) for (let i = 0; i < T.N; i += Math.round(220 / T.ds)) {
       let side = (i / Math.round(220 / T.ds)) % 2 ? 1 : -1;
       if (T.pit.zone[i]) side = -T.pit.side; // never from behind the pit building
@@ -1188,6 +1201,7 @@ function startSession(s, inspectionPose) {
       tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, h + (T.id === 'indianapolis' && i === 0 ? 13 : (T.bankHeight ? 9 : 5) + Math.random() * 4), -(T.y[i] + T.ny[i] * d)) });
     }
     beginDriving(s);
+    compileScene();
     $('loading').classList.add('hidden');
     platform.loading(false);
     if (s.net) {
@@ -1208,6 +1222,19 @@ function startSession(s, inspectionPose) {
       inspectTrack(inspectionPose);
     }
   }, 30);
+}
+
+// Build every shader the session holds while the loading screen is still up, including those of
+// things out of sight at the start (brake glow, pit crews, the far side of the circuit). Each one
+// used to be built in the frame that first showed it, which held that frame up.
+function compileScene() {
+  const target = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(post.sceneRT); // (a shader depends on what it is drawn into)
+    renderer.compile(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.compile(mirror.hud, mirror.hudCam); // the mirror strip goes straight to the canvas
+  } finally { renderer.setRenderTarget(target); }
 }
 
 // The display and mirror glass share the current race instruments and rear camera.
@@ -1556,13 +1583,11 @@ function updateCamera(dt) {
     return;
   }
   if (introT > 0) {
-    // grid flyby: orbit around the player's car
-    const a = introT * 0.55 + 1.2;
-    const r = 9 + introT * 1.5;
-    camera.position.set(m.position.x + Math.cos(a) * r, m.position.y + 2.2 + introT * 0.5, m.position.z + Math.sin(a) * r);
-    if (pc.tilt) camera.position.y += Math.max(0, -r * (roadUp.x * Math.cos(a) + roadUp.z * Math.sin(a)) / roadUp.y);
-    if (T.id === 'monaco') keepStreetView(T, player, camera.position);
-    camera.lookAt(m.position.x, m.position.y + 0.5, m.position.z);
+    // grid flyby: orbit around the player's car, on the arc with the best view from this grid slot
+    const yaw = player.rPsi ?? b.psi;
+    flyby ??= planFlyby(T, player, m.position, yaw, cars.filter(c => c !== pc && c.mesh.visible).map(c => c.mesh.position),
+      _sunDir.copy(world.sun.position).sub(world.sun.target.position).normalize());
+    flybyCamera(T, player, m.position, yaw, flyby, introT, camera);
     camera.fov = 50; camera.updateProjectionMatrix();
     snapCamera();
     return;
@@ -1571,10 +1596,9 @@ function updateCamera(dt) {
   {
     const p = player.pit;
     if (p?.assisted && p.stop && (p.phase === 'stop' || (!p.serviced && p.box - p.r < 16) || (p.serviced && p.r - p.box < 5))) {
-      const i = player.idx, sd = -(T.pit.boxSide ?? T.pit.side);
-      const want = m.position.clone().addScaledVector(fwd, 6.6).add(new THREE.Vector3(T.nx[i] * sd * 5.0, 2.3, -T.ny[i] * sd * 5.0));
-      if (!pitCam) { pitCam = true; camPos.copy(camera.position); camLook.copy(m.position); }
-      camPos.lerp(want, 1 - Math.exp(-dt * 3.2));
+      const yaw = player.rPsi ?? b.psi;
+      if (!pitCam) { pitCam = true; pitView.begin(m.position, yaw, -(T.pit.boxSide ?? T.pit.side), camera.position); camLook.copy(m.position); }
+      pitView.place(m.position, yaw, dt, camPos);
       camLook.lerp(m.position.clone().add(new THREE.Vector3(0, 0.55, 0)), 1 - Math.exp(-dt * 10));
       camera.position.copy(camPos); camera.up.set(0, 1, 0); camera.lookAt(camLook);
       camera.near = 0.3; camera.fov += (48 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
@@ -1696,15 +1720,17 @@ function updateCamera(dt) {
       const score = Math.abs(di + 25);
       if (score < bd) { bd = score; best = s; }
     }
+    const inLane = pitRoadCamera?.(player), close = streetCamera || inLane;
+    if (inLane) best = inLane;
     if (best !== tvSpot) { tvSpot = best; lastCamDist = null; } // (a cut to the next camera is not the car moving: no Doppler jump)
     camera.position.copy(best.p);
     // From a pole inside the fence even a few metres of tracking lag
     // can put the whole car out of frame at the closest pass.
-    camLook.lerp(m.position.clone().add(new THREE.Vector3(0, 0.6, 0)), streetCamera ? 1 : 1 - Math.exp(-dt * 12));
+    camLook.lerp(m.position.clone().add(new THREE.Vector3(0, 0.6, 0)), close ? 1 : 1 - Math.exp(-dt * 12));
     camera.lookAt(camLook);
     const dist = best.p.distanceTo(m.position);
-    fov = clamp(2 * Math.atan(14 / dist) * 57.3, 6, streetCamera ? 72 : 55);
-    if (streetCamera) camera.fov = fov;
+    fov = clamp(2 * Math.atan(14 / dist) * 57.3, 6, close ? 72 : 55);
+    if (close) camera.fov = fov;
   }
   // vibration: kerbs, anti-cut sausage jolts and impacts (smooth, decaying), plus a whisper at very high speed
   const maxKBump = Math.max((player.surfF?.kerb ? player.surfF.bump : 0), (player.surfR?.kerb ? player.surfR.bump : 0));
@@ -1808,6 +1834,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  nextFrame();
   window.__fps = (window.__fps || 60) * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
   if (tutorial.isOpen) { tutorial.keys(pressed); pressed.clear(); }
   if (!running || inAd) { pressed.clear(); padFlash = false; return; }
@@ -2453,7 +2480,7 @@ if (FXQ.get('bench')) {
     clearInterval(wait);
     const n = parseInt(FXQ.get('bench')) || 40, gl = renderer.getContext(), px = new Uint8Array(4), info = renderer.info;
     const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    const full = () => { sunShadows?.update(frameNo++); updatePost(performance.now()); composer.render(); };
+    const full = () => { nextFrame(); sunShadows?.update(frameNo++); updatePost(performance.now()); composer.render(); };
     const run = (what = full) => { drain(); const t0 = performance.now(); for (let i = 0; i < n; i++) { what(); drain(); } return (performance.now() - t0) / n; };
     // each variant is the same frame with one thing switched off; the best of four rounds is kept (other programs use the GPU too)
     const r0 = world.sun.shadow.radius;
@@ -2482,7 +2509,7 @@ if (FXQ.get('bench')) {
     // CPU share: the same frames submitted back to back without waiting for the GPU
     drain(); let cpu = performance.now(); for (let i = 0; i < n; i++) full(); cpu = (performance.now() - cpu) / n; drain();
     let sim = performance.now(); for (let i = 0; i < 120; i++) race.update(1 / 120, {}); sim = (performance.now() - sim) / 60; // two sim steps per displayed frame
-    info.autoReset = false; info.reset(); full(); const calls = info.render.calls, tris = info.render.triangles; info.autoReset = true;
+    info.autoReset = false; info.reset(); culled.triangles = 0; full(); const calls = info.render.calls, tris = info.render.triangles - culled.triangles; info.autoReset = true;
     const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
     console.log(`BENCH q=${settings.quality} fx=${FXQ.get("fx") || "-"} track=${settings.track} wx=${race.sky} canvas=${sz.x}x${sz.y} scale=${dyn.scale} calls=${calls} tris=${tris} ` + Object.entries(best).map(([k, v]) => `${k}=${v.toFixed(2)}ms`).join(' ') + ` cpu=${cpu.toFixed(2)}ms sim=${sim.toFixed(2)}ms` + probeNote);
     window.__benchDone = true;

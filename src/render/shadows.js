@@ -24,6 +24,9 @@ const disc = (n) => Array.from({ length: n }, (_, i) => {
 }).join(', ');
 
 const PCSS = /* glsl */`
+	// false where the surface faces away from the sun: its light is multiplied by zero there whatever
+	// the shadow map says, so the filter is skipped (after the derivatives, which every pixel must take)
+	bool apxLit = true;
 	const vec2 apxDisc[${TAPS}] = vec2[${TAPS}](${disc(TAPS)});
 	const vec2 apxDiscS[${SEARCH}] = vec2[${SEARCH}](${disc(SEARCH)});
 	const vec2 apxDiscF[${FAR_TAPS}] = vec2[${FAR_TAPS}](${disc(FAR_TAPS)});
@@ -96,6 +99,9 @@ const PCSS = /* glsl */`
 		vec3 sc = shadowCoord.xyz / shadowCoord.w;
 		sc.z += shadowBias;
 		vec2 slope = apxSlope( sc );
+		#ifndef APX_NOSKIP
+		if ( ! apxLit ) return 0.0;
+		#endif
 		float fade = apxEdge( sc ); // the map ends: fade to lit instead of a hard line across the ground
 		if ( fade >= 1.0 || sc.z > 1.0 ) return 1.0;
 		return mix( 1.0, mix( apxSoftShadow( shadowMap, shadowMapSize, - shadowRadius, sc, slope ), 1.0, fade ), shadowIntensity );
@@ -107,6 +113,9 @@ const PCSS = /* glsl */`
 		vec3 a = c0.xyz / c0.w; a.z += s0.shadowBias;
 		vec3 b = c1.xyz / c1.w; b.z += s1.shadowBias;
 		vec2 slopeA = apxSlope( a );
+		#ifndef APX_NOSKIP
+		if ( ! apxLit ) return 0.0;
+		#endif
 		float t = a.z > 1.0 ? 1.0 : apxEdge( a );
 		float near = 1.0, far = 1.0;
 		if ( t < 1.0 ) near = apxSoftShadow( directionalShadowMap[ 0 ], s0.shadowMapSize, - s0.shadowRadius, a, slopeA );
@@ -138,7 +147,12 @@ export function installSoftShadows() {
   let loop = a >= 0 && b > a ? C.lights_fragment_begin.slice(a, b) : '';
   const m = loop.match(line);
   if (!m || !loop.includes(re)) { console.warn('shadows: unexpected three.js light loop, cascades not installed'); return; }
-  loop = loop.replace(line, `#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1
+  loop = loop.replace(line, `
+		apxLit = ! ( dot( geometryNormal, directLight.direction ) <= 0.0 );
+		#ifdef USE_CLEARCOAT
+			apxLit = apxLit || ! ( dot( geometryClearcoatNormal, directLight.direction ) <= 0.0 );
+		#endif
+		#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1
 		if ( directionalLightShadow.shadowRadius < 0.0 && directionalLightShadows[ 1 ].shadowRadius < 0.0 ) {
 			directLight.color *= ( directLight.visible && receiveShadow ) ? apxSunShadow( vDirectionalShadowCoord[ 0 ], vDirectionalShadowCoord[ 1 ] ) : 1.0;
 		} else {
@@ -151,7 +165,8 @@ export function installSoftShadows() {
 		#endif
 `).replace(re, `if ( directLight.color.r + directLight.color.g + directLight.color.b > 0.0 ) {
 			${re}
-		}`);
+		}
+		apxLit = true;`);
   C.lights_fragment_begin = C.lights_fragment_begin.slice(0, a) + loop + C.lights_fragment_begin.slice(b);
 }
 installSoftShadows();

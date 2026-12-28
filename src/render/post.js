@@ -79,6 +79,8 @@ function buildAO(scene, camera, depth, opt) {
     .replace('ao = pow(ao, scale);', `ao = pow(ao, scale); ao = mix(ao, 1., smoothstep(90., 240., -viewPos.z));
       float apxCs = 0.0;
       if (contact > 0.0 && -viewPos.z < 70.0) apxCs = apxContact(viewPos, viewNormal, noiseTexel.b) * contact * (1.0 - smoothstep(45.0, 70.0, -viewPos.z)) * smoothstep(0.0, 0.25, dot(viewNormal, sunView));`)
+    // (past 240 m the line above makes the answer exactly 1: do not work it out first)
+    .replace('vec3 viewNormal = getViewNormal(vUv);', 'vec3 viewNormal = getViewNormal(vUv); if (-viewPos.z >= 240.0) { gl_FragColor = vec4(1.0, 1.0, 0.0, -viewPos.z); return; }')
     .replace('gl_FragColor = FRAGMENT_OUTPUT;', 'gl_FragColor = vec4(ao, 1.0 - apxCs, 0.0, -viewPos.z);');
   gm.needsUpdate = true;
   // The stock Poisson denoiser rebuilds normals from depth for every tap (~80 fetches a pixel).
