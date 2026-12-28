@@ -16,7 +16,7 @@ export const scenes = {
   meadow:       { landmark: 'Turn 2' },
 };
 
-export const circuitPhoto = (id, thumbnail = false) => `./assets/menu/${id}${thumbnail ? '-2' : ''}.webp?v=79`;
+export const circuitPhoto = (id, thumbnail = false) => `./assets/menu/${id}${thumbnail ? '-2' : ''}.webp?v=80`;
 export const circuitLabel = ({ id, name }) => [name, scenes[id].layout].filter(Boolean).join(' · ');
 
 // The photo tour has its own cursor. Only an explicit click can change the

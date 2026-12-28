@@ -203,15 +203,17 @@ export function buildSanternoShoulders(root, T, side, mats) {
     const limit = a.map((v, i) => Math.max(v, Math.min(w[i] + 2.5, b[i])));
     return [[a, limit], [limit, b]];
   };
-  // Use the same straightened fence rows for paved escape roads and
-  // gravel traps. The first vertex of each row is at the camber break.
-  const fitFan = g => {
+  // The outer strip follows the same rows as the tyre contact mesh.
+  const fitFan = (g, vScale = T.ds) => {
     const { position, uv } = g.attributes;
     for (let k = 0; k < uv.count; k++) {
-      const row = e.fan[uv.getY(k) % T.N];
+      const i = Math.round(uv.getY(k) * vScale / T.ds) % T.N, row = e.fan[i];
       if (!row) continue;
       const p = row[k % (trapCols + 1)];
       position.setXYZ(k, p.x, p.h - .002, -p.y);
+      // The mowing stripes use lateral metres. The normal can intersect
+      // the fence far beyond the end of the actual grass triangle.
+      if (e.fanSurface === 'grass') uv.setX(k, Math.hypot(p.x - T.x[i], p.y - T.y[i]) / 20);
     }
   };
   const P = T.pit;
@@ -253,7 +255,12 @@ export function buildSanternoShoulders(root, T, side, mats) {
   }
 
   for (const [a, b] of split(gravel, wall)) {
-    const grass = strip(a, b, { cols: 2, uScale: side / 20, vScale: 12, y: () => -0.002 });
+    const fan = b === wall && e.fanSurface === 'grass';
+    const grass = strip(a, b, { cols: fan ? trapCols : 2, uScale: side / 20, vScale: 12, y: () => -0.002 });
+    if (fan) {
+      fitFan(grass, 12);
+      grass.computeVertexNormals();
+    }
     add(root, grass, mats.verge);
   }
 }

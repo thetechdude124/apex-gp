@@ -3,7 +3,7 @@
 // by adding width along a track normal, especially at the Nouvelle Chicane.
 // Endpoints snap to the regular barrier. A fourth value denotes a padded
 // face from that control to the next. Heights and offsets are estimates.
-import { initEscapeContact } from './escapeContact.js';
+import { initEscapeContact } from '../escapeContact.js';
 
 const junctions = [
   // Sainte Dévote, up the ravine towards the chapel. The angled return
@@ -102,5 +102,5 @@ export function buildEscapes(T) {
     if (side < 0) vertices.reverse();
     return { turn, side, start, end, points, vertices, triangles: triangulate(vertices) };
   });
-  initEscapeContact(T);
+  initEscapeContact(T, T.escapes);
 }

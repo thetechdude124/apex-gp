@@ -7,7 +7,8 @@ function barrier(T, { points, side, start, end }, margin) {
   };
   const path = [];
   for (let i = start - margin; i < start; i++) path.push(wall(i));
-  path.push(...points);
+  if (points) path.push(...points);
+  else for (let i = start; i <= end; i++) path.push(wall(i));
   for (let i = end + 1; i <= end + margin; i++) path.push(wall(i));
   const rails = [];
   for (let i = 1; i < path.length; i++) {
@@ -57,9 +58,9 @@ function barrier(T, { points, side, start, end }, margin) {
   return { side, contact };
 }
 
-// Precompute the barycentric transform and the gradient of each paved
+// Precompute the barycentric transform and the gradient of each runoff
 // triangle so car height and slope follow the same surface as the renderer.
-function pavement({ vertices, triangles }) {
+function surfaceFaces({ vertices, triangles }) {
   // Along the straight continuation of the Nouvelle Chicane the nearest
   // point on the racing surface jumps by nearly 40 m between the two apexes.
   // Extend the road stations on the seam across each face instead. The far
@@ -85,16 +86,16 @@ function pavement({ vertices, triangles }) {
   });
 }
 
-export function initEscapeContact(T) {
-  const zones = new Array(T.N);
+export function initEscapeContact(T, escapes) {
+  const zones = { 1: new Array(T.N), [-1]: new Array(T.N) };
   const margin = Math.ceil(8 / T.ds);
-  for (const bay of T.escapes) {
-    const zone = { barrier: barrier(T, bay, 2 * margin), faces: pavement(bay) };
-    for (let i = bay.start - margin; i <= bay.end + margin; i++) zones[i] = zone;
+  for (const bay of escapes) {
+    const zone = { barrier: barrier(T, bay, 2 * margin), faces: bay.triangles ? surfaceFaces(bay) : [] };
+    zones[bay.side].fill(zone, bay.start - margin, bay.end + margin + 1);
   }
   T.projectRunoff = (pr, body) => {
-    const zone = zones[pr.i];
-    if (!zone || pr.d * zone.barrier.side <= 0) return;
+    const zone = zones[pr.d > 0 ? 1 : -1][pr.i];
+    if (!zone || !pr.d) return;
     pr.barrier = zone.barrier;
     if (Math.abs(pr.d) < T.halfWidth[pr.i] - .5) return;
     for (const f of zone.faces) {
@@ -105,6 +106,7 @@ export function initEscapeContact(T) {
       const i = Math.floor(index), frac = index - i;
       const mix = a => a[i] + frac * (a[i + 1] - a[i]);
       pr.i = i; pr.f = frac; pr.s = index * T.ds;
+      pr.h = mix(T.h); pr.wallL = mix(T.wallL); pr.wallR = mix(T.wallR);
       pr.tx = mix(T.tx); pr.ty = mix(T.ty); pr.nx = -pr.ty; pr.ny = pr.tx;
       pr.d = zone.barrier.side * Math.hypot(body.X - mix(T.x), body.Y - mix(T.y));
       pr.runoffH = f.a.h + dx * f.gx + dy * f.gy;

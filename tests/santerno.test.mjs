@@ -230,3 +230,27 @@ test('Tamburello and Turn 5 support the car on the gravel where centreline offse
     }
   }
 });
+
+test('missing T14 crosses the grass and gravel smoothly before rejoining beyond T15', t => {
+  t.mock.method(Math, 'random', () => .5);
+  for (const weather of ['dry', 'wet']) {
+    const race = new Race(T, { mode: 'trial', weather, grid: grid('formA') });
+    const e = race.player, S = race.surf;
+    race.start();
+    race.place(e, 3342, 0, 44);
+    const surfaces = new Set();
+    for (let k = 0; k < 3 / SUBSTEP && e.s < 3470; k++) {
+      const { s, h } = e;
+      race.substep(SUBSTEP, { ...idle, throttle: .35 });
+      assert.ok(Math.abs(e.s - s) < 1 && Math.abs(e.h - h) < .025, 'jump at ' + s);
+      if (e.body.X > 45 && e.body.X < 62) assert.equal(race.surfaceAt(e.idx, e.d, e.frac), S.grass);
+      surfaces.add(race.surfaceAt(e.idx, e.d, e.frac));
+    }
+    assert.ok(surfaces.has(S.gravel) && surfaces.has(S.runoff));
+    assert.ok(e.s >= 3470 && Math.abs(e.d) < T.halfWidth[e.idx]);
+    assert.equal(e.impact, 0);
+    assert.equal(e.lapValid, false);
+    assert.equal(race.surfaceAt(at(3390), -15), S.runoff);
+    assert.equal(race.surfaceAt(at(3410), -15), S.gravel);
+  }
+});

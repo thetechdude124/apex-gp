@@ -1,4 +1,5 @@
 import { lineFromOffsets } from './trackgen.js';
+import { initEscapeContact } from './escapeContact.js';
 
 // Sections read outwards from the white line. Distances in metres, heights
 // in mm. Each column is [offset, trough, crest]. Paint follows the casting:
@@ -50,12 +51,13 @@ const left = [
   [2400, 26, 0.6], [2470, 13, 0.5], [2600, 11, 0.4], [2690, 11.8, 1.2],
   [2734, 22, 3.6, 0.94, 3.6], [2770, 38, 4.1, 0.98, 4.1], [2820, 41, 5.5, 0.98, 5.5],
   [2852, 54, 8.7, 0.97, 8.7], [2880, 47, 7.8, 0.97, 7.8], [2920, 34, 2.6, 0.97, 2.6],
-  [2980, 18, 1.2, 0.94, 1.2], [3000, 13, 0.3], [3160, 11, 0.3], [3310, 12, 1.4],
-  // Hold the inside fence close through the second apex. Opening it
-  // mid-turn sends the outgoing posts back through the approach fence.
-  [3358, 31, 15, 0, 2], [3374, 10.5, 5, 0, 4], [3380, 9.5, 4, 0, 4],
-  [3390, 9.5, 3.6, 0, 3.6], [3404, 9.5, 4, 0, 4], [3420, 14, 4.2, 0, 4.2],
-  [3460, 23, 0.6], [3580, 13, 0.35], [3750, 12, 0.4],
+  [2980, 18, 1.2, 0.94, 1.2], [3000, 13, 0.3], [3160, 11, 0.3], [3310, 14, 1.2],
+  // Variante Alta: grass straight ahead at T14, then a transverse gravel
+  // strip and the paved return on the left of the downhill straight.
+  [3340, 14, 1.2], [3352, 19, 2.5, 0, 2.5], [3406, 46, 2.5, 0, 2.5],
+  [3420, 42, 0.5], [3421, 41, 0.5, 0.8], [3430, 38, 0.5, 0.82],
+  [3431, 37, 0.5], [3433, 36, 24], [3441, 34, 22], [3443, 33, 0.5],
+  [3470, 26, 0.5], [3530, 14, 0.35], [3580, 13, 0.35], [3750, 12, 0.4],
   [3925, 13, 1.3], [3990, 16, 1.1, 0.91], [4050, 36, 0.7, 0.96],
   [4106, 27, 0.6, 0.86], [4126, 19, 1.8, 0, 1.8], [4150, 15, 3.8, 0, 3.8],
   [4205, 34, 0.5], [4260, 14, 4, 0, 4], [4288, 12, 4, 0, 4],
@@ -79,9 +81,11 @@ const right = [
   [2380, 51, 2.4, 0.95], [2435, 35, 2.5, 0.96], [2494, 17, 1.3, 0.92, 1.3],
   [2520, 15, 0.7], [2650, 15, 0.4], [2740, 10.7, 1.7], [2800, 12, 0.35],
   [2840, 11, 3.6, 0, 3.6], [2865, 12, 3.6, 0, 3.6], [2915, 17, 0.45],
-  [2990, 20, 1.4], [3100, 14, 0.35], [3250, 13, 0.3], [3358, 10.8, 3.7, 0, 3.7],
-  [3370, 13, 4, 0, 4], [3390, 29, 6, 0, 6], [3408, 20, 2.4, 0.96],
-  [3488, 20, 2.4, 0.97], [3500, 20, 10, 0.85, 10], [3560, 17, 10, 0, 10],
+  [2990, 20, 1.4], [3100, 14, 0.35], [3250, 13, 0.3], [3338, 11, 0.4],
+  // The green apron wraps around T15 and meets the gravel at track-out.
+  [3358, 11.5, 2.5, 0, 2.5], [3370, 13, 3, 0, 3], [3382, 24, 14, 0, 14],
+  [3390, 27, 20, 0, 20], [3396, 17, 16, 1, 16], [3397, 17, 2.4, 0.98],
+  [3480, 18, 2.4, 0.98], [3481, 18, 13, 1, 13], [3560, 17, 10, 0, 10],
   [3615, 16, 0.45], [3760, 13, 0.4], [3890, 12, 0.35], [4000, 14, 1.4],
   [4105, 16, 1.4], [4128, 25, 0.5, 0.94], [4150, 69, 0.65, 0.94],
   [4184, 64, 2.5, 0.94], [4220, 43, 2.4, 0.94], [4254, 22, 1.3, 0.8],
@@ -203,6 +207,35 @@ export function finishRoad(T) {
   finishShoulders(T, profiles);
   straightenTrap(T, 706, 818);
   straightenTrap(T, 1372, 1484);
+  varianteAlta(T);
+}
+
+function varianteAlta(T) {
+  // The left fence continues along the approach, well beyond the centre
+  // of T15. Give the outside of T14 more fence length so the rows clear
+  // the first bend before fanning back around the second kerb.
+  const { start, end } = straightenTrap(T, 3330, 3420, 1, 'grass', t => t + .75 * t * (1 - t));
+  const rows = T.edges[1].fan.slice(start, end + 1);
+  // Carry the lap station across each grass triangle. A car going straight
+  // on can otherwise jump between apexes and miss the gravel altogether.
+  const vertices = [], triangles = [];
+  rows.forEach((row, r) => {
+    for (const p of row) vertices.push({ ...p, i: start + r });
+    if (!r) return;
+    for (let k = 0; k < trapCols; k++) {
+      const a = (r - 1) * row.length + k, b = a + row.length;
+      triangles.push([a, a + 1, b], [a + 1, b + 1, b]);
+    }
+  });
+  // Keep the collision polyline through the long diagonal return, until
+  // the left barrier runs parallel to the road again.
+  const exit = Math.round(3530 / T.ds);
+  const points = rows.map(row => row.at(-1));
+  for (let i = end + 1; i <= exit; i++) points.push(T.pit.pos(i * T.ds, T.wallL[i]));
+  initEscapeContact(T, [
+    { start, end: exit, side: 1, points, vertices, triangles },
+    { start, end, side: -1 },
+  ]);
 }
 
 export function finishShoulders(T, profiles) {
@@ -261,10 +294,10 @@ function kerbSlope(T, i, f, d, height) {
 
 export const trapCols = 3;
 
-// Through a chicane the escape road or gravel can extend well beyond the
-// centre of curvature. Intersect each normal with the straight outer fence
-// for collision, but join the lip to that fence in order for the mesh.
-export function straightenTrap(T, start, end, side = -1, surface = 'gravel') {
+// Runoff can extend well beyond the centre of curvature. Intersect each
+// normal with the straight fence for the lateral offsets, but join the
+// lip to that fence in order for the mesh.
+export function straightenTrap(T, start, end, side = -1, surface = 'gravel', spacing = t => t) {
   const edge = T.edges[side];
   const paved = surface === 'paved';
   const a = Math.round(start / T.ds), b = Math.round(end / T.ds);
@@ -275,9 +308,10 @@ export function straightenTrap(T, start, end, side = -1, surface = 'gravel') {
   edge.shiftX ??= new Float32Array(T.N);
   edge.shiftY ??= new Float32Array(T.N);
   for (let i = a; i <= b; i++) {
-    const t = (i - a) / (b - a);
+    const t = spacing((i - a) / (b - a));
     const d = -side * ((T.x[i] - A.x) * dy - (T.y[i] - A.y) * dx) / (T.nx[i] * dy - T.ny[i] * dx);
-    edge.wall[i] = edge.gravel[i] = d;
+    edge.wall[i] = d;
+    if (surface !== 'grass') edge.gravel[i] = d;
     edge.shiftX[i] = A.x + dx * t - T.x[i] - side * d * T.nx[i];
     edge.shiftY[i] = A.y + dy * t - T.y[i] - side * d * T.ny[i];
     if (paved) edge.paved[i] = d;
@@ -291,12 +325,14 @@ export function straightenTrap(T, start, end, side = -1, surface = 'gravel') {
       h,
     }));
   }
+  return { start: a, end: b };
 }
 
 // Past the camber break the verges are level across the road. Deep in
-// the two fans, station is ambiguous. Locate the car in world space in
+// a fan, station is ambiguous. Locate the car in world space in
 // the exact triangles used by ribbon(), including its choice of diagonal.
 function runoffPose(T, e) {
+  if (e.pr.runoffH != null) return; // already projected onto the grass at Variante Alta
   e.camber = 0;
   const { fan } = T.edges[Math.sign(e.d)];
   if (!fan?.[e.idx]) {
