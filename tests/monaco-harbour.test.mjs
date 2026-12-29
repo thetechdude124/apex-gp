@@ -40,10 +40,9 @@ test('Port Hercule berths keep the hulls afloat and off the quays', () => {
     const pos = mesh.geometry.attributes.position;
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m);
-      // Test the actual submerged sections, including the pointed bows.
+      // Include the overhanging bows and swim platforms as well as the keel.
       let keel = 0;
       for (let k = 0; k < pos.count; k++) {
-        if (pos.getY(k) >= 0) continue;
         p.fromBufferAttribute(pos, k).applyMatrix4(m);
         keel = Math.min(keel, p.y);
         assert.ok(afloat(p.x, -p.z), 'grounding at ' + [p.x, -p.z]);
@@ -53,6 +52,48 @@ test('Port Hercule berths keep the hulls afloat and off the quays', () => {
     }
   }
   assert.ok(count > 150);
+});
+
+test('Motor yachts vary in size along the race quay and keep a low profile', () => {
+  const m = new THREE.Matrix4(), scale = new THREE.Vector3();
+  const lengths = [];
+  for (const mesh of root.children.filter(o => o.isInstancedMesh && o.name.endsWith('motor yacht'))) {
+    mesh.geometry.computeBoundingBox();
+    const { max } = mesh.geometry.boundingBox; // Stern at x = 0, sea level at y = 0.
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      scale.setFromMatrixScale(m);
+      const length = max.x * scale.x, height = max.y * scale.y;
+      assert.ok(height < length / 3, `Top-heavy yacht: ${height} m high at ${length} m long`);
+      const { x, z } = new THREE.Vector3().setFromMatrixPosition(m);
+      if (x > 200 && x < 400 && -z > 740) lengths.push(length);
+    }
+  }
+  assert.ok(Math.min(...lengths) < 25 && Math.max(...lengths) > 50);
+});
+
+test('Neighbouring boats have separate berths, including at the bend by Tabac', () => {
+  const boats = [], m = new THREE.Matrix4();
+  for (const mesh of root.children.filter(o => o.isInstancedMesh)) {
+    mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox;
+    const size = bounds.getSize(new THREE.Vector3());
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      const center = bounds.getCenter(new THREE.Vector3()).applyMatrix4(m);
+      const along = new THREE.Vector3().setFromMatrixColumn(m, 0).multiplyScalar(size.x / 2);
+      const across = new THREE.Vector3().setFromMatrixColumn(m, 2).multiplyScalar(size.z / 2);
+      // The two oriented footprints must separate on at least one boat's axes.
+      const radius = axis => Math.abs(along.dot(axis)) + Math.abs(across.dot(axis));
+      for (const other of boats) {
+        const delta = center.clone().sub(other.center);
+        const clear = [along, across, other.along, other.across].some(axis =>
+          Math.abs(delta.dot(axis)) > radius(axis) + other.radius(axis));
+        assert.ok(clear, 'Overlapping berths at ' + [center.x, -center.z]);
+      }
+      boats.push({ center, along, across, radius });
+    }
+  }
 });
 
 test('Quays, pool and viewing platforms leave the road and pit fast lane clear', () => {
