@@ -67,7 +67,6 @@
   #menu .tcard { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; padding: 0 0 4px; background: none; border: 0; }
   .tcard img { width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; border-radius: 4px; background: #242833; }
   .tcard span { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: clamp(15px, 1.15vw, 19px); line-height: 1.06; font-weight: 700; text-align: center; text-wrap: balance; }
-  .tcard .layoutName { font: 500 13px/1.1 Barlow, sans-serif; color: var(--quiet); margin-top: -4px; }
   .tcard small { position: absolute; top: 3px; right: 3px; color: #ffda60; background: #07080be8; padding: 2px 5px; font-size: 11px; font-weight: 700; border-radius: 3px; }
   .tcard:hover img { outline: 2px solid #fff; }
   #menu .tcard.sel img { outline: 3px solid var(--accent); }
@@ -97,6 +96,24 @@
   #teamDots button:hover { box-shadow: inset 0 0 0 2px #fff; }
   #teamDots button.on { box-shadow: 0 0 0 2px var(--field), 0 0 0 4px #fff; }
   #trialHint { margin-top: 14px; }
+  #rivals { display: grid; grid-template-columns: 74px 1fr; column-gap: 18px; align-items: center; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.24); }
+  #rivals[hidden] { display: none; }
+  .face { display: block; } .face svg { display: block; width: 100%; overflow: visible; }
+  #rivals .face { grid-row: 1 / 3; }
+  .rivalsHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 650; }
+  .rivalsHead b { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 27px; line-height: 1; font-weight: 700; text-transform: uppercase; }
+  #rivals small { font-size: 14px; color: var(--quiet); }
+  .heat { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 26px; margin: 2px 0; background: none; cursor: pointer; }
+  .heat::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(var(--mood, #fff) 0 0) 0 / calc(12px + (100% - 24px) * var(--at, 0)) 100% no-repeat #ffffff3d; }
+  .heat::-moz-range-track { height: 6px; border-radius: 3px; background: #ffffff3d; }
+  .heat::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--mood, #fff); }
+  .heat::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 5px #0009; }
+  .heat::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 5px #0009; }
+  .gauge { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; }
+  .gauge i { width: 4px; border-radius: 1px; background: #ffffff45; } .gauge i.on { background: var(--heat); }
+  .gauge i:nth-child(1) { height: 36%; } .gauge i:nth-child(2) { height: 52%; } .gauge i:nth-child(3) { height: 68%; } .gauge i:nth-child(4) { height: 84%; } .gauge i:nth-child(5) { height: 100%; }
+  .tcard .gauge { position: absolute; top: 4px; left: 4px; padding: 4px 5px; box-sizing: content-box; background: #07080be8; border-radius: 3px; }
+  .tinfo .gauge { height: 17px; margin: 0 5px 0 1px; vertical-align: -2px; } .tinfo .gauge i { width: 5px; }
   #setupBtn { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; margin-top: 14px; padding: 12px 0; background: none; border: 0; border-top: 1px solid rgba(255,255,255,.24); text-align: left; font-size: 15px; }
   #goSub { font-weight: 550; line-height: 1.35; }
   #setupBtn b { flex: none; font-weight: 750; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
@@ -132,7 +149,7 @@
   @media (max-height: 800px) and (min-width: 861px) {
     .photo { padding-top: 16px; } .garage { padding-top: 14px; padding-bottom: 16px; }
     .tinfo { padding-block: 14px; } .tinfo h2 { font-size: clamp(38px, 3.7vw, 54px); }
-    #setupBtn { margin-top: 10px; } #menu #go { padding: 12px 20px; font-size: 28px; }
+    #setupBtn { margin-top: 8px; padding-block: 9px; } #rivals { grid-template-columns: 58px 1fr; padding-top: 8px; } .teamRow { margin: 6px 0 10px; } .carRow { margin-bottom: 10px; padding-bottom: 10px; } #menu #go { padding: 12px 20px; font-size: 28px; }
     .tracks { padding-block: 12px 4px; }
   }
   @media (max-width: 860px) {
@@ -524,6 +541,7 @@
   .lcard select, .lcard input[type=text], .lcard input[type=number] { background: #1a1d26; color: #fff; border: 1px solid #2a2e3a; border-radius: 6px; padding: 8px 9px; font-size: 14px; }
   .lcard select:disabled, .lcard input:disabled { opacity: 0.75; color: #c4c8d0; }
   .lcard input[type=range] { accent-color: #2b8cff; }
+  .lSkill { display: flex; align-items: center; gap: 8px; } .lSkill .face { width: 34px; }
   .lme { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid #1d2029; margin-bottom: 16px; }
   .lnote { color: #c4c8d0; font-size: 14px; line-height: 1.5; margin: 0 0 16px; }
   .lbig { background: #2b8cff; color: #fff; border: 0; border-radius: 8px; padding: 15px 22px; font-size: 19px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; } .lbig:hover { filter: brightness(1.15); } .lbig:disabled, #lJoin:disabled { opacity: 0.45; }
@@ -873,19 +891,23 @@
     <div id="trialHint" hidden>
       <label class="shareLap"><input type="checkbox" id="showGhost">Show ghost car</label>
       <label class="shareLap"><input type="checkbox" id="postLaps"><span>Share times and record ghosts publicly as <b class="publicDriver"></b></span></label></div>
+    <div id="rivals">
+      <span class="face" id="diffFace"></span>
+      <label><span class="rivalsHead"><span>Rivals</span><b id="diffv"></b></span>
+        <input type="range" class="heat" id="diff" min="0" max="120" value="30" aria-label="Rival difficulty"></label>
+      <small id="diffNote"></small>
+    </div>
     <button id="setupBtn" aria-haspopup="dialog"><span id="goSub"></span><b>Change</b></button>
     <button id="go"><span id="goText">Start race</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button>
   </section>
   <dialog id="setup" aria-labelledby="setupTitle">
     <header><h2 id="setupTitle">Race setup</h2><button id="closeSetup">Done</button></header>
     <div class="sset inline gp" id="qLaps"><span>Laps</span><div class="stepper"><button data-d="-1" aria-label="Fewer laps">−</button><b id="qLapsV">5</b><button data-d="1" aria-label="More laps">+</button></div></div>
-    <div class="sset gp" id="qDiff"><span>Rivals</span><div class="choices"><button data-v="8">Beginner</button><button data-v="30">Easy</button><button data-v="55">Medium</button><button data-v="80">Hard</button><button data-v="100">Expert</button><button data-v="120">Nightmare</button></div></div>
     <div class="sset gp" id="qGrid"><span>Starting grid</span><div class="choices"><button data-v="random">Random</button><button data-v="quali">Qualify</button><button data-v="custom">Choose</button></div>
       <label class="hidden" id="positionField" style="display:block;margin-top:8px"><select id="gridPosition" aria-label="Starting position"></select></label></div>
     <div class="sset pair"><label><span>Time of day</span><select id="time"></select></label><label><span>Weather</span><select id="weather"></select></label></div>
     <div class="sset"><label><span>Downforce</span><select id="downforce"></select></label></div>
     <details class="gp" id="setupMore"><summary>Fine tuning</summary>
-      <div class="sset"><label><span>Exact rival skill: <b id="diffv">Easy</b></span><input type="range" id="diff" min="0" max="120" value="30"></label></div>
       <div class="sset"><label><span>Rival cars</span><select id="fieldType"><option value="single">Same class as mine</option><option value="mixed">Multi-class</option></select></label><div id="rivalCounts" style="margin-top:8px" hidden></div></div>
       <div class="sset schedule" id="schedule"></div>
     </details>
@@ -1101,7 +1123,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=81');
+      await import('./src/main.js?v=82');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

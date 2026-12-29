@@ -57,7 +57,7 @@ function signShop(teams, night) {
     for (const b of [8, 110]) rect(768, y + b, 256, 10, team.color2);
     label(team.name.split(' ')[0], 896, y + 69, 52, 228, ink);
   });
-  ['INDIANAPOLIS', 'GASOLINE ALLEY'].forEach((name, i) => {
+  ['TINDERBOX', 'GARAGE ROW'].forEach((name, i) => {
     const y = (teams.length + i) * 128;
     rect(0, y, 1024, 128, '#102334');
     for (const b of [6, 116]) rect(0, y + b, 1024, 6, '#e9b440');

@@ -26,7 +26,7 @@ function atlas(teams, night) {
     rect(team?.color2 ?? '#ced2db',171,y,13,96);
     rect('#191e26',21,y+6,121,84);
     label(String(i+1).padStart(2,'0'),38,y+55,'italic 900 69px Arial',90);
-    label((team?.name ?? 'MONACO').toUpperCase(),217,y+52,'italic 800 57px Arial',600);
+    label((team?.name ?? 'COBALT').toUpperCase(),217,y+52,'italic 800 57px Arial',600);
     rect('#f8f5eb',895,y+25,80,48); rect('#c80f2e',895,y+25,80,24);
     rect('#080d1666',0,y+90,1024,6);
   }

@@ -49,10 +49,10 @@ function signage() {
   const [c, g] = cnv(1024, 512);
   g.textBaseline = 'middle'; g.textAlign = 'center';
   for (const [row, name, bg, color, font] of [
-    [0, 'M O N A C O', '#b5132b', '#fff9ef', 'bold 83px Arial'],
-    [1, 'TUNNEL LOUIS II', '#183338', '#e8eada', 'bold 77px Arial'],
+    [0, 'C O B A L T', '#b5132b', '#fff9ef', 'bold 83px Arial'],
+    [1, 'HARBOUR TUNNEL', '#183338', '#e8eada', 'bold 77px Arial'],
     [2, '‹   SORTIE   ›', '#007347', '#effffb', 'bold 90px Arial'],
-    [3, 'MONTE-CARLO', '#1e2834', '#efe1ba', '72px Georgia'],
+    [3, 'OLD TOWN', '#1e2834', '#efe1ba', '72px Georgia'],
   ]) {
     g.fillStyle = bg; g.fillRect(0, row * 128, 1024, 128);
     g.fillStyle = color; g.font = font; g.fillText(name, 512, row * 128 + 67, 804);

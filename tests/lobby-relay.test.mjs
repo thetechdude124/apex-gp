@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 
 // just enough of a page for the lobby to draw itself
 const els = new Map();
-const mkEl = () => ({ style: {}, dataset: {}, options: [], children: [], value: '', textContent: '', className: '', disabled: false, hidden: false,
+const mkEl = () => ({ style: { setProperty() {} }, setAttribute() {}, dataset: {}, options: [], children: [], value: '', textContent: '', className: '', disabled: false, hidden: false,
   classList: { add() {}, remove() {}, contains() { return false; } }, addEventListener() {}, append() {}, appendChild() {}, click() { this.onclick?.(); },
   querySelector(sel) { if (!els.has(sel)) els.set(sel, mkEl()); return els.get(sel); }, querySelectorAll() { return [mkEl(), mkEl()]; } });
 const root = mkEl();
+globalThis.matchMedia = () => ({ matches: true }); // no animation frames here
 globalThis.document = { getElementById: (id) => (id === 'lobby' ? root : null), createElement: mkEl, activeElement: null };
 globalThis.sessionStorage = { getItem: () => null, setItem() {} };
 globalThis.fetch = async () => { throw new Error('offline'); };

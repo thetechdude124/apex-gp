@@ -58,7 +58,8 @@ import { OnlineTrial, ghostFrames } from './net/leaderboard.js';
 import { TrialGarage } from './trialGarage.js';
 import { TEAMS, customTeam } from './teams.js';
 import { InputFilter } from './inputfilter.js';
-import { aiParams, diffName, NIGHTMARE, NIGHTMARE_FROM } from './sim/difficulty.js';
+import { aiParams } from './sim/difficulty.js';
+import { showRivals, snapRivals, trackGauge, trackLevel } from './difficultyView.js';
 import { Net, cleanProfile } from './net/session.js';
 import { Lobby } from './lobby.js';
 import { BUILD } from './net/link.js';
@@ -479,7 +480,6 @@ function vehicleOptions(onlyClass) {
 }
 
 // the rivals' skill number in words (the number itself only means something once you have raced them)
-const diffLabel = (v) => (+v > NIGHTMARE_FROM ? diffName(v) : `${diffName(v)} · ${v}`);
 // Select direct links before drawing the cards so Quit to Menu shows the circuit just driven.
 const AUTO = new URLSearchParams(location.search);
 let buildNote = ''; // (lobby.checkBuild, asked from the menu: a newer build is out and the one reload did not get it)
@@ -566,8 +566,8 @@ function setupMenu() {
     const T = trackCache.get(def.id) || buildTrack(def, { lines: false });
     drawTrackPreview($('tiMap'), T);
     $('tiName').textContent = def.name;
-    const { layout } = scenes[def.id];
-    $('tiMeta').textContent = [layout, def.country, (T.length / 1000).toFixed(3) + ' km', trackLevel(def.id)].filter(Boolean).join(' · ');
+    $('tiMeta').textContent = [def.country, (T.length / 1000).toFixed(3) + ' km', ''].join(' · ');
+    $('tiMeta').insertAdjacentHTML('beforeend', trackGauge(def.id) + trackLevel(def.id));
     $('tiBlurb').textContent = def.blurb;
     $('practiceModes').hidden = !def.practiceKmh;
     if (def.practiceKmh) $('practiceLimit').textContent = `${def.practiceKmh} km/h max`;
@@ -587,8 +587,7 @@ function setupMenu() {
     card.className = 'tcard';
     card.dataset.id = def.id;
     card.title = circuitLabel(def) + ' · ' + trackLevel(def.id);
-    card.innerHTML = `<img width="384" height="216" src="${circuitPhoto(def.id, true)}" alt=""><span>${scene.card || def.name}</span>`;
-    if (scene.layout) card.insertAdjacentHTML('beforeend', `<span class="layoutName">${scene.short || scene.layout}</span>`);
+    card.innerHTML = `<img width="384" height="216" src="${circuitPhoto(def.id, true)}" alt="">${trackGauge(def.id)}<span>${scene.card || def.name}</span>`;
     if (def.practiceKmh) card.insertAdjacentHTML('beforeend', `<small>${trackLevel(def.id)}</small>`);
     card.onclick = () => showTrack(def);
     tracksEl.appendChild(card);
@@ -618,6 +617,7 @@ function setupMenu() {
     syncGhostVisibility();
   };
   syncGhostVisibility();
+  const showDiff = () => showRivals(+$('diff').value, { face: $('diffFace'), name: $('diffv'), note: $('diffNote'), range: $('diff') });
   for (const id of ['team', 'laps', 'diff', 'grid', 'vehicle', 'downforce', 'fieldType']) {
     const el = $(id);
     if (id === 'laps' && !prefs.get('gfxAuto')) { prefs.set('gfxAuto', 1); cfg.reset(['quality']); } // Ultra was the default: everyone starts on AUTO once
@@ -629,9 +629,9 @@ function setupMenu() {
     if (id === 'grid' && !prefs.get('qualiOff')) { prefs.set('qualiOff', 1); cfg.reset(['grid']); } // qualifying is off by default now: everyone starts without it once, and a later choice is kept
     el.value = id === 'vehicle' ? vehicleId(cfg.get(id)) : cfg.get(id);
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
-    el.addEventListener('input', () => { cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') $('diffv').textContent = diffLabel(el.value); goLabel(); });
+    el.addEventListener('input', () => { if (id === 'diff') snapRivals(el, +cfg.get('diff')); cfg.set(id, el.type === 'number' || el.type === 'range' || id === 'team' ? +el.value : el.value); if (id === 'diff') showDiff(); goLabel(); });
   }
-  $('diffv').textContent = diffLabel($('diff').value);
+  showDiff();
   // The arrows, setup dropdown and lobby all select the same race car.
   const picker = $('vehicle');
   if (AUTO.has('vehicle')) picker.value = vehicleId(AUTO.get('vehicle'));
@@ -651,16 +651,13 @@ function setupMenu() {
     return b;
   }));
   $('shuffleTeam').onclick = () => { shuffleTeam(); cfg.set('livery', 'team'); teamSel.value = cfg.get('team'); paintGarage(); };
-  // laps, starting grid and rival skill as buttons on the panel; they drive the same hidden controls
+  // laps and starting grid as buttons on the panel; they drive the same hidden controls
   const fire = (el) => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
   const showQuick = () => {
-    const d = +$('diff').value, level = d > NIGHTMARE_FROM ? NIGHTMARE : d < 15 ? 8 : d < 40 ? 30 : d < 65 ? 55 : d < 90 ? 80 : 100;
     $('qLapsV').textContent = clamp(+$('laps').value || 5, 1, 50);
-    $('qDiff').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === level));
     $('qGrid').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('grid').value));
   };
   $('qLaps').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('laps').value = clamp((+$('laps').value || 5) + +b.dataset.d, 1, 50); fire($('laps')); }));
-  $('qDiff').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('diff').value = b.dataset.v; fire($('diff')); }));
   $('qGrid').querySelectorAll('button').forEach((b) => (b.onclick = () => { $('grid').value = b.dataset.v; fire($('grid')); }));
   $('setup').addEventListener('input', showQuick); $('setup').addEventListener('change', showQuick); setTimeout(showQuick);
   picker.addEventListener('input', paintGarage);
@@ -708,9 +705,10 @@ function setupMenu() {
 // what START will do, in one line above the button
 function goLabel(rivals = rivalModels(fieldSettings()).length) {
   const { time, weather } = conditions.read(TRACKS.find((t) => t.id === selTrack)), sky = `${LABEL[time]}, ${LABEL[weather].toLowerCase()}`;
+  $('rivals').hidden = cfg.get('mode') === 'trial' || !rivals;
   if (cfg.get('mode') === 'trial') { $('goSub').textContent = `You against the clock · ${sky}`; return; }
   const n = clamp(+$('laps').value || 5, 1, 50), grid = $('grid').value;
-  const field = rivals ? `${rivals} rival${rivals === 1 ? '' : 's'}, ${diffName(+$('diff').value).toLowerCase()}` : 'No rivals';
+  const field = rivals ? `${rivals} rival${rivals === 1 ? '' : 's'}` : 'No rivals';
   const start = !rivals ? '' : grid === 'quali' ? 'Qualifying, then ' : grid === 'custom' ? `From P${$('gridPosition').value || cfg.get('gridPosition')}, ` : '';
   $('goSub').textContent = `${start}${n} lap${n === 1 ? '' : 's'} · ${field} · ${sky}`;
 }
@@ -721,13 +719,6 @@ function driverProfile() {
   const last = name.split(/\s+/).pop().replace(/[^A-Za-zÀ-ÿ]/g, '');
   return { name, short: (last || name).slice(0, 3).toUpperCase() };
 }
-
-// How hard each circuit is to learn and to keep a car on: a guide for picking where to start.
-// Beginner: guided practice or a short race with a speed cap.
-// Novice: wide, few corners, room for error. Amateur: more corners and some blind or technical ones.
-// Hard: long, fast, narrow or unforgiving.
-const TRACK_LEVEL = { meadow: 'Beginner', vallmar: 'Novice', styria: 'Novice', dunes: 'Amateur', valles: 'Amateur', hallberg: 'Amateur', aerodrome: 'Hard', santerno: 'Hard', ardennes: 'Hard', monza: 'Amateur', daytona: 'Hard', indianapolis: 'Amateur', monaco: 'Hard' };
-const trackLevel = (id) => TRACK_LEVEL[id] || 'Amateur';
 
 // the credits line on the menu, and the key chips shown while driving (always the current bindings)
 function renderHelp() {
@@ -741,8 +732,8 @@ function renderHelp() {
     $('showroom').hidden = true;
   }
   $('helpkeys').innerHTML = 'Teams and drivers are fictional. Engineer voice: Kokoro (Apache 2.0). Rendering: three.js (MIT). Circuit data includes the TUMFTM racetrack database (LGPL-3.0).'
-    + (platform.active ? ' Daytona and Monaco map data © OpenStreetMap contributors (ODbL 1.0).'
-      : ' Daytona and Monaco map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors (ODbL 1.0)</a>.')
+    + (platform.active ? ' Pelican Banks and Cobalt Harbour map data © OpenStreetMap contributors (ODbL 1.0).'
+      : ' Pelican Banks and Cobalt Harbour map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors (ODbL 1.0)</a>.')
     // (on a games site the page may not open other pages, and the licence file is not part of that upload)
     + (platform.active ? '' : ' <a href="./NOTICE.md" target="_blank" rel="noopener" style="color:inherit">All credits and licences</a> · <a href="./sound/" style="color:inherit">Engine lab</a>')
     + (buildNote ? `<br><b>${esc(buildNote)}</b>` : '');

@@ -211,8 +211,8 @@ const elevMetres = [
 ];
 
 export const monaco = {
-  id: 'monaco', name: 'Circuit de Monaco', country: 'Monte Carlo, Monaco',
-  blurb: 'A 3.337 km street lap above Port Hercule. Climb to Casino Square, wind down through the hairpin and brake for the chicane as you leave the tunnel.',
+  id: 'monaco', name: 'Cobalt Harbour', country: 'Riviera street circuit',
+  blurb: 'A 3.337 km street lap above the marina. Climb to the casino, wind down through the hairpin and brake for the chicane as you leave the tunnel.',
   path, width: 10, smooth: 20, elevMetres, elevSmooth: 26,
   kerbZones, camber, shapeRoad, pitSpec,
   finishRoad(T) { finishRoad(T); finishPit(T); },

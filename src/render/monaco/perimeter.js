@@ -85,7 +85,7 @@ function cushions() {
 // One atlas for the race-week hoardings and bridges. Keep the lettering
 // within a gutter so a whole number of panels fits even the short returns.
 const campaigns = [
-  ['MONACO', '#aa0020', '#ffffff', 'bold 96px Georgia, serif'],
+  ['COBALT', '#aa0020', '#ffffff', 'bold 96px Georgia, serif'],
   ['V E L O C E', '#006555', '#ffffff', 'italic 900 88px Arial'],
   ['KERBSTONE  GP', '#171b24', '#ffffff', 'italic 900 88px Arial'],
   ['A V I O R A', '#00543f', '#f2d773', 'bold 95px Georgia, serif'],

@@ -214,7 +214,7 @@ function grassLettering(root) {
   g.font = 'italic 900 390px Arial, sans-serif';
   g.textAlign = 'center';
   g.fillStyle = '#fff';
-  g.fillText('DAYTONA', 1080, 400, 1680);
+  g.fillText('PELICAN', 1080, 400, 1680);
   for (const [k, ink] of ['#ee2734', '#f5ce24', '#2175bc', '#179562'].entries()) {
     g.fillStyle = ink;
     g.beginPath();

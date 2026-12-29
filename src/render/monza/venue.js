@@ -238,7 +238,7 @@ function cascine(root, T, m, heightAt, clear) {
 export function buildMonzaVenue(root, T, heightAt, night) {
   const { mats } = getVenue(root);
   for (const mat of [mats.steel, mats.paint, mats.glow]) mat.userData.noUV = true;
-  const clear = [], title = monzaSign('AUTODROMO NAZIONALE MONZA', '#143047');
+  const clear = [], title = monzaSign('POPLAR PARK AUTODROMO', '#143047');
   stands(root, T, mats, heightAt, clear, title);
   bridges(root, T, mats, clear);
   paddock(root, T, mats, heightAt, clear, title);

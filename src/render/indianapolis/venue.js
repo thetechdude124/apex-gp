@@ -38,7 +38,7 @@ function speedwaySign(night) {
   g.fillStyle = '#fffaf1';
   g.fillRect(0, 224, 2048, 8);
   g.font = 'italic 900 178px Arial'; g.textAlign = 'center';
-  g.fillText('INDIANAPOLIS', 1024, 177, 1470);
+  g.fillText('TINDERBOX', 1024, 177, 1470);
   for (const x of [31, 1805]) {
     for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
       if ((i + j) % 2) g.fillRect(x + 42 * i, 28 + 42 * j, 42, 42);

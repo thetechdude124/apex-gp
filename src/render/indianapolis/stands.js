@@ -20,7 +20,7 @@ const banks = [
   [['NORTH VISTA', -1031, -900, 32], ['NORTHWEST VISTA', -886, -526, 40]],
   [['PIT ROAD TERRACE', 440, 82, 23], ['TOWER TERRACE', -340, -443, 29]],
 ];
-const titles = [...banks.flat().map(([title]) => title), 'INDIANAPOLIS'];
+const titles = [...banks.flat().map(([title]) => title), 'TINDERBOX'];
 const atlasRows = titles.length + 1;
 
 function signs(night) {
@@ -201,7 +201,7 @@ function stand(T, B, m, random, night, [name, start, end, rows, upper]) {
     }
     const center = Math.floor(bays / 2);
     if ((k - center) % 4 === 0) {
-      const row = titles.indexOf(name === 'PADDOCK' && k === center ? 'INDIANAPOLIS' : name);
+      const row = titles.indexOf(name === 'PADDOCK' && k === center ? 'TINDERBOX' : name);
       face(m.signs, upper ? foot + 7.28 : foot - 1.91, 1.56, upper ? 5.42 : -.1,
         white, [0, 1 - (row + .98) / atlasRows, 1, 1 - (row + .02) / atlasRows]);
     } else if (name === 'PADDOCK' || name === 'STAND A') {

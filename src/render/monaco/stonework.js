@@ -132,7 +132,7 @@ function paint(lit) {
     line(iron, 8, 128, 128, 179, 164); line(iron, 5, 128, 128, 128, 37);
     circle(gold, 0, 128, 128, 10);
   }
-  for (const [i, name, fill] of [[HOTEL, 'HÔTEL DE PARIS', '#482c20'], [CASINO, 'C A S I N O', '#613522'], [CAFE, 'Café de Paris', '#164a40']]) {
+  for (const [i, name, fill] of [[HOTEL, 'GRAND HÔTEL', '#482c20'], [CASINO, 'C A S I N O', '#613522'], [CAFE, 'Café Cobalt', '#164a40']]) {
     cell(i);
     rect(lit ? '#000' : fill, 0, 0, 256, 256);
     g.fillStyle = lit ? '#c89051' : '#f2db9b';

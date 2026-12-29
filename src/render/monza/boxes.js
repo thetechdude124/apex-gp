@@ -67,7 +67,7 @@ function podio(B, m, x, P, title) {
 }
 
 export function monzaPits(B, m, end, P) {
-  const title = monzaSign('M O N Z A');
+  const title = monzaSign('P O P L A R');
   // Second hospitality tier. An open gallery separates the recessed
   // blue glazing from the thin white canopy and its paired steel ribs.
   const n = 30, pitch = end * 2 / n;

@@ -50,7 +50,7 @@ function seating() {
 // three bays of the media centre.
 function fascia(night) {
   const [c, g] = cnv(1024, 512);
-  const names = ['DAYTONA', 'KERBSTONE GP', 'MERIDIAN', 'NORDLINE'];
+  const names = ['PELICAN', 'KERBSTONE GP', 'MERIDIAN', 'NORDLINE'];
   for (let j = 0; j < names.length; j++) {
     g.save();
     g.translate(0, j * 128);
@@ -228,7 +228,7 @@ function scoringScreen(root) {
       g.fillText(message, x, y, max);
     }
     const gold = '#ffba36', ice = '#e4f4ff';
-    text('DAYTONA', 128, 53, 51, ice);
+    text('PELICAN', 128, 53, 51, ice);
     text('LAP', 57, 133, 44, ice);
     text(String(lap), 179, 140, 88, gold, 122);
     text('POS     CAR', 128, 196, 32, '#aec4d4');

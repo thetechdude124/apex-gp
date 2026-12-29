@@ -44,4 +44,4 @@ The Cinderlark Redshift and Kitewake Cadet use [Grand Formula and Formula B](sou
 
 ## Designs
 
-Car names and all circuit names except Monza, Daytona, Indianapolis and Monaco are fictional. Model proportions, cockpit layouts and some paint schemes draw on real designs, documented in the [model references](showroom/README.md#model-construction-and-source-provenance). The game has no affiliation with or endorsement from any venue, series or manufacturer.
+Car names and circuit names are fictional. Model proportions, cockpit layouts and some paint schemes draw on real designs, documented in the [model references](showroom/README.md#model-construction-and-source-provenance). The game has no affiliation with or endorsement from any venue, series or manufacturer.

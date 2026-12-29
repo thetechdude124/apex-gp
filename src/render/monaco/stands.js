@@ -50,7 +50,7 @@ function lettering() {
   }
   g.fillStyle = '#25222a'; g.fillRect(0, 384, 1024, 128);
   g.fillStyle = '#fbeacc'; g.font = 'bold 90px serif';
-  g.fillText('L A   R A S C A S S E', 512, 474);
+  g.fillText('Q U A Y   B A R', 512, 474);
   return new THREE.MeshStandardMaterial({ vertexColors: true, map: canvasTex(c) });
 }
 

@@ -20,7 +20,7 @@ function checkers(g, x, y, w, h, size) {
 function signage(night) {
   const [c, g] = cnv(1024, 256);
   g.textAlign = 'center';
-  for (const [i, title] of ['INDIANAPOLIS', 'VICTORY CIRCLE'].entries()) {
+  for (const [i, title] of ['TINDERBOX', 'VICTORY CIRCLE'].entries()) {
     const y = i * 128;
     g.fillStyle = i ? '#104037' : '#101f38';
     g.fillRect(0, y, 1024, 128);

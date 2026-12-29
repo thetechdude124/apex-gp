@@ -7,10 +7,10 @@ import { canvasTex, cnv, rng } from '../scenery_textures.js';
 // The bridges and fences share one sheet. A short gap between runs leaves
 // the silver rails visible and keeps each end of the lettering intact.
 const panels = [
-  ['MONZA', '#152339', '#ffffff'], ['TYREX', '#ffdc05', '#c90a24'],
+  ['POPLAR', '#152339', '#ffffff'], ['TYREX', '#ffdc05', '#c90a24'],
   ['ORBITAL', '#141921', '#ffffff'], ['MERIDIAN AIR', '#581530', '#fffafa'],
   ['Isvind   0.0', '#036644', '#ffffff'], ['Zentriq', '#b0192b', '#ffffff'],
-  ['NOVERA', '#173895', '#ffffff'], ['TEMPIO DELLA VELOCITÀ', '#152339', '#ffffff'],
+  ['NOVERA', '#173895', '#ffffff'], ['POPLAR PARK', '#152339', '#ffffff'],
 ];
 // Start, end, panel row in the atlas. Rows wrap at the timing line.
 const runs = [

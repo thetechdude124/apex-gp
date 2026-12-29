@@ -1,23 +1,22 @@
-// Bird's Eye captures from tools/dev/menu_circuits.py. Some tracks have an
-// in-game name as well as a real-world layout people know by sight.
+// Bird's Eye captures from tools/dev/menu_circuits.py, and the spot each one shows.
 export const scenes = {
-  monaco:       { landmark: 'Port Hercule' },
-  indianapolis: { landmark: 'The Pagoda' },
-  daytona:      { landmark: 'Tri-oval' },
+  monaco:       { landmark: 'The marina' },
+  indianapolis: { landmark: 'Timing tower' },
+  daytona:      { landmark: 'Front stretch' },
   hallberg:     { landmark: 'Forest hairpin' },
-  monza:        { landmark: 'Turn 1 · Rettifilo' },
-  aerodrome:    { landmark: 'Maggots & Becketts', layout: 'Silverstone' },
-  ardennes:     { landmark: 'Eau Rouge & Raidillon', layout: 'Spa-Francorchamps', short: 'Spa' },
-  santerno:     { landmark: 'Variante Alta', layout: 'Imola' },
-  valles:       { landmark: 'Turns 1–3', layout: 'Barcelona-Catalunya', short: 'Barcelona', card: 'Copper Loom' },
-  styria:       { landmark: 'Turn 3', layout: 'Spielberg', card: 'Larch Lantern' },
-  dunes:        { landmark: 'Pit straight', layout: 'Bahrain' },
+  monza:        { landmark: 'Turn 1' },
+  aerodrome:    { landmark: 'High-speed esses' },
+  ardennes:     { landmark: 'The valley climb' },
+  santerno:     { landmark: 'Top chicane' },
+  valles:       { landmark: 'Turns 1–3', card: 'Copper Loom' },
+  styria:       { landmark: 'Turn 3', card: 'Larch Lantern' },
+  dunes:        { landmark: 'Pit straight' },
   vallmar:      { landmark: 'The chicane' },
   meadow:       { landmark: 'Turn 2' },
 };
 
-export const circuitPhoto = (id, thumbnail = false) => `./assets/menu/${id}${thumbnail ? '-2' : ''}.webp?v=80`;
-export const circuitLabel = ({ id, name }) => [name, scenes[id].layout].filter(Boolean).join(' · ');
+export const circuitPhoto = (id, thumbnail = false) => `./assets/menu/${id}${thumbnail ? '-2' : ''}.webp?v=82`;
+export const circuitLabel = ({ name }) => name;
 
 // The photo tour has its own cursor. Only an explicit click can change the
 // player's circuit, weather, leaderboard or practice settings.

@@ -88,8 +88,8 @@ const elevMetres = [
 
 const left = 1, right = -1;
 export const monza = {
-  id: 'monza', name: 'Monza', country: 'Lombardy, Italy',
-  blurb: 'Brake hard for the first chicane, carry speed through the Lesmos and thread Ascari under the trees. Stay right out of Parabolica for the pits.',
+  id: 'monza', name: 'Poplar Park', country: 'Old royal parkland',
+  blurb: 'Brake hard for the first chicane, carry speed through the twin rights and thread the fast esses under the trees. Stay right out of the long last corner for the pits.',
   path, smooth: 136, width: 12, lineMargin: 1.55, wallCurvCap: true,
   elevMetres, camber, kerbZones, shapeRoad, finishRoad, pitSpec, trialRollBack: 1025,
   sectorMetres: [1665, 3520],

@@ -40,7 +40,7 @@ function signs(limited) {
       g.fillText('PIT', 335, 138);
       g.beginPath(); g.moveTo(563, 105); g.lineTo(785, 105); g.lineTo(785, 47);
       g.lineTo(932, 128); g.lineTo(785, 209); g.lineTo(785, 151); g.lineTo(563, 151); g.fill();
-    } else g.fillText(['PIT ENTRY','PIT EXIT','','M O N A C O'][i], 512, 138, 910);
+    } else g.fillText(['PIT ENTRY','PIT EXIT','','C O B A L T'][i], 512, 138, 910);
     g.restore();
   }
   return new THREE.MeshStandardMaterial({ map: canvasTex(c), roughness: .54 });

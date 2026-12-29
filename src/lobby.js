@@ -1,5 +1,6 @@
 // "Play with friends": create a room or join one with its code, see who is in, and (as the host)
 // choose the circuit and start the race for everyone.
+import { showRivals, snapRivals } from './difficultyView.js';
 import { CLASSES, VEHICLES, vehicleId, roomVehicle } from './sim/vehicles.js';
 import { GRID_SIZE, defaultOpponents, roomRivals } from './sim/grid.js';
 import { createSchedule, conditionOptions } from './conditionPicker.js';
@@ -67,7 +68,7 @@ export class Lobby {
               <label>Car class rule<select id="lField">${opt('mixed', 'Each driver chooses')}${opt('single', 'Lock to host’s class')}</select></label>
               <label>Computer drivers<select id="lAi">${opt('auto', 'Auto')}${opt('full', `Fill the grid (${GRID_SIZE} cars)`)}${opt('custom', 'Choose by car')}${opt('none', 'None: friends only')}</select></label>
               <div id="lRivals" hidden></div>
-              <label id="lDiffL">Their skill: <span id="lDiffV"></span><input type="range" id="lDiff" min="0" max="120"></label>
+              <label id="lDiffL"><span class="lSkill"><span class="face" id="lFace"></span>Their skill: <b id="lDiffV"></b></span><input type="range" class="heat" id="lDiff" min="0" max="120"></label>
             </div>
           </div>
           <div class="lbtns"><button id="lLeave">LEAVE ROOM</button><button id="lStart" class="lbig">START RACE ▸</button></div>
@@ -100,6 +101,7 @@ export class Lobby {
     for (const [id, key] of [['lField', 'fieldType'], ['lTrack', 'track'], ['lTime', 'time'], ['lLaps', 'laps'], ['lWeather', 'weather'], ['lAi', 'ai'], ['lDiff', 'diff']]) {
       q(id).addEventListener('input', () => {
         if (!this.net.isHost) return;
+        if (key === 'diff') snapRivals(q(id), +this.net.cfg.diff);
         const el = q(id), v = key === 'laps' ? Math.max(1, Math.min(50, Math.round(+el.value) || 1)) : key === 'diff' ? +el.value : el.value;
         if (key === 'track') {
           const def = api.tracks.find((t) => t.id === v);
@@ -285,7 +287,7 @@ export class Lobby {
     }
     const trackDef = this.api.tracks.find((t) => t.id === c.track);
     if (trackDef) this.updateSchedule(conditionsFor(trackDef, c), c.laps, host);
-    q('lDiffV').textContent = c.diff > 110 ? 'Nightmare' : c.diff ?? '';
+    showRivals(+(c.diff ?? 50), { face: q('lFace'), name: q('lDiffV'), range: q('lDiff') });
     q('lDiffL').style.display = c.ai === 'none' ? 'none' : '';
     const custom = q('lAi').querySelector('[value="custom"]');
     custom.disabled = custom.hidden = rule !== 'mixed';

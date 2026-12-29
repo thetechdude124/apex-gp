@@ -99,12 +99,12 @@ function finishRoad(T) {
 }
 
 export const indianapolis = {
-  id: 'indianapolis', name: 'Indianapolis', country: 'Speedway, Indiana · USA',
+  id: 'indianapolis', name: 'Tinderbox Oval', country: 'Midwest superspeedway',
   blurb: 'Four banked lefts around the 2.5-mile oval. Draft down the straights, dive low after Turn 3 for pit road and merge after Turn 2.',
   scenery: 'indianapolis', stands: [], time: 'midday', weather: 'sunny',
   // Bird’s Eye positions and targets in world metres (north, up, east).
   landmarks: [
-    { id: 'pagoda', label: 'Pagoda', detail: 'Finish line', eye: [66, 34, -12], target: [0, 22, 46] },
+    { id: 'pagoda', label: 'Timing tower', detail: 'Finish line', eye: [66, 34, -12], target: [0, 22, 46] },
     { id: 'pits', label: 'Pit road', detail: 'Garages', eye: [312, 8, 13], target: [282, 4.5, 24] },
     { id: 't1', label: 'Turn 1', detail: 'Banking', eye: [-604, 8, 31], target: [-674, 3, 61] },
     { id: 'infield', label: 'Infield', detail: 'Museum', eye: [-730, 351, 653], target: [-220, 0, 347] },

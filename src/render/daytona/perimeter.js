@@ -47,7 +47,7 @@ function lettering() {
   g.textAlign = 'center';
   g.save();
   g.translate(545, 106); g.scale(1.45, 1);
-  g.fillText('DAYTONA', 0, 0, 538);
+  g.fillText('PELICAN', 0, 0, 538);
   g.restore();
   for (let i = 0; i < 4; i++) {
     const x = 32 + i * 22;

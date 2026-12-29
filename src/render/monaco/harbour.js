@@ -54,9 +54,9 @@ function marineDetails(night) {
     names.forEach((name, i) => {
       const x = i % 4 * 256, y = Math.floor(i / 4) * 96;
       c.font = 'italic 45px Georgia'; c.fillText(name, x + 128, y + 53, 228);
-      c.font = '14px Arial'; c.fillText('M O N A C O', x + 128, y + 79);
+      c.font = '14px Arial'; c.fillText('C O B A L T', x + 128, y + 79);
     });
-    c.font = 'bold 54px Georgia'; c.fillText('YACHT CLUB DE MONACO', 512, 266);
+    c.font = 'bold 54px Georgia'; c.fillText('COBALT YACHT CLUB', 512, 266);
     c.fillRect(112, 279, 800, 3);
   }
   for (let i = 0; i < 12; i++) {

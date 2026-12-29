@@ -174,7 +174,7 @@ function portierBanner() {
   g.fillStyle = '#f5dd8e'; g.fillRect(0, 0, 1024, 128);
   g.fillStyle = '#054239'; g.font = 'bold 91px Georgia';
   g.textBaseline = 'middle'; g.textAlign = 'center';
-  g.fillText('M O N A C O', 512, 69, 768);
+  g.fillText('C O B A L T', 512, 69, 768);
   for (const y of [6, 119]) g.fillRect(0, y, 1024, 3);
   for (const x of [60, 956]) {
     for (let i = -1; i <= 1; i++) {

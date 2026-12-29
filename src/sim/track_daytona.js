@@ -10,8 +10,8 @@ const speedway = {
 };
 
 export const daytona = {
-  id: 'daytona', name: 'Daytona Road Course', country: 'Daytona Beach, Florida, USA',
-  blurb: 'Brake off the tri-oval, thread the two horseshoes and take the Le Mans Chicane beside Lake Lloyd between stretches of 31° banking.',
+  id: 'daytona', name: 'Pelican Banks', country: 'Atlantic coast speedway',
+  blurb: 'Brake off the tri-oval, thread the two horseshoes and take the back-straight chicane beside the lake between stretches of 31° banking.',
   path: road, smooth: 260, width: 17, lineMargin: 1.65, shapeRoad: bankRoad,
   finishRoad(T) {
     // Both collision detection and scenery use the continuous outer wall.

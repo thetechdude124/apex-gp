@@ -38,7 +38,7 @@ function signs(teams, limit) {
   const entry = label(limit ? limit + ' KM/H' : 'PIT ROAD', '#a91922');
   const exit = label(limit ? 'END LIMIT' : 'PIT EXIT', '#00734e');
   const merge = label('MERGE →', '#00734e');
-  const venue = label('DAYTONA', '#f2f1ec', '#ba1128', '#0077ab');
+  const venue = label('PELICAN', '#f2f1ec', '#ba1128', '#0077ab');
   const garage = label('GARAGES', '#104886', '#fff', '#ffc519');
   const control = label('RACE CONTROL', '#111923', '#fff', '#cb1f34');
   const fans = label('FAN ZONE', '#1a3f74', '#fff', '#ffbd1d');

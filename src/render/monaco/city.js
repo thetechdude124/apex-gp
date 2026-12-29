@@ -17,7 +17,7 @@ const pick = (a, r) => a[Math.floor(r() * a.length)];
 
 function shopfronts(night) {
   const [map, c] = cnv(1024, 1024);
-  const signs = ['BRASSERIE DU PORT', 'MAISON RIVIERA', 'LE ROCHER', 'ÉPICERIE',
+  const signs = ['BRASSERIE DU PORT', 'MAISON RIVIERA', 'LE PHARE', 'ÉPICERIE',
     'GARAGE DU PORT', 'GLACIER', 'MARINE • YACHTS', 'CAFÉ DES AMIS'];
   c.textAlign = 'center'; c.font = 'bold 24px Georgia';
   for (let n = 0; n < 8; n++) {
