@@ -64,12 +64,18 @@ test('Motor yachts vary in size along the race quay and keep a low profile', () 
       mesh.getMatrixAt(i, m);
       scale.setFromMatrixScale(m);
       const length = max.x * scale.x, height = max.y * scale.y;
-      assert.ok(height < length / 3, `Top-heavy yacht: ${height} m high at ${length} m long`);
+      assert.ok(height < length * .18, `Top-heavy yacht: ${height} m high at ${length} m long`);
       const { x, z } = new THREE.Vector3().setFromMatrixPosition(m);
       if (x > 200 && x < 400 && -z > 740) lengths.push(length);
     }
   }
   assert.ok(Math.min(...lengths) < 25 && Math.max(...lengths) > 50);
+});
+
+test('The marina stays under 50,000 triangles with all boat instances visible', () => {
+  const boats = root.children.filter(o => o.isInstancedMesh && o.name.startsWith('Port Hercule'));
+  const triangles = boats.reduce((sum, mesh) => sum + mesh.count * mesh.geometry.index.count / 3, 0);
+  assert.ok(triangles > 0 && triangles < 50000, `${triangles} instanced boat triangles`);
 });
 
 test('Neighbouring boats have separate berths, including at the bend by Tabac', () => {

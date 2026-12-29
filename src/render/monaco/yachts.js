@@ -10,8 +10,8 @@ const teak = lin(0xceac88), glass = lin(0x3b5967), navy = lin(0x16345b);
 const red = lin(0xe42236), blue = lin(0x4780a2);
 const graphite = lin(0x35424e), silver = lin(0x8499a5), tint = lin(0x101e2b), reflection = lin(0x42647a);
 
-// A loft of successive half-beams. The two chines and the waterline have
-// different offsets, taper and sheer at the stem, unlike a scaled extrusion.
+// Join two rows of half-widths, mirrored about the centreline. The waterline,
+// deck and roof can each have their own taper, slope and overhang.
 function strake(B, mat, bottom, top, color, deck, upper = color) {
   const finish = { colors: [color, color, upper, upper] };
   for (let i = 1; i < top.length; i++) {
@@ -28,62 +28,64 @@ function strake(B, mat, bottom, top, color, deck, upper = color) {
   }
 }
 
-// Each design has its own dimensions in metres. For each cabin, specify
-// the aft edge of its roof, back wall, windscreen foot, half-beam and rake.
+// Dimensions in metres, with roof heights measured from the waterline.
+// Only the longest hull has a second enclosed deck.
 const yachts = [
-  { // Sport coupe
-    min: 20, length: 22, beam: 5.6, deck: 1.85, rise: 2.12, paint: navy,
-    cabins: [[3.4, 5.3, 16.2, 2.22, 3.7]],
-  },
-  { // Flybridge cruiser
-    min: 25, length: 30, beam: 6.85, deck: 2.25, rise: 2.43, paint: white,
-    cabins: [[1.8, 6.4, 21.6, 2.8, 3.2]],
-  },
-  { // Fast displacement yacht with a plumb bow
-    min: 35, length: 41, beam: 8.25, deck: 2.85, rise: 2.57, paint: silver, plumb: true,
-    cabins: [[2.6, 7.6, 30.3, 3.45, 3.6], [8.3, 13, 25.7, 2.91, 4.2]],
-  },
-  { // Tri-deck with an open aft terrace behind the wheelhouse
-    min: 47, length: 54, beam: 10, deck: 3.35, rise: 2.82, paint: white,
-    cabins: [[2.2, 8.6, 37.4, 4.18, 2.3], [7.3, 13, 32.5, 3.68, 2.7], [15.8, 20, 28.9, 2.98, 1.65]],
-  },
+  { min: 20, length: 22, beam: 5.25, deck: 1.4, paint: navy,
+    cabin: { aft: 4.7, fore: 15.1, width: 2.06, roof: 3.03, rake: 3.85 } },
+  { min: 25, length: 30, beam: 6.85, deck: 1.78, paint: white,
+    cabin: { aft: 6.8, fore: 20.9, width: 2.82, roof: 3.68, rake: 4.65 } },
+  { min: 35, length: 41, beam: 8.2, deck: 2.07, paint: silver, plumb: true,
+    cabin: { aft: 9.4, fore: 27.1, width: 3.44, roof: 4.18, rake: 4.1 } },
+  { min: 47, length: 54, beam: 9.8, deck: 2.38, paint: white,
+    cabin: { aft: 10.3, fore: 40, width: 4.34, roof: 4.65, rake: 3.5, thickness: .44 },
+    bridge: { aft: 16.4, fore: 31.7, width: 3.37, roof: 6.7, rake: 4.2 } },
 ];
 const tender = { length: 14, beam: 4.1 };
 
-// Lift the sheer forward of the saloon and flare the sides from the
-// waterline. Leave the aft deck flat for the terraces and swim platform.
-function hull(B, mat, { length, beam, deck, paint, plumb, cabins }) {
-  const profile = cabins
-    ? [[0, .79], [.055, .92], [.17, .99], [.37, 1], [.58, .99],
-      [.7, .935], [.81, .8], [.9, .56], [.965, .26], [1, .015]]
-    : [[0, .79], [.18, .99], [.53, 1], [.78, .84], [.92, .48], [1, .015]];
+// The hull flares out of the water, rising gently towards a fine stem.
+// Keep the back flat for the open cockpit and the bathing platform.
+function hull(B, mat, { length, beam, deck, paint, plumb, cabin, bridge }) {
+  const profile = cabin
+    ? [[0, .8], [.09, .94], [.25, 1], [.5, 1], [.68, .93], [.81, .76], [.93, .4], [1, .01]]
+    : [[0, .8], [.21, 1], [.56, .98], [.8, .8], [1, .015]];
+  const rise = bridge ? .48 : .36;
   const ring = (h, width, rake) => profile.map(([x, w]) => [
-    length * (x - x ** 6 * rake),
-    deck * h * (1 + .32 * (Math.max(x - .57, 0) / .43) ** 2),
+    length * (x - x ** 5 * rake),
+    deck * h * (1 + rise * THREE.MathUtils.smoothstep(x, .5, .94)),
     beam * w * width / 2,
   ]);
-  const boot = ring(.085, .93, plumb ? .006 : .064);
-  const rail = ring(.93, 1, 0), lip = ring(1, 1, 0);
-  strake(B, mat, ring(-.28, .74, .105), boot, rubber);
-  strake(B, mat, boot, rail, paint);
-  strake(B, mat, rail, lip, white, teak);
+  const keel = ring(-.18, .74, .09), boot = ring(.065, .92, plumb ? .008 : .061);
+  const rim = ring(1, 1, 0);
+  strake(B, mat, keel, boot, rubber);
+  strake(B, mat, boot, rim, paint, teak);
+  if (!cabin) return;
 
-  // Flush ribbons of glass follow the hull between the chines. Cut back
-  // the ends on a diagonal and leave a pier between adjacent panes.
-  if (cabins) for (const side of [-1, 1]) {
+  // Long swept hull windows on the sport boats, separate lower cabin
+  // windows on the largest yacht. Interpolate along the hull facets.
+  for (const side of [-1, 1]) {
     const pane = (i, h, t) => {
-      const at = (j, k) => boot[j][k] + (rail[j][k] - boot[j][k]) * h;
+      const at = (j, k) => boot[j][k] + (rim[j][k] - boot[j][k]) * h;
       const along = k => at(i, k) * (1 - t) + at(i + 1, k) * t;
       return [along(0), along(1), side * (along(2) + .025)];
     };
-    for (let i = 2; i <= 5; i++) {
-      const a = pane(i, .42, .055), b = pane(i, .42, i === 5 ? .57 : .98);
-      const c = pane(i, .65, i === 5 ? .84 : .94), d = pane(i, .65, .015);
+    const glazing = (i, start, end, low, high, sweep = 0) => {
+      const a = pane(i, low, start), b = pane(i, low, end);
+      const c = pane(i, high, end + sweep), d = pane(i, high, start);
       if (side > 0) B.quad(mat, a, b, c, d, { color: tint });
       else B.quad(mat, b, a, d, c, { color: tint });
+    };
+    if (bridge) {
+      for (const start of [.04, .28, .52, .76]) glazing(2, start, start + .16, .34, .55);
+      glazing(3, .14, .78, .39, .56);
+      glazing(4, .05, .31, .39, .54);
+    } else {
+      glazing(2, .17, .9, plumb ? .5 : .32, .76, .08);
+      glazing(3, .04, .97, .53, .76);
+      glazing(4, .03, .62, .53, .76, .34);
     }
   }
-  return lip;
+  return rim;
 }
 
 function ensign(B, mat, x, y, z, length) {
@@ -97,128 +99,107 @@ function ensign(B, mat, x, y, z, length) {
   }
 }
 
-// Wrap the glazing and the roof brow around the front of a cabin.
-function outline(aft, fore, y, w) {
-  // Limit the corner radius on short, wide shapes like the swim platform.
-  const r = Math.min(w, (fore - aft) * .62);
-  return [[aft, y, w * .78], [aft + .26 * r, y, w], [fore - .86 * r, y, w],
-    [fore - .27 * r, y, .86 * w], [fore, y, .53 * w]];
+// Round the windscreen in plan and sweep the roof down to meet it.
+// Each strip spans the whole cabin, including the overhang at the stern.
+function outline(aft, fore, y, w, drop = 0) {
+  const r = Math.min(w, (fore - aft) * .6);
+  return [[aft, y, w * .8], [aft + .32 * r, y, w], [fore - 1.3 * r, y, w],
+    [fore - .4 * r, y - drop * .48, .87 * w], [fore, y - drop, .5 * w]];
 }
 
 function yacht(B, mat, style, distant) {
-  const { length, beam, deck, rise, cabins } = yachts[style];
-  const rim = hull(B, mat, yachts[style]);
-  const box = (w, h, d, x, y, z, color, topColor) => B.box(mat, w, h, d, x, y, z, { color, topColor });
+  const design = yachts[style], { length, beam, deck, cabin, bridge } = design;
+  const rim = hull(B, mat, design);
+  const box = (w, h, d, x, y, z, color, topColor) =>
+    B.box(mat, w, h, d, x, y, z, { color, topColor, skip: 'b' });
   const bar = (a, b, t, color = steel) => B.beam(mat, a, b, t, { color });
-  const slab = (aft, fore, y, w, thickness, color, top) =>
-    strake(B, mat, outline(aft, fore, y - thickness, w), outline(aft + .18, fore - .16, y, w * .97), color, top);
+  const slab = (aft, fore, y, w, thickness, color, top, drop = 0) =>
+    strake(B, mat, outline(aft, fore, y - thickness, w, drop),
+      outline(aft + .17, fore - .27, y, w * .95, drop), color, top);
 
-  // Broad, low bathing platform. Steps flank the transom name panel.
-  slab(-deck * .7, .3, .52, beam * .4, .27, white, teak);
-  box(.09, deck * .53, beam * .5, -.035, deck * .54, 0, graphite);
-  if (!distant) {
-    const steps = Math.ceil((deck - .52) / .3);
-    for (const side of [-1, 1]) for (let i = 0; i < steps; i++) {
-      const h = (deck - .52) * (i + 1) / steps;
-      B.box(mat, .19, h, beam * .125, -.19 * (steps - i - .5), .52 + h / 2, side * beam * .323,
-        { color: white, topColor: teak, skip: 'br' });
-    }
+  // Two broad teak steps and a sloping transom in place of individual stairs.
+  box(deck, .23, beam * .75, -.45 * deck, .35, 0, white, teak);
+  for (const side of [-1, 1]) {
+    const z = side * beam * .315;
+    bar([-deck * .78, .42, z], [.13, deck, z], beam * .095, white);
+    if (!distant) box(deck * .5, .14, beam * .125, -.25 * deck, deck * .61, z, white, teak);
   }
 
-  for (const [floor, [aft, back, front, w, rake]] of cabins.entries()) {
-    const y = deck + floor * rise, top = y + rise, terrace = floor ? cabins[floor - 1][0] + .2 : .14;
-    const base = outline(back, front, y, w), sill = outline(back, front, y + .47, w);
-    const brow = outline(back + .48, front - rake, top - .3, w * .92);
-    strake(B, mat, base, sill, white);
-    strake(B, mat, sill, brow, reflection, null, tint);
-    const last = floor === cabins.length - 1;
-    slab(aft, front - rake + .72, top, w + .25, .31, last && style === 2 ? graphite : white, last ? white : teak);
+  function saloon({ aft, fore, width, roof, rake, thickness = .25 }, floor, overhang, top) {
+    const front = fore - rake;
+    const base = outline(aft, fore, floor, width);
+    const brow = outline(aft + .5, front, roof - thickness + .02, width * .86, .28);
+    strake(B, mat, base, brow, reflection, null, tint);
+    slab(overhang, front + .55, roof, width * 1.02, thickness, white, top, .28);
+    // Diagonal quarters run out into the cockpit coaming. Leave the
+    // middle of the transom open so the teak deck is visible from shore.
     for (const side of [-1, 1]) {
-      // Swept pillars frame the open cockpit and carry the overhang.
-      const z = w * side;
-      bar([aft - .8, y, z], [aft + 1.1, top - .19, z], .24, white);
-      // A broad diagonal at the back of the side glass, flush at both ends.
-      const post = back + .31 * w;
-      B.beam(mat, [post, y + .25, z], [post + rise, top - .21, z * .92],
-        .54, { t2: .16, color: style === 2 ? silver : white });
-      if (distant) continue;
-      for (let x = post + rise + .8; x < front - rake - w; x += 3.1) {
-        bar([x, y + .47, z], [x + .32, top - .3, z * .92], .075, graphite);
-      }
-      bar([terrace, y + .81, z], [post + .7, y + .81, z * .98], .06);
-      bar([terrace, y, z], [terrace, y + .81, z], .06);
-      box(back - terrace, .36, .12, (back + terrace) / 2, y + .18, z, white);
+      const z = width * side, start = overhang - 1.55;
+      B.beam(mat, [start, floor + .11, z], [aft + .6, roof - .16, z * .92],
+        bridge ? .41 : .26, { t2: .21, color: white });
+      if (!distant) box(aft - start, .29, .2, (start + aft) / 2, floor + .145, z, white);
     }
-    box(.32, .56, w * 1.98, terrace + .19, y + .28, 0, white, teak);
-    if (!distant) bar([terrace, y + .81, -w], [terrace, y + .81, w], .06);
   }
 
-  const roof = deck + rise * cabins.length;
-  if (style === 0) {
-    // Flush sliding sunroof on the coupe.
-    slab(6, 11.8, roof + .075, 1.78, .08, graphite, tint);
-  } else if (style === 1) {
-    // Open helm with a short wind deflector and a floating hardtop.
-    strake(B, mat, outline(9, 17.5, roof, 2.37), outline(10, 16.5, roof + .83, 2.16), tint, teak, glass);
-    box(1.2, .43, 2.5, 13.7, roof + 1, 0, white, navy);
-    for (const s of [-1, 1]) {
-      bar([9, roof, s * 2.35], [11.4, roof + 1.94, s * 2], .23, white);
-      bar([14.5, roof, s * 2], [13.6, roof + 1.94, s * 2], .1, graphite);
-    }
-    slab(8.3, 15.6, roof + 2.08, 2.3, .19, graphite, white);
-    box(1.15, .27, 1.6, 11.6, roof + 2.21, 0, white);
+  saloon(cabin, deck, cabin.aft * .53, bridge ? teak : white);
+  const { roof } = cabin;
+  if (bridge) {
+    saloon(bridge, roof, 12, white);
+    // Compact swept radar mast above the inset wheelhouse.
+    bar([19, bridge.roof, 0], [18.2, bridge.roof + .95, 0], .45, graphite);
+    box(1.5, .16, 2.38, 18.5, bridge.roof + .95, 0, graphite);
+    bar([18.2, bridge.roof + 1, 0], [18.1, bridge.roof + 1.6, 0], .11, graphite);
+    box(4.7, .1, 4.2, 21.2, bridge.roof + .04, 0, tint);
   } else if (style === 2) {
-    // A long, low fairing and dark skylight on the fast yacht.
-    strake(B, mat, outline(12, 16.8, roof, 1.04), outline(11.5, 13.6, roof + 1.38, .52), graphite, white);
-    box(.43, .21, 2.8, 12.55, roof + 1.47, 0, white);
-    slab(17, 20.9, roof + .09, 1.91, .1, graphite, tint);
-  } else {
-    // Low radar arch with a single swept mast. Keep the domes close to
-    // the roof so the wheelhouse still defines the silhouette.
-    const x = 21;
-    for (const s of [-1, 1]) bar([x + 1, roof, s * 1.9], [x, roof + 1.2, s * 1.35], .39, white);
-    slab(x - 1, x + 1.2, roof + 1.37, 2.27, .27, white, white);
-    bar([x + .44, roof + 1.32, 0], [x - .52, roof + 3, 0], .35, graphite);
-    box(.32, .17, 2.58, x - .52, roof + 3, 0, white);
-    if (!distant) {
-      const dome = new THREE.SphereGeometry(.54, 8, 5);
-      for (const s of [-1, 1]) B.geo(mat, dome, new THREE.Matrix4().makeTranslation(x, roof + 1.7, s * 1.42), white);
-      dome.dispose();
+    // An open sun deck under a thin hardtop, with air visible through it.
+    for (const s of [-1, 1]) {
+      bar([11.5, roof, s * 2.38], [13.5, roof + 1.66, s * 2], .26, graphite);
+      bar([18.9, roof, s * 2.2], [17.8, roof + 1.66, s * 2], .11, steel);
     }
+    slab(10, 20, roof + 1.77, 2.61, .17, graphite, white, .12);
+    box(2.6, .46, 4.5, 16.6, roof + .23, 0, white, teak);
+  } else if (style === 1) {
+    // Open helm behind a low wraparound windscreen.
+    strake(B, mat, outline(6.8, 13.9, roof, 2.04), outline(7.1, 12.7, roof + .24, 1.84, -.48), tint, teak, glass);
+    box(1.12, .35, 2.84, 8.1, roof + .41, 0, white);
+  } else {
+    box(4.18, .065, 2.82, 6.31, roof + .02, 0, tint);
   }
   if (distant) return;
-  // Sun pads on the foredeck, set just above the rising sheer.
+  // The deck furniture and low rails only appear at the trackside berths.
+  box(1.05, .47, beam * .62, .76, deck + .23, 0, white, teak);
+  // Keep the sun pads flush with the sloping foredeck.
+  const [, y0] = rim[4], [, y1] = rim[5];
+  const slope = (y1 - y0) / (rim[5][0] - rim[4][0]);
+  const x = length * .78, y = y0 + (x - rim[4][0]) * slope;
   for (const s of [-1, 1]) {
-    B.box(mat, length * .106, .28, beam * .235, length * .79, deck * 1.092, s * beam * .134,
-      { color: teak, topColor: style === 2 ? blue : white, rz: .75 * deck / length });
+    B.box(mat, length * .075, .22, beam * .217, x, y + .07, s * beam * .123,
+      { color: teak, topColor: white, rz: Math.atan(slope), skip: 'b' });
     let previous;
     for (const [x, y, w] of rim.slice(4)) {
-      const p = [x, y + .69, s * w];
-      bar([x, y, s * w], p, .05);
-      if (previous) bar(previous, p, .05);
+      const p = [x, y + .51, s * w];
+      bar([x, y, s * w], p, .045);
+      if (previous) bar(previous, p, .045);
       previous = p;
     }
   }
-  if (style !== 0) ensign(B, mat, .16, deck, -beam * .29, .91 + beam * .105);
+  if (style > 0) ensign(B, mat, .38, deck, -beam * .3, 1.38);
 }
 
 function dayBoat(B, mat, sail, accent) {
-  const deck = sail ? 1.15 : .96;
+  const deck = sail ? .98 : .83;
   hull(B, mat, { ...tender, deck, paint: sail ? white : accent });
   if (sail) {
-    strake(B, mat, outline(3.4, 10.6, deck, 1.51), outline(4.3, 9.5, 1.69, 1.2), glass, white);
-    const tip = [7, 16, 0];
-    B.beam(mat, [7, 1.69, 0], tip, .13, { color: white });
-    B.beam(mat, [1.5, 3.2, 0], [7, 3.2, 0], .29, { color: accent });
-    for (const x of [.5, 13.6]) B.beam(mat, [x, 1.3, 0], tip, .042, { color: steel });
-    for (const y of [7, 11]) B.box(mat, .1, .1, 2.6, 7, y, 0, { color: steel });
+    strake(B, mat, outline(3.4, 10.6, deck, 1.51), outline(4.3, 9.5, 1.43, 1.2), glass, white);
+    const tip = [7, 14.4, 0];
+    B.beam(mat, [7, 1.43, 0], tip, .105, { color: white });
+    B.beam(mat, [1.5, 2.9, 0], [7, 2.9, 0], .23, { color: accent });
+    for (const x of [.55, 13.6]) B.beam(mat, [x, 1.12, 0], tip, .04, { color: steel });
   } else {
-    strake(B, mat, outline(2.4, 10.3, deck, 1.72), outline(3, 9.5, 1.48, 1.59), white, teak);
-    strake(B, mat, outline(4, 9.5, 1.48, 1.58), outline(5, 7.5, 2.4, 1.33), reflection, tint, tint);
-    if (accent === navy) {
-      strake(B, mat, outline(3.7, 7.9, 2.39, 1.47), outline(4, 7.65, 2.57, 1.45), white, white);
-    }
-    B.box(mat, 1.9, .23, 2.75, 1.28, 1.07, 0, { color: white });
+    const hardtop = accent === navy;
+    const top = hardtop ? outline(3.8, 7.6, 1.89, 1.43, .13) : outline(3.6, 8.6, 1.08, 1.45, -.51);
+    strake(B, mat, outline(3.4, 9.7, deck, 1.65), top, reflection, hardtop ? white : teak, tint);
+    B.box(mat, 2.55, .24, 2.7, 1.89, deck + .12, 0, { color: white, skip: 'b' });
   }
 }
 
@@ -277,26 +258,26 @@ export function fleet(root, mat, seats, details, shade) {
   const guests = new Batch();
   const fabric = rng(1202);
   let named = 0;
-  // Place the name, lit windows and guests on the same transom and
-  // terraces as the instanced hull. Guests stay the same height in metres.
-  function spectators(frame, yacht, scale) {
+  // The name and saloon glazing follow the transom and the sloping back wall.
+  // Keep people on the uncovered part of the aft deck, at human scale.
+  function spectators(frame, { deck, beam, cabin, bridge }, scale) {
     guests.setFrame(frame);
-    const { deck, beam, cabins, rise } = yacht;
     const name = (named++ * 5) % 8, x0 = name % 4 * .25, y0 = 1 - Math.floor(name / 4) * .1875;
-    const half = beam * .204, low = deck * .54 - half * .375, high = deck * .54 + half * .375;
-    guests.quad(details, [-.1, low, -half], [-.1, low, half], [-.1, high, half], [-.1, high, -half],
+    const half = beam * .16, low = deck * .61 - half * .375, high = deck * .61 + half * .375;
+    guests.quad(details, [-.04, low, -half], [-.04, low, half], [-.04, high, half], [-.04, high, -half],
       { uv: [x0, y0 - .186, x0 + .249, y0] });
-    for (const [floor, [, back, , w]] of cabins.entries()) {
-      const y = deck + floor * rise, x = floor ? cabins[floor - 1][0] + .8 : .84;
-      const u = fabric(), v = Math.floor(fabric() * 4) * .25, z = w * .76;
-      guests.quad(details, [back - .03, y + .47, -z], [back - .03, y + .47, z],
-        [back + .45, y + rise - .3, z * .92], [back + .45, y + rise - .3, -z * .92],
+    function windows({ aft, roof, width, thickness = .25 }, floor) {
+      const z = width * .78, u = fabric(), top = roof - thickness;
+      guests.quad(details, [aft - .03, floor, -z], [aft - .03, floor, z],
+        [aft + .47, top, z * .86], [aft + .47, top, -z * .86],
         { uv: [u, .004, u + .36, .396] });
-      if (floor && fabric() < .5) continue;
-      const top = y + 1.91 / scale;
-      guests.quad(seats, [x, y + .33, -z], [x, y + .33, z], [x, top, z], [x, top, -z],
-        { uv: [u, v + .003, u + z / 9, v + .247] });
     }
+    windows(cabin, deck);
+    if (bridge) windows(bridge, cabin.roof);
+    const x = 1.42, z = beam * .24, u = fabric(), v = Math.floor(fabric() * 4) * .25;
+    const top = deck + 1.82 / scale;
+    guests.quad(seats, [x, deck + .29, -z], [x, deck + .29, z], [x, top, z], [x, top, -z],
+      { uv: [u, v + .003, u + z / 9, v + .247] });
   }
   function berth(x, y, yaw, length) {
     const style = yachts.findLastIndex(model => length >= model.min);
