@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Batch, lin } from '../batch.js';
 import { camberY } from '../ribbons.js';
 import { sampleFan } from '../../sim/santerno_surface.js';
-import { buildItalianRoad } from '../santerno/road.js';
+import { buildProfiledRoad } from '../santerno/road.js';
 import { buildMonzaPerimeter } from './perimeter.js';
 
 const chalk = lin('#efeee3'), red = lin('#d52532'), orange = lin('#ff631b'), black = lin('#26252b');
@@ -79,7 +79,7 @@ function escapeRoads(root, T) {
 }
 
 export function buildMonzaRoad(root, T, asp, track, sc) {
-  const mats = buildItalianRoad(root, T, asp, track, sc, {
+  const mats = buildProfiledRoad(root, T, asp, track, sc, {
     flag: [4870, 4945, 5020], stops: [622, 1834, 2240, 2566, 3643, 4870],
   });
   escapeRoads(root, T);

@@ -236,6 +236,7 @@ export class Race {
   }
 
   poleSide() {
+    if (this.T.def.poleSide) return this.T.def.poleSide;
     // pole on the inside of T1
     const T = this.T;
     for (let i = 0; i < T.N; i++) if (Math.abs(T.kappa[i]) > 1 / 200) return Math.sign(T.kappa[i]);

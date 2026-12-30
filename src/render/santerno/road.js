@@ -220,7 +220,7 @@ export function buildSanternoShoulders(root, T, side, mats) {
   for (const [a, b] of split(w, paved)) {
     const g = strip(a, b, {
       y: (i, t, d) => -.002 * Math.min(1, (Math.abs(d) - w[i]) * 3),
-      cols: trapCols, uScale: side, vScale: T.ds,
+      cols: e.fan ? trapCols : 2, uScale: side, vScale: T.ds,
       color: (i, t, d) => [Math.abs(d) - w[i], green[i], i * T.ds * side],
     });
     if (b === paved && e.fanSurface === 'paved') {
@@ -245,7 +245,7 @@ export function buildSanternoShoulders(root, T, side, mats) {
   for (const [a, b] of split(paved, gravel)) {
     // Keep the original station in V until planar() replaces the UVs. A
     // compact strip skips whole stretches between the two gravel fans.
-    const trap = strip(a, b, { cols: trapCols, uScale: side, vScale: T.ds, y: () => -0.002 });
+    const trap = strip(a, b, { cols: e.fan ? trapCols : 2, uScale: side, vScale: T.ds, y: () => -0.002 });
     const { uv } = trap.attributes, rake = new Float32Array(uv.count);
     if (b === gravel && e.fanSurface === 'gravel') fitFan(trap);
     for (let k = 0; k < uv.count; k++) rake[k] = uv.getX(k);
@@ -343,14 +343,14 @@ function debris(root, T, stops) {
   B.flush(root, m => ({ cast: false, receive: m === chips }));
 }
 
-export function buildItalianRoad(root, T, asp, track, sc, { flag, stops }) {
+export function buildProfiledRoad(root, T, asp, track, sc, { flag = [0, 0, 0], stops, kerbPaint = paint }) {
   asphalt(track, T);
   // Split only after adding the tyre attributes. Each section uses the
   // same vertex buffers and can be culled independently in the mirrors.
   root.add(...splitForCulling(track, 4).children);
   const mats = {
     run: apron(asp, flag),
-    kerb: kerbMaterial(paint(), asp.map, .64),
+    kerb: kerbMaterial(kerbPaint(), asp.map, .64),
     sausage: kerbMaterial(yellowPaint(), asp.map, .57),
     gravel: gravelSurface(TX.gravel(), true),
     verge: grassSurface(TX.grass(sc.grass, sc.dry), { base: sc.grass, dry: sc.dry, stripe: 0.065, verge: { edge: 6.1 } }),
@@ -365,7 +365,7 @@ export function buildItalianRoad(root, T, asp, track, sc, { flag, stops }) {
 }
 
 export function buildSanternoRoad(root, T, asp, track, sc) {
-  const mats = buildItalianRoad(root, T, asp, track, sc, {
+  const mats = buildProfiledRoad(root, T, asp, track, sc, {
     flag: [2780, 2840, 2930], stops: [696, 1420, 1706, 2330, 2852, 3358, 4144, 4270],
   });
   perimeter(root, T);

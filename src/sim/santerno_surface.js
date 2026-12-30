@@ -193,7 +193,7 @@ export function configurePits(T) {
     const offsets = T.rl.alpha.slice();
     for (let i = Math.floor((P.lim1 - 65) / T.ds); i * T.ds < P.guideEnd; i++) {
       const r = i * T.ds;
-      const f = ease((r - P.lim1 + 65) / 55) * ease((P.guideEnd - r) / (P.guideEnd - (P.mergeStart ?? P.x1)));
+      const f = ease((r - P.lim1 + 65) / 55) * ease((P.guideEnd - r) / (P.guideEnd - (P.guideBlend ?? P.mergeStart ?? P.x1)));
       offsets[i] += (P.side * P.lat(r) - offsets[i]) * f;
     }
     guide = lineFromOffsets(T, offsets);

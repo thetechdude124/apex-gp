@@ -5,6 +5,7 @@ export const scenes = {
   daytona:      { landmark: 'Front stretch' },
   hallberg:     { landmark: 'Forest hairpin' },
   monza:        { landmark: 'Turn 1' },
+  suzuka:       { landmark: 'The final turn' },
   aerodrome:    { landmark: 'High-speed esses' },
   ardennes:     { landmark: 'The valley climb' },
   santerno:     { landmark: 'Top chicane' },
@@ -15,7 +16,7 @@ export const scenes = {
   meadow:       { landmark: 'Turn 2' },
 };
 
-export const circuitPhoto = (id, thumbnail = false) => `./assets/menu/${id}${thumbnail ? '-2' : ''}.webp?v=84`;
+export const circuitPhoto = (id, thumbnail = false) => `./assets/menu/${id}${thumbnail ? '-2' : ''}.webp?v=85`;
 export const circuitLabel = ({ name }) => name;
 
 // The photo tour has its own cursor. Only an explicit click can change the

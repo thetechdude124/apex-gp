@@ -10,6 +10,7 @@ import { venueFlush, flagMesh, indoorMaterial } from './grandstand.js';
 import { addPerson } from './figures.js';
 import { canvasTex, cnv } from './scenery_textures.js';
 import { styriaPits } from './styria/pits.js';
+import { pitGallery } from './suzuka/pits.js';
 import { monzaPits } from './monza/boxes.js';
 
 const lum = (c) => { const v = parseInt(c.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
@@ -41,7 +42,7 @@ const SUITS = ['#3a6ea5', '#d9d9d6', '#2f3338', '#b0413e', '#e0b82e', '#4a7c59',
 
 export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   const P = T.pit, side = P.side;
-  const wing = T.id === 'aerodrome', monza = T.id === 'monza';
+  const wing = T.id === 'aerodrome', monza = T.id === 'monza', crossing = T.id === 'suzuka';
   const nB = P.boxes.length, bay = P.boxes[1] - P.boxes[0];
   const r0 = P.boxes[0] - bay / 2, r1 = P.boxes[nB - 1] + bay / 2, len = r1 - r0, depth = 15, F = depth / 2;
   const ic = idxAt((r0 + r1) / 2), off = side * (P.garageD + depth / 2);
@@ -62,12 +63,12 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     fascia.emissive.setHex(0xb8b8b8);
   }
   const inner = indoorMaterial(); // garage interiors: lit by their own strip lights
-  if (wing || monza || T.id === 'santerno' || T.ardennes) inner.userData.noUV = true;
+  if (wing || monza || crossing || T.id === 'santerno' || T.ardennes) inner.userData.noUV = true;
   const B = new Batch();
   const XL = len / 2 + 12, gh = 5.4, doorH = 3.95, gd = 10; // half length incl. end blocks, ground-floor height, door height, garage depth
   const flags = [];
 
-  if (T.ardennes) {
+  if (T.ardennes || crossing) {
     // Fit the entire facade to the surveyed apron. At Ardennes the two ends
     // are almost five metres apart vertically. Carry the sill below grade.
     const mid = (r0 + r1) / 2, a = P.pos(mid - XL, off), b = P.pos(mid + XL, off);
@@ -142,11 +143,11 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     addPerson(B, mats.paint, k % 2 ? 'idle' : 'hips', x0 + ((k * 37) % 9) - 4, gh + 0.3, F + 0.55, 0.2 * ((k % 3) - 1), { suit: SUITS[k % SUITS.length], lid: SUITS[(k + 3) % SUITS.length] });
     if (k % 2 === 0) addPerson(B, mats.paint, 'idle', x0 + ((k * 53) % 7) - 6, gh + 0.3, F + 0.4, 0.3, { suit: SUITS[(k + 2) % SUITS.length], lid: SUITS[(k + 5) % SUITS.length] });
     // Both the Wing and Monza's upper terrace occupy this roof deck.
-    if (!wing && !monza) {
+    if (!wing && !monza && !crossing) {
       B.box(mats.paint, 2.4, 1.2, 1.5, x0 + bay * 0.2, 9.48 + 0.6, -F + 2.2, { color: lin('#b9bdc2'), topColor: lin('#5a5f66'), skip: 'b' });
       B.box(mats.paint, 1.2, 0.7, 1.2, x0 - bay * 0.25, 9.48 + 0.35, -F + 3.5, { color: lin('#a9adb3'), topColor: lin('#4a4f56'), skip: 'b' });
     }
-    const flagBase = monza ? 14.25 : 9.5, flagZ = monza ? 10.8 : F + 1.3;
+    const flagBase = crossing ? 14.9 : monza ? 14.25 : 9.5, flagZ = monza ? 10.8 : F + 1.3;
     B.tube(mats.steel, [xa, flagBase, flagZ], [xa, flagBase + 3.7, flagZ], 0.05, 5, { color: STEEL_L });
     flags.push({ x: xa, y: flagBase + 3.6, z: flagZ, w: 2.3, h: 1.4, k: monza && k % 2 ? 1 : k });
   }
@@ -171,6 +172,8 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   if (!wing) B.box(mats.paint, XL * 2, 0.06, 1.2, 0, 9.7, -F + 0.4, { color: lin('#7d838a') });
   if (T.id === 'styria') {
     styriaPits(B, mats, XL);
+  } else if (crossing) {
+    pitGallery(B, mats, XL);
   } else if (monza) {
     monzaPits(B, mats, XL, P);
   } else {
@@ -186,7 +189,7 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
   if (wing) {
     g.rotation.z = side * Math.atan(T.grade[ic]);
     buildWing(B, mats);
-  } else if (!monza && T.id !== 'styria' && T.id !== 'santerno') {
+  } else if (!monza && !crossing && T.id !== 'styria' && T.id !== 'santerno') {
     const tx = -(len / 2 + 20) * zf;
     if (T.ardennes) {
       // Keep the control tower vertical and sink its foot into its own pad.
@@ -214,7 +217,7 @@ export function buildPitBuilding(root, T, teams, { mats, floodlights }, idxAt) {
     flags.push({ x: pole.x, y: pole.y, z: pole.z, w: 2.6, h: 1.6, k: 5 });
   }
   B.flush(g, (mat) => (mat === inner ? { cast: false, receive: false } : mat === fascia ? { cast: false } : venueFlush(mats)(mat)));
-  if (P.followApron) {
+  if (P.followApron && !crossing) {
     // The garage floor, uprights and equipment follow the apron. Keep a
     // continuous, level lintel and roof across the bank of garages.
     const o = {};
@@ -280,6 +283,11 @@ export function buildPaddock(root, T, mats, height) {
   const g = new THREE.Group();
   g.position.set(T.x[ic] + T.nx[ic] * off, T.h[ic] - 0.25, -(T.y[ic] + T.ny[ic] * off));
   g.rotation.y = Math.atan2(T.ty[ic], T.tx[ic]) + (side === 1 ? 0 : Math.PI);
+  if (T.id === 'suzuka') {
+    g.rotation.z = -Math.atan(T.grade[ic]);
+    g.position.y += .35;
+    height = null; // terrace parallels the sloping garage block
+  }
   g.updateMatrixWorld(true);
   const XL = len / 2 + 14, v = new THREE.Vector3();
   if (height) { // the yard is flat: it sits just above the highest ground under it, on a deep footing

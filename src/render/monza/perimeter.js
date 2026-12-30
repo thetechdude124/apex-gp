@@ -57,10 +57,10 @@ export function panelUV(s) {
   return uvRow(runs.find(([, end]) => s < end)?.[2] ?? 0);
 }
 
-function absorbers() {
+function absorbers(colours) {
   const [canvas, g] = cnv(1024, 128), random = rng(1922);
   for (let x = 0; x < 1024; x += 128) {
-    g.fillStyle = x < 512 ? '#e9e8e1' : '#cd2233'; g.fillRect(x, 0, 128, 128);
+    g.fillStyle = colours[Math.floor(x * colours.length / 1024)]; g.fillRect(x, 0, 128, 128);
     const seam = g.createLinearGradient(x, 0, x + 128, 0);
     for (const [u, colour] of [[0, '#140f1899'], [.055, '#fff2'], [.85, '#fff0'], [1, '#16141d88']]) {
       seam.addColorStop(u, colour);
@@ -98,15 +98,23 @@ function hoarding(batch, mat, side, point, start, end, row, bottom = .11, top = 
 }
 
 export function buildMonzaPerimeter(root, T) {
+  buildPerimeter(root, T, {
+    boards: signage(root), runs, colours: ['#e9e8e1', '#cd2233'],
+    railAt: s => s > 450 && s < 5290,
+  });
+}
+
+// Eight-row sponsor atlas shared by the wall, bridge and pit-divider signs.
+export function buildPerimeter(root, T, { boards, runs, colours, railAt, onBridge }) {
   const material = opts => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...opts });
   const concrete = material({ map: barrier(), roughness: .89 });
   const steel = material({ color: 0xa9afb3, metalness: .55, roughness: .42 });
   const mesh = material({ map: fenceFine(), transparent: true, depthWrite: false });
   const posts = material({ vertexColors: true, metalness: .32, roughness: .64 });
-  const pads = material({ map: absorbers(), roughness: .78 });
+  const pads = material({ map: absorbers(colours), roughness: .78 });
   const tyres = material({ map: tyreWall(), roughness: .96 });
   const rubber = material({ color: 0x28282c, roughness: .93 });
-  const signs = material({ map: signage(root), vertexColors: true, roughness: .63 });
+  const signs = material({ map: boards, vertexColors: true, roughness: .63 });
   const shade = new THREE.MeshBasicMaterial({ color: 0, map: contactStrip(), transparent: true,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   root.userData.pitFenceMap = mesh.map;
@@ -131,13 +139,16 @@ export function buildMonzaPerimeter(root, T) {
     const d = i => side * wall[i];
     const pit = i => side === P.side && P.zone[i];
     const trap = i => !pit(i) && (gravel[i] - paved[i] > 1 || paved[i] > 24);
-    const rail = i => !trap(i) && !pit(i) && i * T.ds > 450 && i * T.ds < 5290;
+    const rail = i => !trap(i) && !pit(i) && railAt(i * T.ds);
     const sweep = (mat, mask, uLen, cast, ...profiles) => add(profileStrip(path, {
       side, d, profiles, mask, uLen, compact: true, uv: !!uLen,
     }), mat, cast);
     // The simulation's wall is the first point of contact. The tyre packs,
     // concrete footing and return of the guardrail all sit behind that line.
-    sweep(concrete, i => !rail(i) && !trap(i), 8, true, [[0, -.2, 0], [0, .22, .21], [.1, 1.1, .97], [.54, 1.1, 1], [.54, -3, 0]]);
+    // End the rear skirt at the deck on spans with a road below.
+    const wallSection = depth => [[0, -.2, 0], [0, .22, .21], [.1, 1.1, .97], [.54, 1.1, 1], [.54, depth, 0]];
+    sweep(concrete, i => !rail(i) && !trap(i) && !onBridge?.(i * T.ds), 8, true, wallSection(-3));
+    if (onBridge) sweep(concrete, i => onBridge(i * T.ds), 8, true, wallSection(-.2));
     sweep(pads, trap, 8, true, [[0, -.16, 0], [0, 1.04, .94], [.08, 1.1, 1], [.8, 1.1, 1]]);
     sweep(tyres, trap, 5, false, [[.79, -.1, 0], [.79, 1.42, 1]]);
     sweep(rubber, trap, 0, false, [[.79, 1.42], [1.54, 1.42], [1.54, -3]]);

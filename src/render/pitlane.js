@@ -8,6 +8,7 @@ import { makeFigure } from './figures.js';
 import { pits as daytonaPits } from './daytona/pits.js';
 import { markAerodromeLane } from './aerodrome/pit.js';
 import { markSanternoLane } from './santerno/pits.js';
+import { markFork, pitSignals } from './suzuka/pits.js';
 import { markMonzaLane, monzaSignals } from './monza/pits.js';
 import { camberY } from './ribbons.js';
 import { fenceFine } from './detail.js';
@@ -37,7 +38,7 @@ function canvasTex(w, h, draw, repeat = false) {
 // Santerno's exit continues into the first banked section. Match the height
 // of the shoulder ribbons so the markings stay visible through the merge.
 function pitHeight(T, p, d, r) {
-  if (T.id !== 'santerno') return p.h;
+  if (T.id !== 'santerno' && T.id !== 'suzuka') return p.h;
   const f = ((r + T.length) % T.length) / T.ds - p.i;
   return p.h + (1 - f) * camberY(T, p.i, d) + f * camberY(T, (p.i + 1) % T.N, d);
 }
@@ -137,7 +138,7 @@ function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
   board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + (T.bankHeight?.(i, d) ?? 0) + y));
   board.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2;
-  if (T.id === 'aerodrome' || T.id === 'monza') board.translateZ(.06); // Keep the posts behind the face.
+  if (T.id === 'aerodrome' || T.id === 'monza' || T.id === 'suzuka') board.translateZ(.06); // Keep the posts behind the face.
   board.castShadow = true;
   const legMat = new THREE.MeshStandardMaterial({ color: 0x70767c, metalness: 0.6, roughness: 0.45 });
   for (const s of [-1, 1]) {
@@ -216,7 +217,7 @@ export function buildPitLane(root, T, opts = {}) {
 
 function pitApron(root, T, add, venue, outer) {
   // These circuits already include the fast lane and apron in their road meshes.
-  if (T.id === 'santerno' || T.id === 'aerodrome' || T.id === 'monza' || T.id === 'indianapolis') return null;
+  if (T.id === 'santerno' || T.id === 'aerodrome' || T.id === 'monza' || T.id === 'suzuka' || T.id === 'indianapolis') return null;
   const P = T.pit, w2 = T.width / 2;
   // ---------- surfaces: apron + lane, working area, paddock
   const po = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
@@ -263,6 +264,12 @@ function laneMarkings(root, T, { ln, bar, white, yellow, gateHalf }) {
   }
   if (T.id === 'aerodrome') return markAerodromeLane(T, ln, bar, yellow);
   if (T.id === 'santerno') return markSanternoLane(T, ln, bar, yellow);
+  if (T.id === 'suzuka') {
+    pitLegend(root, T.pit, false, -490);
+    pitLegend(root, T.pit, false);
+    pitLegend(root, T.pit, true);
+    return markFork(T, ln, bar, yellow);
+  }
   if (T.id === 'monza') {
     pitLegend(root, T.pit, false, T.pit.nose0 - 47);
     pitLegend(root, T.pit, true);
@@ -337,14 +344,14 @@ function buildPitStructures(root, T, teams, limited) {
   // ---------- paint
   const white = new THREE.Color(0.93, 0.93, 0.93), yellow = new THREE.Color(0.95, 0.78, 0.1);
   const paint = [];
-  const lineY = P.exitPath || T.id === 'indianapolis' ? .018 : .004;
+  const lineY = P.exitPath || T.id === 'suzuka' || T.id === 'indianapolis' ? .018 : .004;
   const ln = (r0, r1, d, w = 0.18, c = white, y = lineY) => paint.push(strip(T, r0, r1, (r) => (typeof d === 'function' ? d(r) : d) - w / 2, (r) => (typeof d === 'function' ? d(r) : d) + w / 2, y, P.exitPath || apron ? 1 : 2, 1, c));
   const bar = (r, d0, d1, w = 0.4, c = white) => paint.push(strip(T, r, r + w, () => d0, () => d1, lineY, 1, 1, c));
   const exit = P.exitPath;
   const gateHalf = exit && (exit.long ? exit.enduranceWidth : exit.width);
   laneMarkings(root, T, { ln, bar, white, yellow, gateHalf });
   // team boxes
-  const paintBays = apron || T.id === 'monza' || T.id === 'indianapolis';
+  const paintBays = apron || T.id === 'monza' || T.id === 'suzuka' || T.id === 'indianapolis';
   P.boxes.forEach((rb, k) => {
     const t = teams[k];
     const c = new THREE.Color(t ? t.color : '#ffffff');
@@ -474,7 +481,7 @@ function buildPitStructures(root, T, teams, limited) {
       const fork = idxAt(P.e0 + 32);
       addSign(root, T, fork, -(T.wallR[fork] + 2.5), signTexture(['PIT IN'], '#104791', '#fff', 1), 3, 1.5, 1.65);
       pitLegend(root, P, false, P.entryEnd + 24);
-    } else if (T.id === 'monza') {
+    } else if (T.id === 'monza' || T.id === 'suzuka') {
       const fork = idxAt(P.e0 + 42);
       addSign(root, T, fork, -(T.wallR[fork] - 1.6), signTexture(['PIT IN'], '#104791', '#fff', 1), 3, 1.5, 1.65);
     }
@@ -546,6 +553,7 @@ function buildPitGantries(root, T, limited) {
       }
     }
   }
+  if (T.id === 'suzuka') pitSignals(B, mats, T);
   if (T.id === 'monza') monzaSignals(B, mats, T);
   B.setFrame(null);
   B.flush(root, (mat) => (mat === entry || mat === board ? { cast: false } : venueFlush(mats)(mat)));
@@ -633,7 +641,12 @@ function buildPitCrewAndGuide(root, T, teams) {
     const mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x35b6ff, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7, side: THREE.DoubleSide }), rs.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), a = {}, b = {};
     const sampleGuide = (r, out) => {
-      if (P.entryTarget && r < P.e0) return P.pos(r, P.entryTarget(r), out);
+      if (P.entryTarget && r < P.e0) {
+        const d = P.entryTarget(r);
+        P.pos(r, d, out);
+        out.h = pitHeight(T, out, d, r);
+        return out;
+      }
       if (r < P.e0) return P.pos(r, side * P.edgeD, out);
       if (P.lanePos) return P.lanePos(r, 0, out);
       return P.pos(r, side * P.lat(r), out);

@@ -14,7 +14,7 @@ export function buildBrakingBoards(root, T, m, night) {
       const map = boardNumber(String(n));
       const face = new THREE.MeshStandardMaterial({ map, vertexColors: true });
       // Keep the white face legible in the shade under the trees.
-      if (night || T.ardennes || T.id === 'monza') {
+      if (night || T.ardennes || T.id === 'monza' || T.id === 'suzuka') {
         face.emissiveMap = map;
         face.emissive.setHex(night ? 0xaaaaa4 : 0x707070);
       }

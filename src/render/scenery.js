@@ -159,7 +159,7 @@ function upgradeTrees(root, T, ctx) {
   if (!kinds.length) return;
   foliageLight.bind(ctx.scene, tint);
   const lightHook = renderer => foliageLight.update(renderer);
-  const extra = T.id === 'aerodrome' || T.id === 'indianapolis' ? {} : treeLines(T, ctx, kinds);
+  const extra = T.id === 'aerodrome' || T.id === 'indianapolis' || T.id === 'suzuka' ? {} : treeLines(T, ctx, kinds);
   const m = new THREE.Matrix4(), c = new THREE.Color(), pos = new THREE.Vector3();
   const q = new THREE.Quaternion(), e = new THREE.Euler(), scale = new THREE.Vector3();
   for (const kind of kinds) {
@@ -169,6 +169,7 @@ function upgradeTrees(root, T, ctx) {
     const group = (d, x, z) => {
       const groups = d < CAST_TREES ? cast : d < ctx.q.near ? near : far;
       if (T.ardennes) return foliageGroup(groups, foliageCell(x, z));
+      if (groups !== far && ctx.sections) return foliageGroup(groups, ctx.sections(x, z));
       const key = groups === far && cell ? Math.floor(x / cell) + ',' + Math.floor(z / cell) : 0;
       return foliageGroup(groups, key);
     };
@@ -247,7 +248,8 @@ function undergrowth(root, T, ctx) {
         if (ctx.blocked(x, gy, -y, 2.5)) continue;
         const scale = 0.4 + Math.pow(R(), 2) * 0.75, rotation = R() * 6.283, look = Math.floor(R() * 4);
         // Scale and tint use the original ordinal within each atlas variant.
-        const group = foliageGroup(looks[look], T.ardennes ? foliageCell(x, -y) : 0);
+        const cell = T.ardennes ? foliageCell(x, -y) : ctx.sections?.(x, -y) ?? 0;
+        const group = foliageGroup(looks[look], cell);
         group.push([x, gy - 0.1, -y, scale, rotation, counts[look]++]);
       }
     }
@@ -286,7 +288,7 @@ function undergrowth(root, T, ctx) {
 export function upgradeScenery(root, T) {
   const scene = root.parent;
   if (!scene) return;
-  const ctx = { scene, woodland: root.userData.woodland, nearest: nearestFn(T), height: root.userData.terrainHeight ?? terrainSampler(root), q: sceneryQuality() };
+  const ctx = { scene, sections: root.userData.treeSpots?.sections, woodland: root.userData.woodland, nearest: nearestFn(T), height: root.userData.terrainHeight ?? terrainSampler(root), q: sceneryQuality() };
   if (T.id === 'indianapolis') {
     // The oval has its own paddock, spectator decks and explicit tree lots.
     ctx.blocked = () => false;

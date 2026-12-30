@@ -120,9 +120,9 @@ export function showRivals(value, { face, name, note, range }) {
 // How hard each circuit is to learn and to keep a car on: a guide for picking where to start.
 // 1 Beginner: guided practice or a short race with a speed cap.
 // 2 Novice: wide, few corners, room for error. 3 Amateur: more corners and some blind or technical ones.
-// 4 Hard: long, fast, narrow or unforgiving. 5 Brutal: walls beside the road all the way round.
+// 4 Hard: long, fast, narrow or unforgiving. 5 Brutal: close walls or sustained, high-speed changes of direction.
 const LEVELS = ['Beginner', 'Novice', 'Amateur', 'Hard', 'Brutal'];
-const TRACK_LEVEL = { meadow: 1, vallmar: 2, styria: 2, dunes: 3, valles: 3, hallberg: 3, monza: 3, indianapolis: 3, aerodrome: 4, santerno: 4, ardennes: 4, daytona: 4, monaco: 5 };
+const TRACK_LEVEL = { meadow: 1, vallmar: 2, styria: 2, dunes: 3, valles: 3, hallberg: 3, monza: 3, indianapolis: 3, aerodrome: 4, santerno: 4, ardennes: 4, daytona: 4, monaco: 5, suzuka: 5 };
 export const trackRating = (id) => TRACK_LEVEL[id] || 3;
 export const trackLevel = (id) => LEVELS[trackRating(id) - 1];
 export function trackGauge(id) {

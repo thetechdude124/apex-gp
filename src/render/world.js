@@ -29,6 +29,7 @@ import { buildAerodromeRoad } from './aerodrome/road.js';
 import { buildAerodromeVenue, aerodromeScenery, summerLight } from './aerodrome/venue.js';
 import { buildSanternoRoad } from './santerno/road.js';
 import { buildSanternoVenue, santernoLandscape } from './santerno/venue.js';
+import { buildCrossingRoad, buildCrossingVenue, kitsune } from './suzuka/venue.js';
 import { buildMonzaRoad } from './monza/road.js';
 import { buildMonzaVenue } from './monza/venue.js';
 import { monzaLandscape } from './monza/landscape.js';
@@ -84,7 +85,7 @@ const SCENERY = {
   meadow: { grass: [91, 131, 60], dry: .18, terrain: [92, 124, 64], hills: 24, kinds: ['oak', 'beech', 'oak', 'pine'], count: 3500, sea: false, town: false, fields: .7 },
   aerodrome: aerodromeScenery,
   santerno: santernoLandscape,
-  monza: monzaLandscape,
+  monza: monzaLandscape, suzuka: kitsune,
   med: { grass: [92, 108, 58], dry: 0.9, terrain: [104, 112, 66], hills: 38, kinds: ['umbrella', 'umbrella', 'cypress', 'oak'], count: 2600, sea: true, fields: 0.75 },
   forest: { grass: [62, 90, 46], dry: 0.25, terrain: [56, 78, 40], hills: 60, kinds: ['pine', 'pine', 'pine', 'oak'], count: 8000, sea: false, fields: 0.3 },
   desert: { grass: [150, 140, 90], dry: 1.0, terrain: [206, 170, 122], hills: 16, kinds: ['palm'], count: 520, sea: false, sandy: true, fields: 0 },
@@ -130,7 +131,7 @@ export function buildWorld(scene, renderer, T, opts) {
     gantry.position.copy(V(T.x[i], T.y[i], T.h[i]));
     gantry.rotation.y = Math.atan2(T.ty[i], T.tx[i]);
     // These venues supply their own truss and uprights.
-    if (!T.ardennes && T.id !== 'monza' && T.id !== 'monaco' && T.id !== 'daytona' && sc !== indyScenery) {
+    if (!T.ardennes && T.id !== 'monza' && sc !== kitsune && T.id !== 'monaco' && T.id !== 'daytona' && sc !== indyScenery) {
       const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, metalness: 0.7, roughness: 0.35 });
       for (const s of [-1, 1]) {
         const pil = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), metal);
@@ -301,7 +302,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   const sakhir = T.id === 'dunes';
   const daytona = T.id === 'daytona';
   const santerno = T.id === 'santerno';
-  const monza = T.id === 'monza';
+  const monza = T.id === 'monza', crossing = sc === kitsune;
   const oval = sc === indyScenery;
   const edge = i => T.halfWidth?.[i] ?? w2;
   const pavement = i => edge(i) + (T.edges ? 0 : 0.2);
@@ -324,7 +325,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     }
   }
   const trackGeo = ribbon(T, {
-    d0: i => -pavement(i), d1: pavement, cols: T.edges ? 22 : 14, uScale: 1 / 7, vScale: 7,
+    d0: i => -pavement(i), d1: pavement, cols: T.edges && !crossing ? 22 : 14, uScale: 1 / 7, vScale: 7,
     color: (i, t, d) => {
       const off = Math.abs(d - T.rl.alpha[i]);
       const sig = 1.2 + 0.45 * cornerK[i];
@@ -342,7 +343,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   track.receiveShadow = true;
   if (T.ardennes || oval) root.add(...splitForCulling(track, 5).children);
   // The other custom roads split the mesh after attaching their shader attributes.
-  else if (!styria && !sakhir && !aerodrome && !santerno && !monza && !daytona) root.add(track);
+  else if (!styria && !sakhir && !aerodrome && !santerno && !monza && !crossing && !daytona) root.add(track);
 
   // white edge lines: worn thermoplastic paint, chipped at the edges
   const lineMat = T.ardennes ? stripeSurface(TX.paintLine()) : new THREE.MeshStandardMaterial({ map: TX.paintLine(), alphaTest: 0.4, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -359,6 +360,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     : styria ? buildStyriaRoad(root, T, asp, track, sc)
     : aerodrome ? buildAerodromeRoad(root, T, asp, track, sc)
     : santerno ? buildSanternoRoad(root, T, asp, track, sc)
+    : crossing ? buildCrossingRoad(root, T, asp, track, sc)
     : monza ? buildMonzaRoad(root, T, asp, track, sc)
     : sakhir ? buildRoadside(root, T, asp, track, fixedNight) : standardEdges(root, T, sc, asp);
 
@@ -372,6 +374,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     sf.rotation.set(T.camber[0] - Math.PI / 2, Math.atan2(T.ty[0], T.tx[0]), 0, 'YZX');
     sf.scale.y = 1 / Math.cos(T.camber[0]);
   }
+  if (crossing) sf.rotation.set(-Math.PI / 2, Math.atan2(T.ty[0], T.tx[0]), Math.atan(T.grade[0]), 'YZX');
   sf.position.copy(V(T.x[0], T.y[0], T.h[0] + 0.015));
   if (oval) sf.position.z = 9.5; // span the track and pit lane through to the plaza
   root.add(sf);
@@ -391,7 +394,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
       const g = new THREE.PlaneGeometry(lenA, lenB);
       g.rotateX(-Math.PI / 2);
       g.translate(along, 0, across);
-      if (T.bankHeight) g.rotateX(T.camber[i]).rotateZ(Math.atan(T.grade[i]));
+      if (T.bankHeight || crossing) g.rotateX(T.camber[i]).rotateZ(Math.atan(T.grade[i]));
       g.rotateY(yaw);
       g.translate(p.x, p.y, p.z);
       gridGeos.push(g);
@@ -416,7 +419,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   const nyv = grid ? grid.y.length - 1 : Math.ceil((Y1 - Y0) / spacing);
   const tpos = new Float32Array((nxv + 1) * (nyv + 1) * 3), tuv = new Float32Array((nxv + 1) * (nyv + 1) * 2), tcol = new Float32Array((nxv + 1) * (nyv + 1) * 3);
   const tout = new Float32Array((nxv + 1) * (nyv + 1)); // metres outside the barrier, per vertex
-  const underPaving = sakhir || santerno || monza ? new Uint8Array(tout.length) : null;
+  const underPaving = sakhir || santerno || monza || crossing ? new Uint8Array(tout.length) : null;
   const midY = (miny + maxy) / 2;
   const seaY = miny - 120; // sea to the "south"
   // the sea surface must sit below the lowest point of the circuit (and its sunk verges),
@@ -483,6 +486,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     // Allow more clearance for the coarse terrain grid on steep climbs.
     // On the pit straight and island, meet the backs of the low walls.
     if (pit) h = Math.min(h, pit.h - .55 - Math.min(1.45, spacing * Math.abs(T.grade[pit.i])));
+    if (crossing) h = sc.cutting(T, x, y, h);
     return { h, dist: nr.dist, wl, lat, i };
   };
   for (let yv = 0; yv <= nyv; yv++) for (let xv = 0; xv <= nxv; xv++) {
@@ -498,7 +502,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
       const edge = T.edges[r.lat > 0 ? 1 : -1];
       underPaving[p] = r.dist + spacing < edge.paved[r.i]
         && Math.abs(T.kappa[r.i]) < 1 / 500 && Math.abs(T.grade[r.i]) < 0.005;
-    } else if (santerno || monza) {
+    } else if (santerno || monza || crossing) {
       // Only trim beneath the continuous pit apron. Keep two cells at
       // the outer wall and all the backing beneath the hillside turns.
       underPaving[p] = T.pit.wall[r.i] && r.lat * T.pit.side > 0
@@ -532,7 +536,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     // Vertex tints for fields, woodland floor, steep ground and beaches.
     tintTerrain(tg, { outside: tout, base: tc, fields: sc.fields ?? 0.5, woodMin: sc.tightForest ? 0.25 : sc.kinds[0] === 'pine' ? 0.36 : 0.47, woodAmt: sc.tightForest ? 0.42 : sc.kinds[0] === 'pine' ? 0.6 : 0.5, beachBelow: sc.sea ? seaLevel + 1.8 : null });
   }
-  const ttex = oval || sakhir || aerodrome || santerno || monza ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
+  const ttex = oval || sakhir || aerodrome || santerno || monza || crossing ? edges.verge.map : sc.sandy ? TX.sand() : TX.grass(sc.grass, sc.dry);
   const terrain = new THREE.Mesh(tg, grassSurface(ttex, {
     base: sc.sandy ? [222, 184, 130] : sc.grass, dry: sc.dry, vertexColors: true, sandy: !!sc.sandy,
     stripe: styria ? 0.048 : aerodrome ? .05 : 0, stripeW: styria ? 8 : aerodrome ? 6 : 2.6,
@@ -580,7 +584,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   // circuit landmarks, then trees (skipping all grandstands, pit buildings and landmarks)
   let seed = 12345;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const customStands = oval || styria || sakhir || aerodrome || santerno || monza || T.ardennes;
+  const customStands = oval || styria || sakhir || aerodrome || santerno || monza || crossing || T.ardennes;
   const standMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.7, metalness: 0.2 });
   const roofMat = customStands ? null : new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5, metalness: 0.3 });
   const crowdMat = customStands ? null : new THREE.MeshStandardMaterial({ map: crowdTexture(16), roughness: 1 });
@@ -679,6 +683,8 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     treeClear.push(...buildAerodromeVenue(root, T, heightAt));
   } else if (santerno) {
     treeClear.push(...buildSanternoVenue(root, T, heightAt));
+  } else if (crossing) {
+    treeClear.push(...buildCrossingVenue(root, T, heightAt, hasNight));
   } else if (monza) {
     treeClear.push(...buildMonzaVenue(root, T, heightAt, hasNight));
   } else if (sakhir) {
@@ -731,7 +737,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
     sc.plant?.(T, spots, heightAt, clearBlocked);
     // The scenery pass knows the final building footprints and shadow ranges.
     // Hand it the placements directly instead of building a throwaway forest.
-    root.userData.treeSpots = { spots, tint: new THREE.Color(...activeTime.tint), cell: sc.treeCell };
+    root.userData.treeSpots = { spots, tint: new THREE.Color(...activeTime.tint), cell: sc.treeCell, sections: sc.treeSections };
   }
 
   // sponsor bridge over the second DRS straight (or mid-lap); skip circuits with their own bridges
