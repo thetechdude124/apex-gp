@@ -73,6 +73,48 @@ export const MOMENTS = [
     player: { compound: 'M', wear: .12, charge: .2 }, rivals: { compound: 'M', wear: .72, charge: .8 },
     brief: 'You have the low-drag wing but only a quarter of your rivals’ charge. Stay within a second through the three DRS zones and save boost for the leader.',
   },
+  {
+    id: 'school-run', name: 'First Race', difficulty: 'Easy',
+    track: 'meadow', vehicle: 'formB', time: 'day', weather: 'dry',
+    left: 2, start: 4, target: 1, cars: 6, pace: 22, spacing: 20, speed: 45,
+    player: { compound: 'S', wear: .05 }, rivals: { compound: 'H', wear: .72 },
+    brief: 'Wide runoff and just two heavy stops. Your fresh softs have far more grip than the hards ahead — brake at the red gantries and carry speed through the sweepers.',
+  },
+  {
+    id: 'temple', name: 'Temple of Speed', difficulty: 'Medium',
+    track: 'monza', vehicle: 'proto1', time: 'sunset', weather: 'dry', downforce: 'low',
+    left: 2, start: 5, target: 1, cars: 7, pace: 58, spacing: 30, speed: 68,
+    player: { compound: 'S', wear: .1, charge: 1 }, rivals: { compound: 'M', wear: .68, charge: .2 },
+    brief: 'Low drag and a full hybrid pack at Poplar Park. Draft down the straights, survive the first chicane and deploy out of Ascari.',
+  },
+  {
+    id: 'brickyard', name: 'Slipstream Shootout', difficulty: 'Medium',
+    track: 'indianapolis', vehicle: 'formA', time: 'day', weather: 'dry', downforce: 'low',
+    left: 3, start: 5, target: 1, cars: 7, pace: 55, spacing: 28, speed: 74,
+    player: { compound: 'S', wear: .08, charge: .9 }, rivals: { compound: 'M', wear: .55, charge: .3 },
+    brief: 'Three flat-out laps of Tinderbox Oval. Stay tucked in the tow down the chutes and time your pass out of Turn 4 to the bricks.',
+  },
+  {
+    id: 'dawn-banks', name: 'Night on the Banks', difficulty: 'Hard',
+    track: 'daytona', vehicle: 'proto2', time: 'night', weather: 'dry',
+    left: 2, start: 5, target: 1, cars: 7, pace: 62, spacing: 24, speed: 62,
+    player: { compound: 'S', wear: .06 }, rivals: { compound: 'M', wear: .72 },
+    brief: 'Under the floodlights at Pelican Banks. Your fresh softs bite through the infield horseshoe — stay clean through the bus stop and draft on the tri-oval.',
+  },
+  {
+    id: 'harbour-wall', name: 'Between the Barriers', difficulty: 'Expert',
+    track: 'monaco', vehicle: 'formA', time: 'day', weather: 'dry',
+    left: 2, start: 4, target: 1, cars: 6, pace: 68, spacing: 16, speed: 44,
+    player: { compound: 'S', wear: .08, charge: 1 }, rivals: { compound: 'H', wear: .76, charge: .15 },
+    brief: 'Two laps of Cobalt Harbour with fresh softs and a full battery. Thread the hairpin cleanly and strike out of the tunnel into the harbour chicane.',
+  },
+  {
+    id: 'figure-eight', name: 'Through the Esses', difficulty: 'Hard',
+    track: 'suzuka', vehicle: 'formA', time: 'day', weather: 'dry',
+    left: 2, start: 5, target: 1, cars: 7, pace: 64, spacing: 24, speed: 60,
+    player: { compound: 'S', wear: .08, charge: .9 }, rivals: { compound: 'M', wear: .68, charge: .25 },
+    brief: 'Fresh softs on Kitsune Crossing. Carry rhythm through the climbing esses, stay flat over the crossover into 130R and strike under brakes for the final chicane.',
+  },
 ];
 
 export function objective(m) {

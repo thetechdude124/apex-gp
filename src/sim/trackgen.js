@@ -397,6 +397,7 @@ export function buildTrack(def, { lines = true } = {}) {
     const P = {
       side, edgeD: w2 - 2.5, wallD: w2 + 4.5, outerD: w2 + 37, laneHalf: 3.1,
       laneD: sp?.laneD ?? w2 + 8, boxD: sp?.boxD ?? w2 + 13.5, garageD: sp?.garageD ?? w2 + 17.5,
+      ...(sp?.turnIn != null ? { turnIn: sp.turnIn } : {}),
       releaseAtLimit: !!sp?.releaseAtLimit, followApron: !!sp?.followApron,
       // a circuit with a short pit straight can shrink the whole complex (def.pitScale < 1)
       e0: sp?.e0 ?? (-400 * ps),

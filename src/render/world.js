@@ -763,7 +763,7 @@ function buildCircuit(root, T, opts, sc, hasNight, activeTime, atmo, styria, aer
   }
 
   // braking marker boards (150 / 100 / 50) before the big stops
-  if (prof && !T.edges && !T.def.brakingBoards) {
+  if (prof && !T.edges && !T.def.brakingBoards && T.id !== 'meadow') {
     const bmats = { 150: TX.boardNumber('150'), 100: TX.boardNumber('100'), 50: TX.boardNumber('50') };
     for (let i = 0; i < N; i++) {
       const a = prof[i], b = prof[(i + 1) % N], c = prof[(i - 1 + N) % N];

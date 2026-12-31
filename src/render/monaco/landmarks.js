@@ -174,6 +174,7 @@ export function gardens(root, T, ground = relief(T)) {
     B.tube(solid, [x, h-.68, -y], [x, h, -y], .85, 10, { color: stone });
     flowerBox(x, y, h, 1, flowers[Math.floor(i/4)%3]);
   }
+  for (const { geometry } of trees.values()) geometry.dispose();
   for (const mesh of B.flush(root)) {
     mesh.name = 'Monte Carlo gardens';
     if (mesh.material.map?.userData.apexTreeKind) mesh.onBeforeRender = renderer => foliageLight.update(renderer);

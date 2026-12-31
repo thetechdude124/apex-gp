@@ -11,20 +11,20 @@ export const RIVALS = 19;
 // rounds: [track, time of day, weather]
 export const CHAMPIONSHIPS = [
   { id: 'cadet', name: 'Cadet Cup', level: 'Easy', diff: 30, vehicle: 'formB', laps: 3,
-    blurb: 'Your first season. A light junior single-seater on the four friendliest circuits.',
-    rounds: [['vallmar', 'midday', 'sunny'], ['styria', 'morning', 'sunny'], ['dunes', 'afternoon', 'sunny'], ['valles', 'midday', 'partly']] },
+    blurb: 'Your first season. A light junior single-seater on the five friendliest circuits, opening at Meadow Loop.',
+    rounds: [['meadow', 'midday', 'sunny'], ['vallmar', 'midday', 'sunny'], ['styria', 'morning', 'sunny'], ['dunes', 'afternoon', 'sunny'], ['valles', 'midday', 'partly']] },
   { id: 'gt', name: 'GT Trophy', level: 'Medium', diff: 55, vehicle: 'falke', laps: 4,
-    blurb: 'Heavy GT cars that punish late braking. Five rounds, with the forest and the airfield among them.',
-    rounds: [['styria', 'midday', 'sunny'], ['hallberg', 'morning', 'partly'], ['dunes', 'sunset', 'sunny'], ['aerodrome', 'afternoon', 'cloudy'], ['ardennes', 'midday', 'partly']] },
+    blurb: 'Heavy GT cars that punish late braking. Six rounds, from Poplar Park to the forest and airfield.',
+    rounds: [['styria', 'midday', 'sunny'], ['hallberg', 'morning', 'partly'], ['dunes', 'sunset', 'sunny'], ['monza', 'afternoon', 'sunny'], ['aerodrome', 'afternoon', 'cloudy'], ['ardennes', 'midday', 'partly']] },
   { id: 'proto', name: 'Prototype Series', level: 'Hard', diff: 80, vehicle: 'proto1', laps: 5,
-    blurb: 'Hybrid prototypes over six rounds, including a night race and one in the rain.',
-    rounds: [['vallmar', 'sunset', 'sunny'], ['valles', 'midday', 'sunny'], ['santerno', 'afternoon', 'partly'], ['dunes', 'night', 'sunny'], ['ardennes', 'midday', 'rainy'], ['hallberg', 'afternoon', 'cloudy']] },
+    blurb: 'Hybrid prototypes over seven rounds, including a night race at Pelican Banks, the oval, and a wet classic.',
+    rounds: [['daytona', 'night', 'sunny'], ['vallmar', 'sunset', 'sunny'], ['indianapolis', 'afternoon', 'sunny'], ['santerno', 'afternoon', 'partly'], ['dunes', 'night', 'sunny'], ['ardennes', 'midday', 'rainy'], ['hallberg', 'afternoon', 'cloudy']] },
   { id: 'gp', name: 'Grand Prix World Championship', level: 'Expert', diff: 100, vehicle: 'formA', laps: 5,
-    blurb: 'The top class at every circuit on the calendar. Eight rounds against the full Expert field.',
-    rounds: [['vallmar', 'midday', 'sunny'], ['styria', 'afternoon', 'partly'], ['valles', 'midday', 'sunny'], ['dunes', 'night', 'sunny'], ['hallberg', 'morning', 'cloudy'], ['santerno', 'afternoon', 'sunny'], ['aerodrome', 'midday', 'rainy'], ['ardennes', 'sunset', 'partly']] },
+    blurb: 'The top class at every racing circuit on the calendar. Thirteen rounds against the full Expert field.',
+    rounds: [['vallmar', 'midday', 'sunny'], ['styria', 'afternoon', 'partly'], ['valles', 'midday', 'sunny'], ['dunes', 'night', 'sunny'], ['hallberg', 'morning', 'cloudy'], ['monza', 'afternoon', 'sunny'], ['daytona', 'sunset', 'partly'], ['indianapolis', 'midday', 'sunny'], ['santerno', 'afternoon', 'sunny'], ['aerodrome', 'midday', 'rainy'], ['ardennes', 'sunset', 'partly'], ['suzuka', 'afternoon', 'partly'], ['monaco', 'afternoon', 'sunny']] },
   { id: 'nightmare', name: 'Nightmare Masters', level: 'Nightmare', diff: NIGHTMARE, vehicle: 'formA', laps: 5,
-    blurb: 'For champions only. The three hardest circuits and the fastest rivals in the game.',
-    rounds: [['aerodrome', 'afternoon', 'sunny'], ['santerno', 'sunset', 'partly'], ['ardennes', 'midday', 'cloudy']] },
+    blurb: 'For champions only. The five hardest circuits — ending at Kitsune Crossing and Cobalt Harbour — and the fastest rivals in the game.',
+    rounds: [['aerodrome', 'afternoon', 'sunny'], ['santerno', 'sunset', 'partly'], ['ardennes', 'midday', 'cloudy'], ['suzuka', 'afternoon', 'partly'], ['monaco', 'afternoon', 'sunny']] },
 ];
 export const championship = (id) => CHAMPIONSHIPS.find((c) => c.id === id);
 

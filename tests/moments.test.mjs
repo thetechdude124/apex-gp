@@ -22,10 +22,11 @@ function launch(s) {
 }
 const start = id => launch(momentSettings(menu, MOMENTS.find(m => m.id === id)));
 
-test('ten distinct rolling starts override event rules locally and drive the actual field', () => {
-  assert.equal(MOMENTS.length, 10);
-  assert.equal(new Set(MOMENTS.map(m => m.id)).size, 10);
-  assert.equal(new Set(MOMENTS.map(m => m.name)).size, 10);
+test('distinct rolling starts cover every circuit, override event rules locally and drive the actual field', () => {
+  assert.equal(MOMENTS.length, 16);
+  assert.equal(new Set(MOMENTS.map(m => m.id)).size, 16);
+  assert.equal(new Set(MOMENTS.map(m => m.name)).size, 16);
+  for (const t of TRACKS) assert.ok(MOMENTS.some(m => m.track === t.id), 'missing moment for ' + t.id);
   assert.deepEqual(new Set(MOMENTS.map(m => m.left)), new Set([1, 2, 3, 4]));
   for (const m of MOMENTS) {
     const s = momentSettings(menu, m);

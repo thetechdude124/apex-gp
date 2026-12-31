@@ -10,7 +10,7 @@ const CHUNK = 30 * 60; // samples per block (one minute)
 const CODES = ['S', 'M', 'H', 'W'];
 
 export class Recorder {
-  constructor(n) { this.n = n; this.blocks = []; this.wx = []; this.dmg = []; /* damage per car per sample, one byte: 0-200 = 0-100 %, 255 = wrecked */ this.count = 0; this.times = []; this.acc = 0; this.maxSamples = 30 * 60 * 25; }
+  constructor(n) { this.n = n; this.blocks = []; this.wx = []; this.dmg = []; /* damage per car per sample, one byte: 0-200 = 0-100 %, 255 = wrecked */ this.board = []; this.count = 0; this.times = []; this.acc = 0; this.maxSamples = 30 * 60 * 25; }
 
   // call once per frame with the frame time; samples at 30 Hz
   sample(race, dt) {
@@ -34,11 +34,23 @@ export class Recorder {
       a[o + 12] = (b.drsOpen ? 1 : 0) + 2 * Math.max(0, CODES.indexOf(b.compound)) + (e.pit ? 16 : 0) + ((b.gear + 1) << 5)
         + (b.lockF ? 512 : 0) + (b.spinR ? 1024 : 0) + (q3(b.slideF) << 11) + (q3(b.slideR) << 13); // (what the tyre smoke and squeal are made from)
     });
+    const ord = race.order;
+    if (ord?.length) {
+      const lap = ord[0].lap ?? 0, scOut = !!race.scOut;
+      const prev = this.board.at(-1);
+      const same = prev && prev.lap === lap && prev.scOut === scOut && prev.order.length === ord.length
+        && prev.order.every((id, j) => id === ord[j].id);
+      if (!same) this.board.push({ t: race.time, lap, scOut, order: Uint8Array.from(ord, e => e.id) });
+    }
     this.times[this.count++] = race.time;
   }
 
   // drop everything after race time t (used when the player rewinds)
-  truncate(t) { while (this.count > 0 && this.times[this.count - 1] > t) this.count--; this.times.length = this.count; }
+  truncate(t) {
+    while (this.count > 0 && this.times[this.count - 1] > t) this.count--;
+    this.times.length = this.count;
+    while (this.board.length > 0 && this.board[this.board.length - 1].t > t) this.board.pop();
+  }
 
   get duration() { return this.count ? this.times[this.count - 1] - this.times[0] : 0; }
   get start() { return this.count ? this.times[0] : 0; }
@@ -54,6 +66,15 @@ export class Recorder {
     // the weather of that moment (the caller's snapshot puts the present back, as it does the cars)
     const wa = this.wx[Math.floor(lo / CHUNK)], wb = this.wx[Math.floor(hi / CHUNK)], wi = (lo % CHUNK) * WEATHER, wj = (hi % CHUNK) * WEATHER;
     const reading = k => wa[wi + k] + (wb[wj + k] - wa[wi + k]) * f;
+    race.time = t;
+    if (this.board.length) {
+      let bLo = 0, bHi = this.board.length - 1;
+      while (bLo < bHi) { const m = (bLo + bHi + 1) >> 1; if (this.board[m].t <= t) bLo = m; else bHi = m - 1; }
+      const snap = this.board[bLo];
+      race.scOut = snap.scOut;
+      race.order = Array.from(snap.order, id => race.entries[id]).filter(Boolean);
+      if (race.order[0]) race.order[0].lap = snap.lap;
+    }
     race.wetness = reading(0); race.rain = reading(1);
     race.clouds = reading(2); race.dayPhase = reading(3);
     race.updateSurface?.();

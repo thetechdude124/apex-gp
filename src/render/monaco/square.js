@@ -42,6 +42,7 @@ export function casinoSquare(root, night) {
   function cap(x, y, z, r, n, color) {
     const g = new THREE.CircleGeometry(r, n).rotateX(-pi / 2);
     B.geo(masonry, g, new THREE.Matrix4().makeTranslation(x, y, z), color);
+    g.dispose();
   }
   function flag(x, y, z, h) {
     pole([x, y, z], [x, y + h, z], .065, white, .035);
@@ -164,6 +165,7 @@ export function casinoSquare(root, night) {
   rotunda(-73, 51, 15.6, [[4.1, BRASSERIE, IRON]], 24, roundRoof + .16);
   const roofCone = new THREE.ConeGeometry(16.2, 1.68, 24);
   B.geo(masonry, roofCone, new THREE.Matrix4().makeTranslation(-73, roundRoof + 5.16, 51), slate);
+  roofCone.dispose();
   for (const z of [-17, 28]) {
     const top = rotunda(-35.5, z, 5.7, hotel, 10, .33);
     cupola(-35.5, top + .15, z, 5.5, slate);
@@ -270,5 +272,6 @@ export function casinoSquare(root, night) {
   box(2, .72, 5, 1.63, 1, 1, iron);
   const disc = new THREE.SphereGeometry(5, 32, 8, 0, 2 * pi, 0, .49);
   B.geo(polished, disc, new THREE.Matrix4().makeRotationX(1.24).setPosition(2, 1.37, .47));
+  disc.dispose();
   for (const mesh of B.flush(root, m => ({ cast: m !== crowd }))) mesh.name = 'Place du Casino';
 }

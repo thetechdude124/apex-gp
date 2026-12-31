@@ -894,8 +894,8 @@
       <label class="shareLap"><input type="checkbox" id="postLaps"><span>Share times and record ghosts publicly as <b class="publicDriver"></b></span></label></div>
     <div id="rivals">
       <span class="face" id="diffFace"></span>
-      <label><span class="rivalsHead"><span>Rivals</span><b id="diffv"></b></span>
-        <input type="range" class="heat" id="diff" min="0" max="120" value="30" aria-label="Rival difficulty"></label>
+      <label for="diff"><span class="rivalsHead"><span>Rivals</span><b id="diffv"></b></span>
+        <input type="range" class="heat" id="diff" min="0" max="120" value="30" aria-label="Rival difficulty" aria-describedby="diffNote"></label>
       <small id="diffNote"></small>
     </div>
     <button id="setupBtn" aria-haspopup="dialog"><span id="goSub"></span><b>Change</b></button>
@@ -1124,7 +1124,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=86');
+      await import('./src/main.js?v=87');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;

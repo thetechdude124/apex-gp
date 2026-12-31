@@ -115,6 +115,7 @@ function splitInstances(m) {
     p.computeBoundingSphere(); p.reach = p.boundingSphere; p.reach.radius += MARGIN;
     p.boundingSphere = m.boundingSphere; // three.js sorts by this one: all pieces tie with the original, and ids keep them in order
     p.castShadow = m.castShadow; p.receiveShadow = m.receiveShadow; p.renderOrder = m.renderOrder;
+    p.layers.mask = m.layers.mask; p.name = m.name;
     p.customDepthMaterial = m.customDepthMaterial; p.customDistanceMaterial = m.customDistanceMaterial;
     p.onBeforeRender = m.onBeforeRender; p.onAfterRender = m.onAfterRender;
     p.onBeforeShadow = m.onBeforeShadow; p.onAfterShadow = m.onAfterShadow;

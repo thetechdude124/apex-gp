@@ -15,7 +15,10 @@ export const RIVAL_MOOD = {
 };
 
 // 0 green .. 0.5 yellow .. 1 red
-export const heat = (t) => `hsl(${Math.round(mix(135, 0, clamp(t, 0, 1)))} ${Math.round(mix(62, 82, t))}% ${Math.round(mix(52, 55, t))}%)`;
+export const heat = (t) => {
+  const k = clamp(t, 0, 1);
+  return `hsl(${Math.round(mix(135, 0, k))} ${Math.round(mix(62, 82, k))}% ${Math.round(mix(52, 55, k))}%)`;
+};
 // (past 110 the red turns through magenta to purple while the face changes into the Nightmare one)
 const turned = (v) => clamp((v - NIGHTMARE_FROM) / (NIGHTMARE - NIGHTMARE_FROM), 0, 1);
 export const moodColor = (v) => (v > NIGHTMARE_FROM ? `hsl(${mix(360, 278, turned(v))} ${mix(82, 72, turned(v))}% ${mix(55, 53, turned(v))}%)` : heat(v / NIGHTMARE_FROM));
@@ -85,7 +88,7 @@ export function rivalFace(value) {
 // Everything past 110 is one level, Nightmare: the slider clicks into it, and out again to 110.
 export function snapRivals(range, was) {
   const v = +range.value;
-  if (v > NIGHTMARE_FROM && v < NIGHTMARE) range.value = was > NIGHTMARE_FROM && v > NIGHTMARE - 3 ? NIGHTMARE_FROM : NIGHTMARE;
+  if (v > NIGHTMARE_FROM && v < NIGHTMARE) range.value = was > NIGHTMARE_FROM ? NIGHTMARE_FROM : NIGHTMARE;
 }
 
 // Keep a face, a name and a line of description in step with a slider. The face glides from the

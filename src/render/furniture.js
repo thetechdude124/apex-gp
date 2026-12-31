@@ -159,6 +159,11 @@ export function buildFurniture(root, T, ctx) {
     if (!inPit(i, -sideS)) B = place(i, -sideS, wallAt(i, -sideS) + 5.5);
     if (!B) { i = (nr.i + Math.round((st.userData.apexStand.len / 2 + 16) / T.ds)) % N; B = inPit(i, sideS) ? null : place(i, sideS, wallAt(i, sideS) + 6, sideS === 1 ? 0.6 : -0.6); }
     if (!B) return;
+    if (ctx.clear) {
+      const sx = m4.elements[12], sy = -m4.elements[14];
+      const fx = m4.elements[8], fy = -m4.elements[10];
+      ctx.clear.push({ x: sx, y: sy, r: 12 }, { x: sx + fx * 6, y: sy + fy * 6, r: 11 });
+    }
     const W = 10.5, H = 5.9, y0 = 4.2;
     for (const sx of [-W / 2 + 0.6, W / 2 - 0.6]) lattice(B, mats.steel, sx, -0.9, 1.1, 0, y0 + H, STEEL, 1.8, 0.09);
     B.box(mats.paint, W + 0.5, H + 0.5, 0.5, 0, y0 + H / 2, -0.2, { color: DARK });

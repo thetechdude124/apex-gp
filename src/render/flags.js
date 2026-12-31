@@ -4,6 +4,7 @@
 // where the track is clear again. What each one shows comes from race.flagAt.
 import * as THREE from 'three';
 import { buildCar } from './carmodel.js';
+import { camberY } from './ribbons.js';
 
 const V = (x, y, h) => new THREE.Vector3(x, h, -y);
 const EVERY = 280; // metres between panels
@@ -41,6 +42,7 @@ export function buildFlagPanels(root, T) {
     }
   } else for (let k = 0; k < n; k++) {
     const i = Math.round(((k + 0.35) / n) * T.N) % T.N;
+    if (T.def.turns?.some(t => t.brakeAt != null && Math.abs(i * T.ds - t.brakeAt) < 25)) continue;
     // on the driver's left unless the pit complex is there; just in front of the barrier
     let s = P && P.zone[i] && P.side === 1 ? -1 : 1;
     if (Math.abs(T.kappa[i]) > 1 / 300) s = -Math.sign(T.kappa[i]); // in a corner: on the outside, where the driver is looking
@@ -50,8 +52,8 @@ export function buildFlagPanels(root, T) {
     const wall = s === 1 ? T.wallL[i] : T.wallR[i];
     // On the speedway the wall touches the road. Mount the post on its
     // top edge so the high lane is clear for a car running by the wall.
-    const d = s * (T.bankHeight ? wall : T.edges ? wall - 0.65 : Math.min(wall, w2 + 8) - 0.8);
-    const at = (h) => V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + (T.bankHeight?.(i, d) ?? 0) + h);
+    const d = s * (T.bankHeight ? wall : T.edges ? wall - 0.65 : T.id === 'meadow' ? wall - 0.8 : Math.min(wall, w2 + 8) - 0.8);
+    const at = (h) => V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + camberY(T, i, d) + h);
     const g = new THREE.Group();
     g.position.copy(at(0));
     g.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2 - s * 0.35; // turned a little toward the road

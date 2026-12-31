@@ -87,9 +87,14 @@ function pylon(B, m, race) {
     if (trial && leader) {
       label(race.quali ? 'QUALIFY' : 'TIME TRIAL', 128, 380, 38, ivory);
       label('#' + (leader.number ?? '–'), 128, 537, 145, amber);
+      const fmtSplit = (v) => {
+        if (!v) return '–';
+        const ms = Math.round(v * 1000);
+        return ms < 60000 ? (ms / 1000).toFixed(3) : `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`;
+      };
       ['BEST', 'LAST', 'S1', 'S2', 'S3'].forEach((name, i) => {
         label(name, 128, 740 + i * 222, 52, ivory);
-        label(splits[i] ? splits[i].toFixed(3) : '–', 128, 830 + i * 222, 79, amber);
+        label(fmtSplit(splits[i]), 128, 830 + i * 222, 79, amber);
       });
     } else {
       label('POS', 62, 344, 44, ivory);
@@ -126,28 +131,27 @@ function flags(root, m, B) {
   g.fillStyle = '#ffffff';
   for (let i = 0; i < 9; i++) for (let j = 0; j < 6 - i % 2; j++)
     g.fillRect(3 + 8.6 * j + 4.3 * (i % 2), 3 + i * 7.3, 3, 4);
-  // Indianapolis city flag. Give the cross and roundel their proper
-  // proportions after the square sample is stretched across the cloth.
+  // Tinderbox Oval venue flag: navy field, gold speed stripes, checkered
+  // hoist and crimson diamond emblem.
   g.save();
   g.translate(192, 64);
   g.scale(1 / 1.55, 1);
-  g.fillStyle = '#183e76';
+  g.fillStyle = '#102334';
   g.fillRect(-99, -64, 198, 128);
-  g.fillStyle = '#ffffff';
-  g.fillRect(-99, -6, 198, 12);
-  g.fillRect(-6, -64, 12, 128);
-  for (const r of [45, 37]) {
-    g.beginPath();
-    g.fillStyle = r === 45 ? '#ffffff' : '#cd2431';
-    g.arc(0, 0, r, 0, 2 * Math.PI);
-    g.fill();
+  g.fillStyle = '#deb871';
+  g.fillRect(-99, -56, 198, 8);
+  g.fillRect(-99, 48, 198, 8);
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 2; col++) {
+    g.fillStyle = (row + col) % 2 ? '#10151f' : '#fcfbf6';
+    g.fillRect(-99 + col * 16, -48 + row * 24, 16, 24);
   }
   g.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 13 : 32, a = i * Math.PI / 5;
-    g.lineTo(r * Math.sin(a), -r * Math.cos(a));
-  }
-  g.fillStyle = '#ffffff';
+  g.moveTo(14, -38); g.lineTo(58, 0); g.lineTo(14, 38); g.lineTo(-30, 0); g.closePath();
+  g.fillStyle = '#deb871';
+  g.fill();
+  g.beginPath();
+  g.moveTo(14, -29); g.lineTo(46, 0); g.lineTo(14, 29); g.lineTo(-18, 0); g.closePath();
+  g.fillStyle = '#c82333';
   g.fill();
   g.restore();
   const mat = m.flag.clone();

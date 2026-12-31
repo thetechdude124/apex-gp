@@ -8,11 +8,9 @@ const AHEAD = 6.6, ASIDE = 5, HEIGHT = 2.3;
 const END = Math.atan2(ASIDE, AHEAD), REACH = Math.hypot(AHEAD, ASIDE);
 
 export class PitStopView {
-  constructor() { this.on = false; }
-
   // side: +1 when the open lane is on the car's left. from: where the camera is as the shot begins.
   begin(car, yaw, side, from) {
-    this.on = true; this.side = side; this.k = 0;
+    this.side = side; this.k = 0;
     const dx = from.x - car.x, dz = from.z - car.z;
     this.r0 = Math.hypot(dx, dz); this.h0 = from.y - car.y;
     // A chase camera swings round to the front on the lane side. A camera on the car would have to
@@ -48,7 +46,8 @@ export function pitRoadCameras(T, spacing = 75) {
     const r = e.pit ? e.pit.r : P.rel(e.idx * T.ds);
     if (r < P.nose0 || r >= P.nose1) return null;
     // a replay keeps the car's distance from the centre line but not its progress through the pits
-    if (!e.pit && !e.replayPit && e.d * P.side <= P.dividerAt(r)) return null;
+    const divider = P.dividerAt ? P.dividerAt(r) : P.wallD;
+    if (!e.pit && !e.replayPit && e.d * P.side <= divider) return null;
     return shots.find(s => r < s.end);
   };
 }

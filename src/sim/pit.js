@@ -16,8 +16,10 @@ export function overPitLimit(P, speed) {
   return speed > P.speed + 1e-6;
 }
 
+export const turnIn = P => P.turnIn ?? TURN_IN;
+
 export function boxOffset(P, distance) {
-  const u = Math.max(0, 1 - Math.abs(distance) / TURN_IN);
+  const u = Math.max(0, 1 - Math.abs(distance) / turnIn(P));
   return (P.boxD - P.laneD) * u * u * (3 - 2 * u);
 }
 
@@ -25,9 +27,9 @@ export function boxOffset(P, distance) {
 // arrows. Steer away to take back the wheel. The driver still has to brake.
 export function manualBoxInput(P, e, input) {
   const p = e.pit, b = e.body, db = p.box - p.r;
-  const side = P.boxSide ?? P.side;
+  const side = P.boxSide ?? P.side, cue = turnIn(P) + 6;
   if (!p.stop || p.serviced || input.keySteer == null || input.keySteer === -side ||
-      db > BOX_CUE || db < -BOX_LENGTH || b.gear < 1 || b.vx < 0) p.align = false;
+      db > cue || db < -BOX_LENGTH || b.gear < 1 || b.vx < 0) p.align = false;
   else if (input.keySteer === side && db > BOX_LENGTH) p.align = true;
   if (!p.align) return input;
 

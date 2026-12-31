@@ -254,13 +254,17 @@ function parkland(T, spots, heightAt, blocked) {
     for (let row = 0; row < depth; row++) {
       for (let s = a + R() * step; s < b; s += step * (0.77 + R() * 0.46)) {
         const i = Math.round(s / T.ds);
-        const d = side * (T.edges[side].wall[i] + pad + row * 8 + R() * 3);
+        const offset = T.edges[side].wall[i] + pad + row * 8 + R() * 3;
+        const kind = species || (R() < 0.46 ? 'oak' : 'beech');
+        const scale = 1.05 + 0.54 * R();
+        const rot = R() * Math.PI;
+        const crown = (kind === 'cypress' ? 2.6 : kind === 'beech' ? 7.6 : 6.4) * scale;
+        const d = side * Math.max(offset, T.halfWidth[i] + crown + .6);
         const x = T.x[i] + T.nx[i] * d, y = T.y[i] + T.ny[i] * d;
         if (blocked(x, y)) continue;
         const h = heightAt(x, y);
         if (h.dist < Math.abs(d) - 2) continue; // opposite bank of a bend
-        const kind = species || (R() < 0.46 ? 'oak' : 'beech');
-        spots[kind].push([x, h.h - 0.5, -y, 1.05 + 0.54 * R(), R() * Math.PI]);
+        spots[kind].push([x, h.h - 0.5, -y, scale, rot]);
       }
     }
   }

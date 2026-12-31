@@ -6,6 +6,7 @@
 // grit, slight static, a beep either side), with its words shown in the on-screen callout.
 import { fixed as F, named as N, gap as G, pos as P, MAX_TURN } from './radio-lines.js';
 import { Coach } from './coach.js';
+import { markPracticeBraking } from './sim/practice.js';
 import { Traffic } from './radio-traffic.js';
 
 const QUIET = 12; // seconds he leaves between messages that are not urgent
@@ -165,7 +166,21 @@ export class Radio {
     const free = !announced && !this.busy && !this.next && (ask || race.time - s.last >= QUIET);
     // Keep observing while the channel is occupied. Never save a snapshot to read later.
     let call = raceMode && this.raceCall(race, p, dt, done, lap, free, ask);
-    if (!this.coach) this.coach = new Coach(race.profileFor(1.0).I.v, race.T.ds);
+    if (!this.coach) {
+      let prof = race.profileFor(1.0).I.v;
+      if (race.practiceKmh) {
+        const cap = race.practiceKmh / 3.6, v = Float64Array.from(prof, s => Math.min(s, cap));
+        if (race.T.def.turns) {
+          markPracticeBraking(race.T, v);
+          for (let pass = 0; pass < 2; pass++) for (let i = 0; i < v.length; i++) {
+            const prev = v[(i - 1 + v.length) % v.length];
+            v[i] = Math.min(v[i], Math.sqrt(prev * prev + 2 * 6.5 * race.T.ds));
+          }
+        }
+        prof = v;
+      }
+      this.coach = new Coach(prof, race.T.ds, race.T.def.turns);
+    }
     if (p.pit || race.scOut || yellow) this.coach.cur = null;
     else {
       const advice = this.coaching(race, p, free && !call);
@@ -290,6 +305,8 @@ export class Radio {
     if (pb) return pb;
     const corners = this.coach.corners;
     const next = corners.findIndex(c => c.a > p.idx);
-    return [F(next === corners.length - 1 ? 'last_corner' : `turn_${Math.min(MAX_TURN, Math.max(0, next) + 1)}`)];
+    const c = corners[Math.max(0, next)];
+    const turn = c?.turn ?? Math.max(0, next) + 1, last = c?.last ?? next === corners.length - 1;
+    return [F(last ? 'last_corner' : `turn_${Math.min(MAX_TURN, turn)}`)];
   }
 }

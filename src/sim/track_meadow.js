@@ -44,5 +44,12 @@ export const meadow = {
   kerbZones: turns.flatMap(({ start, end }) => [1, -1].map(side => [side, start, end, 5])),
   runoffColors: ['#137667', '#258876'],
   runoffZones: [[1, 0, 2902, 3, 40], [-1, 0, 2902, 3, 40]],
-  finishRoad(T) { T.contactHeight = kerbContactHeight; },
+  finishRoad(T) {
+    T.contactHeight = kerbContactHeight;
+    // Ease the inside barrier around Turn 2's 35 m radius so it stays clear of the centre of curvature.
+    for (let i = 0; i < T.N; i++) {
+      const t = Math.max(0, 1 - Math.abs(i * T.ds - 1100) / 110);
+      if (t > 0) T.wallR[i] = Math.min(T.wallR[i], 40 - 11.5 * t * t * (3 - 2 * t));
+    }
+  },
 };

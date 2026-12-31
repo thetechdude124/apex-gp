@@ -210,7 +210,11 @@ function support(B, mats, p, bay, flags) {
 function scoringScreen(root) {
   const [c, g] = cnv(256, 1024), map = canvasTex(c);
   let lastSecond, previous;
-  const time = value => value == null ? '—' : value.toFixed(3);
+  const time = value => {
+    if (value == null) return '—';
+    const ms = Math.round(value * 1000);
+    return ms < 60000 ? (ms / 1000).toFixed(3) : `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`;
+  };
   function draw(race) {
     // Before the first physics step the grid is the only available order.
     const rows = (race?.order ?? race?.entries ?? []).slice(0, 12);
@@ -258,17 +262,27 @@ function scoringScreen(root) {
 function pylon(root, T, mats) {
   const { paint } = mats, screen = scoringScreen(root);
   const B = new Batch(), at = T.pit.pos(-95, 36);
+  const baseYaw = Math.atan2(T.ty[at.i], T.tx[at.i]);
+  const rootFrame = new THREE.Matrix4().makeRotationY(baseYaw).setPosition(at.x, at.h, -at.y);
   const frame = new THREE.Matrix4(), edge = 1.6 * Math.sqrt(3);
-  for (let k = 0; k < 3; k++) {
-    frame.makeRotationY(Math.atan2(T.ty[at.i], T.tx[at.i]) + k * 2 * Math.PI / 3);
-    B.setFrame(frame.setPosition(at.x, at.h, -at.y));
-    B.box(paint, edge * 2, 33, .24, 0, 14.5, 1.48, { color: dark });
-    B.box(paint, .18, 32, .18, -edge, 15, 1.6, { color: silver });
-    B.quad(screen, [-2.59, 6, 1.61], [2.59, 6, 1.61], [2.59, 30, 1.61], [-2.59, 30, 1.61]);
-    for (const y of [5.6, 30.4]) B.box(paint, edge * 2, .6, .42, 0, y, 1.57, { color: white });
-  }
+  B.setFrame(rootFrame);
+  // Triangular core prism: circumradius 3.2 gives flat faces at apothem 1.60 with zero corner overhang.
+  const core = new THREE.CylinderGeometry(3.2, 3.2, 33, 3, 1, false, Math.PI / 3);
+  B.geo(paint, core, new THREE.Matrix4().makeTranslation(0, 14.5, 0), dark);
+  core.dispose();
+  const trim = new THREE.CylinderGeometry(3.52, 3.52, .6, 3, 1, false, Math.PI / 3);
+  for (const y of [5.6, 30.4]) B.geo(paint, trim, new THREE.Matrix4().makeTranslation(0, y, 0), white);
+  trim.dispose();
   const cap = new THREE.CylinderGeometry(3.4, 3.4, .34, 3, 1, false, Math.PI / 3);
   B.geo(paint, cap, new THREE.Matrix4().makeTranslation(0, 31, 0), silver);
+  cap.dispose();
+  for (let k = 0; k < 3; k++) {
+    frame.makeRotationY(baseYaw + k * 2 * Math.PI / 3);
+    B.setFrame(frame.setPosition(at.x, at.h, -at.y));
+    B.tube(paint, [-edge, -1, 1.6], [-edge, 31, 1.6], .065, 6, { color: silver });
+    B.quad(screen, [-2.59, 6, 1.61], [2.59, 6, 1.61], [2.59, 30, 1.61], [-2.59, 30, 1.61]);
+  }
+  B.setFrame(null);
   B.flush(root, m => m === screen ? { cast: false, receive: false } : {});
 }
 

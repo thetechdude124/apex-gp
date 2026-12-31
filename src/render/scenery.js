@@ -312,9 +312,13 @@ export function upgradeScenery(root, T) {
     }
     return false;
   };
+  const clear = ctx.clear = [];
+  buildFurniture(root, T, ctx);
+  const baseBlocked = ctx.blocked;
+  if (clear.length) ctx.blocked = (x, y, z, pad = 3) => baseBlocked(x, y, z, pad)
+    || clear.some(c => (x - c.x) ** 2 + (-z - c.y) ** 2 < c.r ** 2);
   upgradeTrees(root, T, ctx);
   if (T.id !== 'aerodrome') undergrowth(root, T, ctx);
-  buildFurniture(root, T, ctx);
 }
 
 export { treeAtlas };

@@ -882,9 +882,10 @@ export class Race {
     for (const o of this.entries) {
       if (o === e || !o.pit || o.pit.phase === 'stop') continue;
       const g = o.pit.r - p.r;
+      const moving = o.pit.v > 2.5 || g > 0;
       const inLane = Math.abs(o.pit.lat - this.T.pit.lat(o.pit.r)) < 3;
-      const exiting = o.pit.phase === 'out' && g > -13 && g < 10;
-      if ((inLane && g > -13 && g < 7 && (o.pit.v > 2.5 || g > 0)) || exiting) return;
+      const exiting = o.pit.phase === 'out' && g > -13 && g < 10 && moving;
+      if ((inLane && g > -13 && g < 7 && moving) || exiting) return;
     }
     const c = p.to;
     b.compound = c; b.tyreWear = 0; b.warm = 0;
@@ -1536,6 +1537,15 @@ export class Race {
     if (divider != null && P.entryWall && r < P.nose0) divider = P.entryWall.offset(r);
     if (e.pit) divider = null; // walls in pit coordinates are supplied by manualPitStep
     const halfWall = P.wallHalf ?? (manual ? .28 : 0);
+    // Stop a car reversing off the shared pit-exit straight from crossing into
+    // the separate pit-exit lane behind the divider, where wallR steps inward.
+    if (P.projectExit && !e.exitLane && !e.pit && e.bypassU == null && r < P.x0 && r > P.x0 - 4) {
+      const trackWall = P.side === 1 ? this.T.wallL[pr.i] : this.T.wallR[pr.i];
+      if (e.d * P.side > trackWall) {
+        this.wallHit(e, -pr.tx, -pr.ty, P.x0 - r);
+        pr = this.updateTrackPos(e);
+      }
+    }
     // A car can be behind the wall before assist takes over and after release.
     const inside = divider != null && (manual || P.dividerAt ? e.d * P.side > divider : e.exitLane && halfWall);
     for (const side of [1, -1]) {
@@ -1563,6 +1573,9 @@ export class Race {
       if (divider != null) {
         if (inside) {
           if (side === -P.side) wall = -divider - halfWall;
+          else if (side === P.side && r >= P.nose0 && r <= P.nose1 && (!P.bypass || r >= P.lim0)) {
+            wall = Math.min(wall, P.garageAt?.(r) ?? P.garageD);
+          }
         } else if (side === P.side) wall = Math.min(wall, P.trackFaceAt?.(r) ?? divider - halfWall);
       }
       const pen = side * e.d + hw - wall;

@@ -108,6 +108,7 @@ function helipad(B, m, night) {
   const shell = new THREE.SphereGeometry(1,14,9);
   B.geo(m.paint, shell, new THREE.Matrix4().makeScale(3.3,1.26,1.08).setPosition(0,1.81,0), chalk);
   B.geo(m.paint, shell, new THREE.Matrix4().makeScale(1.65,.86,1).setPosition(-1.68,2.15,0), navy);
+  shell.dispose();
   B.box(m.paint, 2.4, .85, 2.16, .13, 1.98, 0, { color: navy });
   B.box(m.paint, 2.9, .42, 2.12, .33, 1.32, 0, { color: red });
   B.tube(m.paint, [1.8,2,0],[7.9,3.1,0],.59,9,{ color: red, r1: .19 });
@@ -171,7 +172,7 @@ function stage(B, m, R, night) {
     }
   }
   B.box(m.paint, 10, 2.3, 3, 0, 3.45, -5, { color: navy });
-  B.quad(sign('SNAKE PIT','#471328',night), [17,15,-11.6],[-17,15,-11.6],[-17,20,-11.6],[17,20,-11.6]);
+  B.quad(sign('INFIELD STAGE','#471328',night), [17,15,-11.6],[-17,15,-11.6],[-17,20,-11.6],[17,20,-11.6]);
   const display = new THREE.MeshBasicMaterial({ map: screenTex(), toneMapped: false });
   B.quad(display, [-13,3,9.6],[13,3,9.6],[13,17.6,9.6],[-13,17.6,9.6]);
   // Narrow strips face the stage, with a central walkway down the middle.

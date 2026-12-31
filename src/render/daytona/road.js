@@ -167,7 +167,7 @@ function brakingBoards(root, T, night) {
   for (const [at, side, count] of [[305,-1,6], [922,1,4], [1420,-1,3], [1700,1,5], [2115,-1,5], [3805,-1,6]]) {
     for (let n = 1; n <= count; n++) {
       const s = at - n * 30.48, i = Math.round(s / T.ds);
-      const wall = T.edges[side].wall[i], high = wall < 10;
+      const wall = T.edges[side].wall[i], high = wall < 10 || T.edges[side].paved[i] + .5 >= wall;
       const d = side * (high ? wall + .18 : Math.min(wall - 1, T.edges[side].paved[i] + 1.7));
       const a = T.pit.pos(s, d), back = T.pit.pos(s - 60, 0);
       const frame = new THREE.Matrix4().makeRotationY(Math.atan2(back.x - a.x, a.y - back.y));

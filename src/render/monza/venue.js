@@ -20,8 +20,12 @@ function place(root, clear, name, x, y, h, yaw, len, depth) {
   root.add(g);
   const n = Math.ceil(len / 12);
   for (let k = 0; k <= n; k++) {
-    const p = new THREE.Vector3((k / n - .5) * len, 0, depth / 2).applyEuler(g.rotation).add(g.position);
+    const u = (k / n - .5) * len;
+    const p = new THREE.Vector3(u, 0, depth / 2).applyEuler(g.rotation).add(g.position);
     clear.push({ x: p.x, y: -p.z, r: depth / 2 + 8 });
+    // Keep the front sightline clear of overhanging broadleaf crowns.
+    const f = new THREE.Vector3(u, 0, -6).applyEuler(g.rotation).add(g.position);
+    clear.push({ x: f.x, y: -f.z, r: 12 });
   }
   return g;
 }

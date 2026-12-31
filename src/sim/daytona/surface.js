@@ -194,7 +194,6 @@ export function finishRoad(T) {
     L.wall[i] = Math.min(wall, cap(1));
     L.hidden[i] = +(r >= P.lim0 && r <= P.lim1);
     L.paved[i] = Math.min(L.wall[i], r >= P.e0 && r < 815 ? Math.max(18, P.lat(r) + 9) : profile(s, leftPave));
-    L.open[i] = +(s > 2070 && s < 2210);
     P.zone[i] = +(r >= P.e0 && r <= P.x1);
     // Only a car using pit exit can run beyond the inside of Turns 1 and 2.
     P.apronZone[i] = +(r >= P.e0 && r < P.lim0);

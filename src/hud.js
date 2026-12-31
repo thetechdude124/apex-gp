@@ -164,12 +164,13 @@ export function pitSignal(race, e) {
   const keyboard = !assisted && p && e.input?.keySteer != null;
   // Lead the painted bar by the time it takes to switch keys.
   const brake = db - (assisted ? boxBrakeDistance(e) : brakingDistance(e)) - (keyboard ? .16 * p.v : 0);
-  if (db > TURN_IN + 16 && brake > 22) return null;
+  const turnDist = P.turnIn ?? TURN_IN;
+  if (db > turnDist + 16 && brake > 22) return null;
   const toBox = ((P.boxAt?.(p?.r ?? P.lim0) ?? P.boxD) - (p?.lat ?? e.d * P.side)) * P.side;
   const turn = toBox > 0 ? 'LEFT' : 'RIGHT';
   const lateral = Math.abs(toBox) < .35 ? 'CENTRED' : `${Math.abs(toBox).toFixed(1)} M ${turn}`;
   if (assisted) {
-    const action = race.boxBusy(e) ? 'BOX BUSY' : brake <= .5 ? 'BRAKING' : db > TURN_IN || Math.abs(toBox) < .9 ? 'PIT ASSIST' : `TURNING ${turn}`;
+    const action = race.boxBusy(e) ? 'BOX BUSY' : brake <= .5 ? 'BRAKING' : db > turnDist || Math.abs(toBox) < .9 ? 'PIT ASSIST' : `TURNING ${turn}`;
     return [brake <= .5 ? 'red' : 'blue', action, `BOX ${e.box + 1} · ${Math.ceil(db)} M`];
   }
   if (db < -BOX_LENGTH) return ['amber', 'BOX PASSED', 'HOLD BRAKE TO REVERSE'];
@@ -181,7 +182,7 @@ export function pitSignal(race, e) {
   if (brake <= .5 || p?.brakeError != null && e.input?.brake > .1) {
     return ['red', 'BRAKE', `${Math.max(0, db).toFixed(1)} M · ${lateral}`];
   }
-  const cue = keyboard ? BOX_CUE : TURN_IN;
+  const cue = keyboard ? turnDist + 6 : turnDist;
   const action = p?.align ? 'LINING UP' : db > cue ? `TURN IN ${Math.ceil(db - cue)} M`
     : Math.abs(toBox) < .9 ? 'STRAIGHTEN' : keyboard && toBox * (P.boxSide ?? P.side) > 0 ? `TAP ${turn}` : `TURN ${turn}`;
   return ['blue', action, `BOX ${e.box + 1} · BRAKE IN ${Math.ceil(brake)} M`];

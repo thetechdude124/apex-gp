@@ -55,19 +55,21 @@ function signs(teams, limit) {
       for (let m = 0; m < 4; m++) c.fillRect(sx + 19 + m * 24, y + 18 + k * 13, 18 - (j + 2 * k + m) % 8, 6);
     }
   }
-  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(canvas), vertexColors: true, toneMapped: false });
   const victory = label('VICTORY LANE', '#202430', '#fff', '#ffb721');
+  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(canvas), vertexColors: true, toneMapped: false });
   return { mat, stalls, pit, fork, entry, exit, merge, venue, garage, control, fans, media, monitor, victory };
 }
 
-function pitKit(root, teams, limited, P) {
+function pitKit(root, teams, limited, P, night) {
   const B = new Batch(), M = new THREE.Matrix4();
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .64 });
   const pad = new THREE.MeshLambertMaterial({ map: concreteTex(), vertexColors: true });
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const lampMat = night ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) : solid;
+  if (night) lampMat.userData.floodlamp = true;
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  for (const mat of [solid, glow, paint]) mat.userData.noUV = true;
+  for (const mat of [solid, glow, lampMat, paint]) mat.userData.noUV = true;
   const sign = signs(teams, limited && Math.round(P.speed * 3.6));
   function frame(r, d = 0, lift = 0) {
     const a = P.lanePos(r, d), b = P.lanePos(r + .25, d);
@@ -82,14 +84,14 @@ function pitKit(root, teams, limited, P) {
       [x+a, y+h/2, z+b], [x-a, y+h/2, z-b], { uv });
   }
   function finish() {
-    B.flush(root, m => m === glow || m === sign.mat ? { cast: false, receive: false } : m === paint ? { cast: false } : {});
+    B.flush(root, m => m === glow || (night && m === lampMat) || m === sign.mat ? { cast: false, receive: false } : m === paint ? { cast: false } : {});
   }
-  return { B, solid, pad, paint, glow, sign, frame, box, board, finish };
+  return { B, solid, pad, paint, glow, lampMat, lampColor: night ? lamp : white, sign, frame, box, board, finish };
 }
 
 // Timing carts sit behind the crew wall, clear of the animated mechanics.
 function station(kit, team, index) {
-  const { B, box, solid, glow, board, sign } = kit;
+  const { B, box, solid, lampMat, lampColor, board, sign } = kit;
   const color = lin(team.color), trim = lin(team.color2);
   const decal = sign.stalls[index];
   box(0, .66, -2.5, 5.6, 1.28, 2.5, dark);
@@ -110,7 +112,7 @@ function station(kit, team, index) {
   addPerson(B, solid, 'sit', index % 2 ? -1 : 1, 1.43, -2.6, -.12, { suit: team.color, lid: team.color2 });
   box(0, 3.67, -2.48, 6.1, .27, 3.16, color);
   box(0, 3.51, -2.48, 6.08, .065, 3.15, trim);
-  box(0, 3.45, -1.38, 4.4, .06, .09, lamp, glow);
+  box(0, 3.45, -1.38, 4.4, .06, .09, lampColor, lampMat);
   // Box paddle and high-pressure air mast.
   box(4.7, 2.05, -.57, .092, 4.1, .092, steel);
   box(4.7, 3.89, .32, .14, .12, 2, steel);
@@ -296,10 +298,12 @@ function signals(kit, T) {
 // from OpenStreetMap. The club, fan deck and garages are separated from
 // the hot pits by an access road and rows of parked transporters.
 function paddock(kit, teams, night) {
-  const { B, box, solid, pad, paint, glow, board, sign } = kit;
+  const { B, box, solid, pad, paint, glow, lampMat, lampColor, board, sign } = kit;
   const sheet = new THREE.MeshStandardMaterial({ map: sheetTex(), vertexColors: true, roughness: .54 });
-  const glass = new THREE.MeshStandardMaterial({ map: glazingTex(night ? .55 : .12), vertexColors: true,
-    roughness: .14, metalness: .4 });
+  const glass = new THREE.MeshStandardMaterial({
+    map: glazingTex(.12), vertexColors: true, roughness: .14, metalness: .4,
+    ...(night ? { emissiveMap: glazingTex(.55), emissive: 0xffe1b0, emissiveIntensity: .85 } : {}),
+  });
   const crowd = new THREE.MeshLambertMaterial({ map: crowdStrips(), vertexColors: true, alphaTest: .5, side: THREE.DoubleSide });
   const yard = lin('#a6a9aa'), asphalt = lin('#747777');
   B.setFrame(null);
@@ -326,7 +330,7 @@ function paddock(kit, teams, night) {
         const open = (i + s + 1) % 4 !== 0;
         box(dx, 2, s * 10.57, 5.4, 4.1, .17, open ? dark : steel, open ? solid : sheet);
         box(dx - 2.88, 2.28, s * 12.1, .18, 4.61, .18, steel);
-        box(dx, 4.22, s * 11.64, 4.46, .1, .13, lamp, glow);
+        box(dx, 4.22, s * 11.64, 4.46, .1, .13, lampColor, lampMat);
         if (open) box(dx + 1.33, .61, s * 11.41, 1.52, 1.22, 1.21, trim);
         else box(dx, 2.75, s * 10.71, 4.65, .52, .09, dark);
       }
@@ -409,6 +413,7 @@ function paddock(kit, teams, night) {
     for (const s of [-1, 1]) for (const z of [-6, 6]) box(x + 6 * s, 6, z, .14, 3.4, .14, steel);
     B.quad(crowd, [x-6,4.4,5.8], [x+6,4.4,5.8], [x+6,6,5.8], [x-6,6,5.8], { uv: [0,0,.75,.25] });
   }
+  canopy.dispose();
 
   // Each transporter has a coloured enclosed trailer, tractor unit and
   // tandem rear bogie. Leave the fire lanes between the two blocks clear.
@@ -441,13 +446,14 @@ function paddock(kit, teams, night) {
   for (let i = 0; i < 15; i++) {
     if (i !== 7) hauler(-40 + 8 * i, 164, i + 1);
   }
+  axle.dispose();
 }
 
 export function pits(root, T, limited, night, boxTeams = []) {
   const P = T.pit;
   const reserves = TEAMS.filter(team => !boxTeams.some(t => t?.name === team.name));
   const teams = P.boxes.map((_, i) => boxTeams[i] || reserves.shift());
-  const kit = pitKit(root, teams, limited, P);
+  const kit = pitKit(root, teams, limited, P, night);
   pavement(kit, T, teams);
   signals(kit, T);
   P.boxes.forEach((r, i) => {

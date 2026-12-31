@@ -136,7 +136,7 @@ function pitLegend(root, P, outbound, end = outbound ? P.lim1 : P.lim0) {
 
 function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
   const board = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
-  board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + (T.bankHeight?.(i, d) ?? 0) + y));
+  board.position.copy(V(T.x[i] + T.nx[i] * d, T.y[i] + T.ny[i] * d, T.h[i] + camberY(T, i, d) + y));
   board.rotation.y = Math.atan2(T.ty[i], T.tx[i]) - Math.PI / 2;
   if (T.id === 'aerodrome' || T.id === 'monza' || T.id === 'suzuka') board.translateZ(.06); // Keep the posts behind the face.
   board.castShadow = true;
@@ -145,7 +145,7 @@ function addSign(root, T, i, d, tex, w = 2.4, h = 1.2, y = 2.3) {
     const foot = T.id === 'aerodrome' ? .6 : 0;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, y + foot, 6), legMat);
     const dd = d + s * w * 0.36;
-    leg.position.copy(V(T.x[i] + T.nx[i] * dd, T.y[i] + T.ny[i] * dd, T.h[i] + (T.bankHeight?.(i, dd) ?? 0) + (y - foot) / 2));
+    leg.position.copy(V(T.x[i] + T.nx[i] * dd, T.y[i] + T.ny[i] * dd, T.h[i] + camberY(T, i, dd) + (y - foot) / 2));
     root.add(leg);
   }
   root.add(board);
@@ -375,6 +375,7 @@ function buildPitStructures(root, T, teams, limited) {
   const paintMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   venue.lightPavement?.(paintMat, 1);
   add(mergeGeometries(paint), paintMat);
+  for (const g of paint) g.dispose();
 
   // ---------- pit wall with debris fence, timing stands and nose markers
   const wallMat = new THREE.MeshStandardMaterial({ map: TX.concrete(), color: 0xe8e8e6, roughness: 0.85, side: THREE.DoubleSide });
@@ -387,6 +388,7 @@ function buildPitStructures(root, T, teams, limited) {
     strip(T, wallStart, P.nose1, trackFace, pitFace, 1.05, 2, 1),
   ];
   add(mergeGeometries(wg), wallMat).castShadow = true;
+  for (const g of wg) g.dispose();
   const stripeTex = canvasTex(64, 16, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#f1f1f1' : '#c8102e'; g.fillRect(k * 16, 0, 16, 16); } }, true);
   stripeTex.repeat.set(1, 1);
   add(wallStrip(T, wallStart, P.nose1, r => wd(r) - 0.3, 0.72, 1.02, 3), new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, side: THREE.DoubleSide }));
@@ -407,6 +409,7 @@ function buildPitStructures(root, T, teams, limited) {
       g.translate(o.x, pitHeight(T, o, d, r) + 2.2, -o.y); posts.push(g);
     }
     add(mergeGeometries(posts), steel, false);
+    for (const g of posts) g.dispose();
   }
   const barrelTex = !aerodrome && canvasTex(64, 64, (g) => { for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#111' : '#f5c400'; g.fillRect(0, k * 16, 64, 16); } });
   const barrelMat = barrelTex && new THREE.MeshStandardMaterial({ map: barrelTex, roughness: 0.6 });
@@ -466,13 +469,13 @@ function buildPitStructures(root, T, teams, limited) {
     }
   }
   // pit-wall timing stands (one per team), then the pit building: garages, hospitality, race control
-  buildPitWallStands(root, T, teams, venue.mats);
+  if (T.id !== 'indianapolis') buildPitWallStands(root, T, teams, venue.mats);
   if (T.id === 'indianapolis') buildGarages(root, T, !!venue.floodlights);
   else buildPitBuilding(root, T, teams, venue, idxAt);
 
   // ---------- signs
   {
-    const dOut = (i) => side * (Math.min(wallArr[i], w2 + 7) - 1.1);
+    const dOut = (i) => side * ((T.id === 'meadow' ? wallArr[i] : Math.min(wallArr[i], w2 + 7)) - 1.1);
     const arrow = P.releaseAtLimit ? -side : 1;
     const first = idxAt(P.e0 - (P.releaseAtLimit ? 200 : 220));
     addSign(root, T, first, dOut(first), signTexture(['PIT', '200 m'], '#0a3d91', '#ffffff', arrow));
@@ -488,7 +491,7 @@ function buildPitStructures(root, T, teams, limited) {
   }
   if (limited) {
     const lim = canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#d0021b'; g.lineWidth = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = '900 56px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(Math.round(P.speed * 3.6), 64, 68); });
-    const i0 = idxAt(P.lim0), dd = side * (P.laneD + (apron ? 4.35 : 5.2));
+    const i0 = idxAt(P.lim0), dd = side * (T.id === 'indianapolis' ? P.garageD - .5 : P.laneD + (apron ? 4.35 : 5.2));
     const s = new THREE.Mesh(new THREE.CircleGeometry(0.75, 28), new THREE.MeshStandardMaterial({ map: lim, roughness: 0.5, side: THREE.DoubleSide }));
     const base = P.pos(P.lim0, dd);
     s.position.copy(V(base.x, base.y, base.h + 2.6));
@@ -550,6 +553,7 @@ function buildPitGantries(root, T, limited) {
         const lens = new THREE.CircleGeometry(.16, 14);
         for (const dy of [-.22, .22]) B.geo(mats.glow, lens,
           new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(-.21, 2.1 + dy, sign * (half - .32)), lamp);
+        lens.dispose();
       }
     }
   }
@@ -764,7 +768,7 @@ export function buildDrsMarkers(root, T) {
     const drs = signTexture(['DRS'], '#faf9f4', '#121317');
     for (const { start: i } of T.drs) {
       const side = T.bankHeight ? 1 : P.zone[i] ? -P.side : T.wallL[i] < T.wallR[i] ? 1 : -1;
-      const d = Math.min(T.edges[side].wall[i] - 1.3, T.halfWidth[i] + 5.5);
+      const d = Math.min(T.edges[side].wall[i] - 1.3, Math.max(T.halfWidth[i] + 5.5, (T.edges[side].paved?.[i] ?? 0) + 1.5));
       addSign(root, T, i, side * d, drs, 1.95, 1.05, 1.65);
     }
     return;

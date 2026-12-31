@@ -167,7 +167,8 @@ export function buildPerimeter(root, T, { boards, runs, colours, railAt, onBridg
       // Keep the absorbers exposed at the gravel traps and the pit apron clear.
       let start = first;
       for (let i = first; i <= end; i++) if (i === end || trap(i) || pit(i)) {
-        if (i > start) hoarding(ads, signs, side, point, start, i, row);
+        const stop = trap(i) || pit(i) ? i - 1 : i;
+        if (stop > start) hoarding(ads, signs, side, point, start, stop, row);
         start = i + 1;
       }
     }

@@ -5,7 +5,7 @@ import { lineFromOffsets } from '../trackgen.js';
 export const pitSpec = {
   side: -1, customWalls: true, followApron: true, releaseAtLimit: true,
   e0: -396, entryEnd: -376, nose0: -376, e1: -355, lim0: -355,
-  laneD: 26.4, boxD: 21.35, garageD: 29.4,
+  laneD: 26.4, boxD: 21.35, garageD: 29.4, turnIn: 20,
   boxes: Array.from({ length: 10 }, (_, k) => -200 + 17 * k),
   lim1: 8, nose1: 20, x0: 20, x1: 250,
 };

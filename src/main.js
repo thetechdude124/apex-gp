@@ -131,6 +131,7 @@ const minScale = () => quality === QUALITY.low ? Math.min(1, Math.max(0.75, 1 / 
 const dyn = { scale: 1, acc: 0, n: 0, good: 0, bad: 0, block: 0, last: 0, slow: 0, told: false, fixed: +FXQ.get('rs') || 0 };
 if (dyn.fixed) dyn.scale = dyn.fixed;
 function applyRenderScale() {
+  if (!dyn.fixed && dyn.scale < minScale()) dyn.scale = minScale();
   const p = quality.pr * dyn.scale;
   if (renderer.getPixelRatio() !== quality.pr) renderer.setPixelRatio(quality.pr);
   if (canvas.width !== Math.floor(innerWidth * quality.pr) || canvas.height !== Math.floor(innerHeight * quality.pr)) renderer.setSize(innerWidth, innerHeight, false);
@@ -238,9 +239,10 @@ const _sunDir = new THREE.Vector3(), _sunView = new THREE.Vector3(), _flow = new
 const GRADE = { sat: 1.0, con: 1.12, tintLo: [0.975, 0.99, 1.03], tintHi: [1.02, 1.0, 0.975], ca: 0.0012, sharp: 0.45, vig: 0.2, grain: 0.011 };
 const fxFake = +FXQ.get('fxspeed') || 0; // test hook: motion blur as if travelling at this speed (m/s) while standing still
 const fxDemo = FXQ.get('fxdemo'); // test hook: ?fxdemo=smoke|dust|sparks|spray keeps the player's car emitting that effect
+const shelteredAt = (pos) => !!(pos && world?.root?.userData?.sheltered?.(pos));
 // Falling rain or spray off a wet road, shared by the lens and windscreen.
-function waterOnGlass(speed) {
-  return race.rain > 0.02 ? race.rain : race.wetness > 0.3 && speed > 20 ? race.wetness * 0.3 : 0;
+function waterOnGlass(speed, sheltered = false) {
+  return !sheltered && race.rain > 0.02 ? race.rain : race.wetness > 0.3 && speed > 20 ? race.wetness * 0.3 : 0;
 }
 
 // A rival just outside the picture still throws its shadow into it. prepareRivals hides every car the
@@ -277,7 +279,7 @@ function updatePost(now) {
     fxCars.push({ mesh: c.mesh, d: c.e === player ? -1 : d, heat: dry && !frozen ? (1 - clamp(cv / 50, 0, 1)) * (0.45 + 0.55 * (c.e.input?.throttle ?? 0)) : 0 });
   }
   fxCars.sort((a, b) => a.d - b.d);
-  const rain = waterOnGlass(v);
+  const rain = waterOnGlass(v, shelteredAt(camera.position));
   const behindGlass = playerRig?.wiper && inCockpit(race.player);
   const ang = -Math.PI / 2 + Math.PI * clamp((v - 4) / 22, 0, 1); // drops run down the glass at rest, up and over at speed
   _sunDir.copy(world.sun.position).sub(world.sun.target.position).normalize();
@@ -320,7 +322,7 @@ const pressed = new Set();
 let fifthLightShownAt = null, greenShownAt = null, throttleEdgeAt = null, pauseLaunchAt = null;
 addEventListener('keydown', (e) => {
   if ($('setup').open || garage.isOpen || leaders.dialog.open || $('moments').open || $('career').open || (resultsOpen && settings?.moment)) return; // native tab, radio and button controls
-  const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.target.type !== 'range';
+  const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && (e.target.type !== 'range' || !running || paused);
   if (options.isOpen) {
     if (options.capture || e.code === 'Escape') { e.preventDefault(); options.key(e.code); }
     return;
@@ -800,7 +802,11 @@ function applyLive() {
   lineOn = s.line;
   if (on('mirror') !== mirrorOn && usesCenterGlass()) extraMirror = on('mirror');
   mirrorOn = on('mirror');
-  if (s.quality !== cfg.get('quality')) { s.quality = cfg.get('quality'); quality = pickQuality(s.quality); onResize(); applyWorldQuality(); }
+  if (s.quality !== cfg.get('quality')) {
+    s.quality = cfg.get('quality'); quality = pickQuality(s.quality);
+    if (!dyn.fixed) { dyn.scale = Math.max(1, minScale()); dyn.capped = false; dyn.probe = dyn.bad = dyn.good = dyn.slow = dyn.block = 0; window.__renderScale = dyn.scale; }
+    onResize(); applyWorldQuality();
+  }
 }
 
 // Everything a session holds on the graphics card: the circuit, the cars, the sun's shadow maps.
@@ -1197,15 +1203,16 @@ function startSession(s, inspectionPose) {
       // TV camera spots
       tvSpots = [];
       streetCamera = T.id === 'monaco' ? streetCameras(T) : null;
-      pitRoadCamera = T.id === 'daytona' ? pitRoadCameras(T) : null;
+      pitRoadCamera = ['daytona', 'indianapolis', 'meadow'].includes(T.id) ? pitRoadCameras(T) : null;
       if (!streetCamera) for (let i = 0; i < T.N; i += Math.round(220 / T.ds)) {
+        const k = T.id === 'indianapolis' && i === 0 ? Math.round(42 / T.ds) : i;
         let side = (i / Math.round(220 / T.ds)) % 2 ? 1 : -1;
-        if (T.pit.zone[i]) side = -T.pit.side; // never from behind the pit building
-        const wall = side === 1 ? T.wallL[i] : T.wallR[i];
-        // Look over the lip of the speedway's tall catch fence.
-        const d = side * (wall + (T.bankHeight ? -1.5 : 6));
-        const h = T.h[i] + (T.bankHeight?.(i, side * wall) ?? 0);
-        tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, h + (T.id === 'indianapolis' && i === 0 ? 13 : (T.bankHeight ? 9 : 5) + Math.random() * 4), -(T.y[i] + T.ny[i] * d)) });
+        if (T.pit.zone[k]) side = -T.pit.side; // never from behind the pit building
+        const wall = side === 1 ? T.wallL[k] : T.wallR[k];
+        // Look over the lip of the speedway's tall catch fence, and stay trackside of Monza's trees.
+        const d = side * (wall + (T.bankHeight ? -1.5 : T.id === 'monza' ? -1.2 : 6));
+        const h = T.h[k] + (T.bankHeight?.(k, side * wall) ?? 0);
+        tvSpots.push({ i, p: new THREE.Vector3(T.x[k] + T.nx[k] * d, h + (T.id === 'indianapolis' && i === 0 ? 11.5 : (T.bankHeight ? 9 : 5) + Math.random() * 4), -(T.y[k] + T.ny[k] * d)) });
       }
     } else {
       // Positional audio uses these transforms even when there are no 3D models.
@@ -1442,7 +1449,7 @@ function syncCars(dt) {
     ud.driver.visible = !inside;
     const podDisplay = (ud.cockpit?.sf21 || ud.cockpit?.f2) && e === player && CAMS[camMode] === 'TV POD' && !lookBack;
     if (inside || podDisplay) ud.cockpit?.update(race, e, !!replay, world.night, dt);
-    ud.wiper?.(dt, waterOnGlass(b.speed()), inside);
+    ud.wiper?.(dt, waterOnGlass(b.speed(), shelteredAt(mesh.position)), inside);
     if (!!e.crashed !== !!c.wrecked) { // a wreck has lost a front corner (and gets it back if a flashback undoes the crash)
       c.wrecked = !!e.crashed; const pick = (front) => { const k = ud.wheels.map((w, i) => (w.front === front ? i : -1)).filter((i) => i >= 0); return k[Math.floor(Math.random() * k.length)]; };
       c.lost = c.wrecked ? [pick(true), Math.random() < 0.4 ? pick(false) : -1] : [];
@@ -1812,7 +1819,7 @@ function updateAudio(dt) {
   audio.setScrape(bottoming > 0.3 ? bottoming : 0);
   if (bottoming > 0.6) shake = Math.max(shake, 0.35);
   audio.setWind(b.speed());
-  audio.setRain(race.rain > 0.02 ? race.rain * (0.6 + Math.min(0.4, b.speed() / 200)) : 0);
+  audio.setRain(!shelteredAt(camera.position) && race.rain > 0.02 ? race.rain * (0.6 + Math.min(0.4, b.speed() / 200)) : 0);
   if (player.impact > 2.5) { audio.thump(player.impact / 14); shake = Math.max(2, Math.min(7, player.impact * 0.4)); if (player.impact > 7) audio.crash(Math.min(1, player.impact / 20)); }
   player.impact = 0;
   for (const c of cars) if (!c.e.isPlayer) c.e.impact = 0;
@@ -2240,7 +2247,7 @@ function pitFlow() {
   const lap = Math.max(1, player.lap), [w0, w1] = player.plan.window;
   const penalty = player.driveThroughDue && player.finishedAt == null;
   const open = !!penalty || due && (wrong || lap >= w0);
-  if (!player.autopilot && !player.pit) player.pitReq = (open || (race.pitRule !== 'off' && race.changingTyres(player))) && r > P.e0 - 30 && approach && (entering || dl > T.width / 2 - 1.3);
+  if (!player.autopilot && !player.pit) player.pitReq = (open || (race.pitRule !== 'off' && race.changingTyres(player))) && r > P.e0 - 30 && approach && (entering || dl > (T.halfWidth?.[player.idx] ?? T.width / 2) - 1.3);
   guidePit = !player.pit && (entering || (open && approach));
   // banner: when the window opens, and again on the approach to the pit entry
   const side = P.side === 1 ? 'LEFT' : 'RIGHT';

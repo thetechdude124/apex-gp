@@ -31,7 +31,18 @@ export function findCorners(v, ds) {
 }
 
 export class Coach {
-  constructor(v, ds) { this.v = v; this.N = v.length; this.ds = ds; this.corners = findCorners(v, ds); this.cur = null; this.pass = null; this.last = new Map(); this.told = new Map(); this.best = new Map(); this.lost = 0; this.detail = null; }
+  constructor(v, ds, turns = null) {
+    this.v = v; this.N = v.length; this.ds = ds;
+    this.corners = findCorners(v, ds);
+    if (turns?.length) {
+      for (const c of this.corners) {
+        const s = c.a * ds;
+        const idx = turns.findIndex(t => s >= (t.brakeAt ?? t.start) - 30 && s <= t.end + 30);
+        if (idx >= 0) { c.turn = idx + 1; c.last = idx === turns.length - 1; }
+      }
+    }
+    this.cur = null; this.pass = null; this.last = new Map(); this.told = new Map(); this.best = new Map(); this.lost = 0; this.detail = null;
+  }
   // call every frame with the driver's track index, speed (m/s), brake (0..1), lap, and whether this is
   // representative running (dry, on the road, no car just ahead). Returns a verdict to voice, or null.
   feed(idx, speed, brake, lap, clean, time, off = false) {
@@ -51,7 +62,7 @@ export class Coach {
     this.cur = null;
     if (((p.from - (c.b - lead) + 2 * N) % N) > 12) return null;                       // joined half way through
     const n = this.corners.indexOf(c);
-    this.detail = { turn: n + 1, last: n === this.corners.length - 1, later: 0, earlier: 0, kmh: 0 };
+    this.detail = { turn: c.turn ?? n + 1, last: c.last ?? n === this.corners.length - 1, later: 0, earlier: 0, kmh: 0 };
     // in too hot: on the brakes later than even the ideal car, and off the road or nowhere on the exit for it
     const late = p.on > 0 ? (c.a - c.b) * this.ds - p.on : 0;
     if (late > 3 && (p.off || p.vx < 0.8 * this.v[c.x % N]) && lap - (this.told.get(c) ?? -9) > 1) {

@@ -2,7 +2,7 @@
 // berths. Local X runs forward from the swim platform, local Z is starboard.
 import * as THREE from 'three';
 import { Batch, lin } from '../batch.js';
-import { pontoons } from './coast.js';
+import { coast, pontoons } from './coast.js';
 import { rng } from '../scenery_textures.js';
 
 const white = lin(0xf7f7ef), steel = lin(0xb8c3c5), rubber = lin(0x25313a);
@@ -160,7 +160,7 @@ function yacht(B, mat, style, distant) {
     box(2.6, .46, 4.5, 16.6, roof + .23, 0, white, teak);
   } else if (style === 1) {
     // Open helm behind a low wraparound windscreen.
-    strake(B, mat, outline(6.8, 13.9, roof, 2.04), outline(7.1, 12.7, roof + .24, 1.84, -.48), tint, teak, glass);
+    strake(B, mat, outline(6.8, 13.9, roof, 2.04), outline(7.1, 12.7, roof + .24, 1.84, -.48), tint, null, glass);
     box(1.12, .35, 2.84, 8.1, roof + .41, 0, white);
   } else {
     box(4.18, .065, 2.82, 6.31, roof + .02, 0, tint);
@@ -198,7 +198,7 @@ function dayBoat(B, mat, sail, accent) {
   } else {
     const hardtop = accent === navy;
     const top = hardtop ? outline(3.8, 7.6, 1.89, 1.43, .13) : outline(3.6, 8.6, 1.08, 1.45, -.51);
-    strake(B, mat, outline(3.4, 9.7, deck, 1.65), top, reflection, hardtop ? white : teak, tint);
+    strake(B, mat, outline(3.4, 9.7, deck, 1.65), top, reflection, hardtop ? white : null, tint);
     B.box(mat, 2.55, .24, 2.7, 1.89, deck + .12, 0, { color: white, skip: 'b' });
   }
 }
@@ -233,7 +233,7 @@ function passengerShip(B, mat, details, shade) {
       box(10.6, 1.73, 2.43, x, 10.58, z, lin(0xff8618), white);
       box(7.4, .9, 2.14, x, 11.75, z, glass, white);
     }
-    for (const x of [13, 154]) B.beam(mat, [x, 8.5, 14], [x + 9 * s, 1.75, 21.5], .13, { color: rubber });
+    for (const x of [13, 154]) B.beam(mat, [x, 8.5, 14], [x + 9 * s, 1.75, 22.25], .13, { color: rubber });
   }
   box(17, 3.5, 31, 155, 27, 0, white);
   box(16.2, 1.9, 31.2, 156, 27.4, 0, glass);
@@ -279,8 +279,24 @@ export function fleet(root, mat, seats, details, shade) {
     guests.quad(seats, [x, deck + .29, -z], [x, deck + .29, z], [x, top, z], [x, top, -z],
       { uv: [u, v + .003, u + z / 9, v + .247] });
   }
+  // Distance straight astern from a stern cleat to the quay coping stone.
+  function quayReach(x, y, yaw, zOff) {
+    const cx = x + zOff * Math.sin(yaw), cy = y - zOff * Math.cos(yaw);
+    const dx = -Math.cos(yaw), dy = -Math.sin(yaw);
+    let best = Infinity;
+    for (let i = 1; i < coast.length; i++) {
+      const [ax, ay] = coast[i - 1], [bx, by] = coast[i];
+      const ex = bx - ax, ey = by - ay, det = dx * ey - dy * ex;
+      if (Math.abs(det) < 1e-6) continue;
+      const rx = ax - cx, ry = ay - cy;
+      const t = (rx * ey - ry * ex) / det, u = (rx * dy - ry * dx) / det;
+      if (t > .5 && t < 15 && u >= -.02 && u <= 1.02 && t < best) best = t;
+    }
+    return best < Infinity ? best + .22 : 4;
+  }
   function berth(x, y, yaw, length) {
-    const style = yachts.findLastIndex(model => length >= model.min);
+    let style = yachts.length - 1;
+    while (style >= 0 && length < yachts[style].min) style--;
     const model = yachts[style] ?? tender;
     const factor = length / model.length;
     const width = factor * (.95 + random() * .1);
@@ -293,8 +309,11 @@ export function fleet(root, mat, seats, details, shade) {
     const { beam } = model;
     if (detailed) {
       spectators(m, model, h);
-      for (const s of [-1, 1]) guests.beam(mat, [0, model.deck * .94, s * beam * .36],
-        [-4 / factor, 1.75 / h, s * beam * .44], .052, { color: rubber });
+      for (const s of [-1, 1]) {
+        const reach = quayReach(x, y, yaw, s * beam * .44 * width);
+        guests.beam(mat, [0, model.deck * .94, s * beam * .36],
+          [-reach / factor, 1.75 / h, s * beam * .44], .052, { color: rubber });
+      }
     }
     shade(x, y, yaw, length, beam * width);
   }

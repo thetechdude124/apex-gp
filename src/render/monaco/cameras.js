@@ -48,7 +48,7 @@ export function streetCameras(T) {
   // above the fast lane and the two independently aligned approach roads.
   const P = T.pit;
   let from = P.e0;
-  const pit = [-360, -340, -306, -255, -214, -145, -78, -14, 46, 108, 177, 206, 229, 268, P.x1]
+  const pit = [-360, -340, -306, -255, -214, -145, -78, -14, 46, 108, 177, 206, 229, P.x1]
     .map(end => {
       const r = from + .8 * (end - from);
       const a = P.lanePos(r, r > P.lim0 && r < P.lim1 ? 1.9 : 0);
@@ -66,6 +66,16 @@ export function streetCameras(T) {
 export function keepStreetView(T, e, p) {
   if (pitStation(T, e) != null) return;
   const road = project(T, p.x, -p.z, e.idx);
+  T.projectRunoff?.(road, { X: p.x, Y: -p.z });
+  if (road.barrier && road.d * road.barrier.side > 0) {
+    for (let pass = 0; pass < 2; pass++) {
+      const hit = road.barrier.contact({ X: p.x, Y: -p.z, psi: 0 }, .78, 0);
+      if (!hit) break;
+      p.x -= hit.nx * hit.pen;
+      p.z += hit.ny * hit.pen;
+    }
+    return;
+  }
   const shift = THREE.MathUtils.clamp(road.d, .78 - road.wallR, road.wallL - .78) - road.d;
   p.x += shift * road.nx;
   p.z -= shift * road.ny;

@@ -1,9 +1,10 @@
 // The rail can double back across the same track normal. Keep the actual
 // polyline, including a short length of the ordinary Armco at each join.
 function barrier(T, { points, side, start, end }, margin) {
+  const N = T.N, wrap = i => ((i % N) + N) % N;
   const wall = i => {
-    const d = side * T.edges[side].wall[i];
-    return { x: T.x[i] + T.nx[i] * d, y: T.y[i] + T.ny[i] * d };
+    const k = wrap(i), d = side * T.edges[side].wall[k];
+    return { x: T.x[k] + T.nx[k] * d, y: T.y[k] + T.ny[k] * d };
   };
   const path = [];
   for (let i = start - margin; i < start; i++) path.push(wall(i));
@@ -43,7 +44,7 @@ function barrier(T, { points, side, start, end }, margin) {
         ny = d > 1e-8 ? sign * dy / d : side * panel.tx;
       }
     }
-    for (const r of rails) {
+    for (const r of path) {
       const dx = r.x - X, dy = r.y - Y;
       if (Math.abs(dx * c + dy * s) >= halfLength) continue;
       const d = dy * c - dx * s;
@@ -91,7 +92,9 @@ export function initEscapeContact(T, escapes) {
   const margin = Math.ceil(8 / T.ds);
   for (const bay of escapes) {
     const zone = { barrier: barrier(T, bay, 2 * margin), faces: bay.triangles ? surfaceFaces(bay) : [] };
-    zones[bay.side].fill(zone, bay.start - margin, bay.end + margin + 1);
+    for (let k = bay.start - margin; k <= bay.end + margin; k++) {
+      zones[bay.side][((k % T.N) + T.N) % T.N] = zone;
+    }
   }
   T.projectRunoff = (pr, body) => {
     const zone = zones[pr.d > 0 ? 1 : -1][pr.i];
@@ -103,9 +106,10 @@ export function initEscapeContact(T, escapes) {
       const u = f.ux * dx + f.uy * dy, v = f.vx * dx + f.vy * dy;
       if (u < -1e-8 || v < -1e-8 || u + v > 1 + 1e-8) continue;
       const index = f.i + u * (f.j - f.i) + v * (f.k - f.i);
-      const i = Math.floor(index), frac = index - i;
-      const mix = a => a[i] + frac * (a[i + 1] - a[i]);
-      pr.i = i; pr.f = frac; pr.s = index * T.ds;
+      const raw = Math.floor(index), frac = index - raw;
+      const i = ((raw % T.N) + T.N) % T.N, j = (i + 1) % T.N;
+      const mix = a => a[i] + frac * (a[j] - a[i]);
+      pr.i = i; pr.f = frac; pr.s = (i + frac) * T.ds;
       pr.h = mix(T.h); pr.wallL = mix(T.wallL); pr.wallR = mix(T.wallR);
       pr.tx = mix(T.tx); pr.ty = mix(T.ty); pr.nx = -pr.ty; pr.ny = pr.tx;
       pr.d = zone.barrier.side * Math.hypot(body.X - mix(T.x), body.Y - mix(T.y));

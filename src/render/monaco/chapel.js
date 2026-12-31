@@ -72,6 +72,7 @@ export function chapel(B, trim, ground) {
   for (const [r, z, tone] of [[1.62, .19, cream], [1.37, .25, glass], [.32, .42, bronze]]) {
     const disc = new THREE.CircleGeometry(r, 24);
     B.geo(trim, disc, new THREE.Matrix4().makeTranslation(0, 7.81, z), tone);
+    disc.dispose();
   }
   for (let i = 0; i < 6; i++) box(0, 7.81, .33, 2.85, .088, .12, cream, i * Math.PI / 6);
 

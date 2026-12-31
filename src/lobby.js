@@ -68,7 +68,7 @@ export class Lobby {
               <label>Car class rule<select id="lField">${opt('mixed', 'Each driver chooses')}${opt('single', 'Lock to host’s class')}</select></label>
               <label>Computer drivers<select id="lAi">${opt('auto', 'Auto')}${opt('full', `Fill the grid (${GRID_SIZE} cars)`)}${opt('custom', 'Choose by car')}${opt('none', 'None: friends only')}</select></label>
               <div id="lRivals" hidden></div>
-              <label id="lDiffL"><span class="lSkill"><span class="face" id="lFace"></span>Their skill: <b id="lDiffV"></b></span><input type="range" class="heat" id="lDiff" min="0" max="120"></label>
+              <label id="lDiffL" for="lDiff"><span class="lSkill"><span class="face" id="lFace"></span>Their skill: <b id="lDiffV"></b></span><input type="range" class="heat" id="lDiff" min="0" max="120"></label>
             </div>
           </div>
           <div class="lbtns"><button id="lLeave">LEAVE ROOM</button><button id="lStart" class="lbig">START RACE ▸</button></div>

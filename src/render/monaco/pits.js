@@ -77,6 +77,7 @@ function gates(B, P, { metal, glow, art }) {
     B.quad(art,[-.65,.31,2.51],[-.65,.31,3.35],[-.65,1.15,3.35],[-.65,1.15,2.51],
       { uv:[.751,v,w,h] });
   }
+  lens.dispose();
   // Provide an early sighting from Rascasse, outside the opening.
   const r = P.e0 + 12;
   frame(B, P.lanePos(r, 3.4), P.lanePos(r+1, 3.4));
