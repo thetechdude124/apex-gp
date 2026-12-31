@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gameContext } from './render/context.js';
 import { setupSunShadows } from './render/shadows.js'; // (must load before anything compiles a shader: it patches three's shadow chunks)
 import { createPipeline } from './render/post.js';
 import { EnvProbe } from './render/probe.js';
@@ -71,13 +72,18 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // (the passes themselves live in render/post.js, the sun's shadow cascades in render/shadows.js
 // and the travelling reflection probe in render/probe.js; this section wires them to the presets)
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-installRuns(renderer);
-renderer.debug.checkShaderErrors = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); // (asking for a shader's log makes the browser wait for the graphics driver: development only)
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; // (the main view is tone mapped in the lens pass; this is for what is drawn straight to the canvas, like the mirror strip)
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+const { gl, flat } = gameContext(canvas);
+const renderer = gl ? new THREE.WebGLRenderer({ canvas, context: gl }) : null;
+const overhead = flat && await import('./render/overhead.js');
+if (renderer) {
+  renderer.setClearAlpha(1); // Keep the same opaque background as Three’s default renderer.
+  installRuns(renderer);
+  renderer.debug.checkShaderErrors = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname); // (asking for a shader's log makes the browser wait for the graphics driver: development only)
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; // (the main view is tone mapped in the lens pass; this is for what is drawn straight to the canvas, like the mirror strip)
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+}
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 30000);
 scene.add(camera);
@@ -106,9 +112,9 @@ const fxOff = new Set((FXQ.get('fx') || '').split(',')); // ?fx=noprobe,noao,...
 // will not manage more (integrated Intel, phone GPUs, software rendering), and drop a preset by
 // itself only when the frame rate stays low at the lowest resolution and lowering it helps.
 // (It started on MEDIUM for a day: cars looked soft on machines that ran ULTRA without trouble.)
-const weakGpu = (() => {
+const weakGpu = !renderer || (() => {
   try {
-    const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     return /intel|mali|adreno|powervr|swiftshader|llvmpipe|software/i.test(name); // (Safari names only "Apple GPU": Medium, and AUTO steps down if it must)
   } catch (e) { return false; }
@@ -197,6 +203,11 @@ function onResize() {
   redrawStatic = true;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if (flat) {
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    return;
+  }
   if (!rendererStarted) return;
   if (!composer || composer.quality !== quality) {
     setupComposer();
@@ -410,7 +421,7 @@ const garage = new TrialGarage(downforce => {
   hud.show(true);
   return true;
 }, leaders);
-const effects = new Effects(scene);
+const effects = renderer && new Effects(scene);
 const trackCache = new Map();
 let world = null, race = null, cars = [], player = null, ghost = null, headlights = null, flagFx = null, scCar = null;
 let paused = false, running = false, lookBack = false, lookSide = 0;
@@ -432,6 +443,7 @@ let tvSpots = [], streetCamera = null;
 let trialGhost = null, trialRec = [], bestRec = null, recordRec = null, onlineTrial = null;
 // Distance-based rendering also applies to the ghost, which has no race entry.
 const rivalCars = [];
+let lightsOn = 0, guidePit = false;
 let pitFx = null, lineGrip = 1, drsWas = '', lineOn = true;
 let podium = null, podiumT = 0, pitCam = false, flyby = null, pitRoadCamera = null;
 const pitView = new PitStopView();
@@ -688,6 +700,14 @@ function setupMenu() {
   $('pSkipQ').onclick = () => { const q = race?.quali; if (!q) return; togglePause(false); settings.qualiResult = q.result || qualifyingGrid(q.board, player, null); startSession(settings); };
   $('pMenu').onclick = () => { togglePause(false); if (settings?.net) netQuit(); else toMenu(); };
   $('pReplay').onclick = () => startReplay('pause');
+  if (flat) {
+    $('graphicsNote').hidden = false;
+    $('inspectTrack').disabled = true;
+    $('inspectTrack').title = 'Free camera requires WebGL 2';
+    $('inspectLabel').textContent = 'Track map';
+    $('mirror').style.visibility = 'hidden';
+    $('showroom').hidden = true;
+  }
   $('inspectTrack')?.addEventListener('click', () => {
     startSession({ ...readSettings(), mode: 'trial', preview: true });
   });
@@ -726,7 +746,7 @@ function renderHelp() {
   const k = (id, what) => `<span><kbd>${esc(bindings.text(id).split(' / ')[0])}</kbd>${what}</span>`;
   $('camhint').innerHTML = settings?.practice
     ? k('throttle', 'accelerate') + k('left', 'left') + k('right', 'right') + k('brake', 'brake') + k('flashback', 'rewind 10 s') + '<span><kbd>' + PAUSE_KEY + '</kbd>pause</span>'
-    : k('camera', 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>' + PAUSE_KEY + '</kbd>pause</span>';
+    : k('camera', flat ? 'zoom' : 'camera') + k('flashback', 'rewind 10 s') + k('ers', 'boost') + k('line', 'racing line') + '<span><kbd>H</kbd>help</span><span><kbd>' + PAUSE_KEY + '</kbd>pause</span>';
   if (platform.active) {
     document.querySelector('#pause .pkey kbd').textContent = PAUSE_KEY;
     $('showroom').hidden = true;
@@ -797,7 +817,7 @@ function freeSession() {
   if (trialGhost) { scene.remove(trialGhost); trialGhost.userData.dispose?.(); trialGhost = null; }
   if (mfd) { mfd.tex.dispose(); mfd.mat.dispose(); mfd = null; }
   if (sideGlass) { for (const g of sideGlass) { g.geo.dispose(); g.mat.dispose(); } sideGlass = null; }
-  effects.clear();
+  effects?.clear();
   cars = [];
   rivalCars.length = 0;
   rivalSlot.fill(null); podium = null; pitFx = null;
@@ -1022,7 +1042,7 @@ function restartSession() {
     c.surfH = c.kerbRoll = c.brakeHeat = c.sparkT = 0;
     if (c.mesh.userData.flapPivot) c.mesh.userData.flapPivot.rotation.z = 0;
   }
-  effects.clear();
+  effects?.clear();
   rivalSlot.fill(null);
   mirror.reset();
   hud.setTrack(race.T);
@@ -1037,6 +1057,7 @@ function restartSession() {
 function beginDriving(s) {
   // Reset with the new race in place, not when a restart is asked for: the old race draws a few more
   // frames while the circuit is built, and one of them could stamp its own lights-out time again.
+  lightsOn = 0; guidePit = false;
   fifthLightShownAt = greenShownAt = throttleEdgeAt = pauseLaunchAt = null;
   if (s.moment) {
     keys.clear();
@@ -1088,7 +1109,7 @@ function startSession(s, inspectionPose) {
     freeSession(); // teardown
     rendererStarted = true;
     onResize();
-    renderer.shadowMap.needsUpdate = true;
+    if (renderer) renderer.shadowMap.needsUpdate = true;
 
     podium = null; podiumT = 0;
     // Qualifying and restarts keep the same draw. Only a Grand Prix runs the schedule.
@@ -1107,92 +1128,97 @@ function startSession(s, inspectionPose) {
     T = race.T;
     player = race.player;
     $('radio').style.setProperty('--team', player.color || '#35b6ff');
-    const prof = race.profileFor(1.0).I.v;
-    lineGrip = 1; drsWas = '';
-    const teams = race.boxTeams.map(n => TEAMS.find(t => t.name === n));
-    world = buildWorld(scene, renderer, T, { teams, conditions: race, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide(), gridSize: isQuali ? s.field.length + 1 : race.entries.length });
-    if (fxOff.has('merge')) {
-      // ?fx=merge: static scenery joined into one mesh per material, then cut into a few large pieces a
-      // camera can cull (?fx=merge,nosplit: joined only). Measured on an M2 Pro it takes a third of the
-      // draw calls away and makes under 2% difference to the frame, so it is off; it is here to try on a
-      // weak graphics chip, with ?bench=40ab for the comparison.
-      window.__merge = mergeStatic(world.root, { free: !FXQ.get('bench') });
-      if (!fxOff.has('nosplit')) window.__merge.pieces = chunkForCulling(world.root, { only: (m) => m.userData.merged, trisPerPiece: +FXQ.get('piece') || 12000, minTris: 16000, minCell: 150 }).pieces;
-    }
-    pitFx = buildPitLane(world.root, T, { teams, pitLimit: race.pitLimit, night: race.forecast.hasNight, box: player.box });
-    buildDrsMarkers(world.root, T);
-    flagFx = buildFlagPanels(world.root, T);
-    if (fxOff.has('chunk')) window.__chunks = chunkForCulling(world.root); // ?fx=chunk: cut site-wide meshes into pieces a camera can cull (no gain measured on an M2; meant for trying on a weak GPU)
-    if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#c9ced4', color2: '#d6ff3d' }));
-    world.startWeather({ wet: race.forecast.canRain, wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
-    if (!fxOff.has('noruns')) cullByRuns(world.root);
-    updateOncePerFrame(world.root);
-    applyWorldQuality();
-    lineOn = s.line;
-    world.line.mesh.visible = s.line;
     hud.setTrack(T);
-    // The picker only needs the venue. A paused driving session keeps its own car and recorder.
-    if (s.preview) {
-      running = paused = true;
-      $('loading').classList.add('hidden'); platform.loading(false);
-      inspectTrack(inspectionPose);
-      return;
+    lineGrip = 1; drsWas = '';
+    if (renderer) {
+      const prof = race.profileFor(1.0).I.v;
+      const teams = race.boxTeams.map(n => TEAMS.find(t => t.name === n));
+      world = buildWorld(scene, renderer, T, { teams, conditions: race, pitLimit: race.pitLimit, profile: prof, lineProfile: race.humanProfile(), poleSide: race.poleSide(), gridSize: isQuali ? s.field.length + 1 : race.entries.length });
+      if (fxOff.has('merge')) {
+        // ?fx=merge: static scenery joined into one mesh per material, then cut into a few large pieces a
+        // camera can cull (?fx=merge,nosplit: joined only). Measured on an M2 Pro it takes a third of the
+        // draw calls away and makes under 2% difference to the frame, so it is off; it is here to try on a
+        // weak graphics chip, with ?bench=40ab for the comparison.
+        window.__merge = mergeStatic(world.root, { free: !FXQ.get('bench') });
+        if (!fxOff.has('nosplit')) window.__merge.pieces = chunkForCulling(world.root, { only: (m) => m.userData.merged, trisPerPiece: +FXQ.get('piece') || 12000, minTris: 16000, minCell: 150 }).pieces;
+      }
+      pitFx = buildPitLane(world.root, T, { teams, pitLimit: race.pitLimit, night: race.forecast.hasNight, box: player.box });
+      buildDrsMarkers(world.root, T);
+      flagFx = buildFlagPanels(world.root, T);
+      if (fxOff.has('chunk')) window.__chunks = chunkForCulling(world.root); // ?fx=chunk: cut site-wide meshes into pieces a camera can cull (no gain measured on an M2; meant for trying on a weak GPU)
+      if (race.scOn) scCar = buildSafetyCar(scene, customTeam(TEAMS[0], { color: '#c9ced4', color2: '#d6ff3d' }));
+      world.startWeather({ wet: race.forecast.canRain, wetness: race.wetness, rain: race.rain, effects }); // sets world.weather (null in settled dry weather)
+      if (!fxOff.has('noruns')) cullByRuns(world.root);
+      updateOncePerFrame(world.root);
+      applyWorldQuality();
+      lineOn = s.line;
+      world.line.mesh.visible = s.line;
+      // The picker only needs the venue. A paused driving session keeps its own car and recorder.
+      if (s.preview) {
+        running = paused = true;
+        $('loading').classList.add('hidden'); platform.loading(false);
+        inspectTrack(inspectionPose);
+        return;
+      }
+      effects.setSmokeColor(T.def.scenery === 'desert' || T.def.scenery === 'sakhir' ? 0xd9c4a0 : 0xd8d8d8);
+      const raceLivery = readLivery(player.vehicle);
+      for (const e of race.entries) {
+        let team = TEAMS.find((t) => t.name === e.team);
+        const paint = race.opts.grid[e.id].custom; // a driver's own colours (the player's, or a friend's online)
+        if (paint) team = customTeam(team, paint);
+        // Everyone wears their team's design. The player can choose their showroom finish instead.
+        const car = finishes[e.vehicle];
+        const livery = car && e.isPlayer && s.car?.showroom ? studyLivery(e.vehicle, car.preferred, raceLivery) : undefined;
+        if (livery != null && !paint) {
+          const [,color,,color2] = car.options[livery];
+          team = customTeam(team, {color,color2});
+        }
+        if (e.vehicle === 'formA' && isScuderia(paint)) {
+          team = { ...team, ...SCUDERIA };
+        }
+        const factoryNumber = livery != null && e.isPlayer && e.vehicle === 'proto1' && !s.net && !paint && !s.car?.number;
+        const mesh = buildCar(team, factoryNumber ? car.numbers[livery] : e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
+        // Endurance number panels are backlit under the night lighting rig.
+        if (race.forecast.hasNight && mesh.userData.numberBoards) for (const board of mesh.userData.numberBoards) {
+          board.emissiveMap = board.map;
+          board.emissive.setHex(0xffffff);
+          board.emissiveIntensity = 1.25 * world.lamps;
+        }
+        scene.add(mesh);
+        const c = { e, mesh, brakeHeat: 0, sparkT: 0 };
+        cars.push(c);
+        if (!e.isPlayer) rivalCars.push(c);
+      }
+      headlights = race.forecast.hasNight || race.forecast.canRain ? buildHeadlights(scene, cars, { pool: quality === QUALITY.low ? 2 : 4, floodlit: world.floodlit }) : null;
+      // online: a name floats over each friend's car
+      $('tags').textContent = '';
+      for (const c of cars) if (c.e.friend) { c.tag = document.createElement('i'); c.tag.textContent = c.e.name; c.tag.style.borderColor = c.e.color; c.tag.style.display = 'none'; $('tags').appendChild(c.tag); }
+      setupPlayerCar();
+      // TV camera spots
+      tvSpots = [];
+      streetCamera = T.id === 'monaco' ? streetCameras(T) : null;
+      pitRoadCamera = T.id === 'daytona' ? pitRoadCameras(T) : null;
+      if (!streetCamera) for (let i = 0; i < T.N; i += Math.round(220 / T.ds)) {
+        let side = (i / Math.round(220 / T.ds)) % 2 ? 1 : -1;
+        if (T.pit.zone[i]) side = -T.pit.side; // never from behind the pit building
+        const wall = side === 1 ? T.wallL[i] : T.wallR[i];
+        // Look over the lip of the speedway's tall catch fence.
+        const d = side * (wall + (T.bankHeight ? -1.5 : 6));
+        const h = T.h[i] + (T.bankHeight?.(i, side * wall) ?? 0);
+        tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, h + (T.id === 'indianapolis' && i === 0 ? 13 : (T.bankHeight ? 9 : 5) + Math.random() * 4), -(T.y[i] + T.ny[i] * d)) });
+      }
+    } else {
+      // Positional audio uses these transforms even when there are no 3D models.
+      cars = race.entries.map(e => ({ e, mesh: new THREE.Object3D() }));
     }
-    effects.setSmokeColor(T.def.scenery === 'desert' || T.def.scenery === 'sakhir' ? 0xd9c4a0 : 0xd8d8d8);
-    const raceLivery = readLivery(player.vehicle);
-    for (const e of race.entries) {
-      let team = TEAMS.find((t) => t.name === e.team);
-      const paint = race.opts.grid[e.id].custom; // a driver's own colours (the player's, or a friend's online)
-      if (paint) team = customTeam(team, paint);
-      // Everyone wears their team's design. The player can choose their showroom finish instead.
-      const car = finishes[e.vehicle];
-      const livery = car && e.isPlayer && s.car?.showroom ? studyLivery(e.vehicle, car.preferred, raceLivery) : undefined;
-      if (livery != null && !paint) {
-        const [,color,,color2] = car.options[livery];
-        team = customTeam(team, {color,color2});
-      }
-      if (e.vehicle === 'formA' && isScuderia(paint)) {
-        team = { ...team, ...SCUDERIA };
-      }
-      const factoryNumber = livery != null && e.isPlayer && e.vehicle === 'proto1' && !s.net && !paint && !s.car?.number;
-      const mesh = buildCar(team, factoryNumber ? car.numbers[livery] : e.number, COMPOUNDS[e.body.compound].color, e.vehicle, !e.isPlayer, livery, e.isPlayer ? quality.carFine ?? 1 : 1);
-      // Endurance number panels are backlit under the night lighting rig.
-      if (race.forecast.hasNight && mesh.userData.numberBoards) for (const board of mesh.userData.numberBoards) {
-        board.emissiveMap = board.map;
-        board.emissive.setHex(0xffffff);
-        board.emissiveIntensity = 1.25 * world.lamps;
-      }
-      scene.add(mesh);
-      const c = { e, mesh, brakeHeat: 0, sparkT: 0 };
-      cars.push(c);
-      if (!e.isPlayer) rivalCars.push(c);
-    }
-    headlights = race.forecast.hasNight || race.forecast.canRain ? buildHeadlights(scene, cars, { pool: quality === QUALITY.low ? 2 : 4, floodlit: world.floodlit }) : null;
-    // online: a name floats over each friend's car
-    $('tags').textContent = '';
-    for (const c of cars) if (c.e.friend) { c.tag = document.createElement('i'); c.tag.textContent = c.e.name; c.tag.style.borderColor = c.e.color; c.tag.style.display = 'none'; $('tags').appendChild(c.tag); }
-    setupPlayerCar();
     onlineTrial = recordRec = null;
     if (race.isTimeTrial) {
       trialRec = []; bestRec = null;
       setTrialGhost(s.record);
       onlineTrial = makeOnlineTrial(s);
     }
-    // TV camera spots
-    tvSpots = [];
-    streetCamera = T.id === 'monaco' ? streetCameras(T) : null;
-    pitRoadCamera = T.id === 'daytona' ? pitRoadCameras(T) : null;
-    if (!streetCamera) for (let i = 0; i < T.N; i += Math.round(220 / T.ds)) {
-      let side = (i / Math.round(220 / T.ds)) % 2 ? 1 : -1;
-      if (T.pit.zone[i]) side = -T.pit.side; // never from behind the pit building
-      const wall = side === 1 ? T.wallL[i] : T.wallR[i];
-      // Look over the lip of the speedway's tall catch fence.
-      const d = side * (wall + (T.bankHeight ? -1.5 : 6));
-      const h = T.h[i] + (T.bankHeight?.(i, side * wall) ?? 0);
-      tvSpots.push({ i, p: new THREE.Vector3(T.x[i] + T.nx[i] * d, h + (T.id === 'indianapolis' && i === 0 ? 13 : (T.bankHeight ? 9 : 5) + Math.random() * 4), -(T.y[i] + T.ny[i] * d)) });
-    }
     beginDriving(s);
-    compileScene();
+    if (renderer) compileScene();
     $('loading').classList.add('hidden');
     platform.loading(false);
     if (s.net) {
@@ -1307,7 +1333,13 @@ function togglePause(force) {
   }
 }
 
+let wideView = false;
 function cycleCamera() {
+  if (flat) {
+    wideView = !wideView;
+    hud.toast(wideView ? 'WIDE OVERHEAD' : 'OVERHEAD');
+    return;
+  }
   camMode = (camMode + 1) % CAMS.length;
   hud.toast(`CAMERA: ${camLabel(CAMS[camMode])}`);
   snapCamera();
@@ -1338,6 +1370,10 @@ function inCockpit(entry) {
 }
 
 function syncCars(dt) {
+  if (flat) {
+    for (const { e, mesh } of cars) mesh.position.set(e.rX ?? e.body.X, e.h ?? 0, -(e.rY ?? e.body.Y));
+    return;
+  }
   world.setConditions(race);
   if (sideGlass) for (const g of sideGlass) g.mat.color.setScalar(1 + (g.nightGain - 1) * world.lamps);
   const T = race.T, now = performance.now();
@@ -1496,7 +1532,7 @@ function emitEffects(dt) {
 
 // ---------------------------------------------------------------- camera
 function canInspectSession() {
-  return running && supportsBirdsEye(race, settings) && !showroom && !rewind && !replay
+  return !!renderer && running && supportsBirdsEye(race, settings) && !showroom && !rewind && !replay
     && !podium && !resultsFrozen && !flight && !!$('birdsEye');
 }
 
@@ -1540,7 +1576,7 @@ const upAxis = new THREE.Vector3(0, 1, 0);
 function snapCamera() {
   camDirSet = false;
   cameraLook.reset();
-  if (!player) return;
+  if (!player || flat) return;
   const m = cars.find((c) => c.e === player).mesh;
   const fwd = _v.set(1, 0, 0).applyQuaternion(m.quaternion);
   camPos.copy(m.position).addScaledVector(fwd, -6.5).add(new THREE.Vector3(0, 2.0, 0));
@@ -1548,6 +1584,11 @@ function snapCamera() {
 }
 
 function updateCamera(dt) {
+  if (flat) {
+    camera.position.set(player.body.X, player.h ?? 0, -player.body.Y);
+    camera.rotation.set(0, player.body.psi - Math.PI / 2, 0);
+    return;
+  }
   const pc = cars.find((c) => c.e === player);
   if (!pc) return;
   const m = pc.mesh, b = player.body;
@@ -1746,7 +1787,7 @@ function updateAudio(dt) {
   if (!audio.ctx || paused || (player.dsq && !replay)) return;
   const b = player.body;
   // where the sound is heard from follows the camera; from trackside the car is at a distance and moving past
-  const camName = CAMS[camMode], pMesh = cars.find((c) => c.e === player)?.mesh;
+  const camName = flat ? 'CHASE' : CAMS[camMode], pMesh = cars.find((c) => c.e === player)?.mesh;
   audio.camera = camName;
   let pDist, pPitch = 1, pPan = 0;
   if (camName === 'TRACKSIDE' && pMesh) {
@@ -1851,14 +1892,14 @@ function frame(now) {
     if (hit('line')) { lineOn = !lineOn; hud.toast(`RACING LINE ${lineOn ? 'ON' : 'OFF'}`); }
     if (hit('help')) { togglePause(true); tutorial.open(); }
     if (hit('mute')) { audio.setMaster(audio.volume > 0 ? 0 : 0.7); hud.toast(audio.volume > 0 ? 'SOUND ON' : 'MUTED'); }
-    if (hit('mirror')) {
+    if (renderer && hit('mirror')) {
       const fitted = usesCenterGlass();
       if (fitted) extraMirror = !extraMirror;
       else mirrorOn = !mirrorOn;
       hud.toast(`MIRROR ${(fitted ? extraMirror : mirrorOn) ? 'ON' : 'OFF'}`);
     }
     if (hit('map')) { view.map = { full: 'follow', follow: 'off', off: 'full' }[view.map]; hud.mapMode = view.map; hud.towerStyle = cfg.get('tower'); hud.toast(`TRACK MAP: ${{ full: 'WHOLE CIRCUIT', follow: 'FOLLOW', off: 'OFF' }[view.map]}`); }
-    if ((hit('fovUp') || hit('fovDown')) && CAMS[camMode] !== 'TRACKSIDE') { const v = view.setFov(CAMS[camMode], view.fov(CAMS[camMode]) + (hit('fovUp') ? 2 : -2)); hud.toast(`${camLabel(CAMS[camMode])} FIELD OF VIEW ${v}°`); }
+    if (renderer && (hit('fovUp') || hit('fovDown')) && CAMS[camMode] !== 'TRACKSIDE') { const v = view.setFov(CAMS[camMode], view.fov(CAMS[camMode]) + (hit('fovUp') ? 2 : -2)); hud.toast(`${camLabel(CAMS[camMode])} FIELD OF VIEW ${v}°`); }
     if (!paused && !tutorial.isOpen && !options.isOpen && (!resultsFrozen || settings.net)) {
       if (rewind) rewindFrame(dt);
       else liveFrame(dt, hit);
@@ -1868,6 +1909,19 @@ function frame(now) {
     if (!redrawStatic) { pressed.clear(); padFlash = false; return; }
     redrawStatic = false;
   } else redrawStatic = true;
+  if (flat) {
+    overhead.draw(flat, race, player, {
+      wideView, lookBack, lookSide, ghost: replay ? null : trialGhost,
+      line: lineOn && !replay && !player.pit && !guidePit && race.pitEntryDistance(player) == null,
+      guidePit: !replay && guidePit,
+    });
+  } else render3D(now, dt);
+  if (fifthLightShownAt == null && race.state === 'lights' && race.lightsOn === 5) fifthLightShownAt = performance.now();
+  if (greenShownAt == null && race.mode === 'race' && race.racing && race.player.launchPending) greenShownAt = performance.now();
+  pressed.clear(); padFlash = false;
+}
+
+function render3D(now, dt) {
   // rear-view image: the strip at the top of the screen and the player's mirrors
   const driving = !podium && !replay && !showroom && introT <= 0 && !pitCam && !race.quali?.done;
   // Keep the HUD readout when the fitted instruments are cropped or too small.
@@ -1927,10 +1981,7 @@ function frame(now) {
   updateProbe(dt, mirror.canProbe);
   updatePost(now);
   composer.render();
-  if (fifthLightShownAt == null && race.state === 'lights' && race.lightsOn === 5) fifthLightShownAt = performance.now();
-  if (greenShownAt == null && race.mode === 'race' && race.racing && race.player.launchPending) greenShownAt = performance.now();
   if (showMirror) mirror.draw(mirrorRect.x, mirrorRect.y, mirrorRect.w, mirrorRect.h, innerWidth, innerHeight);
-  pressed.clear(); padFlash = false;
 }
 
 // Let the driver read the controls before practice or a rolling handover.
@@ -1965,18 +2016,20 @@ function liveFrame(dt, hit, handsOff = false) {
   qualiUpdate();
   sessionFx(dt);
   if (race.state === 'lights') {
-    const prevOn = world.lightsOn ?? 0;
-    if (race.lightsOn !== prevOn) { if (race.lightsOn > prevOn) audio.beep(660, 0.15, 0.2); world.lightsOn = race.lightsOn; }
+    if (race.lightsOn > lightsOn) audio.beep(660, 0.15, 0.2);
+    lightsOn = race.lightsOn;
   }
-  world.setLights(race.lightsOn, race.state !== 'lights');
-  if (race.state === 'racing' && world.lightsOn) { world.lightsOn = 0; audio.beep(1320, 0.3, 0.25); }
+  world?.setLights(race.lightsOn, race.state !== 'lights');
+  if (race.state === 'racing' && lightsOn) { lightsOn = 0; audio.beep(1320, 0.3, 0.25); }
   syncCars(dt); flagFx?.update(race, performance.now() / 1000); scCar?.update(race, dt, performance.now() / 1000);
-  drawMfd();
-  const pitGuide = pitFx.guide.visible && player.pitReq;
-  world.line.mesh.visible = lineOn && !player.pit && !podium && !pitGuide && race.pitEntryDistance(player) == null;
-  if (world.line.mesh.visible) world.line.update(player.idx, player.body.speed());
-  emitEffects(dt);
-  world.weather?.update(dt, camera, cars); // rain + spray
+  if (renderer) {
+    drawMfd();
+    const pitGuide = pitFx.guide.visible && player.pitReq;
+    world.line.mesh.visible = lineOn && !player.pit && !podium && !pitGuide && race.pitEntryDistance(player) == null;
+    if (world.line.mesh.visible) world.line.update(player.idx, player.body.speed());
+    emitEffects(dt);
+    world.weather?.update(dt, camera, cars); // rain + spray
+  }
   updateCamera(dt);
   if (!waiting && !podium && !race.quali?.done) updateAudio(dt);
   followSun();
@@ -2001,7 +2054,7 @@ function liveFrame(dt, hit, handsOff = false) {
       if (!resultsFrozen && (player.dsq || resultsShown > 5)) { resultsFrozen = true; audio.silence(); hud.show(false); showResults(); }
     } else {
       const top = race.order.filter((e) => !e.dsq && !e.dnf).slice(0, 3);
-      if (resultsShown > 2.5 && (top.every((e) => e.finishedAt != null) || resultsShown > 14)) startPodium(top);
+      if (!resultsFrozen && resultsShown > 2.5 && (top.every((e) => e.finishedAt != null) || resultsShown > 14)) startPodium(top);
     }
   }
   if (mp) nameTags();
@@ -2010,6 +2063,7 @@ function liveFrame(dt, hit, handsOff = false) {
 }
 
 function followSun() {
+  if (flat) return;
   if (flight) {
     // Keep the shadow maps on the ground under the view, even high above the road.
     camera.getWorldDirection(_v).multiplyScalar(25).add(camera.position);
@@ -2048,7 +2102,7 @@ function startRewind() {
   rewind = { i: snaps.length - 1, to, acc: 0 };
   radio.stop();
   audio.silence(); audio.blowOff?.(0.9);
-  effects.clear();
+  effects?.clear();
   $('rewind').style.display = 'flex';
 }
 
@@ -2082,7 +2136,7 @@ function startReplay(from) {
   if (!recorder || recorder.count < 60 || replay) return;
   // (what the replay hides is put back as it was by endReplay: the session is paused behind it, nothing else would)
   replay = { t: recorder.start, speed: 1, playing: true, focus: race.player.id, save: takeSnapshot(race), cam: camMode, from, hud: $('hud').style.display, paused,
-    pod: $('podium').style.display, line: world.line.mesh.visible, guide: pitFx.guide.visible, box: pitFx.boxGuide.visible, crews: pitFx.crews.map((g) => g.visible), sc: scCar?.mesh.visible,
+    pod: $('podium').style.display, line: world?.line.mesh.visible, guide: pitFx?.guide.visible, box: pitFx?.boxGuide.visible, crews: pitFx?.crews.map((g) => g.visible), sc: scCar?.mesh.visible,
     surf: race.entries.map((e) => [e.surfF, e.surfR]) };
   paused = false;
   camMode = CAMS.indexOf('TRACKSIDE');
@@ -2090,13 +2144,15 @@ function startReplay(from) {
   hud.show(false);
   for (const c of cars) { c.parkedWas = c.parked; c.parked = null; c.shown = null; }
   if (podium) podium.group.visible = false;
-  for (const g of pitFx.crews) g.visible = false;
-  pitFx.guide.visible = pitFx.boxGuide.visible = false;
-  world.line.mesh.visible = false;
+  if (world) {
+    for (const g of pitFx.crews) g.visible = false;
+    pitFx.guide.visible = pitFx.boxGuide.visible = false;
+    world.line.mesh.visible = false;
+  }
   $('replaybar').style.display = 'flex';
   audio.silence();
   // smoke, dust and noises of the present do not belong to the recording
-  effects.clear(); bottoming = 0; shake = 0; lastCamDist = null;
+  effects?.clear(); bottoming = 0; shake = 0; lastCamDist = null;
   for (const e of race.entries) e.impact = e.hitFx = 0;
 }
 
@@ -2109,13 +2165,15 @@ function endReplay() {
   for (const c of cars) { c.parked = c.parkedWas; setCompound(c.mesh, (COMPOUNDS[c.e.body.compound] || COMPOUNDS.M).color); }
   race.entries.forEach((e, k) => { [e.surfF, e.surfR] = r.surf[k]; }); // (surfaces are not part of a snapshot)
   if (podium) podium.group.visible = true;
-  world.line.mesh.visible = r.line; pitFx.guide.visible = r.guide; pitFx.boxGuide.visible = r.box;
-  pitFx.crews.forEach((g, k) => { g.visible = r.crews[k]; });
+  if (world) {
+    world.line.mesh.visible = r.line; pitFx.guide.visible = r.guide; pitFx.boxGuide.visible = r.box;
+    pitFx.crews.forEach((g, k) => { g.visible = r.crews[k]; });
+  }
   if (scCar) scCar.mesh.visible = r.sc;
   $('replaybar').style.display = 'none';
   $('hud').style.display = r.hud;
   $('podium').style.display = r.pod;
-  audio.silence(); effects.clear(); bottoming = 0; shake = 0; lastCamDist = null;
+  audio.silence(); effects?.clear(); bottoming = 0; shake = 0; lastCamDist = null;
   lastGear = player.body.gear;
   syncCars(0); snapCamera();
   updateCamera(1); followSun(); // (the paused picture behind the menu is the player's own view again, not the replay's last camera)
@@ -2146,8 +2204,8 @@ function replayFrame(dt) {
   for (const c of cars) if (c.shown !== c.e.replayCompound) { c.shown = c.e.replayCompound; setCompound(c.mesh, (COMPOUNDS[c.shown] || COMPOUNDS.M).color); }
   syncCars(step); if (scCar) scCar.mesh.visible = false; // (the replay does not record the safety car)
   if (snapSoon) { snapSoon = false; snapCamera(); }
-  emitEffects(step);
-  world.weather?.update(step, camera, cars);
+  if (renderer) emitEffects(step);
+  world?.weather?.update(step, camera, cars);
   updateCamera(Math.max(step, 1e-3));
   if (r.playing) updateAudio(dt); else audio.silence();
   followSun();
@@ -2157,7 +2215,7 @@ function replayFrame(dt) {
     r.key = key;
     const e = race.entries[r.focus];
     el.innerHTML = `<b>REPLAY</b><span class="rt">${fmtClock(r.t - recorder.start)} / ${fmtClock(recorder.duration)}</span><div class="rbar"><i style="width:${(((r.t - recorder.start) / Math.max(1, recorder.duration)) * 100).toFixed(1)}%"></i></div>`
-      + `<span class="rc" style="border-color:${esc(e.color)}">${esc(e.name)}</span><span>${CAMS[camMode]}</span><span>${r.playing ? r.speed + '×' : 'PAUSED'}</span>`
+      + `<span class="rc" style="border-color:${esc(e.color)}">${esc(e.name)}</span><span>${flat ? 'OVERHEAD' : CAMS[camMode]}</span><span>${r.playing ? r.speed + '×' : 'PAUSED'}</span>`
       + `<small><kbd>SPACE</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>↑</kbd><kbd>↓</kbd> car · <kbd>${esc(bindings.text('camera'))}</kbd> camera · <kbd>1</kbd>–<kbd>4</kbd> speed · <kbd>ESC</kbd> exit</small>`;
   }
 }
@@ -2170,11 +2228,11 @@ function pitFlow() {
   const r = P.rel(player.s), dl = player.d * P.side;
   const entering = race.pitEntryDistance(player) != null;
   const approach = r < P.lim0 && r > P.e0 - 260;
-  pitFx.updateBox(player, entering && race.pitRule !== 'off');
+  pitFx?.updateBox(player, entering && race.pitRule !== 'off');
   if (race.isTimeTrial) {
     hud.pitBanner = null;
-    pitFx.guide.visible = !player.pit && (entering || (player.pitReq && approach));
-    return pitFx.guide.visible;
+    guidePit = !player.pit && (entering || (player.pitReq && approach));
+    return guidePit;
   }
   const wrong = race.wrongTyres(player) && player.lap < race.laps; // the weather has turned: these tyres no longer suit the track
   // (a stop is only owed under the one-stop rule; 'optional', a race of one or two laps, asks for one only when the weather has turned)
@@ -2183,7 +2241,7 @@ function pitFlow() {
   const penalty = player.driveThroughDue && player.finishedAt == null;
   const open = !!penalty || due && (wrong || lap >= w0);
   if (!player.autopilot && !player.pit) player.pitReq = (open || (race.pitRule !== 'off' && race.changingTyres(player))) && r > P.e0 - 30 && approach && (entering || dl > T.width / 2 - 1.3);
-  pitFx.guide.visible = !player.pit && (entering || (open && approach));
+  guidePit = !player.pit && (entering || (open && approach));
   // banner: when the window opens, and again on the approach to the pit entry
   const side = P.side === 1 ? 'LEFT' : 'RIGHT';
   const win = w1 > w0 ? `LAPS ${w0}–${w1}` : `LAP ${w0}`;
@@ -2210,6 +2268,13 @@ addEventListener('resize', () => { if (running) layoutMirror(); });
 // podium ceremony: the top three cars are parked in front of the podium in the pit lane
 function startPodium(top) {
   const T = race.T;
+  if (flat) {
+    resultsFrozen = true;
+    audio.silence();
+    hud.show(false);
+    showResults();
+    return;
+  }
   podium = buildPodium(world.root, T, top.map((e) => ({ team: TEAMS.find((t) => t.name === e.team), name: e.name })), T.name);
   podiumT = 0;
   top.forEach((e, k) => { cars.find((c) => c.e === e).parked = podium.cars[k]; });
@@ -2276,15 +2341,18 @@ function sessionFx(dt) {
   for (const c of cars) if (c.e.tyreChanged) { c.e.tyreChanged = false; setCompound(c.mesh, COMPOUNDS[c.e.body.compound].color); }
   player.pitExit = false;
   const pitOpen = pitFlow();
-  // crews stand ready while their car is due in or being serviced
-  for (let k = 0; k < pitFx.crews.length; k++) pitFx.crews[k].visible = false;
-  if (!podium) for (const e of race.entries) { const r = T.pit.rel(e.s); if ((e.pit && !e.pit.serviced) || ((e.pitReq || (e === player && pitOpen)) && r < 0 && r > -900)) pitFx.crews[e.box].visible = true; }
-  // the racing line and brake assist follow the grip the tyres have left
-  const g = Math.floor(player.body.gripMul * tyreGrip(player.body.tyreWear) * 50 + 1e-6) / 50; // rounded down: the line errs on the safe side
-  const line = race.drivingLine();
-  if (g !== lineGrip || world.line.path !== line) {
-    lineGrip = g;
-    world.line.setProfile(race.humanProfile(g), line);
+  if (pitFx) {
+    pitFx.guide.visible = guidePit;
+    // crews stand ready while their car is due in or being serviced
+    for (let k = 0; k < pitFx.crews.length; k++) pitFx.crews[k].visible = false;
+    if (!podium) for (const e of race.entries) { const r = T.pit.rel(e.s); if ((e.pit && !e.pit.serviced) || ((e.pitReq || (e === player && pitOpen)) && r < 0 && r > -900)) pitFx.crews[e.box].visible = true; }
+    // the racing line and brake assist follow the grip the tyres have left
+    const g = Math.floor(player.body.gripMul * tyreGrip(player.body.tyreWear) * 50 + 1e-6) / 50; // rounded down: the line errs on the safe side
+    const line = race.drivingLine();
+    if (g !== lineGrip || world.line.path !== line) {
+      lineGrip = g;
+      world.line.setProfile(race.humanProfile(g), line);
+    }
   }
   // DRS tones: two beeps when it becomes available in the zone, one when the flap opens
   const st = player.body.drsOpen ? 'open' : player.drsAvail && race.inDrsZone(player.idx) ? 'avail' : '';
@@ -2318,10 +2386,16 @@ function setTrialGhost(record) {
     if (show && trialGhost.userData.vehicle === vehicle) return;
     scene.remove(trialGhost);
     trialGhost.userData.dispose?.();
-    rivalCars.splice(rivalCars.findIndex(c => c.mesh === trialGhost), 1);
+    if (renderer) rivalCars.splice(rivalCars.findIndex(c => c.mesh === trialGhost), 1);
     trialGhost = null;
   }
   if (!show) return;
+  if (flat) {
+    trialGhost = new THREE.Object3D();
+    trialGhost.userData.vehicle = vehicle;
+    trialGhost.visible = false;
+    return;
+  }
   trialGhost = buildCar(TEAMS[settings.team], player.number, '#ffffff', vehicle, true, settings.car?.showroom ? readLivery(vehicle) : undefined);
   rivalCars.push({ mesh: trialGhost });
   const ghostMaterials = new Map();
@@ -2425,7 +2499,7 @@ platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
     const pose = q.get('inspect');
     if (pose != null && !q.has('mode')) {
       s.mode = q.get('field') === 'mixed' ? 'race' : 'trial';
-      s.preview = s.mode === 'trial' && !!$('birdsEye');
+      s.preview = !!renderer && s.mode === 'trial' && !!$('birdsEye');
     }
     if (q.has('field')) Object.assign(s, fieldSettings(q.get('field') === 'mixed'));
     if (q.has('vehicle')) s.vehicle = vehicleId(q.get('vehicle'));
@@ -2465,7 +2539,7 @@ platform.onMute((m) => { siteMuted = m; syncSiteMute(); });
 // rendering test hooks: ?q=low|med|high preset, ?rs=<scale> pins the internal resolution, ?fxspeed=<m/s> shows motion
 // blur while standing still, ?fxdemo=smoke|dust|sparks|spray makes the player's car emit that effect, ?fx=noao,nobloom,nocontact,noprobe switches effects off, ?bench=<frames> times the
 // renderer (prints "BENCH ..." to the console: ms per frame with the GPU drained, draw calls, triangles)
-if (FXQ.get('bench')) {
+if (renderer && FXQ.get('bench')) {
   const wait = setInterval(() => {
     if (!running || !world || frameNo < 90 || race.time < (+FXQ.get('benchat') || 0)) return; // ?benchat=<race seconds> benches mid-race instead of on the grid
     clearInterval(wait);

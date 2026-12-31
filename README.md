@@ -4,6 +4,10 @@ A browser racing game with nine fictional cars, fourteen circuits and single-cla
 
 [Play Kerbstone GP](https://thetechdude124.github.io/apex-gp/)
 
+**Seeing the track from above?** When WebGL 2 is unavailable, the game switches to a 2D overhead view. You can race with the usual controls. Press **C** to switch between two zoom levels. Cockpit views, mirrors and the free camera require 3D.
+
+For 3D in Chrome, open `chrome://settings/system`, turn on **Use graphics acceleration when available** and relaunch Chrome. If the game still opens in overhead view, check **WebGL2** under **Graphics Feature Status** at `chrome://gpu`. Device policy or a graphics driver can also disable it.
+
 Choose a circuit from the photos on the main menu. The slideshow visits all fourteen circuits, starting with your selection. Each caption names the circuit and the corner or landmark in view. Press **Select circuit** to drive at the featured venue, or pause the slideshow to keep a photo on screen. The selected circuit stays the same until you change it. The slideshow starts paused if you prefer reduced motion.
 
 **First drive?** [Practice solo on Meadow Loop](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice) or [race five rivals](https://thetechdude124.github.io/apex-gp/?auto=meadow&mode=practice&opps=5). Hold **W** or **↑** to go. Follow the yellow arrows with **A** and **D** or **←** and **→**. At each red **BRAKE** sign, let go of the throttle and press **S** or **↓**. Aim for **90 km/h** at the tight right on Turn 2 and **100 km/h** at the left on Turn 4.

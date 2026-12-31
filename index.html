@@ -865,8 +865,9 @@
         <h2 id="tiName"></h2>
         <div class="meta" id="tiMeta"></div>
         <p id="tiBlurb"></p>
+        <p id="graphicsNote" hidden><strong>Overhead view · WebGL 2 unavailable.</strong> For 3D, enable graphics acceleration in your browser settings and restart the browser.</p>
       </div>
-      <button class="textBtn" id="inspectTrack" title="Fly over the selected circuit with a free camera"><canvas id="tiMap" width="300" height="200" aria-hidden="true"></canvas>Fly over it</button>
+      <button class="textBtn" id="inspectTrack" title="Fly over the selected circuit with a free camera"><canvas id="tiMap" width="300" height="200" aria-hidden="true"></canvas><span id="inspectLabel">Fly over it</span></button>
       <div id="practiceModes" role="group" aria-label="Beginner sessions" aria-describedby="practiceLimit" hidden>
         <button id="practice">Practice solo</button>
         <button id="practiceRace"></button>
@@ -1123,7 +1124,7 @@
       // a games site shows the game in small frames: keep the full layout and scale it to fit (?fit=1 to try it here)
       if (platform.active || (fitFlag !== null && fitFlag !== '0' && fitFlag !== 'false')) (await import('./src/fit.js?v=66')).fit();
       platform.loading(true);
-      await import('./src/main.js?v=85');
+      await import('./src/main.js?v=86');
       platform.loading(false);
       document.getElementById('availability').hidden = true;
       document.getElementById('game').hidden = false;
