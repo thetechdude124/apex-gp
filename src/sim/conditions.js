@@ -4,7 +4,7 @@ export const TIMES_OF_DAY = ['sunrise', 'morning', 'midday', 'afternoon', 'sunse
 export const WEATHER = ['sunny', 'partly', 'cloudy', 'rainy'];
 export const LABEL = {
   sunrise: 'Sunrise', morning: 'Morning', midday: 'Midday', afternoon: 'Afternoon', sunset: 'Sunset', night: 'Night',
-  sunny: 'Sunny', partly: 'Partly cloudy', cloudy: 'Cloudy', rainy: 'Rainy', random: 'Random',
+  sunny: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', rainy: 'Rainy', random: 'Random',
 };
 export const GAP = 3;
 const CLOUD = { sunny: 0, partly: .42, cloudy: .84, rainy: 1 };

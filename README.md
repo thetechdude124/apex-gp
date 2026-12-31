@@ -108,7 +108,7 @@ Enter your driver name and choose a random or custom starting position.
 
 Choose **Time of day** and **Weather** on the main race setup. Every circuit supports every combination and remembers your choices. **Random** draws a starting condition for that setting. Qualifying uses the starting conditions, and Time Trial keeps them fixed.
 
-In **Change → Fine tuning → Race conditions**, use **+ Change** to schedule the clock and weather separately. The first three laps stay fixed. You can schedule changes on laps 4, 7 and 10 of a ten-lap race, for example. The clock advances one step at a time through Sunrise → Morning → Midday → Afternoon → Sunset → Night → Sunrise. Weather can change in any direction between Sunny, Partly cloudy, Cloudy and Rainy. Choose Random on a weather change for a surprise.
+In **Change → Fine tuning → Race conditions**, use **+ Change** to schedule the clock and weather separately. The first three laps stay fixed. You can schedule changes on laps 4, 7 and 10 of a ten-lap race, for example. The clock advances one step at a time through Sunrise → Morning → Midday → Afternoon → Sunset → Night → Sunrise. Weather can change in any direction between Clear, Partly cloudy, Cloudy and Rainy. Choose Random on a weather change for a surprise.
 
 Each change can start a little early or late, keeping at least three laps between starts on the same schedule. **Transition length** blends the sky and lighting over **1–2 minutes** by default. Choose **2–3 laps** to follow the leader’s progress for three laps on circuits shorter than 5 km and two on longer ones. Rain intensity still builds or eases over one to two minutes. Headlights respond automatically to darkness and rain.
 
